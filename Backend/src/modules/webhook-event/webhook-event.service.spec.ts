@@ -235,7 +235,7 @@ describe('WebhookEventService - payment processing', () => {
 
   it('UT-WHK-12: should map a raw Stripe event to the audit entity fields', async () => {
     const raw = event('PENDING');
-    raw.data.object.client_secret = 'synthetic-private-value';
+    Object.assign(raw.data.object, { client_secret: 'synthetic-private-value' });
     await service.processPaymentWebhook('stripe', raw);
     expect(webhookRepo.create).toHaveBeenCalledWith(expect.objectContaining({
       event_type: raw.type,
