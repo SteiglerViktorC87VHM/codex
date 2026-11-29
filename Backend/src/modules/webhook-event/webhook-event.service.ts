@@ -115,8 +115,18 @@ export class WebhookEventService {
     return null;
   }
 
-  async findAll(currentUser?: any, filters?: { search?: string }) {
+  async findAll(currentUser?: any, filters?: { search?: string; page?: string; limit?: string }) {
     if (!currentUser?.userId) throw new ForbiddenException();
+    const boundedInteger = (value: string | undefined, fallback: number, max: number) => {
+      if (value === undefined) return fallback;
+      if (typeof value !== 'string' || !/^[1-9][0-9]{0,6}$/.test(value) || Number(value) > max) {
+        throw new BadRequestException('Érvénytelen lapozási paraméter.');
+      }
+      return Number(value);
+    };
+    const page = boundedInteger(filters?.page, 1, 1000);
+    const limit = boundedInteger(filters?.limit, 50, 100);
+    const paginated = filters?.page !== undefined;
     const qb = this.webhookRepository.createQueryBuilder('webhook')
       .leftJoinAndSelect('webhook.order', 'order')
       .leftJoinAndSelect('webhook.plugin', 'plugin');
@@ -136,8 +146,11 @@ export class WebhookEventService {
       }));
     }
 
-    qb.orderBy('webhook.created_at', 'DESC'); 
-    return (await qb.getMany()).map(event => this.auditView(event));
+    qb.orderBy('webhook.created_at', 'DESC').addOrderBy('webhook.id', 'DESC')
+      .skip((page - 1) * limit).take(limit + Number(paginated));
+    const rows = await qb.getMany();
+    const items = rows.slice(0, limit).map(event => this.auditView(event));
+    return paginated ? { items, page, limit, hasNext: rows.length > limit && page < 1000 } : items;
   }
   
   async findOne(id: string, user: any) {

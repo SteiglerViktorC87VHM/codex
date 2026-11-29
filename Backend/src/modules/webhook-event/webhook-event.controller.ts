@@ -43,9 +43,11 @@ export class WebhookEventController {
   @Get()
   findAll(
     @Request() req,
-    @Query('search') search?: string // A storeId-t száműztük!
+    @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ) {
-    return this.webhookEventService.findAll(req.user, { search });
+    return this.webhookEventService.findAll(req.user, { search, page, limit });
   }
 
   // --- VÉDETT: Konkrét webhook lekérése (Tulajdonos vagy Admin) ---

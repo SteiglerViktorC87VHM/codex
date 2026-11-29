@@ -138,6 +138,9 @@ export default function AdminWebhooksPage() {
 
   // --- 1. WEBHOOKS ÁLLAPOT ---
   const [logs, setLogs] = useState<any[]>([]);
+  const [webhookPage, setWebhookPage] = useState(1);
+  const [hasNextWebhookPage, setHasNextWebhookPage] = useState(false);
+  const [webhookError, setWebhookError] = useState('');
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState(searchParams.get('search') || '');
 
@@ -162,20 +165,30 @@ export default function AdminWebhooksPage() {
   const [loginSearch, setLoginSearch] = useState('');
   const [expandedLoginLogId, setExpandedLoginLogId] = useState<string | null>(null);
 
-  const loadLogs = useCallback(async () => {
+  const loadLogs = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
+    setWebhookError('');
     try {
+      const query = new URLSearchParams({ page: searchParams.get('page') || '1' });
       const search = searchParams.get('search');
-      const queryString = search ? `?search=${encodeURIComponent(search)}` : '';
-
-      const data = await fetchWithAuth(`/webhook-events${queryString}`);
-      setLogs(Array.isArray(data) ? data : []);
-    } catch (error) {
-      console.error('Hiba a naplók lekérésekor', error);
+      if (search) query.set('search', search);
+      const data = await fetchWithAuth(`/webhook-events?${query}`, { signal });
+      if (signal?.aborted || !data) return;
+      setLogs(data.items);
+      setWebhookPage(data.page);
+      setHasNextWebhookPage(data.hasNext);
+    } catch {
+      if (!signal?.aborted) setWebhookError('A webhooknapló betöltése sikertelen.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [searchParams]);
+
+  const goToWebhookPage = (page: number) => {
+    const query = new URLSearchParams(searchParams.toString());
+    query.set('page', String(page));
+    router.push(`${pathname}?${query}`);
+  };
 
   const loadStoreAuditLogs = useCallback(async () => {
     setStoreLogsLoading(true);
@@ -221,7 +234,9 @@ export default function AdminWebhooksPage() {
   }, [loginSuccessFilter, loginCityFilter, loginIpFilter, loginSearch]);
 
   useEffect(() => {
-    loadLogs();
+    const controller = new AbortController();
+    void loadLogs(controller.signal);
+    return () => controller.abort();
   }, [loadLogs]);
 
   useEffect(() => {
@@ -291,6 +306,7 @@ export default function AdminWebhooksPage() {
     e.preventDefault();
     const currentQuery = new URLSearchParams(Array.from(searchParams.entries()));
 
+    currentQuery.delete('page');
     if (searchTerm.trim()) {
       currentQuery.set('search', searchTerm.trim());
     } else {
@@ -444,6 +460,7 @@ export default function AdminWebhooksPage() {
                     setSearchTerm('');
                     const currentQuery = new URLSearchParams(Array.from(searchParams.entries()));
                     currentQuery.delete('search');
+                    currentQuery.delete('page');
                     router.push(`${pathname}?${currentQuery.toString()}`);
                   }}
                   className="px-4 py-3 bg-red-900/30 hover:bg-red-900/50 text-red-400 border border-red-500/30 text-xs font-black rounded-xl uppercase tracking-widest transition-colors"
@@ -504,6 +521,14 @@ export default function AdminWebhooksPage() {
                 </table>
               )}
             </div>
+            {webhookError && <p role="alert" className="p-4 text-red-300">{webhookError}</p>}
+            <nav aria-label="Webhooknapló lapozása" className="flex items-center justify-between gap-4 border-t border-white/10 p-4">
+              <button type="button" className="disabled:opacity-40" disabled={loading || webhookPage <= 1}
+                onClick={() => goToWebhookPage(webhookPage - 1)}>Előző</button>
+              <span aria-live="polite">{webhookPage}. oldal</span>
+              <button type="button" className="disabled:opacity-40" disabled={loading || !hasNextWebhookPage}
+                onClick={() => goToWebhookPage(webhookPage + 1)}>Következő</button>
+            </nav>
           </div>
         </>
       )}

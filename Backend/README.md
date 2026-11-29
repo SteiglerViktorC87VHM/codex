@@ -170,3 +170,13 @@ New payment event records omit payload fields outside this allowlist. Audit
 views also mask full configuration values in historical plugin audit records.
 Review access to historical backups and database snapshots and rotate provider
 credentials previously stored in raw logs in accordance with retention policy.
+
+### Webhook audit pagination
+
+`GET /webhook-events?page=1&limit=50&search=...` returns
+`{ items, page, limit, hasNext }`. Page starts at 1, with a maximum of 1000.
+Limit defaults to 50 and accepts 1 through 100. Results are sorted by
+creation timestamp and ID descending. Invalid numeric parameters return 400.
+Without a page parameter the response retains its array shape and returns
+the first bounded result set. Search, tenant access and payload projection
+apply to both modes.

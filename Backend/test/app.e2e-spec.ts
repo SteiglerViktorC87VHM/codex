@@ -507,6 +507,7 @@ describe('Store and authentication HTTP contracts', () => {
     const events = dataSource.getRepository(WebhookEvent);
     const trace = await events.save({
       event_type: 'payment_intent.audit-fixture',
+      created_at: new Date('2025-01-01T12:00:00.000Z'),
       payload: { id: 'evt_synthetic', data: { object: { id: 'pi_synthetic', client_secret: 'synthetic-private', amount: 100 } } },
     });
     try {
@@ -518,6 +519,22 @@ describe('Store and authentication HTTP contracts', () => {
       const list = await request(app.getHttpServer()).get('/webhook-events').query({ search: 'audit-fixture' })
         .auth(admin, { type: 'bearer' }).expect(200);
       expect(list.body).toEqual([detail.body]);
+      const second = await events.save({ event_type: trace.event_type, created_at: trace.created_at, payload: {} });
+      try {
+        const page = (number: number) => request(app.getHttpServer()).get('/webhook-events')
+          .query({ search: 'audit-fixture', page: number, limit: 1 }).auth(admin, { type: 'bearer' }).expect(200);
+        const firstPage = (await page(1)).body;
+        const lastPage = (await page(2)).body;
+        expect(firstPage).toMatchObject({ page: 1, limit: 1, hasNext: true });
+        expect(lastPage).toMatchObject({ page: 2, limit: 1, hasNext: false });
+        expect([firstPage.items[0].id, lastPage.items[0].id]).toEqual([trace.id, second.id].sort().reverse());
+        await request(app.getHttpServer()).get('/webhook-events').query({ page: 1, limit: 101 }).auth(admin, { type: 'bearer' }).expect(400);
+        await request(app.getHttpServer()).get('/webhook-events').query({ page: 1001 }).auth(admin, { type: 'bearer' }).expect(400);
+        await request(app.getHttpServer()).get('/webhook-events').query({ page: 1, search: 'audit-fixture' })
+          .auth(token, { type: 'bearer' }).expect(200).expect({ page: 1, limit: 50, hasNext: false, items: [] });
+      } finally {
+        await events.delete(second.id);
+      }
     } finally {
       await events.delete(trace.id);
       await dataSource.getRepository(LoginAuditLog).delete({ attemptedEmail: administrator.email });

@@ -25,3 +25,5 @@
 - Migrációt üres adatbázison és meglévő, szintetikus adatokat tartalmazó adatbázison ellenőrizz. A fejlesztési állapotban is őrizd meg az adatokat és az átállás reprodukálhatóságát.
 - Automatikus sémaszinkronizálás kizárólag explicit módon engedélyezett, elkülönített helyi fejlesztői adatbázison használható.
 - Dokumentáld az új migrációk futtatásához és az átállás ellenőrzéséhez szükséges parancsokat.
+
+- Minden önálló, sikeresen ellenőrzött javítási egységet külön commitban ments. Ha lehetséges, közben is pushold a lezárt egységeket a közös ágra, és folyamatosan aktualizáld az auditot. Megszakítás után az utolsó ellenőrzött commitból folytasd a munkát.

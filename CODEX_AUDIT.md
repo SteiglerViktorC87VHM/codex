@@ -290,3 +290,7 @@ Egy külön, visszagörgetett tervvizsgálat 100 bolt, 10 000 rendelés és 30 0
 - Frontend `npm audit`: **35 → 8** jelzés, kritikus **1 → 0**, magas **16 → 0**. A nyolc fennmaradó jelzés mérsékelt.
 - Backend build, frontend production build, TypeScript és a két frontend Node-regresszió sikeres. A backend **1709 unit** és **19 PostgreSQL E2E** tesztje sikeres. A produkciós Chromium-próba igazolta a belépést, billentyűzetes builder-mentést, storefrontot és a vendég utánvétes rendelést, hálózati megszakítás utáni újrapróbálással. A PostgreSQL ellenőrzések a korábbi migrációkkal előkészített szintetikus adatbázison futottak.
 - Ebben a fázisban nem készült adatbázis-migráció. Az AUD-011, AUD-012 és AUD-013 fennmaradó szolgáltatói, üzemeltetési és teljes akadálymentességi feladatai nyitottak.
+
+## Ötödik fázis – funkcionális ellenőrzés
+
+- **AUD-021, javítva.** A webhooklista alapértelmezett oldalmérete 50, a maximum 100, az oldalszám legfeljebb 1000. Az időbélyeg és az azonosító együtt ad stabil sorrendet. A PostgreSQL HTTP-teszt igazolta az azonos időbélyegű rekordok sorrendjét, a határértékeket, a keresést és a bolti elkülönítést. A korábbi tömbválasz az első korlátozott találati halmazt adja, az adminfelület az explicit lapozott válaszformátumot használja. [API-szerződés](Backend/README.md)
