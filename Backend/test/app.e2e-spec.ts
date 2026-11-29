@@ -223,6 +223,12 @@ describe('Store and authentication HTTP contracts', () => {
     });
     await products.save({ storeId: store.id, categoryId: foreign.id, name: 'Legacy cross-linked product', price: 1500, stock: 1 });
     await products.save({ storeId: foreignStore.id, categoryId: foreign.id, name: 'Other tenant item', price: 1500, stock: 1 });
+    for (const path of [`/store/${store.id}`, `/store/by-slug/${store.slug}`]) {
+      const full = await request(app.getHttpServer()).get(path).expect(200);
+      expect(full.body.products).toEqual(expect.arrayContaining([expect.objectContaining({ id: visible.id })]));
+      const checkout = await request(app.getHttpServer()).get(path).query({ includeProducts: 'false' }).expect(200);
+      expect(checkout.body).toEqual({ ...full.body, products: [] });
+    }
     const channels = await request(app.getHttpServer()).get('/marketplace/channels').expect(200);
     expect(channels.body).toEqual(expect.arrayContaining([expect.objectContaining({ key: 'arukereso-xml' })]));
     for (const id of [store.id, store.slug]) {

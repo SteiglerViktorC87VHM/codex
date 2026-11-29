@@ -40,10 +40,10 @@ export class StoreService {
   }
 
 
-  async findPublic(where: FindOptionsWhere<Store>) {
+  async findPublic(where: FindOptionsWhere<Store>, includeProducts = true) {
     const store = await this.storeRepository.findOne({
       where,
-      relations: { config: true, products: true },
+      relations: { config: true, products: includeProducts },
     });
     if (!store) {
       throw new NotFoundException(
@@ -66,7 +66,7 @@ export class StoreService {
         bannerText: config.bannerText,
         blocks: config.blocks,
       } : null,
-      products: store.products.map(product => ({
+      products: includeProducts ? store.products.map(product => ({
         id: product.id,
         name: product.name,
         price: product.price,
@@ -86,7 +86,7 @@ export class StoreService {
         updatedAt: product.updatedAt,
         averageRating: product.averageRating,
         reviewCount: product.reviewCount,
-      })),
+      })) : [],
     };
   }
 

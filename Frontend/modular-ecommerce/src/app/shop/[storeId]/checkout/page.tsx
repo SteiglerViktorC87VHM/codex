@@ -518,26 +518,27 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     if (!storeParam) return;
-    let cancelled = false;
+    const controller = new AbortController();
+    const { signal } = controller;
     setStoreData(null);
     setStoreError(false);
     setUserId(null);
 
     const loadStore = async () => {
       try {
-        const bySlugRes = await fetch(`${API_URL}/store/by-slug/${storeParam}`);
+        const bySlugRes = await fetch(`${API_URL}/store/by-slug/${storeParam}?includeProducts=false`, { signal });
         if (bySlugRes.ok) {
           const data = await bySlugRes.json();
-          if (!cancelled) setStoreData(data);
+          if (!signal.aborted) setStoreData(data);
           return;
         }
-        const byIdRes = await fetch(`${API_URL}/store/${storeParam}`);
+        const byIdRes = await fetch(`${API_URL}/store/${storeParam}?includeProducts=false`, { signal });
         if (byIdRes.ok) {
           const data = await byIdRes.json();
-          if (!cancelled) setStoreData(data);
-        } else if (!cancelled) setStoreError(true);
+          if (!signal.aborted) setStoreData(data);
+        } else if (!signal.aborted) setStoreError(true);
       } catch {
-        if (!cancelled) setStoreError(true);
+        if (!signal.aborted) setStoreError(true);
       }
     };
 
@@ -560,7 +561,10 @@ export default function CheckoutPage() {
         setUserId(payload.sub || payload.id || null);
       } catch {}
     }
-    return () => { cancelled = true; window.removeEventListener('storage', onStorage); };
+    return () => {
+      controller.abort();
+      window.removeEventListener('storage', onStorage);
+    };
   }, [storeParam]);
 
   if (storeError) {
