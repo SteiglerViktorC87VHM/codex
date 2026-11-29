@@ -927,7 +927,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
                       <div className="aspect-[4/5] bg-black/40 rounded-xl mb-4 flex items-center justify-center text-5xl overflow-hidden">
                         {thumb ? <img src={thumb} alt={p.name} className="w-full h-full object-cover" /> : '📦'}
                       </div>
-                      <p className="text-[10px] text-gray-400 tracking-[0.2em] uppercase mb-1">{categoryLabel || 'ÁLTALÁNOS'}</p>
+                      <p className="text-[10px] tracking-[0.2em] uppercase mb-1">{categoryLabel || 'ÁLTALÁNOS'}</p>
                       <h4 className="font-bold text-lg mb-2">{p.name}</h4>
                       <div className="flex items-baseline gap-2 mb-6">
                         <p className="text-xl font-black">{priceNum.toLocaleString('hu-HU')} Ft</p>
@@ -956,10 +956,10 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
                 className={`w-full flex-1 min-h-[150px] object-cover rounded-xl mb-3 pointer-events-none ${block.styles?.textAlign === 'center' ? 'mx-auto' : block.styles?.textAlign === 'right' ? 'ml-auto' : ''}`} 
               />
             ) : (
-               <div className="w-full min-h-[200px] h-full bg-white/5 border border-dashed border-white/20 rounded-xl flex items-center justify-center text-slate-300 pointer-events-none">Tölts fel egy képet!</div>
+               <div className="w-full min-h-[200px] h-full bg-white/5 border border-dashed border-slate-500 rounded-xl flex items-center justify-center pointer-events-none">Tölts fel egy képet!</div>
             )}
             {block.content?.caption && (
-              <p className="text-slate-300 text-sm w-full pointer-events-none shrink-0">{block.content.caption}</p>
+              <p className="text-sm w-full pointer-events-none shrink-0">{block.content.caption}</p>
             )}
           </div>
         )}

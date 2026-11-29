@@ -314,3 +314,10 @@ Mindkét build, a TypeScript-ellenőrzés, 1709 backend unit, 20 PostgreSQL E2E 
 - **AUD-032, nyitott.** A kompatibilis lapozás a korlátlan termék-, rendelés-, felhasználó- és értesítéslisták következő fejlesztési lépése.
 
 A reprodukció, a késleltetési és memóriamérések, valamint a teljes tesztelési összefoglaló a fázis jelentésében szerepel. [Teljesítményaudit](CODEX_PERFORMANCE_AUDIT.md)
+
+## 7. fázis – Frontend használhatóság és akadálymentesség
+
+- **AUD-033–AUD-038, célzott javítások.** Reszponzív admin- és bolti navigáció, hárompaneles Builder, billentyűzetes és érintéses blokkkezelés, fókuszt kezelő kosár és adminűrlapok, címkézett checkout, valamint bolt- és oldalbetöltési helyreállítás.
+- **AUD-039, nyitott.** További kontraszt- és képernyőolvasós ellenőrzés, egyedi bolttémák, valamint nagy Builder-oldalak és a storefront betöltésének további profilozása.
+
+A böngészős hatókör, a mérések és a regressziók a fázis jelentésében szerepelnek. [UI/UX audit](CODEX_UI_UX_AUDIT.md)

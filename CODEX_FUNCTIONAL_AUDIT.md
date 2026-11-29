@@ -37,3 +37,9 @@ A táblázat üzleti műveleteket csoportosít. **Chromium** a tényleges kliens
 | Értékelések és moderáció | Termékoldal, bolt- és adminértékelések | `/reviews/product/:productId`, `/reviews/:reviewId`, `/reviews/admin/all` és kapcsolódó válasz/jelentés utak | Publikus olvasás, vásárló vagy jogosult moderátor | Értékelés, válasz, jelentés | Idegen értékelés és hiányzó jog | Egység és forrás, teljes HTTP/UI mátrix hátravan |
 | Analitika | `/admin`, `/stores/[storeId]` | `GET /analytics/platform`, `GET /analytics/store/:storeId` | Platformadmin vagy bolti analitikaengedély | Kumulált mutatók, bolti aggregáció | Idegen bolti nézet | PG HTTP bolti határ és PostgreSQL számítási regresszió |
 | Rendelés-visszaigazoló e-mail | Checkout | `POST /order` után, SMTP | Rendelés email címe | Azonosító, végösszeg és tételnevek kiküldése | Hiányzó production sablon, hibás mezőleképezés | Chromium és helyi Mailpit, AUD-026 javítva. Külső SMTP szolgáltató nyitott |
+
+## 7. fázis – Kiegészítő Chromium-bizonyíték
+
+- A delegált munkatárs az engedélyezett bolt terméklistáját látja. A másik bolt, a csapatkezelés és a tulajdonosokra vagy adminokra korlátozott Builder megfelelően elutasítja a hozzáférést.
+- A böngészőben ellenőriztük a termék létrehozását, kategóriába sorolását, módosítását és törlését, a kategória szerkesztését és törlését, valamint a szintetikus plugin telepítését és a beállítás visszaolvasását.
+- A nyolc Builder-típus, a beágyazás, a mozgatás, a duplikálás, a törlés és a mentett storefront megjelenése lefedett. A vendég és a bejelentkezett vásárló utánvétes rendelése Chromiumban megtörtént. A szolgáltatói sandboxok korábbi státusza nyitott. [UI/UX audit](CODEX_UI_UX_AUDIT.md)

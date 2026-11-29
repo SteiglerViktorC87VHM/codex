@@ -89,3 +89,7 @@ A `NotificationAndWebhookIndexes1764100000003` migráció üres, adatokkal felt�
 - 20 PostgreSQL és Redis HTTP E2E sikeres. A bővített esetek lefedik a bolt keresését mindkét azonosítóval, a teljes katalógus alapértelmezését, a builder visszagörgetését és a query stringes cache frissülését. A meglévő esetek ellenőrzik a tenanthatárokat, az értesítések felhasználói szűrését és a webhooknapló lapozását.
 - A NestJS és a Next.js build, a frontend `tsc --noEmit` és mind a 4 frontend Node-teszt sikeres.
 - A helyi Chromium-próba ellenőrizte a mobil builder mentését és storefront-megjelenését, a vendég checkout ár-újramegerősítését, az utánvétes rendelést, a Mailpitbe érkező visszaigazolást, a vásárlói belépést és az admin webhooklapozást. A böngésző külső kérései blokkolva voltak.
+
+## 7. fázis – Böngészős folytatás
+
+A 200 blokkos Builder, a storefront LCP, a kezdeti JavaScript és a képkérések böngészős mérései elkészültek. A rövid helyi minta és a tartós memória- illetve renderprofil eltérő kérdésekre ad bizonyítékot. [UI/UX audit](CODEX_UI_UX_AUDIT.md)
