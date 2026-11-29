@@ -12,10 +12,16 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
 (async () => {
   const api = await request.newContext({ baseURL: apiURL });
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  const pageErrors = [];
+  const openPage = async (options) => {
+    const page = await browser.newPage(options);
+    page.on('pageerror', error => pageErrors.push(error.message.split('\n')[0]));
+    return page;
+  };
   const email = `browser-${randomUUID()}@example.test`;
   const password = 'Local-browser-password';
   try {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    const page = await openPage({ viewport: { width: 1280, height: 900 } });
     await page.goto(webURL);
     await page.getByRole('link', { name: 'Regisztráció' }).click();
     await page.getByRole('button', { name: 'Fiók létrehozása' }).waitFor();
@@ -56,15 +62,21 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
     await page.goto(`${webURL}/shop/${store.slug}`);
     await page.getByRole('heading', { name: 'Új Főcím' }).waitFor();
     console.log('Mobile builder opened, added and saved a block by keyboard; storefront rendered it');
-    const guest = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const guest = await openPage({ viewport: { width: 390, height: 844 } });
+    await guest.route("https://js.stripe.com/**", route => route.abort());
     await guest.goto(`${webURL}/shop/${store.slug}/product/${item.id}`);
     await guest.getByRole('button', { name: /Kosárba rakom/ }).click();
     await guest.getByRole('button', { name: /Tovább a pénztárhoz/ }).click();
     await guest.getByRole('heading', { name: 'Pénztár' }).waitFor();
+    const guestEmail = `guest-${randomUUID()}@example.test`;
     for (const [label, value] of Object.entries({
-      Név: 'Sample guest', Email: 'guest@example.test', Telefon: '0612345678',
+      Név: 'Sample guest', Email: guestEmail, Telefon: '0612345678',
       Irányítószám: '1234', Város: 'Budapest', Cím: 'Teszt utca 1.',
     })) await guest.getByLabel(label, { exact: true }).fill(value);
+    await guest.getByRole('button', { name: 'Kártya', exact: true }).click();
+    await guest.getByRole('button', { name: /^Fizetés/ }).click();
+    await guest.getByRole('alert').filter({ hasText: 'A kártyás fizetés jelenleg nem érhető el' }).waitFor();
+    await guest.getByRole('button', { name: 'Utánvét', exact: true }).click();
     let interruptedKey;
     await guest.route(`${apiURL}/order`, route => {
       interruptedKey = route.request().headers()['idempotency-key'];
@@ -74,6 +86,12 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
     await guest.getByRole('alert').filter({hasText:'Megszakadt a kapcsolat'}).waitFor();
     assert.ok(interruptedKey);
     await guest.unroute(`${apiURL}/order`);
+    const repriced = await api.patch(`/product/${item.id}?storeId=${store.id}`, { headers, data: { price: 1600 } });
+    assert.equal(repriced.status(), 200);
+    const conflict = guest.waitForResponse(response => response.url() === `${apiURL}/order` && response.status() === 409);
+    await guest.getByRole('button', { name: /^Fizetés/ }).click();
+    await conflict;
+    await guest.getByText('Az összeg megváltozott.', { exact: false }).waitFor();
     const order = guest.waitForResponse(response =>
       response.url() === `${apiURL}/order` && response.request().method() === 'POST');
     let orderRequests = 0;
@@ -92,13 +110,34 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
     const { id: orderId } = await createdOrder.json();
     const storedOrder = await api.get(`/order/${orderId}`, { headers });
     assert.equal(storedOrder.status(), 200);
-    assert.equal(Number((await storedOrder.json()).total), 1500);
+    assert.equal(Number((await storedOrder.json()).total), 1600);
     assert.equal(orderRequests, 1);
+    if (process.env.SMOKE_MAILPIT_URL) {
+      const mailboxURL = new URL(process.env.SMOKE_MAILPIT_URL);
+      assert.ok(['localhost', '127.0.0.1'].includes(mailboxURL.hostname));
+      const mailbox = await request.newContext({ baseURL: mailboxURL.href });
+      try {
+        let message;
+        for (let attempt = 0; attempt < 25 && !message; attempt++) {
+          const response = await mailbox.get('/api/v1/messages');
+          const { messages } = await response.json();
+          message = messages.find(row => row.To.some(to => to.Address === guestEmail));
+          if (!message) await new Promise(resolve => setTimeout(resolve, 200));
+        }
+        assert.ok(message, 'Mailpit received the order confirmation');
+        const delivered = await (await mailbox.get(`/api/v1/message/${message.ID}`)).json();
+        assert.ok(delivered.Subject.includes(orderId));
+        assert.ok(delivered.HTML.includes('Browser Product'));
+        assert.ok(delivered.HTML.includes('1600'));
+      } finally {
+        await mailbox.dispose();
+      }
+    }
     await guest.goto(`${webURL}/shop/missing-synthetic-shop/checkout`);
     await guest.getByRole('alert').filter({ hasText: 'A bolt nem érhető el' }).waitFor();
     console.log('Mobile guest checkout persisted the cash order and presented a missing-store recovery.');
 
-    const buyer = await browser.newPage();
+    const buyer = await openPage();
     const buyerEmail = `buyer-${randomUUID()}@example.test`;
     assert.equal((await api.post('/user', { data: { email: buyerEmail, password, role: 'user' } })).status(), 201);
     await buyer.goto(`${webURL}/login`);
@@ -111,7 +150,7 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
     console.log('A buyer can sign in and open the profile.');
 
     if (process.env.SMOKE_ADMIN_PASSWORD) {
-      const admin = await browser.newPage();
+      const admin = await openPage();
       await admin.goto(`${webURL}/login`);
       await admin.getByLabel('Email').fill(process.env.SMOKE_ADMIN_EMAIL || 'admin@platform.hu');
       await admin.getByLabel('Jelszó', { exact: true }).fill(process.env.SMOKE_ADMIN_PASSWORD);
@@ -124,6 +163,7 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
       await pagination.getByText('1. oldal').waitFor();
       console.log('The administrator can navigate webhook audit pages.');
     }
+    assert.deepEqual(pageErrors, [], 'Unexpected browser page errors');
   } finally {
     await browser.close();
     await api.dispose();

@@ -196,3 +196,9 @@ and `CHROMIUM_PATH` can select an installed Chromium binary. Set
 case. The default synthetic admin address is `admin@platform.hu`, which can
 be overridden with `SMOKE_ADMIN_EMAIL`. The suite writes fixtures and leaves
 them in the dedicated test database for inspection.
+
+Set `SMOKE_MAILPIT_URL` to the local Mailpit HTTP origin to also assert real
+SMTP delivery, including the order ID, product and price in the confirmation.
+The test interrupts the Stripe JavaScript request and verifies that cash-on-delivery
+still completes. It changes the fixture product price after the cart was populated
+to check the 409 response and explicit reconfirmation.

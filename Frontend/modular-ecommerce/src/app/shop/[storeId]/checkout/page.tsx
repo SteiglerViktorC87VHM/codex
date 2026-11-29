@@ -9,11 +9,19 @@ import { couponCartKey, couponQuoteKey, currentCouponQuote, parseCouponQuote, ca
 
 const stripePromise = loadStripe(
   'pk_test_51TSML0R3uPrenGxaOPBQfbX8N4dw0pnsQ5wAtM2vMs7z2BCvF2AQ6Pp5PwApqLqAL5KE96R3Cm8bbjroCox80lKM00bBtkEuVj',
-);
+).catch(() => null);
 
-function CheckoutForm({ storeData, cart, cartTotal, userId }: any) {
+function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: any) {
   const stripe = useStripe();
   const elements = useElements();
+  const [stripeUnavailable, setStripeUnavailable] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void stripePromise.then(client => {
+      if (active && !client) setStripeUnavailable(true);
+    });
+    return () => { active = false; };
+  }, []);
   const router = useRouter();
   const { storeId } = useParams();
 
@@ -116,7 +124,9 @@ function CheckoutForm({ storeData, cart, cartTotal, userId }: any) {
     }
 
     if (paymentMethod === 'card' && (!stripe || !elements)) {
-      setCheckoutError('A fizetési szolgáltató még töltődik. Kérlek várj egy pillanatot!');
+      setCheckoutError(stripeUnavailable
+        ? 'A kártyás fizetés jelenleg nem érhető el. Próbáld újra később, vagy válassz utánvétet.'
+        : 'A fizetési szolgáltató még töltődik. Kérlek várj egy pillanatot!');
       return;
     }
 
@@ -145,7 +155,7 @@ function CheckoutForm({ storeData, cart, cartTotal, userId }: any) {
         paymentMethod,
         total: Number(payableTotal),
         ...(resumeOnly ? { resumeOnly: true, ...(couponInput.trim() ? { couponCode: couponInput.trim().toUpperCase() } : {}) }
-          : appliedCoupon ? { couponCode: appliedCoupon.code, expectedTotal: appliedCoupon.finalTotal } : {}),
+          : { expectedTotal: payableTotal, ...(appliedCoupon ? { couponCode: appliedCoupon.code } : {}) }),
         status: paymentMethod === 'cash' ? 'FELDOLGOZAS_ALATT' : 'PENDING',
         subscribeToNewsletter,
         items: cart.map((item: any) => ({
@@ -166,6 +176,7 @@ function CheckoutForm({ storeData, cart, cartTotal, userId }: any) {
       if (!response.ok) {
         const errData = await response.json().catch(() => null);
         if (errData?.code === 'CHECKOUT_TOTAL_CHANGED') {
+          if (Array.isArray(errData.prices)) updatePrices(errData.prices);
           ++requestVersion.current;
           setRevision(v => v + 1);
           setInputError('Az összeg megváltozott. Ellenőrizd az új végösszeget, majd erősítsd meg ismét.');
@@ -495,7 +506,14 @@ export default function CheckoutPage() {
   const [cart, setCart] = useState<any[]>([]);
   const [storeData, setStoreData] = useState<any>(null);
   const [storeError, setStoreError] = useState(false);
-  const [cartTotal, setCartTotal] = useState(0);
+  const cartTotal = cart.reduce((sum, item) => sum + Number(item.product.price) * Number(item.quantity), 0);
+  const updatePrices = (prices: { productId: string; unitPrice: number }[]) => {
+    const live = new Map(prices.map(row => [row.productId, row.unitPrice]));
+    setCart(current => current.map(item => {
+      const price = live.get(item.product.id);
+      return price === undefined ? item : { ...item, product: { ...item.product, price } };
+    }));
+  };
   const [userId, setUserId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -528,15 +546,8 @@ export default function CheckoutPage() {
     const loadCart = () => { try {
       const savedCart = JSON.parse(localStorage.getItem(`cart_${storeParam}`) || '[]');
       setCart(Array.isArray(savedCart) ? savedCart : []);
-      setCartTotal(
-        (Array.isArray(savedCart) ? savedCart : []).reduce(
-          (sum: number, item: any) => sum + Number(item.product.price) * Number(item.quantity),
-          0,
-        ),
-      );
     } catch {
       setCart([]);
-      setCartTotal(0);
     } };
     loadCart();
     const onStorage = (event: StorageEvent) => { if (event.key === `cart_${storeParam}` || event.key === null) loadCart(); };
@@ -572,7 +583,7 @@ export default function CheckoutPage() {
   return (
     <div className="min-h-screen bg-[#000b1a]">
       <Elements stripe={stripePromise}>
-        <CheckoutForm key={storeData.id} storeData={storeData} cart={cart} cartTotal={cartTotal} userId={userId} />
+        <CheckoutForm key={storeData.id} storeData={storeData} cart={cart} cartTotal={cartTotal} userId={userId} updatePrices={updatePrices} />
       </Elements>
     </div>
   );

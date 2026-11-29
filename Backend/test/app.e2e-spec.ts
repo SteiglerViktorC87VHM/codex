@@ -242,7 +242,15 @@ describe('Store and authentication HTTP contracts', () => {
       items: [{ product_id: product.id, product_name: product.name, unit_price: 1500, quantity: 1 }],
     };
     const orderRequest = (key: string) => request(app.getHttpServer()).post('/order').set('Idempotency-Key', key).send(body);
-    const keys = [randomUUID(), randomUUID()];
+    const staleKey = randomUUID();
+    const stale = await request(app.getHttpServer()).post('/order').set('Idempotency-Key', staleKey)
+      .send({ ...body, expectedTotal: 1400 }).expect(409);
+    expect(stale.body).toMatchObject({
+      code: 'CHECKOUT_TOTAL_CHANGED', prices: [{ productId: product.id, unitPrice: 1500 }],
+    });
+    expect((await products.findOneByOrFail({ id: product.id })).stock).toBe(1);
+    expect(await dataSource.getRepository(Order).countBy({ store_id: store.id })).toBe(0);
+    const keys = [staleKey, randomUUID()];
     const results = await Promise.all(keys.map(orderRequest));
     expect(results.filter(result => result.status === 201)).toHaveLength(1);
     const failed = results.find(result => result.status !== 201);

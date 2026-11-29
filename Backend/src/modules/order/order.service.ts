@@ -423,7 +423,11 @@ export class OrderService {
       const finalTotal = Math.max(0, Math.round(subtotal - discountAmount));
 
       if (expectedTotal !== undefined && expectedTotal !== finalTotal) {
-        throw new ConflictException({ code: 'CHECKOUT_TOTAL_CHANGED', message: 'A rendelés összege megváltozott. Ellenőrizd újra a kupont és a végösszeget.' });
+        throw new ConflictException({
+          code: 'CHECKOUT_TOTAL_CHANGED',
+          message: 'A rendelés összege megváltozott. Ellenőrizd újra a végösszeget.',
+          prices: verifiedItems.map(item => ({ productId: item.product_id, unitPrice: item.unit_price })),
+        });
       }
       const orderToSave = manager.create(Order, {
         // Persist only the checkout contract; internal callers cannot inject

@@ -1,3 +1,4 @@
+import type { Order } from '../order/entities/order.entity';
 import { Injectable } from '@nestjs/common';
 import { MailerService } from '@nestjs-modules/mailer';
 
@@ -13,23 +14,23 @@ export class MailService {
     });
   }
 
-  async sendOrderConfirmation(email: string, customerName: string, orderData: any) {
+  async sendOrderConfirmation(email: string, customerName: string, order: Order) {
     try {
       await this.mailerService.sendMail({
         to: email,
-        subject: `Rendelés visszaigazolása - ${orderData.trackingNumber}`,
-        template: './order-confirmation', // Kiterjesztés nélkül, a 'templates' mappából
-        context: { 
-          // Ezeket az adatokat kapja meg a HTML sablon
-          customerName: customerName,
-          trackingNumber: orderData.trackingNumber,
-          totalPrice: orderData.totalPrice,
-          items: orderData.items, 
+        subject: `Rendelés visszaigazolása - ${order.id}`,
+        template: './order-confirmation',
+        context: {
+          customerName,
+          trackingNumber: order.id,
+          totalPrice: order.total,
+          items: order.items.map(item => ({
+            name: item.product_name, quantity: item.quantity, price: item.unit_price,
+          })),
         },
       });
-      console.log(`✅ Visszaigazoló e-mail elküldve: ${email}`);
-    } catch (error) {
-      console.error('❌ Hiba az e-mail küldésekor:', error);
+    } catch {
+      console.error('A rendelés visszaigazoló e-mail küldése sikertelen.');
     }
   }
 }
