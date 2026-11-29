@@ -6,7 +6,10 @@ import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { PassportModule } from '@nestjs/passport';
 import { createJwtOptions } from './jwt.config';
-import { JwtStrategy } from './strategies/jwt.strategy';
+import { AccountJwtStrategy } from './strategies/account-jwt.strategy';
+import { User } from '../user/entities/user.entity';
+import { PasswordResetController } from './password-reset.controller';
+import { PasswordResetService } from './password-reset.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoginAuditLog } from './entities/login-audit-log.entity';
 import { LoginAuditService } from './login-audit.service';
@@ -15,14 +18,14 @@ import { LoginAuditService } from './login-audit.service';
   imports: [
     UserModule, // <--- Ettől fog működni a UserService a konstruktorban!
     PassportModule,
-    TypeOrmModule.forFeature([LoginAuditLog]),
+    TypeOrmModule.forFeature([LoginAuditLog, User]),
 JwtModule.registerAsync({
   imports: [ConfigModule],
   inject: [ConfigService],
   useFactory: createJwtOptions,
 }),
   ],
-  providers: [AuthService, JwtStrategy, LoginAuditService,],
-  controllers: [AuthController],
+  providers: [AuthService, AccountJwtStrategy, LoginAuditService, PasswordResetService],
+  controllers: [AuthController, PasswordResetController],
 })
 export class AuthModule {}

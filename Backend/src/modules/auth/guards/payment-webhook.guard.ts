@@ -4,12 +4,6 @@ import Stripe from 'stripe';
 
 @Injectable()
 export class PaymentWebhookGuard implements CanActivate {
-  // --- STRIPE KONFIGURÁCIÓ ---
-  private stripe = new Stripe('sk_test_51TSML0R3uPrenGxa597oBq6CU2ljqFarv8sQU6T22EqiN3XXPnVTffaH3H9FmCyrPmTmShbPLeVEiLMnbDRx0UzG008mu5PVgO', {
-    apiVersion: '2023-10-16' as any,
-  });
-  private endpointSecret = 'whsec_IDE_JON_A_TE_WEBHOOK_TITKOS_KULCSOD';
-
   async canActivate(context: ExecutionContext): Promise<boolean> {
     // 1. Kinyerjük a Requestet és az URL-ben lévő paramétert (pl. 'stripe')
     const req = context.switchToHttp().getRequest<RawBodyRequest<Request>>();
@@ -41,15 +35,16 @@ export class PaymentWebhookGuard implements CanActivate {
   private verifyStripeSignature(req: RawBodyRequest<Request>): boolean {
     const signature = req.headers['stripe-signature'];
 
-    if (!signature) {
+    const secret = process.env.STRIPE_WEBHOOK_SECRET;
+    if (typeof signature !== 'string' || !signature || !secret || !Buffer.isBuffer(req.rawBody)) {
       throw new Error('Hiányzó Stripe aláírás a fejlécben!');
     }
 
     // Itt történik a kriptográfiai hitelesítés a nyers (raw) body alapján
-    const event = this.stripe.webhooks.constructEvent(
-      req.rawBody as Buffer, 
-      signature as string,
-      this.endpointSecret
+    const event = Stripe.webhooks.constructEvent(
+      req.rawBody,
+      signature,
+      secret
     );
       
     // Ha a hívás sikeres, kicseréljük a body-t az ellenőrzött adatra, amit a Service majd használ

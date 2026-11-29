@@ -8,7 +8,7 @@ describe('InstalledPluginController', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [InstalledPluginController],
-      providers: [InstalledPluginService],
+      providers: [{ provide: InstalledPluginService, useValue: {} }],
     }).compile();
 
     controller = module.get<InstalledPluginController>(InstalledPluginController);

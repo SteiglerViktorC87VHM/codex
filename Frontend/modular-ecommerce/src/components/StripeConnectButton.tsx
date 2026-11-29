@@ -1,4 +1,5 @@
 'use client';
+import { API_URL } from "../lib/api-base";
 import { useRef, useState } from 'react';
 
 export default function StripeConnectButton({ storeId }: { storeId: string }) {
@@ -13,8 +14,7 @@ export default function StripeConnectButton({ storeId }: { storeId: string }) {
     try {
       const token = localStorage.getItem('token');
       if (!token) throw new Error('Kérjük, jelentkezz be újra!');
-      const api = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000').replace(/\/$/, '');
-      const response = await fetch(`${api}/stripe/connect?${new URLSearchParams({ storeId })}`, {
+      const response = await fetch(`${API_URL}/stripe/connect?${new URLSearchParams({ storeId })}`, {
         method: 'GET', cache: 'no-store', headers: { Authorization: `Bearer ${token}` },
       });
       if (response.status === 401 || response.status === 403) throw new Error('Nincs Stripe csatlakoztatási jogosultságod. Jelentkezz be újra, vagy kérj hozzáférést.');

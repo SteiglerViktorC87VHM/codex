@@ -1,4 +1,5 @@
 'use client';
+import { API_URL } from "../../../../lib/api-base";
 import { useState, use, useEffect } from 'react';
 import RolesTab from './roles-tab';
 import MembersTab from './members-tab';
@@ -20,7 +21,7 @@ export default function TeamManagementPage({ params }: { params: Promise<{ store
     const checkAccess = async () => {
       try {
         const token = localStorage.getItem('token');
-        const res = await fetch(`http://localhost:3000/store-team/store/${storeId}/members`, {
+        const res = await fetch(`${API_URL}/store-team/store/${storeId}/members`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         

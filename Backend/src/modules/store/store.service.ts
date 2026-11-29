@@ -40,20 +40,57 @@ export class StoreService {
   }
 
 
-// Ez keres a URL alapján
-  async findBySlug(slug: string) {
+  async findPublic(where: FindOptionsWhere<Store>) {
     const store = await this.storeRepository.findOne({
-      where: { slug },
-      relations: ['config', 'products'], // Itt mindent be kell húzni, ami a publikus oldalnak kell
+      where,
+      relations: { config: true, products: true },
     });
-    if (!store) throw new NotFoundException('Ez a bolt nem létezik!');
-    return store;
+    if (!store) {
+      throw new NotFoundException(
+        where.slug ? 'Ez a bolt nem létezik!' : 'Bolt nem található, vagy nincs hozzá jogosultságod!',
+      );
+    }
+    const config = store.config;
+    return {
+      id: store.id,
+      name: store.name,
+      slug: store.slug,
+      description: store.description,
+      createdAt: store.createdAt,
+      config: config ? {
+        id: config.id,
+        primaryColor: config.primaryColor,
+        secondaryColor: config.secondaryColor,
+        backgroundColor: config.backgroundColor,
+        logoUrl: config.logoUrl,
+        bannerText: config.bannerText,
+        blocks: config.blocks,
+      } : null,
+      products: store.products.map(product => ({
+        id: product.id,
+        name: product.name,
+        price: product.price,
+        compareAtPrice: product.compareAtPrice,
+        stock: product.stock,
+        shortDescription: product.shortDescription,
+        description: product.description,
+        imageUrl: product.imageUrl,
+        images: product.images,
+        sku: product.sku,
+        brand: product.brand,
+        weight: product.weight,
+        specifications: product.specifications,
+        storeId: product.storeId,
+        categoryId: product.categoryId,
+        createdAt: product.createdAt,
+        updatedAt: product.updatedAt,
+        averageRating: product.averageRating,
+        reviewCount: product.reviewCount,
+      })),
+    };
   }
 
-
-
-
-async create(createStoreDto: CreateStoreDto, user: any) {
+  async create(createStoreDto: CreateStoreDto, user: any) {
     // --- GLOBÁLIS BEÁLLÍTÁS ELLENŐRZÉSE ---
     const settings = await this.systemSettingsService.getSettings();
     const rawRoles = user?.role || user?.roles;
@@ -122,24 +159,17 @@ async findAll(currentUser: any, filters?: { storeId?: string; ownerId?: string; 
       .leftJoinAndSelect('store.owner', 'owner')
       .leftJoinAndSelect('store.config', 'config');
 
-    let enforcedOwnerId = filters?.ownerId;
-
     if (currentUser && !this.isAdmin(currentUser)) {
-      if (enforcedOwnerId) {
-        qb.andWhere('owner.id = :enforcedOwnerId', { enforcedOwnerId });
-      } else {
-        // Ha nem admin, láthatja azokat, aminek ő a tulajdonosa VAGY aminek a csapattagja
-        qb.leftJoin('store.members', 'member')
-          .leftJoin('member.user', 'memberUser')
-          .andWhere(new Brackets(qb2 => {
-            qb2.where('owner.id = :userId', { userId: currentUser.userId })
-               .orWhere('memberUser.id = :userId', { userId: currentUser.userId });
-          }));
-      }
-    } else {
-      if (enforcedOwnerId) {
-        qb.andWhere('owner.id = :enforcedOwnerId', { enforcedOwnerId });
-      }
+      qb.leftJoin('store.members', 'member')
+        .leftJoin('member.user', 'memberUser')
+        .andWhere(new Brackets(scope => {
+          scope.where('owner.id = :userId', { userId: currentUser.userId })
+            .orWhere('memberUser.id = :userId', { userId: currentUser.userId });
+        }));
+    }
+
+    if (filters?.ownerId) {
+      qb.andWhere('owner.id = :ownerId', { ownerId: filters.ownerId });
     }
 
     if (filters?.storeId) {

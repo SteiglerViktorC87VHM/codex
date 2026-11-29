@@ -73,7 +73,10 @@ export class UserService implements OnModuleInit {
   }
 
   async findOneByEmail(email: string): Promise<User | null> {
-    return this.userRepository.findOne({ where: { email } });
+    return this.userRepository.createQueryBuilder('user')
+      .addSelect(['user.password', 'user.passwordVersion'])
+      .where('user.email = :email', { email })
+      .getOne();
   }
 
   // A PostgreSQL egyedi megszorítása az előzetes ellenőrzést megkerülő
@@ -217,16 +220,23 @@ export class UserService implements OnModuleInit {
     const user = await this.userRepository.findOne({ where: { id } });
     if (!user) throw new NotFoundException('A felhasználó nem található!');
 
+    const changes: { username?: string; role?: Role; passwordVersion?: () => string } = {};
     if (role !== undefined) {
       const normalizedRole = typeof role === 'string' ? role.toLowerCase() as Role : null;
       if (!normalizedRole || !Object.values(Role).includes(normalizedRole)) {
         throw new BadRequestException('Érvénytelen jogosultság!');
       }
-      user.role = normalizedRole;
+      if (normalizedRole !== user.role) {
+        changes.role = normalizedRole;
+        changes.passwordVersion = () => '"passwordVersion" + 1';
+      }
     }
-    if (username !== undefined) user.username = username;
+    if (username !== undefined) changes.username = username;
 
-    await this.userRepository.save(user);
+    if (Object.keys(changes).length) {
+      const updated = await this.userRepository.update({ id, role: user.role }, changes);
+      if (updated.affected !== 1) throw new ConflictException('A fiók időközben megváltozott.');
+    }
     return await this.findOne(id);
   }
 
@@ -275,7 +285,12 @@ export class UserService implements OnModuleInit {
   }
 
   async updatePassword(userId: string, newPasswordHash: string) {
-    await this.userRepository.update(userId, { password: newPasswordHash });
+    await this.userRepository.update(userId, {
+      password: newPasswordHash,
+      passwordVersion: () => '"passwordVersion" + 1',
+      passwordResetHash: null,
+      passwordResetExpiresAt: null,
+    });
   }
 
 
@@ -334,7 +349,10 @@ async updatePreferences(userId: string, newPreferences: any) {
         Buffer.byteLength(newPassword, 'utf8') > 72) {
       throw new BadRequestException('A jelenlegi jelszó kötelező; az új jelszó legalább 6 karakter és legfeljebb 72 bájt lehet!');
     }
-    const user = await this.userRepository.findOne({ where: { id: userId } });
+    const user = await this.userRepository.createQueryBuilder('user')
+      .addSelect('user.password')
+      .where('user.id = :userId', { userId })
+      .getOne();
     if (!user) throw new NotFoundException('A felhasználó nem található!');
 
     // Ellenőrizzük, hogy a megadott jelenlegi jelszó helyes-e
@@ -343,10 +361,14 @@ async updatePreferences(userId: string, newPreferences: any) {
       throw new BadRequestException('A megadott jelenlegi jelszó helytelen!');
     }
 
-    // Új jelszó hash-elése és mentése
-    const salt = await bcrypt.genSalt();
-    user.password = await bcrypt.hash(newPassword, salt);
-    await this.userRepository.save(user);
+    const nextPassword = await bcrypt.hash(newPassword, 12);
+    const changed = await this.userRepository.update({ id: userId, password: user.password }, {
+      password: nextPassword,
+      passwordVersion: () => '"passwordVersion" + 1',
+      passwordResetHash: null,
+      passwordResetExpiresAt: null,
+    });
+    if (changed.affected !== 1) throw new ConflictException('A jelszó időközben megváltozott.');
 
     return { success: true, message: 'A jelszó sikeresen megváltozott!' };
   }

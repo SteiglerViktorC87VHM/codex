@@ -1,3 +1,5 @@
+import { StorePermissionGuard } from '../auth/guards/store-permission.guard';
+import { RequireStorePermission } from '../auth/decorators/require-store-permission.decorator';
 import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Request, ParseUUIDPipe, Query } from '@nestjs/common';
 import { CategoryService } from './category.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
@@ -36,8 +38,9 @@ export class CategoryController {
   }
 
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, StorePermissionGuard)
   @Roles(Role.STORE_OWNER, Role.ADMIN)
+  @RequireStorePermission('canManageProducts')
   @Post()
   create(@Body() createCategoryDto: CreateCategoryDto) {
     return this.categoryService.create(createCategoryDto);

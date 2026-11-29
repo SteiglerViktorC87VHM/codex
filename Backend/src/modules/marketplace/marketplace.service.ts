@@ -56,6 +56,7 @@ export class MarketplaceService {
       where: this.isUuid(storeIdentifier)
         ? [{ id: storeIdentifier }, { slug: storeIdentifier }]
         : [{ slug: storeIdentifier }],
+      select: { id: true, slug: true, name: true },
     });
 
     if (!store) {
@@ -64,7 +65,7 @@ export class MarketplaceService {
 
     const products = await this.productRepo.find({
       where: { storeId: store.id },
-      relations: ['category'],
+      relations: { category: { store: true } },
       order: { createdAt: 'DESC' },
     });
 
@@ -90,10 +91,10 @@ export class MarketplaceService {
         price: Number(p.price),
         currency: 'HUF',
         stock: Number(p.stock ?? 0),
-        category: p.category?.name ?? undefined,
+        category: p.category?.store?.id === store.id ? p.category.name : undefined,
         manufacturer: p.brand ?? undefined,
         imageUrl: primaryImage,
-        productUrl: `${frontendBaseUrl}/store/${store.slug}/products/${p.id}`,
+        productUrl: `${frontendBaseUrl.replace(/\/+$/, '')}/shop/${encodeURIComponent(store.slug)}/product/${encodeURIComponent(p.id)}`,
       };
     });
 

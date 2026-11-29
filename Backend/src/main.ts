@@ -1,16 +1,23 @@
 import { NestFactory } from '@nestjs/core';
+import type { IncomingMessage } from 'node:http';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { json, urlencoded } from 'express';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     rawBody: true, // <-- EZ AZ ÚJ KULCSFONTOSSÁGÚ SOR A STRIPE MIATT!
   });
 
+  const trustedProxyHops = Number(process.env.TRUST_PROXY_HOPS ?? 0);
+  if (!Number.isSafeInteger(trustedProxyHops) || trustedProxyHops < 0) {
+    throw new Error('TRUST_PROXY_HOPS must be a non-negative integer.');
+  }
+  if (trustedProxyHops > 0) app.set('trust proxy', trustedProxyHops);
+  const frontendOrigin = new URL(process.env.FRONTEND_URL ?? 'http://localhost:3001').origin;
   app.enableCors({
-    origin: 'http://localhost:3001',
+    origin: (origin, callback) => callback(null, origin === frontendOrigin),
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
     credentials: true,
   });
@@ -30,10 +37,21 @@ async function bootstrap() {
   }));
 
 
-  app.use(json({ limit: '50mb' }));
-  app.use(urlencoded({ extended: true, limit: '50mb' }));
+  // Builder settings and components can contain embedded media.
+  const isJson = (req: IncomingMessage) =>
+    /^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] ?? '');
+  const isBuilderWrite = (req: IncomingMessage) => {
+    const path = (req.url ?? '').split('?', 1)[0].replace(/\/$/, '');
+    return (
+      (req.method === 'PATCH' && /^\/(store|page|component)\/[^/]+$/.test(path)) ||
+      (req.method === 'POST' && /^\/(page|component)$/.test(path)) ||
+      (req.method === 'PUT' && /^\/component\/(?:page\/[^/]+\/sync|store\/[^/]+\/builder)$/.test(path))
+    );
+  };
+  app.useBodyParser('json', { limit: '50mb', type: req => isJson(req) && isBuilderWrite(req) });
+  app.useBodyParser('json', { limit: '1mb', type: req => isJson(req) && !isBuilderWrite(req) });
+  app.useBodyParser('urlencoded', { extended: true, limit: '100kb' });
 
-  app.enableCors();
   await app.listen(process.env.PORT ?? 3000);
   console.log('--- A BACKEND ELINDULT ÉS AZ ADATBÁZIS FELÉPÜLT! ---');
 }

@@ -1,3 +1,4 @@
+import { StoreTeamModule } from '../store-team/store-team.module';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm'; // Ez kell az adatbázis-kapcsolathoz
 import { CategoryService } from './category.service';
@@ -7,7 +8,7 @@ import { Category } from './entities/category.entity'; // Be kell importálni az
 @Module({
   // Itt mondjuk meg a NestJS-nek, hogy ebben a modulban 
   // használni akarjuk a 'categories' táblát
-  imports: [TypeOrmModule.forFeature([Category])], 
+  imports: [TypeOrmModule.forFeature([Category]), StoreTeamModule],
   controllers: [CategoryController],
   providers: [CategoryService],
   exports: [CategoryService], // Opcionális: ha más modulnak is kellene a CategoryService

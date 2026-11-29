@@ -1,10 +1,17 @@
 'use client';
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { API_URL } from "../../lib/api-base";
+import { getLocalReturnPath } from "../../lib/local-return-path";
+import { Suspense, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 
 export default function AuthPage() {
-  const [isLogin, setIsLogin] = useState(true); 
+  return <Suspense fallback={<p role="status">Betöltés…</p>}><AuthForm /></Suspense>;
+}
+
+function AuthForm() {
+  const params = useSearchParams();
+  const [isLogin, setIsLogin] = useState(params.get('mode') !== 'register');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState(''); 
@@ -27,7 +34,7 @@ export default function AuthPage() {
       : { email, password, username, role: selectedRole };
 
     try {
-      const res = await fetch(`http://localhost:3000${endpoint}`, {
+      const res = await fetch(`${API_URL}${endpoint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -39,8 +46,7 @@ export default function AuthPage() {
         if (isLogin) {
           localStorage.setItem('token', data.access_token);
           
-          const searchParams = new URLSearchParams(window.location.search);
-          const returnTo = searchParams.get('returnTo');
+          const returnTo = getLocalReturnPath(params.get('returnTo'), window.location.origin);
 
           if (returnTo) {
             router.push(returnTo); 
@@ -119,16 +125,16 @@ export default function AuthPage() {
           )}
 
           <div>
-            <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Email</label>
+            <label className="block text-xs font-bold text-gray-400 uppercase mb-1" htmlFor="auth-email">Email</label>
             <input 
-              type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
+              id="auth-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
               className="w-full p-3 rounded-xl bg-slate-900 border border-slate-700 text-white outline-none focus:border-blue-500 transition"
             />
           </div>
 
           <div>
             <div className="flex justify-between items-center mb-1">
-              <label className="block text-xs font-bold text-gray-400 uppercase">Jelszó</label>
+              <label className="block text-xs font-bold text-gray-400 uppercase" htmlFor="auth-password">Jelszó</label>
               {isLogin && (
                 <Link href="/forgot-password" className="text-[10px] text-blue-400 hover:text-blue-300 font-bold uppercase tracking-tighter transition">
                   Elfelejtette?
@@ -136,7 +142,7 @@ export default function AuthPage() {
               )}
             </div>
             <input 
-              type="password" required value={password} onChange={(e) => setPassword(e.target.value)}
+              id="auth-password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)}
               className="w-full p-3 rounded-xl bg-slate-900 border border-slate-700 text-white outline-none focus:border-blue-500 transition"
             />
           </div>

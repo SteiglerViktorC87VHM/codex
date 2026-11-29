@@ -1,4 +1,5 @@
 'use client';
+import { API_URL } from "../../../lib/api-base";
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -25,7 +26,7 @@ export default function CustomerProfile() {
       setUserId(currentUserId);
       
       // 2. Lekérjük a teljes profilt az adatbázisból, hogy lássuk a már elmentett adatokat
-      fetch(`http://localhost:3000/user/${currentUserId}`, {
+      fetch(`${API_URL}/user/${currentUserId}`, {
         headers: { 'Authorization': `Bearer ${token}` }
       })
       .then(res => res.json())
@@ -52,7 +53,7 @@ export default function CustomerProfile() {
     const token = localStorage.getItem('token');
     
     try {
-      const res = await fetch(`http://localhost:3000/user/${userId}`, {
+      const res = await fetch(`${API_URL}/user/${userId}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',

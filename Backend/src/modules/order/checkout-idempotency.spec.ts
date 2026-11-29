@@ -49,7 +49,7 @@ beforeEach(() => {
     tail = result.catch(() => undefined); return result;
   });
   stock.validateStockAndHandle.mockResolvedValue(undefined);
-  coupons.consumeCouponInTransaction.mockResolvedValue({ couponCode: 'TEST', discountAmount: 500, eligibleUnitsByItem: [2] });
+  coupons.consumeCouponInTransaction.mockResolvedValue({ couponId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', couponCode: 'TEST', discountAmount: 500, eligibleUnitsByItem: [2] });
   mail.sendOrderConfirmation.mockResolvedValue(undefined);
   notification.sendToUser.mockResolvedValue(undefined); notification.sendStoreAlert.mockResolvedValue(undefined);
   service = new OrderService({} as any, {} as any, mail as any, {} as any, {} as any, {} as any,

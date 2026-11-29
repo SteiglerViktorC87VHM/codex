@@ -1,4 +1,5 @@
 'use client';
+import { API_URL } from "../lib/api-base";
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -35,7 +36,7 @@ export default function GlobalSettingsPage() {
     // Valós beállítások lekérése a backendről
     const fetchUser = async () => {
       try {
-        const res = await fetch(`http://localhost:3000/user/me`, {
+        const res = await fetch(`${API_URL}/user/me`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         if (res.ok) {
@@ -63,7 +64,7 @@ export default function GlobalSettingsPage() {
 
     try {
       // Itt hívjuk a backend végpontot, ami frissíti a user preferences mezőjét
-      const res = await fetch(`http://localhost:3000/user/preferences`, {
+      const res = await fetch(`${API_URL}/user/preferences`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',

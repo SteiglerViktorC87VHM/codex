@@ -25,13 +25,13 @@ export class StoreController {
 
   @Get(':id')
   findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.storeService.findOne(id);
+    return this.storeService.findPublic({ id });
   }
 
   // PUBLIKUS VÉGPONT: Bárki lekérheti a boltot a link alapján
   @Get('by-slug/:slug')
   findOneBySlug(@Param('slug') slug: string) {
-    return this.storeService.findBySlug(slug);
+    return this.storeService.findPublic({ slug });
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)

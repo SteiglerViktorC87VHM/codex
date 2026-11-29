@@ -1,5 +1,6 @@
 import {
   Entity,
+  Index,
   PrimaryGeneratedColumn,
   Column,
   ManyToOne,
@@ -12,6 +13,7 @@ import { Category } from 'src/modules/category/entities/category.entity';
 import { Store } from 'src/modules/store/entities/store.entity';
 
 @Entity('products')
+@Index('IDX_products_store_id', ['storeId'])
 export class Product {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

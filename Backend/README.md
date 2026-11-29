@@ -96,3 +96,63 @@ Nest is an MIT-licensed open source project. It can grow thanks to the sponsors 
 ## License
 
 Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+
+## PostgreSQL migrations
+
+Run commands from `Backend` after providing `DATABASE_HOST`, `DATABASE_PORT`,
+`DATABASE_USER`, `DATABASE_PASS` and `DATABASE_NAME` in the process or local
+`.env`. Use a separate development or test database for validation.
+
+- Empty database: run `npm run build`, then `npm run db:migrate` and
+  `npm run db:status` before starting the API.
+- Existing database previously managed by synchronization: back it up and
+  stop application writes. On a restored test copy, run `npm run build`,
+  `npm run db:adopt-baseline`, `npm run db:migrate` and `npm run db:status`.
+  Adoption records the initial migration only when the schema matches the
+  checked-in baseline. If adoption rejects a schema, review and reconcile
+  the differences before continuing. Use the same sequence on the target
+  after verifying the copy and schedule.
+- Disposable local databases may opt in to TypeORM synchronization with
+  `NODE_ENV=development DATABASE_SYNCHRONIZE=true`. Use migrations for
+  persistent databases and initialize PostgreSQL's required `uuid-ossp`
+  extension through a database administrator if the migration user cannot
+  create it.
+
+Authentication uses Redis for shared attempt limits. Set `FRONTEND_URL` to
+the browser-facing frontend URL for CORS and password reset links. Configure
+`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` and
+`SMTP_FROM` for email delivery. Set `STRIPE_WEBHOOK_SECRET` for Stripe
+webhook verification using the secret from the matching webhook endpoint.
+
+### Phase 3 deployment
+
+Run `npm run build` and `npm run db:migrate` before deploying the updated API.
+The new migration adds indexes for `orders.store_id`, `order_items.order_id`,
+and `products.storeId`. The migration uses regular transactional index
+creation. Schedule it for a maintenance window on databases with large
+tables or sustained writes. Deploy the frontend and API together.
+The builder now sends its loaded pages as one atomic JSON request with a
+50 MB total body limit. The existing individual write endpoints remain
+available.
+
+For local password-reset validation, point `SMTP_HOST` and `SMTP_PORT` at
+a loopback Mailpit instance, leave SMTP authentication unset, and set
+`FRONTEND_URL` to the local frontend's origin. Use only synthetic addresses.
+Production SMTP delivery requires deployment-specific credentials and TLS
+configuration.
+
+### Rotate the previously exposed Stripe API key
+
+1. In the Stripe Dashboard identify the affected API key by its metadata and
+   activity. Review activity and the API key's permissions.
+2. Create a replacement with the permissions the integration requires. Store
+   it in the deployment's secure configuration as `STRIPE_SECRET_KEY`.
+3. Deploy the replacement to every process that uses the previous key.
+   Validate the replacement in the appropriate Stripe test environment.
+4. Revoke the exposed key through the Stripe Dashboard and review usage
+   around the exposure period. The key's presence in past Git commits
+   persists until repository history is independently remediated.
+5. Verify that the configured webhook endpoint has its own
+   `STRIPE_WEBHOOK_SECRET`. Rotate that secret independently if it was
+   exposed. Use the signing secret from the corresponding endpoint and
+   verify delivery in Stripe's test environment.

@@ -1,3 +1,4 @@
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PageController } from './page.controller';
 import { PageService } from './page.service';
@@ -8,7 +9,7 @@ describe('PageController', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [PageController],
-      providers: [PageService],
+      providers: [{ provide: PageService, useValue: {} }, { provide: CACHE_MANAGER, useValue: {} }],
     }).compile();
 
     controller = module.get<PageController>(PageController);

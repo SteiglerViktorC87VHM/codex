@@ -1,3 +1,6 @@
+import { SaveBuilderDto } from './dto/save-builder.dto';
+import { Store } from '../store/entities/store.entity';
+import { StoreConfig } from '../store/entities/store-config';
 import { Injectable, Inject, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import type { Cache } from 'cache-manager';
@@ -5,7 +8,8 @@ import { CreateComponentDto } from './dto/create-component.dto';
 import { UpdateComponentDto } from './dto/update-component.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Component } from './entities/component.entity';
-import { Repository, In } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
+import { Page } from '../page/entities/page.entity';
 import { PageService } from '../page/page.service'; // Behozzuk a PageService-t!
 
 @Injectable()
@@ -21,8 +25,10 @@ export class ComponentService {
     return String(user?.role).toLowerCase() === 'admin';
   }
 
-  private async assertCanEditPage(pageId: string, user: any): Promise<void> {
-    const page = await this.pageService.findOne(pageId, true);
+  private async assertCanEditPage(pageId: string, user: any, manager?: EntityManager): Promise<void> {
+    const page = manager
+      ? await manager.findOne(Page, { where: { id: pageId }, relations: ['store', 'store.owner'] })
+      : await this.pageService.findOne(pageId, true);
     if (!page) throw new NotFoundException('Az oldal nem található!');
     if (!this.isAdmin(user) && (!user?.userId || page.store?.owner?.id !== user.userId)) {
       throw new ForbiddenException('Nincs jogosultságod módosítani ezt az oldalt!');
@@ -44,37 +50,93 @@ export class ComponentService {
     return component;
   }
 
-  // --- VÉDETT: Tömeges szinkronizálás (Mentés gombhoz) ---
-  // --- KOMPONENSEK SZINKRONIZÁLÁSA / MENTÉSE EGYSZERRE ---
-async syncByPage(pageId: string, componentsData: any[], currentUser: any) {
-    await this.assertCanEditPage(pageId, currentUser);
+  private componentRows(pageId: string, componentsData: unknown) {
+    if (!Array.isArray(componentsData)) {
+      throw new BadRequestException('A komponenseket listában kell megadni!');
+    }
+    return componentsData.map(component => {
+      if (!component || typeof component.type !== 'string' || !component.type.trim()) {
+        throw new BadRequestException('Érvénytelen komponenstípus!');
+      }
+      const order = component.order ?? 0;
+      const config = component.config ?? {
+        content: component.content ?? {},
+        styles: component.styles ?? {},
+        children: component.children ?? [],
+      };
+      if (!Number.isSafeInteger(order) || order < -2147483648 || order > 2147483647 ||
+          typeof config !== 'object' || Array.isArray(config)) {
+        throw new BadRequestException('Érvénytelen komponensbeállítás!');
+      }
+      return { type: component.type, order, pageId, config };
+    });
+  }
 
-    // 3. Meglévő komponensek törlése az oldalról
-    await this.componentRepository.delete({ pageId });
+  private async replaceComponents(manager: EntityManager, pageId: string, rows: ReturnType<ComponentService['componentRows']>) {
+    const repository = manager.getRepository(Component);
+    const components = repository.create(rows);
+    await repository.delete({ pageId });
+    return repository.save(components);
+  }
 
-    // 4. Új komponensek létrehozása (kezeli a frontendről jövő config objektumot is)
-    const newComponents = this.componentRepository.create(
-      componentsData.map((compData) => ({
-        type: compData.type,
-        order: compData.order ?? 0,
-        pageId: pageId,
-        config: compData.config || {
-          content: compData.content || {},
-          styles: compData.styles || {},
-          children: compData.children || [],
-        },
-      }))
-    );
-
-    const saved = await this.componentRepository.save(newComponents);
-    
-    // 5. Töröljük a cache-t, hogy a vásárlók is azonnal az új dizájnt lássák
+  async syncByPage(pageId: string, componentsData: unknown, currentUser: any) {
+    const rows = this.componentRows(pageId, componentsData);
+    const saved = await this.componentRepository.manager.transaction(async manager => {
+      const page = await manager.findOne(Page, {
+        where: { id: pageId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!page) throw new NotFoundException('Az oldal nem található!');
+      await this.assertCanEditPage(pageId, currentUser, manager);
+      return this.replaceComponents(manager, pageId, rows);
+    });
     await this.cacheManager.del(`/component/page/${pageId}`);
-    
     return saved;
   }
 
-   
+  async saveBuilder(storeId: string, input: SaveBuilderDto, actor: { userId?: string; role?: string }) {
+    const pending = input.pages.map(page => {
+      const { components, ...settings } = page;
+      return { ...settings, rows: this.componentRows(page.id, components) };
+    }).sort((left, right) => left.id.localeCompare(right.id));
+    if (new Set(pending.map(page => page.id)).size !== pending.length) {
+      throw new BadRequestException('Egy oldal csak egyszer adható meg.');
+    }
+
+    const pages = await this.componentRepository.manager.transaction(async manager => {
+      const lockedStore = await manager.findOne(Store, { where: { id: storeId }, lock: { mode: 'pessimistic_write' } });
+      if (!lockedStore) throw new NotFoundException('A bolt nem található.');
+      const store = await manager.findOneOrFail(Store, { where: { id: storeId }, relations: ['owner', 'config'] });
+      if (!this.isAdmin(actor) && (!actor?.userId || store.owner.id !== actor.userId)) {
+        throw new ForbiddenException('Nincs jogosultságod a bolt szerkesztéséhez.');
+      }
+
+      for (const page of pending) {
+        const lockedPage = await manager.findOne(Page, {
+          where: { id: page.id, storeId },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!lockedPage) throw new NotFoundException('Az oldal nem található ehhez a bolthoz.');
+      }
+
+      const config = store.config ?? manager.create(StoreConfig, { store });
+      Object.assign(config, input.config);
+      await manager.save(config);
+
+      const saved: { id: string; components: Component[] }[] = [];
+      for (const { id, title, slug, settings, rows } of pending) {
+        await manager.update(Page, { id, storeId }, { title, slug, settings: settings ?? undefined });
+        saved.push({ id, components: await this.replaceComponents(manager, id, rows) });
+      }
+      return saved;
+    });
+    await Promise.all([
+      this.cacheManager.del(`/page/store/${storeId}`),
+      ...pages.map(page => this.cacheManager.del(`/component/page/${page.id}`)),
+    ]);
+    return { pages };
+  }
+
   // --- VÉDETT: Új komponens létrehozása ---
   async create(createComponentDto: CreateComponentDto, user: any) {
     await this.assertCanEditPage(createComponentDto.pageId, user);

@@ -5,6 +5,14 @@ import { MailerService } from '@nestjs-modules/mailer';
 export class MailService {
   constructor(private mailerService: MailerService) {}
 
+  async sendPasswordReset(email: string, url: string) {
+    await this.mailerService.sendMail({
+      to: email,
+      subject: 'Jelszó visszaállítása',
+      text: `A jelszavad módosításához nyisd meg ezt a 30 percig érvényes hivatkozást: ${url}`,
+    });
+  }
+
   async sendOrderConfirmation(email: string, customerName: string, orderData: any) {
     try {
       await this.mailerService.sendMail({

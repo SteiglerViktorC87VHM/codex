@@ -1,3 +1,4 @@
+import { databaseOptions } from './database/database-options';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -21,6 +22,7 @@ import { StripeController } from './modules/payment/stripe.controller';
 import { NotificationModule } from './modules/notification/notification.module';
 import { StoreTeamModule } from './modules/store-team/store-team.module';
 import { CouponModule } from './modules/coupon/coupon.module';
+import { MarketplaceModule } from './modules/marketplace/marketplace.module';
 import { ReviewModule } from './modules/review/review.module';
 import { LoginAuditLog } from './modules/auth/entities/login-audit-log.entity';
 
@@ -56,15 +58,9 @@ TypeOrmModule.forRootAsync({
   imports: [ConfigModule],
   inject: [ConfigService],
   useFactory: (config: ConfigService) => ({
-    type: 'postgres',
-    host: config.getOrThrow<string>('DATABASE_HOST'),
-    port: Number(config.getOrThrow('DATABASE_PORT')),
-    username: config.getOrThrow<string>('DATABASE_USER'),
-    password: config.getOrThrow<string>('DATABASE_PASS'),
-    database: config.getOrThrow<string>('DATABASE_NAME'),
+    ...databaseOptions(key => config.getOrThrow<string>(key)),
     autoLoadEntities: true,
-    synchronize: true,
-    ssl: false,
+    synchronize: config.get('NODE_ENV') === 'development' && config.get('DATABASE_SYNCHRONIZE') === 'true',
   }),
 }),
 
@@ -85,6 +81,7 @@ TypeOrmModule.forRootAsync({
     StoreTeamModule,
     CouponModule,
     ReviewModule,
+    MarketplaceModule,
     LoginAuditLog,
     
   ],

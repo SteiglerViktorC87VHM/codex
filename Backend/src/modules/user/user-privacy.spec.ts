@@ -23,6 +23,13 @@ describe('User and team response security (mock persistence)', () => {
     member = { id: 'member-a', user, role: null, store: { id: 'store-a' } };
     users = {
       findOne: jest.fn().mockResolvedValue(user),
+      createQueryBuilder: jest.fn(() => ({
+        addSelect: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        getOne: jest.fn().mockResolvedValue(user),
+      })),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+      existsBy: jest.fn().mockResolvedValue(false),
       create: jest.fn(data => ({ id, ...data })),
       save: jest.fn(async data => data),
       remove: jest.fn(async data => data),
@@ -79,33 +86,41 @@ describe('User and team response security (mock persistence)', () => {
   it('USR-09: dedicated password change still works with current password', async () => {
     const result = await service.changePassword(id, 'Original123!', 'Replacement123!');
     expect(result.success).toBe(true);
-    expect(await bcrypt.compare('Replacement123!', user.password)).toBe(true);
-    expect(users.save).toHaveBeenCalledTimes(1);
+    expect(users.update).toHaveBeenCalledTimes(1);
+    expect(await bcrypt.compare('Replacement123!', users.update.mock.calls[0][1].password)).toBe(true);
   });
   it('USR-10: incorrect current password rejects change', async () => {
     await expect(service.changePassword(id, 'Incorrect123!', 'Replacement123!')).rejects.toBeInstanceOf(BadRequestException);
-    expect(users.save).not.toHaveBeenCalled();
+    expect(users.update).not.toHaveBeenCalled();
   });
   it('USR-11: short new password is rejected', async () => {
     await expect(service.changePassword(id, 'Original123!', 'a')).rejects.toBeInstanceOf(BadRequestException);
-    expect(users.save).not.toHaveBeenCalled();
+    expect(users.update).not.toHaveBeenCalled();
   });
   it('USR-12: bcrypt byte limit is enforced for new password', async () => {
     await expect(service.changePassword(id, 'Original123!', 'é'.repeat(37))).rejects.toBeInstanceOf(BadRequestException);
-    expect(users.save).not.toHaveBeenCalled();
+    expect(users.update).not.toHaveBeenCalled();
   });
   it('USR-13: missing current password produces a controlled client error', async () => {
     await expect(service.changePassword(id, undefined as any, 'Replacement123!')).rejects.toBeInstanceOf(BadRequestException);
     expect(users.save).not.toHaveBeenCalled();
   });
   it('USR-14: valid admin role change works without returning hash', async () => {
+    users.update.mockImplementationOnce(async (_where, changes) => {
+      user.role = changes.role;
+      user.username = changes.username;
+      return { affected: 1 };
+    });
     const result = await service.updateByAdmin(id, 'New name', 'STORE_OWNER');
+    expect(users.update).toHaveBeenCalledWith({ id, role: Role.USER }, expect.objectContaining({
+      passwordVersion: expect.any(Function),
+    }));
     expect(result).toMatchObject({ username: 'New name', role: Role.STORE_OWNER });
     expect(result).not.toHaveProperty('password');
   });
   it('USR-15: admin cannot write an invalid role', async () => {
     await expect(service.updateByAdmin(id, undefined, 'invalid')).rejects.toBeInstanceOf(BadRequestException);
-    expect(users.save).not.toHaveBeenCalled();
+    expect(users.update).not.toHaveBeenCalled();
   });
   it('USR-16: self deletion does not return hash', async () => {
     const result = await service.remove(id, actor);

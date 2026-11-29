@@ -23,14 +23,12 @@ async getSettings(): Promise<SystemSetting> {
     let settings = await this.settingsRepository.findOne({ where: { id: 1 } });
 
     if (!settings) {
-      settings = this.settingsRepository.create({
-        id: 1,
-        maintenance_mode: false,
-        allow_new_stores: true,
-        cart_reservation_minutes: 15,
-        marketing_cooldown_days: 7,
-      });
-      settings = await this.settingsRepository.save(settings);
+      await this.settingsRepository.createQueryBuilder()
+        .insert()
+        .values({ id: 1 })
+        .orIgnore()
+        .execute();
+      settings = await this.settingsRepository.findOneByOrFail({ id: 1 });
     }
 
     this.cachedSettings = settings;

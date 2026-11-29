@@ -125,7 +125,7 @@ describe('AuditLogService', () => {
   it('UT-AUD-06: should reject unauthorized store access before querying logs', async () => {
     team.validateStoreAccess.mockRejectedValue(new ForbiddenException());
     await expect(service.findByStore(storeId, foreignUser)).rejects.toThrow(ForbiddenException);
-    expect(team.validateStoreAccess).toHaveBeenCalledWith(storeId, foreignUser, 'canManageOrders');
+    expect(team.validateStoreAccess).toHaveBeenCalledWith(storeId, foreignUser, 'canViewAuditLogs');
     expect(logRepo.createQueryBuilder).not.toHaveBeenCalled();
     expect(userRepo.find).not.toHaveBeenCalled();
   });
@@ -133,7 +133,7 @@ describe('AuditLogService', () => {
   it('UT-AUD-07: should scope both log and actor queries to the requested store', async () => {
     logRepo.createQueryBuilder.mockReturnValueOnce(qb).mockReturnValueOnce(distinctQb);
     await service.findByStore(storeId, owner);
-    expect(team.validateStoreAccess).toHaveBeenCalledWith(storeId, owner, 'canManageOrders');
+    expect(team.validateStoreAccess).toHaveBeenCalledWith(storeId, owner, 'canViewAuditLogs');
     expect(qb.where).toHaveBeenCalledWith('log.storeId = :storeId', { storeId });
     expect(distinctQb.where).toHaveBeenCalledWith('log.storeId = :storeId', { storeId });
     expect(qb.orderBy).toHaveBeenCalledWith('log.createdAt', 'DESC');

@@ -20,9 +20,9 @@ export default function LandingPage() {
           >
             Bejelentkezés
           </Link>
-          <button className="border border-blue-900/50 hover:bg-slate-700 text-gray-300 px-10 py-4 rounded-xl font-bold transition-all">
+          <Link href="/login?mode=register" className="border border-blue-900/50 hover:bg-slate-700 text-gray-300 px-10 py-4 rounded-xl font-bold transition-all">
             Regisztráció
-          </button>
+          </Link>
         </div>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { AuthRateLimitGuard } from './guards/auth-rate-limit.guard';
 import {
   Controller,
   Post,
@@ -30,6 +31,7 @@ export class AuthController {
   ) {}
 
 @Post('login')
+  @UseGuards(AuthRateLimitGuard)
   @ApiBody({
     schema: {
       type: 'object',

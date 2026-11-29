@@ -1,4 +1,5 @@
 'use client';
+import { API_URL } from "../../../../lib/api-base";
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { loadStripe } from '@stripe/stripe-js';
@@ -6,7 +7,6 @@ import { Elements, CardElement, useStripe, useElements } from '@stripe/react-str
 import { getCheckoutKey, finishCheckout, checkoutAction, hasCheckoutKey } from './checkout-attempt';
 import { couponCartKey, couponQuoteKey, currentCouponQuote, parseCouponQuote, canAcceptCouponResponse, type AppliedCoupon } from './coupon-preview';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 const stripePromise = loadStripe(
   'pk_test_51TSML0R3uPrenGxaOPBQfbX8N4dw0pnsQ5wAtM2vMs7z2BCvF2AQ6Pp5PwApqLqAL5KE96R3Cm8bbjroCox80lKM00bBtkEuVj',
 );
@@ -21,6 +21,7 @@ function CheckoutForm({ storeData, cart, cartTotal, userId }: any) {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [retryMessage, setRetryMessage] = useState<string | null>(null);
   const [customerName, setCustomerName] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
@@ -115,13 +116,14 @@ function CheckoutForm({ storeData, cart, cartTotal, userId }: any) {
     }
 
     if (paymentMethod === 'card' && (!stripe || !elements)) {
-      alert('A fizetési szolgáltató még töltődik. Kérlek várj egy pillanatot!');
+      setCheckoutError('A fizetési szolgáltató még töltődik. Kérlek várj egy pillanatot!');
       return;
     }
 
     submittingRef.current = true;
     setIsSubmitting(true);
     setRetryMessage(null);
+    setCheckoutError(null);
     let completed = false;
     try {
       const token = localStorage.getItem('token');
@@ -256,7 +258,9 @@ function CheckoutForm({ storeData, cart, cartTotal, userId }: any) {
       router.push(userId ? '/customer/dashboard' : `/shop/${storeId}`);
     } catch (err: any) {
       setRetryMessage('A vásárlási azonosító megmarad. Ugyanezekkel az adatokkal próbáld újra. Bizonytalan fizetésnél ne indíts új rendelést.');
-      alert('Hiba: ' + err.message);
+      setCheckoutError(err instanceof TypeError
+        ? 'Megszakadt a kapcsolat. Próbáld újra ugyanazokkal az adatokkal.'
+        : err instanceof Error ? err.message : 'Nem sikerült befejezni a rendelést.');
     } finally {
       if (!completed) {
         submittingRef.current = false;
@@ -273,6 +277,8 @@ function CheckoutForm({ storeData, cart, cartTotal, userId }: any) {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-[#001529] p-8 rounded-[2.5rem] border border-blue-900/20">
           <input
             placeholder="Név"
+            aria-label="Név"
+            autoComplete="name"
             required
             className="w-full bg-black/40 p-4 rounded-2xl border border-white/5 outline-none"
             value={customerName}
@@ -280,6 +286,8 @@ function CheckoutForm({ storeData, cart, cartTotal, userId }: any) {
           />
           <input
             placeholder="Email"
+            aria-label="Email"
+            autoComplete="email"
             type="email"
             required
             className="w-full bg-black/40 p-4 rounded-2xl border border-white/5 outline-none"
@@ -288,6 +296,8 @@ function CheckoutForm({ storeData, cart, cartTotal, userId }: any) {
           />
           <input
             placeholder="Telefon"
+            aria-label="Telefon"
+            autoComplete="tel"
             required
             className="w-full bg-black/40 p-4 rounded-2xl border border-white/5 outline-none"
             value={phone}
@@ -295,6 +305,8 @@ function CheckoutForm({ storeData, cart, cartTotal, userId }: any) {
           />
           <input
             placeholder="Irányítószám"
+            aria-label="Irányítószám"
+            autoComplete="postal-code"
             required
             inputMode="numeric"
             pattern="[0-9]{4}"
@@ -305,6 +317,8 @@ function CheckoutForm({ storeData, cart, cartTotal, userId }: any) {
           />
           <input
             placeholder="Város"
+            aria-label="Város"
+            autoComplete="address-level2"
             required
             className="w-full bg-black/40 p-4 rounded-2xl border border-white/5 outline-none"
             value={city}
@@ -312,6 +326,8 @@ function CheckoutForm({ storeData, cart, cartTotal, userId }: any) {
           />
           <input
             placeholder="Cím"
+            aria-label="Cím"
+            autoComplete="street-address"
             required
             className="md:col-span-2 w-full bg-black/40 p-4 rounded-2xl border border-white/5 outline-none"
             value={address}
@@ -458,6 +474,7 @@ function CheckoutForm({ storeData, cart, cartTotal, userId }: any) {
           </label>
           {resumeOnly && <p>Add meg a korábbi rendelés eredeti adatait és kuponkódját (ha volt). Ez a mód nem hoz létre új rendelést; a meglévő rendelés mentett összege érvényes.</p>}
         </div>}
+        {checkoutError && <p role="alert" className="text-sm text-red-300">{checkoutError}</p>}
         {retryMessage && <p role="status" className="text-sm text-amber-300">{retryMessage}</p>}
         <button
           type="submit"

@@ -1,4 +1,5 @@
 'use client';
+import { API_URL } from "../../../../lib/api-base";
 import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
@@ -26,7 +27,7 @@ export default function StoreOrdersPage() {
     const fetchOrders = async () => {
       try {
         const token = localStorage.getItem('token');
-        const res = await fetch(`http://localhost:3000/order/store/${storeId}`, {
+        const res = await fetch(`${API_URL}/order/store/${storeId}`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         

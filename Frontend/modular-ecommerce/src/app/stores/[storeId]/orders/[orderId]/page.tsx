@@ -1,4 +1,5 @@
 'use client';
+import { API_URL } from "../../../../../lib/api-base";
 import { useState, useEffect, useRef } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
@@ -21,7 +22,7 @@ export default function OrderDetailsPage() {
     setDeliveryMessage('');
     try {
       const token = localStorage.getItem('token');
-      const res = await fetch(`http://localhost:3000/order/${orderId}/confirm-delivery`, {
+      const res = await fetch(`${API_URL}/order/${orderId}/confirm-delivery`, {
         method: 'POST', headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ paymentCollected: true, paymentMethod: collectionMethod })
       });
@@ -31,7 +32,7 @@ export default function OrderDetailsPage() {
       }
       setOrder((previous: any) => ({ ...previous, status: 'DELIVERED' }));
       setDeliveryMessage('A kézbesítés rögzítve. A számlázás külön állapotban követhető.');
-      const refreshed = await fetch(`http://localhost:3000/order/${orderId}`, { headers: { 'Authorization': `Bearer ${token}` }, cache: 'no-store' });
+      const refreshed = await fetch(`${API_URL}/order/${orderId}`, { headers: { 'Authorization': `Bearer ${token}` }, cache: 'no-store' });
       if (refreshed.ok) setOrder(await refreshed.json());
     } catch {
       setDeliveryMessage('A válasz nem érkezett meg. Ellenőrizd a rendelés állapotát újabb kérés előtt.');
@@ -42,7 +43,7 @@ export default function OrderDetailsPage() {
     const fetchOrderDetails = async () => {
       try {
         const token = localStorage.getItem('token');
-        const res = await fetch(`http://localhost:3000/order/${orderId}`, {
+        const res = await fetch(`${API_URL}/order/${orderId}`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         

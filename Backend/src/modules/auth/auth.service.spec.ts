@@ -128,6 +128,7 @@ describe('AuthService', () => {
     const result = await service.login(testUser);
 
     expect(jwtServiceMock.sign).toHaveBeenCalledWith({
+      pv: 0,
       email: testUser.email,
       sub: testUser.id,
       role: testUser.role,

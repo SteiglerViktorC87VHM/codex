@@ -26,6 +26,7 @@ export class AuthService {
       sub: user.id,
       role: user.role,
       username: user.username,
+      pv: user.passwordVersion ?? 0,
     };
 
     return {

@@ -1,8 +1,9 @@
 'use client';
+import { API_URL } from "../../../lib/api-base";
+import { StorefrontTitle } from "../../../components/StorefrontTitle";
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
 interface PageSettings {
   backgroundColor?: string;
@@ -199,7 +200,7 @@ export default function PublicShopPage() {
             {block.styles?.backgroundColor === 'transparent' && <div className="absolute inset-0" style={{ background: `linear-gradient(to bottom right, ${config.secondaryColor || '#001529'}, transparent)` }}></div>}
             <div className="absolute top-0 right-0 w-2/3 h-full blur-[120px] rounded-full opacity-20 pointer-events-none" style={{ backgroundColor: config.primaryColor || '#3b82f6' }}></div>
             <div className="relative z-10 w-full h-full flex flex-col justify-inherit">
-              <h1 className="text-5xl lg:text-7xl font-black mb-6 leading-[1.1] w-full text-white" dangerouslySetInnerHTML={{ __html: (block.content?.title || '').replace(/\n/g, '<br/>') }}></h1>
+              <StorefrontTitle className="text-5xl lg:text-7xl font-black mb-6 leading-[1.1] w-full text-white" title={block.content?.title} />
               <p className="text-xl whitespace-pre-wrap w-full" style={{ color: textColorStyle, fontFamily: fontFamilyStyle }}>{block.content?.subtitle}</p>
             </div>
           </header>

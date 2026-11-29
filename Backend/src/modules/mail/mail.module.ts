@@ -2,23 +2,29 @@ import { Module, Global } from '@nestjs/common';
 import { MailerModule } from '@nestjs-modules/mailer';
 import { HandlebarsAdapter } from '@nestjs-modules/mailer/dist/adapters/handlebars.adapter';
 import { MailService } from './mail.service';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { join } from 'path';
 
 @Global()
 @Module({
   imports: [
-    MailerModule.forRoot({
-      // Ezt később a .env fájlból érdemes behúzni!
+    MailerModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
       transport: {
-        host: 'sandbox.smtp.mailtrap.io', // vagy smtp.gmail.com
-        port: 2525,
-        auth: {
-          user: 'TESZT_USER_IDE',
-          pass: 'TESZT_PASS_IDE',
-        },
+        host: config.get('SMTP_HOST', 'sandbox.smtp.mailtrap.io'),
+        port: Number(config.get('SMTP_PORT', '2525')),
+        secure: config.get('SMTP_SECURE') === 'true',
+        connectionTimeout: 5000,
+        socketTimeout: 10000,
+        auth: config.get('SMTP_USER') && config.get('SMTP_PASS') ? {
+          user: config.get<string>('SMTP_USER')!,
+          pass: config.get<string>('SMTP_PASS')!,
+        } : undefined,
       },
       defaults: {
-        from: '"Modular Platform" <noreply@modular.hu>',
+        from: config.get('SMTP_FROM', '"Modular Platform" <noreply@modular.hu>'),
       },
       template: {
         dir: join(__dirname, 'templates'), // Ide kerülnek a HTML sablonok
@@ -27,6 +33,7 @@ import { join } from 'path';
           strict: true,
         },
       },
+      }),
     }),
   ],
   providers: [MailService],

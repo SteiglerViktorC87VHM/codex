@@ -1,4 +1,5 @@
 'use client';
+import { API_URL } from "../../../lib/api-base";
 import { useState, useEffect, useRef } from 'react';
 
 type TabType = 'BROADCAST' | 'STORE' | 'USER';
@@ -51,7 +52,7 @@ export default function AdminNotificationCenter() {
     const endpoint = activeTab === 'STORE' ? 'store' : 'user';
     
     try {
-      const res = await fetch(`http://localhost:3000/${endpoint}?search=${query}`, {
+      const res = await fetch(`${API_URL}/${endpoint}?search=${query}`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (res.ok) {
@@ -83,7 +84,7 @@ export default function AdminNotificationCenter() {
     setLoading(true);
     setFeedback(null);
     const token = localStorage.getItem('token');
-    let url = 'http://localhost:3000/notifications/';
+    let url = `${API_URL}/notifications/`;
     let payload = {};
 
     if (activeTab === 'BROADCAST') {

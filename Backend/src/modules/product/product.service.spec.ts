@@ -203,7 +203,8 @@ describe('ProductService - stock management', () => {
       .toHaveBeenCalledWith(ProductReservation);
 
     expect(cleanupQuery.where)
-      .toHaveBeenCalledWith('expires_at <= NOW()');
+      .toHaveBeenCalledWith(expect.stringContaining('expires_at <= NOW() AND NOT EXISTS'), { productId });
+    expect(cleanupQuery.where).toHaveBeenCalledWith(expect.stringContaining('AND product_id = :productId'), { productId });
 
     expect(cleanupQuery.execute)
       .toHaveBeenCalledTimes(1);

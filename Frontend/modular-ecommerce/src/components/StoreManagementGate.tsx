@@ -1,10 +1,10 @@
 'use client';
+import { API_URL } from "../lib/api-base";
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { useParams, usePathname, useRouter } from 'next/navigation';
 import ForbiddenAccess from './ForbiddenAccess';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 type Section = 'builder' | 'products' | 'audit-logs';
 type Props = { section: Section; title: string; message: string; children: ReactNode };
 type Access = 'loading' | 'allowed' | 'forbidden' | 'error';

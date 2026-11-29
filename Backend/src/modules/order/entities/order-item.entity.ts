@@ -1,8 +1,9 @@
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, Index } from 'typeorm';
 import { Order } from './order.entity';
 import { Product } from '../../product/entities/product.entity'; 
 
 @Entity('order_items')
+@Index('IDX_order_items_order_id', ['order_id'])
 export class OrderItem {
   @PrimaryGeneratedColumn('uuid')
   id: string;

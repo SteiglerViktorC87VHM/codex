@@ -19,4 +19,8 @@ export class CreatePageDto {
   @IsObject()
   @IsOptional()
   content?: any;
+
+  @IsObject()
+  @IsOptional()
+  settings?: Record<string, any>;
 }

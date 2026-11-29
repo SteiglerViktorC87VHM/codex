@@ -24,7 +24,7 @@ describe('OrderService - payment initialization', () => {
   const buyer = { userId: 'buyer-1', role: 'user' };
   const sessionId = 'session-1';
   const config = { destinationAccountId: 'test-account' };
-  const orderRepo = { findOne: jest.fn() };
+  const orderRepo = { findOne: jest.fn(), update: jest.fn() };
   const installedPluginMock = { findAllByStore: jest.fn() };
   const productMock = { validateStockAndHandle: jest.fn() };
   const manager = { findOne: jest.fn(), find: jest.fn(), update: jest.fn() };
@@ -60,6 +60,7 @@ describe('OrderService - payment initialization', () => {
     reservationRows = [];
     manager.find.mockImplementation(async () => [...reservationRows]);
     manager.update.mockResolvedValue({ affected: 1 });
+    orderRepo.update.mockResolvedValue({ affected: 1 });
     orderRepo.findOne.mockResolvedValue(savedOrder());
     manager.findOne.mockImplementation(async (entity, options) => {
       if (entity === Order) return savedOrder();
@@ -75,7 +76,7 @@ describe('OrderService - payment initialization', () => {
     installedPluginMock.findAllByStore.mockResolvedValue([
       { enabled: true, plugin: { category: 'payment', identifier: 'stripe-payment' }, config },
     ]);
-    paymentProvider.createPaymentIntent.mockResolvedValue({ clientSecret: 'mock-secret' });
+    paymentProvider.createPaymentIntent.mockResolvedValue({ clientSecret: 'mock-secret', paymentIntentId: 'pi_fixture' });
     jest.spyOn(PaymentFactory, 'getProvider').mockReturnValue(paymentProvider);
 
     module = await Test.createTestingModule({
@@ -130,6 +131,7 @@ describe('OrderService - payment initialization', () => {
   });
 
   it('UT-PAY-05: should reject an order that does not exist', async () => {
+    orderRepo.update.mockResolvedValue({ affected: 1 });
     orderRepo.findOne.mockResolvedValue(null);
     manager.findOne.mockResolvedValue(null);
     await expect(service.createPaymentIntent(7000, 'unknown-order', storeId, cart(), sessionId, buyer)).rejects.toThrow();
@@ -141,6 +143,7 @@ describe('OrderService - payment initialization', () => {
     ['UT-PAY-06', { paymentMethod: 'cash' }],
     ['UT-PAY-07', { status: 'CANCELLED' }],
   ])('%s: should reject an order not eligible for online payment', async (_, overrides) => {
+    orderRepo.update.mockResolvedValue({ affected: 1 });
     orderRepo.findOne.mockResolvedValue(savedOrder(overrides));
     manager.findOne.mockResolvedValue(savedOrder(overrides));
     await expect(service.createPaymentIntent(7000, orderId, storeId, cart(), sessionId, buyer)).rejects.toThrow();
@@ -177,6 +180,7 @@ describe('OrderService - payment initialization', () => {
   });
 
   it('UT-PAY-12: should reject a nonpositive persisted total', async () => {
+    orderRepo.update.mockResolvedValue({ affected: 1 });
     orderRepo.findOne.mockResolvedValue(savedOrder({ total: '0.00' }));
     await expect(service.createPaymentIntent(7000, orderId, storeId, cart(), sessionId, buyer)).rejects.toThrow();
     expect(productMock.validateStockAndHandle).not.toHaveBeenCalled();

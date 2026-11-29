@@ -352,6 +352,7 @@ describe('OrderService', () => {
   it('UT-ORD-03: should apply a coupon using the same transaction manager', async () => {
     couponMock.consumeCouponInTransaction
       .mockResolvedValue({
+        couponId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
         couponCode: 'TEST10',
         discountAmount: 700,
         finalTotal: 6300,

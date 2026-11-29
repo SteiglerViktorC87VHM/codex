@@ -1,4 +1,5 @@
 'use client';
+import { API_URL } from "../../../../lib/api-base";
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import ForbiddenAccess from '../../../../components/ForbiddenAccess';
@@ -86,7 +87,7 @@ export default function PluginsAndApiPage() {
 
       try {
         const installedRes = await fetch(
-          `http://localhost:3000/installed-plugins/store/${currentStoreId}`,
+          `${API_URL}/installed-plugins/store/${currentStoreId}`,
           {
             headers: { Authorization: `Bearer ${token}` },
           },
@@ -103,7 +104,7 @@ export default function PluginsAndApiPage() {
         setHasAccess(true);
         const installedPlugins = await installedRes.json();
 
-        const pluginsRes = await fetch('http://localhost:3000/plugins', {
+        const pluginsRes = await fetch(`${API_URL}/plugins`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (!pluginsRes.ok) throw new Error('Hiba a piactér betöltésekor');
@@ -158,7 +159,7 @@ export default function PluginsAndApiPage() {
     try {
       if (plugin.installedId) {
         const response = await fetch(
-          `http://localhost:3000/installed-plugins/${plugin.installedId}?storeId=${currentStoreId}`,
+          `${API_URL}/installed-plugins/${plugin.installedId}?storeId=${currentStoreId}`,
           {
             method: 'PATCH',
             headers: {
@@ -178,7 +179,7 @@ export default function PluginsAndApiPage() {
           );
         } else alert('Nem sikerült módosítani a bővítményt!');
       } else {
-        const response = await fetch(`http://localhost:3000/installed-plugins`, {
+        const response = await fetch(`${API_URL}/installed-plugins`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -217,7 +218,7 @@ export default function PluginsAndApiPage() {
 
     try {
       const response = await fetch(
-        `http://localhost:3000/installed-plugins/${plugin.installedId}?storeId=${currentStoreId}`,
+        `${API_URL}/installed-plugins/${plugin.installedId}?storeId=${currentStoreId}`,
         {
           method: 'PATCH',
           headers: {

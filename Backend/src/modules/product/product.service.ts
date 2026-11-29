@@ -278,7 +278,8 @@ export class ProductService {
   async findOne(id: string) {
     const product = await this.productRepository.findOne({
       where: { id },
-      relations: ['category', 'store', 'store.owner'],
+      relations: { category: true, store: true },
+      select: { store: { id: true, name: true, slug: true, description: true } },
     });
     if (!product) throw new NotFoundException('Termék nem található');
     return product;

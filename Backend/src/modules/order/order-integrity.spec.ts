@@ -149,7 +149,7 @@ describe('Order field and status integrity (mock persistence)', () => {
     const result = await service.create(makeDto({ status: 'FELDOLGOZAS_ALATT' }) as any);
     expect(result).toMatchObject({ status: 'PROCESSING', paymentMethod: 'cash', total: 4000 });
     expect(manager.create).toHaveBeenCalledWith(Order, expect.objectContaining({ status: 'PROCESSING' }));
-    expect(stock.validateStockAndHandle).toHaveBeenCalledWith('product-a', 2, manager, true);
+    expect(stock.validateStockAndHandle).toHaveBeenCalledWith('product-a', 2, manager, true, undefined, expect.any(Function));
   });
   it('OI-33: public create cannot choose completed cash status', async () => {
     expect((await service.create(makeDto({ status: 'DELIVERED' }) as any)).status).toBe('PROCESSING');
@@ -165,7 +165,7 @@ describe('Order field and status integrity (mock persistence)', () => {
   it('OI-36: omitted payment method follows cash default consistently', async () => {
     const result = await service.create(makeDto({ paymentMethod: undefined }) as any);
     expect(result).toMatchObject({ paymentMethod: 'cash', status: 'PROCESSING' });
-    expect(stock.validateStockAndHandle).toHaveBeenCalledWith('product-a', 2, manager, true);
+    expect(stock.validateStockAndHandle).toHaveBeenCalledWith('product-a', 2, manager, true, undefined, expect.any(Function));
   });
   it.each(['unsupported', '', null])('OI-37: unsupported payment method %s fails before transaction', async paymentMethod => {
     await expect(service.create(makeDto({ paymentMethod }) as any)).rejects.toBeInstanceOf(BadRequestException);

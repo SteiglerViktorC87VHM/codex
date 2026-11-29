@@ -344,6 +344,7 @@ describe('CouponService', () => {
     };
 
     const manager = {
+      queryRunner: { isTransactionActive: true },
       getRepository: jest.fn((entity) =>
         entity === Coupon
           ? transactionCouponRepo
@@ -366,7 +367,7 @@ describe('CouponService', () => {
 
     expect(manager.increment).toHaveBeenCalledWith(
       Coupon,
-      { id: 'coupon-1' },
+      { id: 'coupon-1', storeId },
       'usedCount',
       1,
     );
@@ -375,6 +376,8 @@ describe('CouponService', () => {
     expect(productRepo.find).not.toHaveBeenCalled();
 
     expect(result).toEqual({
+      couponId: 'coupon-1',
+      eligibleUnitsByItem: items.map(item => item.quantity),
       couponCode: 'TEST10',
       discountAmount: 1000,
       finalTotal: 9000,
@@ -383,6 +386,7 @@ describe('CouponService', () => {
 
   it('UT-CPN-18: should not increment usage for an invalid coupon', async () => {
     const manager = {
+      queryRunner: { isTransactionActive: true },
       getRepository: jest.fn().mockReturnValue({
         findOne: jest.fn().mockResolvedValue(null),
       }),

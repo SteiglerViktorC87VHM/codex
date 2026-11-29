@@ -16,7 +16,13 @@ describe('Page and Store Builder tenant isolation (mock persistence)', () => {
   const component = { id: 'comp-a', pageId: pageA.id, type: 'hero', config: {}, order: 0 };
   const rows = [pageA, pageB, pageC];
   const pageRepo = { findOne: jest.fn(), findOneBy: jest.fn(), find: jest.fn(), save: jest.fn(), update: jest.fn(), delete: jest.fn() };
-  const componentRepo = { findOneBy: jest.fn(), find: jest.fn(), save: jest.fn(), create: jest.fn(), update: jest.fn(), delete: jest.fn() };
+  const componentRepo = {
+    manager: {
+      transaction: async (work: (manager: unknown) => Promise<unknown>) => work({
+        findOne: (_entity: unknown, options: unknown) => pageRepo.findOne(options),
+        getRepository: () => componentRepo,
+      }),
+    }, findOneBy: jest.fn(), find: jest.fn(), save: jest.fn(), create: jest.fn(), update: jest.fn(), delete: jest.fn() };
   const storeService = { findOne: jest.fn() };
   const cache = { del: jest.fn() };
   let pages: PageService;

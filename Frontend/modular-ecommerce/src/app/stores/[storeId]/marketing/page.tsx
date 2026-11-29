@@ -1,4 +1,5 @@
 'use client';
+import { API_URL } from "../../../../lib/api-base";
 import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import ForbiddenAccess from '@/src/components/ForbiddenAccess';
@@ -25,7 +26,7 @@ export default function StoreMarketingPage() {
       const token = localStorage.getItem('token');
       try {
         const res = await fetch(
-          `http://localhost:3000/notifications/store/${storeId}/marketing-status`,
+          `${API_URL}/notifications/store/${storeId}/marketing-status`,
           {
             headers: { Authorization: `Bearer ${token}` },
           },
@@ -63,7 +64,7 @@ export default function StoreMarketingPage() {
     const token = localStorage.getItem('token');
 
     try {
-      const res = await fetch(`http://localhost:3000/notifications/store/${storeId}/marketing`, {
+      const res = await fetch(`${API_URL}/notifications/store/${storeId}/marketing`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

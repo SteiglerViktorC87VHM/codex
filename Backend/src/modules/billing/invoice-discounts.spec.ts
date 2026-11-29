@@ -48,7 +48,7 @@ describe('Discounted invoice payload (real Billingo adapter, mock fetch)',()=>{
 const cart=(productId:string,unitPrice:number,quantity:number,categoryId:string|null=null)=>({productId,unitPrice,quantity,categoryId});
 const product=(id:string,price:number,categoryId:string|null)=>({id,name:id,price,categoryId,storeId});
 const products=[product('a',1000,'cat-a'),product('b',2000,'cat-b'),product('c',3000,'cat-a')];
-const coupon=(patch:any={})=>({id:'coupon-a',storeId,code:'TEST',isActive:true,discountType:'PERCENTAGE',discountValue:50,scope:'ALL_PRODUCTS',usedCount:0,...patch});
+const coupon=(patch:any={})=>({id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',storeId,code:'TEST',isActive:true,discountType:'PERCENTAGE',discountValue:50,scope:'ALL_PRODUCTS',usedCount:0,...patch});
 
 describe('Coupon scope snapshots (real coupon service, mock repositories)',()=>{
   const repo={findOne:jest.fn()}, prodRepo={find:jest.fn()},manager={queryRunner:{isTransactionActive:true},getRepository:jest.fn(),increment:jest.fn()};
@@ -61,7 +61,7 @@ describe('Coupon scope snapshots (real coupon service, mock repositories)',()=>{
   it('ID-23 nth scope continues across eligible lines only',async()=>{expect(await evaluate([cart('a',1000,1),cart('b',2000,10),cart('c',3000,3)],{scope:'CATEGORY',categoryId:'cat-a',everyNthItem:2})).toMatchObject({eligibleUnitsByItem:[0,0,2],eligibleUnitsCount:2,discountAmount:3000});});
   it('ID-24 maximum percentage discount leaves original scope snapshot',async()=>{expect(await evaluate([cart('a',1000,3),cart('b',2000,2)],{maxDiscountAmount:500})).toMatchObject({eligibleUnitsByItem:[3,2],discountAmount:500});});
   it('ID-25 fixed discount capped at eligible subtotal',async()=>{expect(await evaluate([cart('a',1000,1),cart('b',2000,1)],{scope:'SPECIFIC_PRODUCTS',productIds:['a'],discountType:'FIXED',discountValue:2000})).toMatchObject({eligibleUnitsByItem:[1,0],discountAmount:1000,finalTotal:2000});});
-  it('ID-26 consume returns exact snapshot in same transaction',async()=>{expect(await service.consumeCouponInTransaction(storeId,'TEST',3000,[cart('a',1000,1),cart('b',2000,1)],manager as any)).toMatchObject({eligibleUnitsByItem:[1,1],discountAmount:1500});expect(manager.increment).toHaveBeenCalledWith(Coupon,{id:'coupon-a',storeId},'usedCount',1);});
+  it('ID-26 consume returns exact snapshot in same transaction',async()=>{expect(await service.consumeCouponInTransaction(storeId,'TEST',3000,[cart('a',1000,1),cart('b',2000,1)],manager as any)).toMatchObject({eligibleUnitsByItem:[1,1],discountAmount:1500});expect(manager.increment).toHaveBeenCalledWith(Coupon,{id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',storeId},'usedCount',1);});
   it('ID-27 no eligible nth units is still rejected',async()=>{await expect(evaluate([cart('a',1000,1)],{everyNthItem:2})).rejects.toBeInstanceOf(BadRequestException);});
 });
 

@@ -1,4 +1,5 @@
 'use client';
+import { API_URL } from "../../../../lib/api-base";
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import ForbiddenAccess from '../../../../components/ForbiddenAccess';
@@ -33,7 +34,7 @@ export default function StoreMarketplacesPage() {
       try {
         // Jogosultság ellenőrzése ugyanazzal a végponttal, mint az Integrációk oldalon
         const accessCheckRes = await fetch(
-          `http://localhost:3000/installed-plugins/store/${currentStoreId}`,
+          `${API_URL}/installed-plugins/store/${currentStoreId}`,
           {
             headers: { Authorization: `Bearer ${token}` },
           },
@@ -47,7 +48,7 @@ export default function StoreMarketplacesPage() {
 
         setHasAccess(true);
 
-        const channelsRes = await fetch('http://localhost:3000/marketplace/channels', {
+        const channelsRes = await fetch(`${API_URL}/marketplace/channels`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (channelsRes.ok) {
@@ -132,7 +133,7 @@ export default function StoreMarketplacesPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {channels.map((channel) => {
-            const feedUrl = `http://localhost:3000/marketplace/feeds/${currentStoreId}/${channel.key}`;
+            const feedUrl = `${API_URL}/marketplace/feeds/${currentStoreId}/${channel.key}`;
 
             return (
               <div

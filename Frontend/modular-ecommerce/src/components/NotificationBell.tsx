@@ -1,4 +1,5 @@
 'use client';
+import { API_URL } from "../lib/api-base";
 import { useState, useEffect, useRef } from 'react';
 
 interface Notification {
@@ -22,7 +23,7 @@ export default function NotificationBell({ storeId }: { storeId?: string }) {
       
       try {
         // MINDIG a globális user végpontot hívjuk! (Nincs storeId szűrés)
-        const res = await fetch(`http://localhost:3000/notifications/my-notifications`, {
+        const res = await fetch(`${API_URL}/notifications/my-notifications`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         if (res.ok) {
@@ -57,7 +58,7 @@ export default function NotificationBell({ storeId }: { storeId?: string }) {
     if (newIsOpen && unreadCount > 0) {
       const token = localStorage.getItem('token');
       try {
-        await fetch(`http://localhost:3000/notifications/read-all`, {
+        await fetch(`${API_URL}/notifications/read-all`, {
           method: 'PATCH',
           headers: { 'Authorization': `Bearer ${token}` }
         });
@@ -73,7 +74,7 @@ export default function NotificationBell({ storeId }: { storeId?: string }) {
     const token = localStorage.getItem('token');
     try {
       // Egyedi törlés
-      const res = await fetch(`http://localhost:3000/notifications/${id}`, {
+      const res = await fetch(`${API_URL}/notifications/${id}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
       });
@@ -92,7 +93,7 @@ export default function NotificationBell({ storeId }: { storeId?: string }) {
     const token = localStorage.getItem('token');
     try {
       // Globális összes törlése
-      const res = await fetch(`http://localhost:3000/notifications/delete-all`, {
+      const res = await fetch(`${API_URL}/notifications/delete-all`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
       });

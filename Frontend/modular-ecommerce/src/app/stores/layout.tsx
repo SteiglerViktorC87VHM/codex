@@ -1,12 +1,14 @@
 'use client';
 import { useParams, useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
+import { useState } from 'react';
 import NotificationBell from '@/src/components/NotificationBell';
 
 export default function StoresLayout({ children }: { children: React.ReactNode }) {
   const params = useParams();
   const router = useRouter();
   const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const storeId =
     typeof params.storeId === 'string'
@@ -25,13 +27,16 @@ export default function StoresLayout({ children }: { children: React.ReactNode }
   return (
     <div className="flex min-h-screen bg-[#000b1a]">
       {/* SIDEBAR */}
-      <aside className="w-64 bg-[#001529] p-6 flex flex-col border-r border-blue-900/20 fixed h-full z-50 justify-between shadow-2xl">
+      <aside id="store-navigation" className={`${menuOpen ? "flex" : "hidden"} md:flex w-64 bg-[#001529] p-6 flex-col border-r border-blue-900/20 fixed h-full z-50 justify-between shadow-2xl overflow-y-auto`}>
         <div>
           <div className="mb-10 font-black text-blue-400 text-2xl tracking-[0.3em] italic uppercase">
             MODULAR
           </div>
 
-          <nav className="space-y-1">
+          <button type="button" onClick={() => setMenuOpen(false)} className="mb-4 md:hidden p-2 text-blue-200">
+            Menü bezárása
+          </button>
+          <nav className="space-y-1" onClick={() => setMenuOpen(false)}>
             <Link
               href="/stores"
               className={`group flex items-center gap-3 p-3 rounded-xl transition-all ${
@@ -105,10 +110,12 @@ export default function StoresLayout({ children }: { children: React.ReactNode }
       </aside>
 
       {/* MAIN CONTENT AREA */}
-      <main className="flex-1 ml-64 flex flex-col bg-gradient-to-br from-[#000b1a] to-[#001529]">
+      <main className="flex-1 min-w-0 md:ml-64 flex flex-col bg-gradient-to-br from-[#000b1a] to-[#001529]">
         {/* TOP HEADER */}
-        <header className="h-20 bg-[#001529]/80 backdrop-blur-md border-b border-blue-900/30 flex justify-between items-center px-8 sticky top-0 z-40">
-          <div>
+        <header className="h-20 bg-[#001529]/80 backdrop-blur-md border-b border-blue-900/30 flex justify-between items-center px-4 md:px-8 sticky top-0 z-40">
+          <div className="flex items-center gap-3">
+            <button type="button" className="md:hidden rounded-lg p-2 text-blue-200"
+              aria-expanded={menuOpen} aria-controls="store-navigation" onClick={() => setMenuOpen(true)}>Menü</button>
             <h2 className="text-gray-400 text-[10px] font-black uppercase tracking-[0.2em]">
               Központ
             </h2>
@@ -128,7 +135,7 @@ export default function StoresLayout({ children }: { children: React.ReactNode }
         </header>
 
         {/* PAGE CONTENT */}
-        <div className="p-8">{children}</div>
+        <div className="p-3 md:p-8">{children}</div>
       </main>
     </div>
   );

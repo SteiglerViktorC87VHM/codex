@@ -38,10 +38,11 @@ function guestProof(id = orderId, store = storeId, expiry = Math.floor(Date.now(
   const mac = createHmac('sha256', key).update(JSON.stringify([purpose, id, store, expiry])).digest('hex');
   return `${expiry}.${mac}`;
 }
-const orders = { findOne: jest.fn() };
+const orders = { findOne: jest.fn(), update: jest.fn() };
+const checkoutKey = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const plugins = { findAllByStore: jest.fn() };
 const stock = { validateStockAndHandle: jest.fn() };
-const manager = { findOne: jest.fn(), create: jest.fn(), save: jest.fn(), find: jest.fn(), update: jest.fn() };
+const manager = { query: jest.fn(), insert: jest.fn(), findOne: jest.fn(), create: jest.fn(), save: jest.fn(), find: jest.fn(), update: jest.fn() };
 let reservationRows: any[];
 const db = { transaction: jest.fn() };
 const mail = { sendOrderConfirmation: jest.fn() };
@@ -57,6 +58,7 @@ function resetFixtures() {
   manager.find.mockImplementation(async () => [...reservationRows]);
   manager.update.mockResolvedValue({ affected: 1 });
   orders.findOne.mockResolvedValue(makeOrder());
+  orders.update.mockResolvedValue({ affected: 1 });
   plugins.findAllByStore.mockResolvedValue([{ enabled: true, plugin: { category: 'payment', identifier: 'stripe-payment' }, config }]);
   manager.findOne.mockImplementation(async entity => entity === Order ? await orders.findOne.mock.results[orders.findOne.mock.results.length - 1]?.value : entity === Product ? { id: productId, storeId, name: 'Test', price: 2000 } : null);
   manager.create.mockImplementation((_entity, data) => ({ ...data, id: orderId }));
@@ -68,7 +70,7 @@ function resetFixtures() {
   mail.sendOrderConfirmation.mockResolvedValue(undefined);
   notifications.sendToUser.mockResolvedValue(undefined);
   notifications.sendStoreAlert.mockResolvedValue(undefined);
-  provider.createPaymentIntent.mockResolvedValue({ clientSecret: 'synthetic-client-secret' });
+  provider.createPaymentIntent.mockResolvedValue({ clientSecret: 'synthetic-client-secret', paymentIntentId: 'pi_fixture' });
   jest.spyOn(PaymentFactory, 'getProvider').mockReturnValue(provider);
   service = new OrderService(orders as any, {} as any, mail as any, plugins as any, {} as any,
     {} as any, db as any, stock as any, team as any, notifications as any, {} as any, {} as any);
@@ -142,12 +144,12 @@ describe('Payment initiation access (mock persistence)', () => {
     expect((await create(dto({ user_id: buyer.userId }), buyer)).user_id).toBe(buyer.userId);
   });
   it('PA-19 guest cash checkout remains available', async () => {
-    const result = await (controller.create as any)(dto({ paymentMethod: 'cash' }), {});
+    const result = await (controller.create as any)(dto({ paymentMethod: 'cash' }), {}, checkoutKey);
     expect(result).toMatchObject({ paymentMethod: 'cash', status: 'PROCESSING', total: 4000 });
     expect(result.guestCheckoutToken).toBeUndefined();
   });
   it('PA-20 guest card creation issues a proof that authorizes its payment but is not persisted', async () => {
-    const result = await (controller.create as any)(dto(), {});
+    const result = await (controller.create as any)(dto(), {}, checkoutKey);
     expect(result.guestCheckoutToken).toEqual(expect.any(String));
     expect(manager.save.mock.calls[0][0]).not.toHaveProperty('guestCheckoutToken');
     orders.findOne.mockResolvedValue(makeOrder({ user_id: null }));
@@ -189,6 +191,7 @@ describe('Payment access HTTP boundary (real controller and JWT strategy, mock p
     jest.clearAllMocks();
     reservationRows = [];
     orders.findOne.mockResolvedValue(makeOrder());
+  orders.update.mockResolvedValue({ affected: 1 });
     settings.getSettings.mockResolvedValue({ maintenance_mode: false });
     jest.spyOn(PaymentFactory, 'getProvider').mockReturnValue(provider);
   });
@@ -214,12 +217,12 @@ describe('Payment access HTTP boundary (real controller and JWT strategy, mock p
     await request(app.getHttpServer()).post('/order/create-payment-intent').set('Authorization',`Bearer ${bearer(other)}`).send(body).expect(403); noPayment();
   });
   it('PA-28 registered create binds JWT identity', async () => {
-    const response = await request(app.getHttpServer()).post('/order').set('Authorization',`Bearer ${bearer()}`).send(dto()).expect(201);
+    const response = await request(app.getHttpServer()).post('/order').set('Idempotency-Key', checkoutKey).set('Authorization',`Bearer ${bearer()}`).send(dto()).expect(201);
     expect(response.body.user_id).toBe(buyer.userId);
     expect(response.body.guestCheckoutToken).toBeUndefined();
   });
   it('PA-29 guest create and payment capability roundtrip over HTTP', async () => {
-    const response = await request(app.getHttpServer()).post('/order').send(dto()).expect(201).expect('Cache-Control','no-store');
+    const response = await request(app.getHttpServer()).post('/order').set('Idempotency-Key', checkoutKey).send(dto()).expect(201).expect('Cache-Control','no-store');
     expect(response.body.guestCheckoutToken).toEqual(expect.any(String));
     orders.findOne.mockResolvedValue(makeOrder({ user_id: null }));
     await request(app.getHttpServer()).post('/order/create-payment-intent').send({ ...body, guestCheckoutToken: response.body.guestCheckoutToken }).expect(201);

@@ -1,4 +1,5 @@
 'use client';
+import { API_URL } from "../../../lib/api-base";
 import { useEffect, useState, useCallback } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 
@@ -68,7 +69,7 @@ export default function AdminPluginsPage() {
       
       const queryString = queryParts.length > 0 ? `?${queryParts.join('&')}` : '';
 
-      const res = await fetch(`http://localhost:3000/plugins/all${queryString}`, {
+      const res = await fetch(`${API_URL}/plugins/all${queryString}`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (!res.ok) throw new Error('Hiba a lekérés során');
@@ -111,7 +112,7 @@ export default function AdminPluginsPage() {
     if (!confirm(actionText)) return;
     
     try {
-      const res = await fetch(`http://localhost:3000/plugins/${plugin.id}/toggle-active`, { 
+      const res = await fetch(`${API_URL}/plugins/${plugin.id}/toggle-active`, {
         method: 'PATCH',
         headers: { 
           'Authorization': `Bearer ${token}`,
@@ -135,7 +136,7 @@ export default function AdminPluginsPage() {
     if (!token) return;
     
     try {
-      const res = await fetch(`http://localhost:3000/plugins/${plugin.id}/toggle-archive`, { 
+      const res = await fetch(`${API_URL}/plugins/${plugin.id}/toggle-archive`, {
         method: 'PATCH',
         headers: { 
           'Authorization': `Bearer ${token}`,
@@ -218,7 +219,7 @@ export default function AdminPluginsPage() {
 
     try {
       if (editingPlugin) {
-        const res = await fetch(`http://localhost:3000/plugins/${editingPlugin.id}`, {
+        const res = await fetch(`${API_URL}/plugins/${editingPlugin.id}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
           body: JSON.stringify(payload),
@@ -228,7 +229,7 @@ export default function AdminPluginsPage() {
           setPlugins(plugins.map(p => p.id === editingPlugin.id ? { ...p, ...updated } : p));
         }
       } else {
-        const res = await fetch('http://localhost:3000/plugins', {
+        const res = await fetch(`${API_URL}/plugins`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
           body: JSON.stringify(payload),

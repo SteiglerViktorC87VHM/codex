@@ -52,14 +52,12 @@ describe('HTTP webhook signature verification (mock persistence)', () => {
     return req.send(body);
   };
 
+  let previousSecret: string | undefined;
+
   beforeAll(async () => {
     errorLog = jest.spyOn(console, 'error').mockImplementation(() => {});
-    // Reuse real guard methods, without constructing a client with the
-    // hardcoded production-source credentials. Only its configuration is replaced.
-    const guard: PaymentWebhookGuard = Object.assign(
-      Object.create(PaymentWebhookGuard.prototype),
-      { stripe, endpointSecret: testSecret },
-    );
+    previousSecret = process.env.STRIPE_WEBHOOK_SECRET;
+    process.env.STRIPE_WEBHOOK_SECRET = testSecret;
 
     const module = await Test.createTestingModule({
       controllers: [WebhookEventController],
@@ -69,10 +67,7 @@ describe('HTTP webhook signature verification (mock persistence)', () => {
         RolesGuard,
         { provide: WebhookEventService, useValue: webhookService },
       ],
-    })
-      .overrideProvider(PaymentWebhookGuard).useValue(guard)
-      .overrideGuard(PaymentWebhookGuard).useValue(guard)
-      .compile();
+    }).compile();
 
     app = module.createNestApplication({ rawBody: true });
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
@@ -85,7 +80,11 @@ describe('HTTP webhook signature verification (mock persistence)', () => {
   });
 
   afterAll(async () => {
-    try { if (app) await app.close(); } finally { errorLog?.mockRestore(); }
+    try { if (app) await app.close(); } finally {
+      errorLog?.mockRestore();
+      if (previousSecret === undefined) delete process.env.STRIPE_WEBHOOK_SECRET;
+      else process.env.STRIPE_WEBHOOK_SECRET = previousSecret;
+    }
   });
 
   it('HTTP-WHK-01: accepts a correctly signed Stripe event', async () => {

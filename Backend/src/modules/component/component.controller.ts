@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Put, Body, Patch, Param, Delete, UseInterceptors, UseGuards, Request } from '@nestjs/common';
+import { SaveBuilderDto } from './dto/save-builder.dto';
+import { Controller, Get, Post, Put, Body, Patch, Param, Delete, UseInterceptors, UseGuards, Request, ParseUUIDPipe } from '@nestjs/common';
 import { CacheInterceptor } from '@nestjs/cache-manager';
 import { ComponentService } from './component.service';
 import { CreateComponentDto } from './dto/create-component.dto';
@@ -39,6 +40,18 @@ export class ComponentController {
     @Request() req
   ) {
     return this.componentService.syncByPage(pageId, components, req.user);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.STORE_OWNER, Role.ADMIN)
+  @Put('store/:storeId/builder')
+  saveBuilder(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Body() payload: SaveBuilderDto,
+    @Request() req,
+  ) {
+    return this.componentService.saveBuilder(storeId, payload, req.user);
   }
 
   // --- VÉDETT: Új komponens létrehozása ---

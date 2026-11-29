@@ -1,9 +1,10 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import { API_URL } from "../../../../lib/api-base";
+import { StorefrontTitle } from "../../../../components/StorefrontTitle";
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams } from 'next/navigation';
 import ForbiddenAccess from '../../../../components/ForbiddenAccess';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
 interface StoreConfig {
   primaryColor: string;
@@ -89,6 +90,9 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   const [isPageLoading, setIsPageLoading] = useState(false);
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [hoveredBoxId, setHoveredBoxId] = useState<string | null>(null);
+  const saving = useRef(false);
+  const focusBlockSettings = useRef(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [toastState, setToastState] = useState<{msg: string, type: 'success' | 'error'} | null>(null);
 
   const [pages, setPages] = useState<Page[]>([]);
@@ -341,7 +345,9 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
 
   // --- 3. LÉPÉS: MENTÉS (STORE CONFIG + PAGE SETTINGS + COMPONENT SYNC) ---
   const handleSave = async () => {
-    if (!storeId || !currentPage) return;
+    if (!storeId || !currentPage || saving.current) return;
+    saving.current = true;
+    setIsSaving(true);
 
     // Végigszkenneli a HTML-t, és kiolvassa az összes aktuális képernyőméretet mentés előtt
     const forceSyncDOMToState = (): Page[] => {
@@ -370,70 +376,33 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     };
 
     try {
-      // 1. Globális Store Config mentése (NINCS benne a blocks tömb!)
-      const storeResponse = await fetchBuilder(`${API_URL}/store/${storeId}`, {
-        method: 'PATCH',
+      const response = await fetchBuilder(`${API_URL}/component/store/${storeId}/builder`, {
+        method: 'PUT',
         headers,
         body: JSON.stringify({
-          config: {
-            primaryColor: config.primaryColor,
-            secondaryColor: config.secondaryColor,
-            backgroundColor: config.backgroundColor,
-            logoUrl: config.logoUrl,
-          }
-        })
+          config,
+          pages: pagesToSave.filter(page => page.isLoaded).map(page => ({
+            id: page.id,
+            title: page.name,
+            slug: page.slug || slugify(page.name),
+            settings: page.settings,
+            components: page.blocks.map((block, index) => blockToComponentPayload(block, index, page.id)),
+          })),
+        }),
       });
-
-      if (!storeResponse.ok) {
-        throw new Error('Hiba a bolt globális beállításainak mentésekor!');
+      if (!response.ok) {
+        throw new Error(response.status === 413
+          ? 'A mentendő tartalom túl nagy. Csökkentsd a képek méretét.'
+          : 'Nem sikerült menteni a boltot. A módosítások megtartásával újrapróbálhatod.');
       }
 
-      // 2. Az összes betöltött oldal (és komponenseik) mentése
-      const updatedPagesState = [...pagesToSave];
-
-      for (let i = 0; i < updatedPagesState.length; i++) {
-        const pageItem = updatedPagesState[i];
-        if (!pageItem.isLoaded) continue; // Amit meg sem nyitottunk, ahhoz nem nyúlunk
-
-        // 2/A: Oldal adatainak és egyedi JSON beállításainak (settings) frissítése
-        const pagePatchRes = await fetchBuilder(`${API_URL}/page/${pageItem.id}`, {
-          method: 'PATCH',
-          headers,
-          body: JSON.stringify({
-            title: pageItem.name,
-            slug: pageItem.slug || slugify(pageItem.name),
-            settings: pageItem.settings,
-          })
-        });
-
-        if (!pagePatchRes.ok) {
-          throw new Error(`Hiba a(z) "${pageItem.name}" oldal beállításainak mentésekor!`);
-        }
-
-        // 2/B: Oldalhoz tartozó komponensek tömeges szinkronizálása
-        const componentsPayload = pageItem.blocks.map((b, index) =>
-          blockToComponentPayload(b, index, pageItem.id)
-        );
-
-        const compSyncRes = await fetchBuilder(`${API_URL}/component/page/${pageItem.id}/sync`, {
-          method: 'PUT',
-          headers,
-          body: JSON.stringify(componentsPayload)
-        });
-
-        if (!compSyncRes.ok) {
-          throw new Error('Hiba a komponensek mentésekor (ellenőrizd a képméret limitet a backenden)!');
-        }
-
-        const syncedDbComponents = await compSyncRes.json();
-        updatedPagesState[i] = {
-          ...pageItem,
-          blocks: syncedDbComponents.map(componentToBlock),
-          isLoaded: true,
-        };
-      }
-
-      setPages(updatedPagesState);
+      const result = await response.json() as { pages: { id: string; components: any[] }[] };
+      const savedPages = new Map(result.pages.map(page => [page.id, page.components]));
+      const updatedPagesState = pagesToSave.map(page => {
+        const components = savedPages.get(page.id);
+        return components ? { ...page, blocks: components.map(componentToBlock) } : page;
+      });
+      setPages(current => current === pagesToSave ? updatedPagesState : current);
       if (selectedBlockId && selectedBlockId.startsWith('block-')) {
         setSelectedBlockId(null);
       }
@@ -442,8 +411,13 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     } catch (error: any) {
       if (error?.status === 403) return;
       console.error(error);
-      setToastState({ msg: `❌ ${error.message || 'Szerver hiba a mentés során!'}`, type: 'error' });
+      setToastState({ msg: error instanceof TypeError
+        ? 'Megszakadt a kapcsolat. A mentés eredménye bizonytalan. A módosításokat újra mentheted.'
+        : error.message || 'A mentés sikertelen.', type: 'error' });
       setTimeout(() => setToastState(null), 5000);
+    } finally {
+      saving.current = false;
+      setIsSaving(false);
     }
   };
 
@@ -545,6 +519,21 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   const handleDragOverCanvas = (e: React.DragEvent) => { e.preventDefault(); setIsHoveringCanvas(true); };
   const handleDragLeaveCanvas = () => setIsHoveringCanvas(false);
 
+  function findBlockById(blocks: PageBlock[], id: string): PageBlock | undefined {
+    for (const block of blocks) {
+      if (block.id === id) return block;
+      const found = block.children && findBlockById(block.children, id);
+      if (found) return found;
+    }
+    return undefined;
+  }
+
+  const insertInContainer = (blocks: PageBlock[], parentId: string, child: PageBlock): PageBlock[] =>
+    blocks.map(block => {
+      if (block.id === parentId) return { ...block, children: [...(block.children ?? []), child] };
+      return block.children ? { ...block, children: insertInContainer(block.children, parentId, child) } : block;
+    });
+
   // --- DROP LOGIKA BEÉPÍTETT DOM SZKENNERREL ---
   const handleDrop = (e: React.DragEvent, parentId: string | null = null) => {
     e.preventDefault(); e.stopPropagation(); 
@@ -588,13 +577,9 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
       if (foundBlock) {
         const blockToMove = foundBlock as PageBlock;
         if (parentId) {
+          if (findBlockById(newBlocks, parentId)?.type !== 'EMPTY_BOX') return;
           blockToMove.styles = { ...blockToMove.styles, position: 'absolute', left: `${dropLeft}px`, top: `${dropTop}px`, margin: '0' };
-          const addRecursive = (blocks: PageBlock[]): PageBlock[] => blocks.map(b => {
-            if (b.id === parentId) return { ...b, children: [...(b.children || []), blockToMove] };
-            if (b.children) return { ...b, children: addRecursive(b.children) };
-            return b;
-          });
-          newBlocks = addRecursive(newBlocks);
+          newBlocks = insertInContainer(newBlocks, parentId, blockToMove);
         } else {
           blockToMove.styles = { ...blockToMove.styles, position: 'relative', left: undefined, top: undefined, margin: undefined };
           newBlocks = [...newBlocks, blockToMove];
@@ -604,48 +589,53 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
       return;
     }
     
-    if (blockType) {
-      const newId = `block-${Date.now()}`;
-      let newBlock: PageBlock = { 
-        id: newId, type: blockType, content: { targetPageId: null },
-        styles: { backgroundColor: 'transparent', textAlign: 'center', fontWeight: 'normal', fontStyle: 'normal', textColor: '#d1d5db', fontFamily: 'sans-serif', ...(parentId ? { position: 'absolute', left: `${dropLeft}px`, top: `${dropTop}px`, margin: '0' } : {}) },
-        children: blockType === 'EMPTY_BOX' ? [] : undefined
-      };
-      
-      switch (blockType) {
-        case 'HERO': newBlock.content = { title: 'Új Főcím', subtitle: 'Ide jön a leírás...' }; break;
-        case 'TEXT': newBlock.content = { text: 'Szabadon formázható szöveg.' }; break;
-        case 'PRODUCT_GRID': newBlock.content = { title: 'Kiemelt Termékek', productIds: [] }; break;
-        case 'NAV': newBlock.content = { links: [{ id: `link-${Date.now()}-1`, text: 'Főoldal', targetPageId: null }, { id: `link-${Date.now()}-2`, text: 'Termékek', targetPageId: null }] }; break;
-        case 'IMAGE': 
-          newBlock.content = { url: '', caption: 'Kép' }; 
-          newBlock.styles.height = parentId ? '220px' : '350px';
-          if (parentId) newBlock.styles.width = '250px';
-          break;
-        case 'LOGO': newBlock.content = { url: '', text: 'MYSTORE' }; break;
-        case 'BUTTON': newBlock.content = { text: 'Kattints Rám' }; break;
-        case 'VIDEO': newBlock.content = { title: 'Videó címe' }; break;
-        case 'REVIEWS': newBlock.content = { title: 'Értékelések' }; break;
-        case 'EMPTY_BOX': 
-          newBlock.content = { placeholder: '' }; 
-          newBlock.styles.height = '300px'; 
-          break;
-      }
+    if (blockType) addBlock(blockType, syncedBlocks, parentId, dropLeft, dropTop);
+  };
 
-      if (parentId) {
-         setPageBlocks(syncedBlocks.map(b => {
-            if (b.id === parentId && b.type === 'EMPTY_BOX') {
-              return { ...b, children: [...(b.children || []), newBlock] };
-            }
-            return b;
-         }));
-      } else {
-         setPageBlocks([...syncedBlocks, newBlock]);
-      }
-      
-      setSelectedBlockId(newId);
-      setActiveTab('settings');
+  const addBlock = (blockType: BlockType, syncedBlocks = pageBlocks, parentId: string | null = null,
+    dropLeft = 0, dropTop = 0) => {
+    const newId = `block-${Date.now()}`;
+    const newBlock: PageBlock = {
+      id: newId, type: blockType, content: { targetPageId: null },
+      styles: { backgroundColor: 'transparent', textAlign: 'center', fontWeight: 'normal', fontStyle: 'normal', textColor: '#d1d5db', fontFamily: 'sans-serif', ...(parentId ? { position: 'absolute', left: `${dropLeft}px`, top: `${dropTop}px`, margin: '0' } : {}) },
+      children: blockType === 'EMPTY_BOX' ? [] : undefined
+    };
+
+    switch (blockType) {
+      case 'HERO': newBlock.content = { title: 'Új Főcím', subtitle: 'Ide jön a leírás...' }; break;
+      case 'TEXT': newBlock.content = { text: 'Szabadon formázható szöveg.' }; break;
+      case 'PRODUCT_GRID': newBlock.content = { title: 'Kiemelt Termékek', productIds: [] }; break;
+      case 'NAV': newBlock.content = { links: [{ id: `link-${Date.now()}-1`, text: 'Főoldal', targetPageId: null }, { id: `link-${Date.now()}-2`, text: 'Termékek', targetPageId: null }] }; break;
+      case 'IMAGE':
+        newBlock.content = { url: '', caption: 'Kép' };
+        newBlock.styles.height = parentId ? '220px' : '350px';
+        if (parentId) newBlock.styles.width = '250px';
+        break;
+      case 'LOGO': newBlock.content = { url: '', text: 'MYSTORE' }; break;
+      case 'BUTTON': newBlock.content = { text: 'Kattints Rám' }; break;
+      case 'VIDEO': newBlock.content = { title: 'Videó címe' }; break;
+      case 'REVIEWS': newBlock.content = { title: 'Értékelések' }; break;
+      case 'EMPTY_BOX':
+        newBlock.content = { placeholder: '' };
+        newBlock.styles.height = '300px';
+        break;
     }
+
+    if (parentId) {
+      const target = findBlockById(syncedBlocks, parentId);
+      if (target?.type !== 'EMPTY_BOX') return;
+      setPageBlocks(insertInContainer(syncedBlocks, parentId, newBlock));
+    } else {
+      setPageBlocks([...syncedBlocks, newBlock]);
+    }
+
+    setSelectedBlockId(newId);
+    setActiveTab('settings');
+  };
+
+  const addBlockFromPalette = (event: React.MouseEvent<HTMLButtonElement>, type: BlockType) => {
+    focusBlockSettings.current = event.detail === 0;
+    addBlock(type);
   };
 
   const selectBlock = (e: React.MouseEvent, id: string) => { e.stopPropagation(); setSelectedBlockId(id); setActiveTab('settings'); };
@@ -708,17 +698,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     }
   };
 
-  const findSelectedBlock = () => {
-    const findRecursive = (blocks: PageBlock[]): PageBlock | undefined => {
-      for (const b of blocks) {
-        if (b.id === selectedBlockId) return b;
-        if (b.children) { const found = findRecursive(b.children); if (found) return found; }
-      }
-      return undefined;
-    };
-    return findRecursive(pageBlocks);
-  };
-  const selectedBlock = findSelectedBlock();
+  const selectedBlock = selectedBlockId ? findBlockById(pageBlocks, selectedBlockId) : undefined;
 
   const handleResizeEnd = (id: string) => {
     const el = document.getElementById(id);
@@ -810,7 +790,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
             {block.styles.backgroundColor === 'transparent' && <div className="absolute inset-0" style={{ background: `linear-gradient(to bottom right, ${config.secondaryColor}, transparent)` }}></div>}
             <div className="absolute top-0 right-0 w-2/3 h-full blur-[120px] rounded-full opacity-20 pointer-events-none" style={{ backgroundColor: config.primaryColor }}></div>
             <div className="relative z-10 w-full h-full flex flex-col justify-inherit">
-              <h1 className="text-5xl lg:text-7xl font-black mb-6 leading-[1.1] w-full" dangerouslySetInnerHTML={{ __html: (block.content.title || '').replace(/\n/g, '<br/>') }}></h1>
+              <StorefrontTitle className="text-5xl lg:text-7xl font-black mb-6 leading-[1.1] w-full" title={block.content.title} />
               <p className="text-xl whitespace-pre-wrap w-full" style={{ color: textColorStyle, fontFamily: fontFamilyStyle }}>{block.content.subtitle}</p>
             </div>
           </header>
@@ -932,15 +912,15 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   const activeCanvasBgColor = currentPage?.settings?.backgroundColor || config.backgroundColor;
 
   return (
-    <div className="flex h-[calc(100vh-2rem)] bg-[#000b1a] text-white overflow-hidden rounded-xl border border-blue-900/30 relative">
+    <div className="flex min-h-[calc(100vh-2rem)] md:h-[calc(100vh-2rem)] flex-col md:flex-row bg-[#000b1a] text-white md:overflow-hidden rounded-xl border border-blue-900/30 relative">
       
       {toastState && (
-        <div className={`absolute top-6 left-1/2 -translate-x-1/2 z-[200] backdrop-blur-md text-white px-6 py-3 rounded-full shadow-2xl font-bold animate-in slide-in-from-top-4 flex items-center gap-2 border ${toastState.type === 'success' ? 'bg-green-600/90 shadow-green-500/20 border-green-400/30' : 'bg-red-600/90 shadow-red-500/20 border-red-400/30'}`}>
+        <div role={toastState.type === 'error' ? 'alert' : 'status'} className={`absolute top-6 left-1/2 -translate-x-1/2 z-[200] backdrop-blur-md text-white px-6 py-3 rounded-full shadow-2xl font-bold animate-in slide-in-from-top-4 flex items-center gap-2 border ${toastState.type === 'success' ? 'bg-green-600/90 shadow-green-500/20 border-green-400/30' : 'bg-red-600/90 shadow-red-500/20 border-red-400/30'}`}>
           {toastState.msg}
         </div>
       )}
 
-      <aside className="w-80 bg-[#001529] border-r border-blue-900/40 flex flex-col z-20 shadow-2xl shrink-0 relative">
+      <aside className="w-full md:w-80 max-h-[55vh] md:max-h-none bg-[#001529] border-r border-blue-900/40 flex flex-col z-20 shadow-2xl shrink-0 relative">
         <div className="flex border-b border-blue-900/30 bg-[#000b1a]/50 shrink-0">
           <button onClick={() => setActiveTab('blocks')} className={`flex-1 py-3 text-[9px] font-bold uppercase transition ${activeTab === 'blocks' ? 'text-blue-400 border-b-2 border-blue-500 bg-blue-500/5' : 'text-gray-500'}`}>🧱 Blokkok</button>
           <button onClick={() => setActiveTab('navigation')} className={`flex-1 py-3 text-[9px] font-bold uppercase transition ${activeTab === 'navigation' ? 'text-blue-400 border-b-2 border-blue-500 bg-blue-500/5' : 'text-gray-500'}`}>🧭 Navigáció</button>
@@ -952,23 +932,23 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
           {activeTab === 'blocks' && (
              <div className="space-y-6">
                <div>
-                 <p className="text-[10px] text-blue-500 font-black mb-3 tracking-[0.2em]">ALAP ELEMEK (HÚZD BE!)</p>
+                 <p className="text-[10px] text-blue-500 font-black mb-3 tracking-[0.2em]">ALAP ELEMEK</p>
                  <div className="grid grid-cols-2 gap-2">
-                   <div draggable onDragStart={(e) => handleDragStart(e, 'EMPTY_BOX')} className="col-span-2 p-3 bg-blue-600/20 border border-dashed border-blue-500/50 rounded-lg text-[10px] font-bold text-center cursor-grab hover:bg-blue-600/40 transition">📦 Üres Doboz (Konténer)</div>
-                   <div draggable onDragStart={(e) => handleDragStart(e, 'LOGO')} className="p-3 bg-slate-800/40 border border-white/5 rounded-lg text-[10px] text-center cursor-grab hover:border-blue-500/50 transition">👑 Logó</div>
-                   <div draggable onDragStart={(e) => handleDragStart(e, 'NAV')} className="p-3 bg-slate-800/40 border border-white/5 rounded-lg text-[10px] text-center cursor-grab hover:border-blue-500/50 transition">🧭 Menü Linkek</div>
-                   <div draggable onDragStart={(e) => handleDragStart(e, 'HERO')} className="p-3 bg-slate-800/40 border border-white/5 rounded-lg text-[10px] text-center cursor-grab hover:border-blue-500/50 transition">🚀 Főcím (Hero)</div>
-                   <div draggable onDragStart={(e) => handleDragStart(e, 'TEXT')} className="p-3 bg-slate-800/40 border border-white/5 rounded-lg text-[10px] text-center cursor-grab hover:border-blue-500/50 transition">📝 Szöveg</div>
-                   <div draggable onDragStart={(e) => handleDragStart(e, 'BUTTON')} className="p-3 bg-slate-800/40 border border-white/5 rounded-lg text-[10px] text-center cursor-grab hover:border-blue-500/50 transition">🔘 Gomb</div>
-                   <div draggable onDragStart={(e) => handleDragStart(e, 'IMAGE')} className="p-3 bg-slate-800/40 border border-white/5 rounded-lg text-[10px] text-center cursor-grab hover:border-blue-500/50 transition">🖼️ Kép</div>
+                   <button type="button" draggable onDragStart={(e) => handleDragStart(e, 'EMPTY_BOX')} onClick={event => addBlockFromPalette(event, 'EMPTY_BOX')} className="col-span-2 p-3 bg-blue-600/20 border border-dashed border-blue-500/50 rounded-lg text-[10px] font-bold text-center cursor-grab hover:bg-blue-600/40 transition">📦 Üres Doboz (Konténer)</button>
+                   <button type="button" draggable onDragStart={(e) => handleDragStart(e, 'LOGO')} onClick={event => addBlockFromPalette(event, 'LOGO')} className="p-3 bg-slate-800/40 border border-white/5 rounded-lg text-[10px] text-center cursor-grab hover:border-blue-500/50 transition">👑 Logó</button>
+                   <button type="button" draggable onDragStart={(e) => handleDragStart(e, 'NAV')} onClick={event => addBlockFromPalette(event, 'NAV')} className="p-3 bg-slate-800/40 border border-white/5 rounded-lg text-[10px] text-center cursor-grab hover:border-blue-500/50 transition">🧭 Menü Linkek</button>
+                   <button type="button" draggable onDragStart={(e) => handleDragStart(e, 'HERO')} onClick={event => addBlockFromPalette(event, 'HERO')} className="p-3 bg-slate-800/40 border border-white/5 rounded-lg text-[10px] text-center cursor-grab hover:border-blue-500/50 transition">🚀 Főcím (Hero)</button>
+                   <button type="button" draggable onDragStart={(e) => handleDragStart(e, 'TEXT')} onClick={event => addBlockFromPalette(event, 'TEXT')} className="p-3 bg-slate-800/40 border border-white/5 rounded-lg text-[10px] text-center cursor-grab hover:border-blue-500/50 transition">📝 Szöveg</button>
+                   <button type="button" draggable onDragStart={(e) => handleDragStart(e, 'BUTTON')} onClick={event => addBlockFromPalette(event, 'BUTTON')} className="p-3 bg-slate-800/40 border border-white/5 rounded-lg text-[10px] text-center cursor-grab hover:border-blue-500/50 transition">🔘 Gomb</button>
+                   <button type="button" draggable onDragStart={(e) => handleDragStart(e, 'IMAGE')} onClick={event => addBlockFromPalette(event, 'IMAGE')} className="p-3 bg-slate-800/40 border border-white/5 rounded-lg text-[10px] text-center cursor-grab hover:border-blue-500/50 transition">🖼️ Kép</button>
                  </div>
                </div>
                <div>
                  <p className="text-[10px] text-blue-500 font-black mb-3 tracking-[0.2em]">WEBÁRUHÁZ MODULOK</p>
                  <div className="space-y-2">
-                   <div draggable onDragStart={(e) => handleDragStart(e, 'PRODUCT_GRID')} className="p-3 bg-blue-600/10 border border-blue-500/30 rounded-lg flex justify-between items-center cursor-grab hover:bg-blue-600/20 transition">
+                   <button type="button" draggable onDragStart={(e) => handleDragStart(e, 'PRODUCT_GRID')} onClick={event => addBlockFromPalette(event, 'PRODUCT_GRID')} className="p-3 bg-blue-600/10 border border-blue-500/30 rounded-lg flex justify-between items-center cursor-grab hover:bg-blue-600/20 transition">
                      <span className="text-[11px] font-bold text-blue-400">🔥 Termék Rács</span>
-                   </div>
+                   </button>
                  </div>
                </div>
              </div>
@@ -1037,7 +1017,14 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
           )}
 
           {activeTab === 'settings' && (
-            <div className="space-y-6">
+            <div role="region" aria-label="Szerkesztési beállítások" tabIndex={-1}
+              ref={panel => {
+                if (panel && focusBlockSettings.current) {
+                  focusBlockSettings.current = false;
+                  panel.focus({ preventScroll: true });
+                }
+              }}
+              className="space-y-6">
               {!selectedBlockId ? (
                 <div className="animate-in fade-in duration-300 space-y-6">
                   {/* GLOBÁLIS BOLT BEÁLLÍTÁSOK */}
@@ -1250,7 +1237,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         </div>
 
         <div className="absolute bottom-0 left-0 w-full p-5 border-t border-blue-900/30 bg-[#000b1a]/95 z-30 shrink-0">
-          <button onClick={handleSave} className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-sm font-black shadow-lg shadow-blue-500/20 active:scale-95 transition-transform">MENTÉS ADATBÁZISBA</button>
+          <button type="button" onClick={handleSave} disabled={isSaving} aria-busy={isSaving} className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-sm font-black shadow-lg shadow-blue-500/20 active:scale-95 transition-transform">{isSaving ? 'MENTÉS…' : 'MENTÉS ADATBÁZISBA'}</button>
         </div>
       </aside>
 
@@ -1263,6 +1250,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
            <div className="flex items-center gap-2">
              <span className="text-[10px] text-gray-500 font-bold uppercase tracking-widest">Szerkesztés:</span>
              <input 
+               aria-label="Oldal neve"
                value={currentPage?.name || ''} 
                onChange={(e) => updatePageName(e.target.value)} 
                className="bg-transparent border-none text-[10px] text-blue-400 font-bold uppercase tracking-widest hover:bg-white/5 px-2 py-1 rounded w-40 focus:outline-none"
@@ -1311,7 +1299,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         </div>
         
         {/* --- LAPOZÓ SÁV A BUILDERBEN --- */}
-        <div className="fixed bottom-6 left-1/2 flex items-center gap-2 bg-[#001529]/95 backdrop-blur-md p-2 rounded-2xl border border-white/10 shadow-2xl z-50 transform ml-40">
+        <div className="sticky md:fixed bottom-6 md:left-1/2 flex items-center gap-2 bg-[#001529]/95 backdrop-blur-md p-2 rounded-2xl border border-white/10 shadow-2xl z-50 transform md:ml-40 max-w-full overflow-x-auto">
            <span className="text-[9px] text-gray-500 font-bold px-3 border-r border-white/10 uppercase">OLDALAK:</span>
 
            <button 

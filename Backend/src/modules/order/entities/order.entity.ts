@@ -6,6 +6,7 @@ import { OrderItem } from "./order-item.entity";
 import { WebhookEvent } from "src/modules/webhook-event/entities/webhook-event.entity";
 
 @Entity('orders')
+@Index('IDX_orders_store_id', ['store_id'])
 export class Order {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

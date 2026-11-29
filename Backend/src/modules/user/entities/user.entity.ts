@@ -1,5 +1,5 @@
 import { Store } from 'src/modules/store/entities/store.entity';
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, OneToMany } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, Index, OneToMany } from 'typeorm';
 import { Role } from '../enum/role.enum';
 import { StoreMember } from '../../store-team/entities/store-member.entity';
 
@@ -14,8 +14,18 @@ export class User {
   @Column({ unique: true, nullable: true }) 
   username!: string;
 
-  @Column()
+  @Column({ select: false })
   password!: string;
+
+  @Column({ default: 0, select: false })
+  passwordVersion!: number;
+
+  @Index('UQ_users_password_reset_hash', { unique: true })
+  @Column({ type: 'varchar', length: 64, nullable: true, select: false })
+  passwordResetHash!: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true, select: false })
+  passwordResetExpiresAt!: Date | null;
 
   @Column({
     type: 'enum',

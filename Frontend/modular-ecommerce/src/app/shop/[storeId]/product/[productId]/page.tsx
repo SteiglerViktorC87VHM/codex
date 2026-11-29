@@ -1,8 +1,8 @@
 'use client';
+import { API_URL } from "../../../../../lib/api-base";
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
 export default function ProductDetailsPage() {
   const { storeId, productId } = useParams();

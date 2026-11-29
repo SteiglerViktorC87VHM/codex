@@ -1,25 +1,493 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { App } from 'supertest/types';
-import { AppModule } from './../src/app.module';
+import { DataSource, In, Repository } from 'typeorm';
+import { createHash, randomUUID } from 'node:crypto';
+import * as bcrypt from 'bcrypt';
+import Stripe from 'stripe';
+import { ProductReservation } from '../src/modules/product/entities/product-reservation.entity';
+import { OrderItem } from '../src/modules/order/entities/order-item.entity';
+import { InvoiceService } from '../src/modules/billing/invoice.service';
+import { AppModule } from '../src/app.module';
+import { StoreConfig } from '../src/modules/store/entities/store-config';
+import { Store } from '../src/modules/store/entities/store.entity';
+import { UserService } from '../src/modules/user/user.service';
+import { User } from '../src/modules/user/entities/user.entity';
+import { Category } from '../src/modules/category/entities/category.entity';
+import { Product } from '../src/modules/product/entities/product.entity';
+import { Page } from '../src/modules/page/entities/page.entity';
+import { Component } from '../src/modules/component/entities/component.entity';
+import { LoginAuditLog } from '../src/modules/auth/entities/login-audit-log.entity';
+import { CheckoutAttempt } from '../src/modules/order/entities/checkout-attempt.entity';
+import { Notification } from '../src/modules/notification/notification.entity';
+import { Coupon } from '../src/modules/coupon/entities/coupon.entity';
+import { Order } from '../src/modules/order/entities/order.entity';
+import { AnalyticsService } from '../src/modules/analytics/analytics.service';
+import { MailService } from '../src/modules/mail/mail.service';
+import { PasswordResetService } from '../src/modules/auth/password-reset.service';
+import { Role } from '../src/modules/user/enum/role.enum';
 
-describe('AppController (e2e)', () => {
-  let app: INestApplication<App>;
+describe('Store and authentication HTTP contracts', () => {
+  let app: INestApplication;
+  let dataSource: DataSource;
+  let owner: User;
+  let store: Store;
+  let foreignStore: Store;
+  let foreignOwner: User;
+  let token: string;
+  const sendPasswordReset = jest.fn().mockResolvedValue(undefined);
+  const password = 'Local-E2E-password';
 
-  beforeEach(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-
-    app = moduleFixture.createNestApplication();
+  beforeAll(async () => {
+    const module = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(MailService).useValue({
+        sendPasswordReset,
+        sendOrderConfirmation: jest.fn().mockResolvedValue(undefined),
+      }).compile();
+    app = module.createNestApplication({ rawBody: true });
+    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
     await app.init();
+    dataSource = app.get(DataSource);
+    const key = randomUUID();
+    owner = await dataSource.getRepository(User).save({
+      email: `owner-${key}@example.test`,
+      password: await bcrypt.hash(password, 4),
+      role: Role.STORE_OWNER,
+    });
+    store = await dataSource.getRepository(Store).save({ name: key, slug: key, owner });
+    foreignOwner = await dataSource.getRepository(User).save({
+      email: `foreign-${key}@example.test`,
+      password: await bcrypt.hash(password, 4),
+      role: Role.STORE_OWNER,
+    });
+    foreignStore = await dataSource.getRepository(Store).save({
+      name: `foreign-${key}`, slug: `foreign-${key}`, owner: foreignOwner,
+    });
+    const { body: login } = await request(app.getHttpServer())
+      .post('/auth/login').send({ email: owner.email, password }).expect(201);
+    token = login.access_token;
   });
 
-  it('/ (GET)', () => {
-    return request(app.getHttpServer())
-      .get('/')
-      .expect(200)
-      .expect('Hello World!');
+  afterAll(async () => {
+    try {
+      for (const testStore of [store, foreignStore]) {
+        if (testStore) await dataSource.getRepository(Product).delete({ storeId: testStore.id });
+      }
+      if (foreignStore) await dataSource.getRepository(Store).delete(foreignStore.id);
+      if (foreignOwner) await dataSource.getRepository(User).delete(foreignOwner.id);
+      if (store) {
+        const orders = await dataSource.getRepository(Order).findBy({ store_id: store.id });
+        if (orders.length) await dataSource.getRepository(CheckoutAttempt).delete({ orderId: In(orders.map(order => order.id)) });
+        await dataSource.getRepository(Notification).delete({ store_id: store.id });
+        await dataSource.getRepository(Order).delete({ store_id: store.id });
+        await dataSource.getRepository(Store).delete(store.id);
+      }
+      if (owner) {
+        await dataSource.getRepository(LoginAuditLog).delete({ attemptedEmail: owner.email });
+        await dataSource.getRepository(User).delete(owner.id);
+      }
+    } finally {
+      await app?.close();
+    }
+  }, 20_000);
+
+  it('returns public store data on both lookup routes', async () => {
+    for (const path of [`/store/${store.id}`, `/store/by-slug/${store.slug}`]) {
+      const { body } = await request(app.getHttpServer()).get(path).expect(200);
+      expect(body).toMatchObject({ id: store.id, name: store.name, slug: store.slug, products: [] });
+      expect(body).not.toHaveProperty('owner');
+      expect(body).not.toHaveProperty('stripe_account_id');
+    }
+  });
+
+  it('authenticates the owner and retains management data without a password hash', async () => {
+    expect(typeof token).toBe('string');
+    const { body: stores } = await request(app.getHttpServer())
+      .get('/store/my-stores').auth(token, { type: 'bearer' }).expect(200);
+    const managed = stores.find((row: Store) => row.id === store.id);
+    expect(managed.owner).toMatchObject({ id: owner.id, email: owner.email });
+    expect(managed.owner).not.toHaveProperty('password');
+  });
+
+  it('keeps owner filters within the authenticated tenant', async () => {
+    const response = await request(app.getHttpServer()).get('/store')
+      .query({ ownerId: foreignOwner.id }).auth(token, { type: 'bearer' }).expect(200);
+    expect(response.body).toEqual([]);
+    const own = await request(app.getHttpServer()).get('/store')
+      .query({ ownerId: owner.id }).auth(token, { type: 'bearer' }).expect(200);
+    expect(own.body.map((row: Store) => row.id)).toEqual([store.id]);
+  });
+
+  it('restricts direct category creation to the authenticated tenant', async () => {
+    const create = (storeId: string) => request(app.getHttpServer()).post('/categories')
+      .auth(token, { type: 'bearer' }).send({ storeId, name: 'Owner-created category' });
+    await create(foreignStore.id).expect(403);
+    await create(store.id).expect(201);
+    expect(await dataSource.getRepository(Category).countBy({ store: { id: foreignStore.id } })).toBe(0);
+  });
+
+  it('rejects a stale token when the account role has changed', async () => {
+    await dataSource.getRepository(User).update(owner.id, { role: Role.USER });
+    try {
+      await request(app.getHttpServer()).get('/store/my-stores').auth(token, { type: 'bearer' }).expect(401);
+    } finally {
+      await dataSource.getRepository(User).update(owner.id, { role: Role.STORE_OWNER });
+    }
+  });
+
+  it('keeps existing components when a replacement fails in PostgreSQL', async () => {
+    const page = await dataSource.getRepository(Page).save({ storeId: store.id, title: 'Sample', slug: 'sample' });
+    const component = await dataSource.getRepository(Component).save({
+      pageId: page.id, type: 'hero', order: 0, config: { content: { title: 'Original' } },
+    });
+    const path = `/component/page/${page.id}/sync`;
+    await request(app.getHttpServer()).put(path).auth(token, { type: 'bearer' })
+      .send([{ type: 'text', order: 1.5, config: {} }]).expect(400);
+    const save = Repository.prototype.save;
+    const failingSave = jest.spyOn(Repository.prototype, 'save').mockImplementation(function (this: Repository<Component>, ...args: Parameters<typeof save>) {
+      if (this.target === Component) return Promise.reject(new Error('Simulated component insert failure'));
+      return Reflect.apply(save, this, args);
+    });
+    try {
+      await request(app.getHttpServer()).put(path).auth(token, { type: 'bearer' })
+        .send([{ type: 'fixture-reject', config: {} }]).expect(500);
+      expect(await dataSource.getRepository(Component).findBy({ pageId: page.id })).toEqual([component]);
+    } finally {
+      failingSave.mockRestore();
+    }
+    const responses = await Promise.all(['hero', 'text'].map(type =>
+      request(app.getHttpServer()).put(path).auth(token, { type: 'bearer' }).send([{ type, config: {} }]).expect(200),
+    ));
+    expect(responses.map(response => response.body.length)).toEqual([1, 1]);
+    expect(await dataSource.getRepository(Component).countBy({ pageId: page.id })).toBe(1);
+  });
+
+  it('atomically saves store configuration, multiple pages and their components', async () => {
+    const pages = dataSource.getRepository(Page);
+    const [first, second] = await pages.save([
+      { storeId: store.id, title: 'First original', slug: 'first-atomic', settings: { backgroundColor: '#fff' } },
+      { storeId: store.id, title: 'Second original', slug: 'second-atomic', settings: { backgroundColor: '#fff' } },
+    ]);
+    const foreign = await pages.save({ storeId: foreignStore.id, title: 'Foreign', slug: 'foreign' });
+    const config = dataSource.getRepository(StoreConfig);
+    await config.save({ store, primaryColor: '#123456' });
+    const origin = dataSource.getRepository(Component);
+    await origin.save({ pageId: first.id, type: 'hero', order: 0, config: {} });
+    const body = {
+      config: { primaryColor: '#654321' },
+      pages: [first, second].map(page => ({
+        id: page.id, title: `${page.title} changed`, slug: page.slug,
+        settings: { backgroundColor: '#111' }, components: [{ type: 'text', config: {} }],
+      })),
+    };
+    const saveBuilder = (data: typeof body) => request(app.getHttpServer())
+      .put(`/component/store/${store.id}/builder`).auth(token, { type: 'bearer' }).send(data);
+    await saveBuilder({ ...body, pages: [{ ...body.pages[0], id: foreign.id }] }).expect(404);
+    const save = Repository.prototype.save;
+    let writes = 0;
+    const failing = jest.spyOn(Repository.prototype, 'save').mockImplementation(function (this: Repository<Component>, ...args: Parameters<typeof save>) {
+      if (this.target === Component && ++writes === 2) return Promise.reject(new Error('Synthetic second page failure'));
+      return Reflect.apply(save, this, args);
+    });
+    try {
+      await saveBuilder(body).expect(500);
+    } finally {
+      failing.mockRestore();
+    }
+    expect((await config.findOneByOrFail({ store: { id: store.id } })).primaryColor).toBe('#123456');
+    expect((await pages.findOneByOrFail({ id: first.id })).title).toBe(first.title);
+    expect((await pages.findOneByOrFail({ id: second.id })).title).toBe(second.title);
+    expect((await origin.findOneByOrFail({ pageId: first.id })).type).toBe('hero');
+    await saveBuilder(body).expect(200);
+    expect((await config.findOneByOrFail({ store: { id: store.id } })).primaryColor).toBe('#654321');
+    expect((await pages.findOneByOrFail({ id: first.id })).settings).toEqual({ backgroundColor: '#111' });
+    await Promise.all([saveBuilder(body).expect(200), saveBuilder(body).expect(200)]);
+    expect(await origin.countBy({ pageId: first.id })).toBe(1);
+    expect(await origin.countBy({ pageId: second.id })).toBe(1);
+  });
+
+  it('limits marketplace feeds to their requested tenant and emits a working product URL', async () => {
+    const seller = await dataSource.getRepository(Category).save({ store, name: 'Own', slug: 'own' });
+    const foreign = await dataSource.getRepository(Category).save({ store: foreignStore, name: 'Private-filename', slug: 'foreign' });
+    const products = dataSource.getRepository(Product);
+    const visible = await products.save({
+      storeId: store.id, categoryId: seller.id, name: 'Local & product', price: 1500, stock: 1,
+    });
+    await products.save({ storeId: store.id, categoryId: foreign.id, name: 'Legacy cross-linked product', price: 1500, stock: 1 });
+    await products.save({ storeId: foreignStore.id, categoryId: foreign.id, name: 'Other tenant item', price: 1500, stock: 1 });
+    const channels = await request(app.getHttpServer()).get('/marketplace/channels').expect(200);
+    expect(channels.body).toEqual(expect.arrayContaining([expect.objectContaining({ key: 'arukereso-xml' })]));
+    for (const id of [store.id, store.slug]) {
+      const feed = await request(app.getHttpServer()).get(`/marketplace/feeds/${id}/arukereso-xml`)
+        .expect(200).expect('Content-Type', /application\/xml/);
+      expect(feed.text).toContain('Local &amp; product');
+      expect(feed.text).toContain(`/shop/${store.slug}/product/${visible.id}`);
+      expect(feed.text).toContain('<category>Own</category>');
+      expect(feed.text).not.toContain('Other tenant item');
+      expect(feed.text).not.toContain('Private-filename');
+      expect(feed.text).not.toContain(owner.email);
+    }
+  });
+
+  it('serializes concurrent last-unit orders and replays the successful order only once', async () => {
+    const category = await dataSource.getRepository(Category).save({ store, name: 'Stock', slug: 'stock' });
+    const products = dataSource.getRepository(Product);
+    const product = await products.save({ storeId: store.id, categoryId: category.id, name: 'Last unit', price: 1500, stock: 1 });
+    const body = {
+      store_id: store.id, customerName: 'Test Buyer', customerEmail: 'buyer@example.test', city: 'Budapest',
+      address: 'Test 1', phone: '01000000', total: 1500, paymentMethod: 'cash',
+      items: [{ product_id: product.id, product_name: product.name, unit_price: 1500, quantity: 1 }],
+    };
+    const orderRequest = (key: string) => request(app.getHttpServer()).post('/order').set('Idempotency-Key', key).send(body);
+    const keys = [randomUUID(), randomUUID()];
+    const results = await Promise.all(keys.map(orderRequest));
+    expect(results.filter(result => result.status === 201)).toHaveLength(1);
+    const failed = results.find(result => result.status !== 201);
+    expect(failed?.status).toBe(400);
+    const win = results.findIndex(result => result.status === 201);
+    const replay = await orderRequest(keys[win]).expect(201);
+    expect(replay.body.id).toBe(results[win].body.id);
+    expect((await products.findOneByOrFail({ id: product.id })).stock).toBe(0);
+    expect(await dataSource.getRepository(Order).countBy({ store_id: store.id })).toBe(1);
+  });
+
+  it('allows only one concurrent redemption of a one-use coupon', async () => {
+    const category = await dataSource.getRepository(Category).save({ store, name: 'Coupon', slug: 'coupon' });
+    const products = dataSource.getRepository(Product);
+    const product = await products.save({ storeId: store.id, categoryId: category.id, name: 'Coupon item', price: 1500, stock: 2 });
+    const coupons = dataSource.getRepository(Coupon);
+    const coupon = await coupons.save({
+      storeId: store.id, code: 'ONEUSE', maxUses: 1, discountType: 'PERCENTAGE',
+      discountValue: 10, scope: 'ALL_PRODUCTS', isActive: true,
+    });
+    const body = {
+      store_id: store.id, customerName: 'Test Buyer', customerEmail: 'buyer@example.test', city: 'Budapest',
+      address: 'Test 1', phone: '01000000', total: 1500, paymentMethod: 'cash', couponCode: coupon.code,
+      items: [{ product_id: product.id, product_name: product.name, unit_price: 1500, quantity: 1 }],
+    };
+    const results = await Promise.all([1, 2].map(() => request(app.getHttpServer()).post('/order')
+      .set('Idempotency-Key', randomUUID()).send(body)));
+    expect(results.map(result => result.status).sort()).toEqual([201, 400]);
+    expect((await coupons.findOneByOrFail({ id: coupon.id })).usedCount).toBe(1);
+    expect((await products.findOneByOrFail({ id: product.id })).stock).toBe(1);
+  });
+
+  it('settles signed Stripe success once and ignores later failed and cancelled events', async () => {
+    const category = await dataSource.getRepository(Category).save({ store, name: 'Webhook', slug: 'webhook' });
+    const products = dataSource.getRepository(Product);
+    const product = await products.save({ storeId: store.id, categoryId: category.id, name: 'Reserved item', price: 1500, stock: 2 });
+    const orders = dataSource.getRepository(Order);
+    const order = await orders.save({ store_id: store.id, paymentMethod: 'card', status: 'PENDING', total: 1500, stripePaymentIntentId: 'pi_phase3_fixture' });
+    await dataSource.getRepository(OrderItem).save({ order_id: order.id, product_id: product.id, product_name: product.name, quantity: 1, unit_price: 1500 });
+    const reservations = dataSource.getRepository(ProductReservation);
+    await reservations.save({ product, session_id: order.id, quantity: 1, expires_at: new Date(Date.now() + 300_000) });
+    const secret = randomUUID();
+    const previousSecret = process.env.STRIPE_WEBHOOK_SECRET;
+    process.env.STRIPE_WEBHOOK_SECRET = secret;
+    const invoice = jest.spyOn(app.get(InvoiceService), 'processInvoicingForOrder').mockResolvedValue(null);
+    const event = (type: string, status: string, amountReceived: number) => {
+      const payload = JSON.stringify({
+        id: `evt_${randomUUID()}`, type,
+        data: { object: { id: order.stripePaymentIntentId, object: 'payment_intent',
+          amount: 150000, amount_received: amountReceived, currency: 'huf', status,
+          metadata: { order_id: order.id, session_id: order.id } } },
+      });
+      const signature = Stripe.webhooks.generateTestHeaderString({ payload, secret });
+      return () => request(app.getHttpServer()).post('/webhook-events/payment/stripe')
+        .set('Content-Type', 'application/json').set('Stripe-Signature', signature).send(payload).expect(201);
+    };
+    try {
+      const failed = event('payment_intent.payment_failed', 'requires_payment_method', 0);
+      await failed();
+      expect(await reservations.countBy({ session_id: order.id })).toBe(1);
+      const success = event('payment_intent.succeeded', 'succeeded', 150000);
+      await Promise.all([success(), success()]);
+      await failed();
+      await event('payment_intent.canceled', 'canceled', 0)();
+      expect((await orders.findOneByOrFail({ id: order.id })).status).toBe('PROCESSING');
+      expect((await products.findOneByOrFail({ id: product.id })).stock).toBe(1);
+      expect(await reservations.countBy({ session_id: order.id })).toBe(0);
+      expect(invoice).toHaveBeenCalledTimes(1);
+      await request(app.getHttpServer()).get(`/order/${order.id}/invoice-status`).auth(token, { type: 'bearer' }).expect(200);
+    } finally {
+      invoice.mockRestore();
+      if (previousSecret === undefined) delete process.env.STRIPE_WEBHOOK_SECRET;
+      else process.env.STRIPE_WEBHOOK_SECRET = previousSecret;
+    }
+  });
+
+  it('matches the original platform aggregates with a larger synthetic dataset', async () => {
+    const users = dataSource.getRepository(User);
+    const stores = dataSource.getRepository(Store);
+    const orders = dataSource.getRepository(Order);
+    const prefix = `analytics-${randomUUID()}`;
+    try {
+      const inserted = await users.insert(Array.from({ length: 1200 }, (_, index) => ({
+        email: `${prefix}-${index}@example.test`,
+        password: 'unused-fixture',
+        createdAt: new Date(2021 + index % 5, 4, 1 + index % 10, 12),
+      })));
+      expect(inserted.identifiers).toHaveLength(1200);
+      const [userRows, storeRows, orderRows] = await Promise.all([users.find(), stores.find(), orders.find()]);
+      const key = (date: Date) => `${String(date.getMonth() + 1).padStart(2, '0')}.${String(date.getDate()).padStart(2, '0')}`;
+      const days = Array.from(new Set([...userRows, ...storeRows].map(row => key(row.createdAt)))).sort();
+      let userCount = 0;
+      let storeCount = 0;
+      const growth = days.map(date => {
+        userCount += userRows.filter(row => key(row.createdAt) === date).length;
+        storeCount += storeRows.filter(row => key(row.createdAt) === date).length;
+        return { date, users: userCount, stores: storeCount };
+      });
+      const analytics = await app.get(AnalyticsService).getPlatformAnalytics();
+      expect(analytics.platformGrowth).toEqual(growth);
+      const revenue = orderRows.filter(order => order.status !== 'CANCELLED')
+        .reduce((total, order) => total + Number(order.total), 0);
+      expect(analytics.globalStats.map(stat => stat.value).slice(0, 3)).toEqual([
+        `${storeRows.length} db`, `${userRows.length} fő`, `${revenue.toLocaleString('hu-HU')} Ft`,
+      ]);
+    } finally {
+      await users.createQueryBuilder().delete().where('email LIKE :prefix', { prefix: `${prefix}-%` }).execute();
+    }
+  });
+
+  it('preserves store sales metrics and excludes orders belonging to another store', async () => {
+    const orders = dataSource.getRepository(Order);
+    const ids = await dataSource.query(
+      `INSERT INTO orders (store_id, total, status, created_at)
+       SELECT $1, i % 100, (CASE i % 4 WHEN 0 THEN 'CANCELLED' WHEN 1 THEN 'PENDING'
+         WHEN 2 THEN 'PROCESSING' ELSE 'DELIVERED' END)::orders_status_enum,
+         TIMESTAMP '2025-01-01 12:00:00' + (i % 30) * INTERVAL '1 day'
+       FROM generate_series(1, 5000) i RETURNING id`, [store.id],
+    ) as { id: string }[];
+    await dataSource.query(
+      `INSERT INTO order_items (order_id, product_name, quantity, unit_price)
+       SELECT id, 'Synthetic deleted product', quantity, 10
+       FROM unnest($1::uuid[]) AS rows(id) CROSS JOIN generate_series(1, 3) as quantity`, [ids.map(row => row.id)],
+    );
+    await orders.insert({ store_id: foreignStore.id, total: 999999, status: 'PROCESSING' });
+    const indexes = await dataSource.query(
+      "SELECT indexname FROM pg_indexes WHERE schemaname = current_schema() AND indexname = ANY($1)",
+      [['IDX_orders_store_id', 'IDX_order_items_order_id', 'IDX_products_store_id']],
+    );
+    expect(indexes).toHaveLength(3);
+    const start = performance.now();
+    const original = await orders.find({
+      where: { store_id: store.id },
+      relations: ['items', 'items.product', 'items.product.category'],
+    });
+    const originalMs = performance.now() - start;
+    const eligible = original.filter(row => row.status !== 'CANCELLED');
+    const dates = new Map<string, number>();
+    const categories = new Map<string, number>();
+    for (const order of eligible) {
+      const date = order.created_at;
+      const key = `${String(date.getMonth() + 1).padStart(2, '0')}.${String(date.getDate()).padStart(2, '0')}`;
+      dates.set(key, (dates.get(key) ?? 0) + Number(order.total));
+      for (const item of order.items) {
+        const name = item.product?.category?.name || 'Általános';
+        categories.set(name, (categories.get(name) ?? 0) + item.quantity);
+      }
+    }
+    const path = `/analytics/store/${store.id}`;
+    const optimizedStart = performance.now();
+    const computed = await app.get(AnalyticsService).getStoreAnalytics(store.id, { userId: owner.id, role: owner.role });
+    const optimizedMs = performance.now() - optimizedStart;
+    expect(computed.salesData).toEqual([...dates].sort().map(([date, sales]) => ({ date, sales })));
+    expect(computed.categoryData).toEqual([...categories].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([name, count]) => ({ name, count })));
+    expect(computed.stats.map(stat => stat.value)).toEqual([
+      `${eligible.reduce((sum, order) => sum + Number(order.total), 0).toLocaleString('hu-HU')} Ft`,
+      `${original.filter(order => ['PENDING', 'PROCESSING'].includes(order.status)).length} db`,
+      `${await dataSource.getRepository(Product).countBy({ storeId: store.id })} db`,
+      `${original.length} db`,
+    ]);
+    await request(app.getHttpServer()).get(path).auth(token, { type: 'bearer' }).expect(200).expect(computed);
+    await request(app.getHttpServer()).get(`/analytics/store/${foreignStore.id}`).auth(token, { type: 'bearer' }).expect(403);
+    console.info(`Analytics 5000 orders / 15000 items: hydration ${originalMs.toFixed(1)} ms; aggregates ${optimizedMs.toFixed(1)} ms`);
+  });
+
+  it('revokes old JWTs permanently when a role changes and when the account is deleted', async () => {
+    const users = dataSource.getRepository(User);
+    const account = await users.save({ email: `role-${randomUUID()}@example.test`, password: await bcrypt.hash(password, 4), role: Role.USER });
+    const login = async () => (await request(app.getHttpServer()).post('/auth/login')
+      .send({ email: account.email, password }).expect(201)).body.access_token as string;
+    const ownProfile = (jwt: string) => request(app.getHttpServer()).get(`/user/${account.id}`).auth(jwt, { type: 'bearer' });
+    try {
+      const original = await login();
+      await ownProfile(original).expect(200);
+      const service = app.get(UserService);
+      await service.updateByAdmin(account.id, undefined, Role.STORE_OWNER);
+      await ownProfile(original).expect(401);
+      await service.updateByAdmin(account.id, undefined, Role.USER);
+      await ownProfile(original).expect(401);
+      const fresh = await login();
+      await ownProfile(fresh).expect(200);
+      await users.delete(account.id);
+      await ownProfile(fresh).expect(401);
+    } finally {
+      await dataSource.getRepository(LoginAuditLog).delete({ attemptedEmail: account.email });
+      await users.delete(account.id);
+    }
+  });
+
+  it('rejects malformed, unknown and expired password-reset tokens', async () => {
+    const token = 'ab'.repeat(32);
+    await dataSource.getRepository(User).update(foreignOwner.id, {
+      passwordResetHash: createHash('sha256').update(token).digest('hex'),
+      passwordResetExpiresAt: new Date(Date.now() - 1000),
+    });
+    for (const candidate of ['malformed', 'cd'.repeat(32), token]) {
+      await request(app.getHttpServer()).post('/auth/password-reset/confirm')
+        .send({ token: candidate, password: 'Local-password-test' }).expect(400);
+    }
+  });
+
+  it('requires tenant access to protected management reads', async () => {
+    for (const path of [
+      id => `/order/store/${id}`, id => `/product/manage/store/${id}`,
+      id => `/installed-plugins/store/${id}`, id => `/store-team/store/${id}/roles`,
+      id => `/store-team/store/${id}/members`,
+    ] as ((id: string) => string)[]) {
+      await request(app.getHttpServer()).get(path(store.id)).auth(token, { type: 'bearer' }).expect(200);
+      await request(app.getHttpServer()).get(path(foreignStore.id)).auth(token, { type: 'bearer' }).expect(403);
+      await request(app.getHttpServer()).get(path(store.id)).expect(401);
+    }
+    const order = await dataSource.getRepository(Order).save({
+      store_id: foreignStore.id, total: 500, paymentMethod: 'cash', status: 'PROCESSING',
+    });
+    for (const suffix of ['', '/invoice-status', '/invoice-billing-details']) {
+      await request(app.getHttpServer()).get(`/order/${order.id}${suffix}`).auth(token, { type: 'bearer' }).expect(403);
+    }
+    const categories = dataSource.getRepository(Category);
+    const category = await categories.save({ store: foreignStore, name: 'Protected category', slug: 'protected-category' });
+    const products = dataSource.getRepository(Product);
+    const product = await products.save({ storeId: foreignStore.id, categoryId: category.id, name: 'Protected product', price: 100, stock: 1 });
+    await request(app.getHttpServer()).patch(`/product/${product.id}`).query({ storeId: store.id })
+      .auth(token, { type: 'bearer' }).send({ name: 'Revised name' }).expect(403);
+    expect((await products.findOneByOrFail({ id: product.id })).name).toBe(product.name);
+    const createRole = (id: string) => request(app.getHttpServer()).post(`/store-team/store/${id}/roles`)
+      .auth(token, { type: 'bearer' }).send({ name: 'Fixture role', canManageOrders: true });
+    await createRole(foreignStore.id).expect(403);
+    await createRole(store.id).expect(201);
+
+  });
+
+  it('uses a single-use reset token and revokes older authentication', async () => {
+    const routed = await request(app.getHttpServer()).post('/auth/password-reset/request')
+      .send({ email: 'absent-account@example.test' }).expect(202);
+    expect(routed.body).toEqual({ accepted: true });
+    const service = app.get(PasswordResetService);
+    await service.request(owner.email);
+    expect(sendPasswordReset).toHaveBeenCalledTimes(1);
+    const url = new URL(sendPasswordReset.mock.calls[0][1]);
+    const resetToken = new URLSearchParams(url.hash.slice(1)).get('token');
+    expect(resetToken).toMatch(/^[a-f0-9]{64}$/);
+    const input = { token: resetToken, password: 'Local-replacement-password' };
+    const results = await Promise.all([1, 2].map(() =>
+      request(app.getHttpServer()).post('/auth/password-reset/confirm').send(input),
+    ));
+    expect(results.map(response => response.status).sort()).toEqual([200, 400]);
+    await request(app.getHttpServer()).get('/store/my-stores').auth(token, { type: 'bearer' }).expect(401);
+    await request(app.getHttpServer()).post('/auth/login').send({ email: owner.email, password }).expect(401);
+    await request(app.getHttpServer()).post('/auth/login').send({ email: owner.email, password: input.password }).expect(201);
   });
 });

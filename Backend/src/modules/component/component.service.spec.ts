@@ -18,7 +18,9 @@ describe('ComponentService', () => {
   const pageId = 'page-1';
   const cacheKey = `/component/page/${pageId}`;
 
+  const transaction = jest.fn();
   const componentRepo = {
+    manager: { transaction },
     find: jest.fn(),
     findOneBy: jest.fn(),
     create: jest.fn(),
@@ -98,6 +100,11 @@ describe('ComponentService', () => {
     );
 
     pageServiceMock.findOne.mockResolvedValue(testPage);
+    transaction.mockImplementation(async work => work({
+      findOne: jest.fn((_entity, options) => options.relations
+        ? pageServiceMock.findOne(options.where.id, true) : Promise.resolve(testPage)),
+      getRepository: () => componentRepo,
+    }));
 
     componentRepo.create.mockImplementation(
       (data) => data,

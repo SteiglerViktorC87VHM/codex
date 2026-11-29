@@ -1,10 +1,10 @@
 'use client';
+import { API_URL } from "../../../../../lib/api-base";
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { fetchWithAuth } from '../../../../../lib/api';
 import ForbiddenAccess from '../../../../../components/ForbiddenAccess';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
 interface SpecRow {
   key: string;

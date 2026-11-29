@@ -1,4 +1,5 @@
 'use client';
+import { API_URL } from "../../../lib/api-base";
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -28,7 +29,7 @@ export default function CustomerDashboard() {
       setUser({ username: payload.username || 'Vásárló', email: payload.email });
       
       // Vásárló valós rendeléseinek lekérése a backendről
-      fetch(`http://localhost:3000/order/my-orders`, {
+      fetch(`${API_URL}/order/my-orders`, {
         headers: { 'Authorization': `Bearer ${token}` }
       })
       .then(res => {
