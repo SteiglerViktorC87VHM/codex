@@ -115,15 +115,15 @@ export default function GlobalDashboard() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {stores.map((store: any) => (
-            <div key={store.id} className="group bg-slate-800/40 border border-blue-900/30 rounded-3xl p-8 hover:border-blue-500/50 transition relative cursor-pointer" onClick={() => router.push(`/stores/${store.id}`)}>
+            <article key={store.id} aria-labelledby={`dashboard-store-${store.id}`} className="group bg-slate-800/40 border border-blue-900/30 rounded-3xl p-8 hover:border-blue-500/50 transition relative cursor-pointer" onClick={() => router.push(`/stores/${store.id}`)}>
               
               {/* TÖRLÉS ÉS SZERKESZTÉS GOMBOK A SAROKBAN */}
-              <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+              <div className="absolute top-3 right-3 flex gap-2">
                 
                 {/* SZERKESZTÉS GOMB (Ide bekötve a handleEditStore) */}
                 <button 
                   onClick={(e) => handleEditStore(e, store.id)}
-                  className="w-8 h-8 flex items-center justify-center rounded-full bg-blue-600/20 text-blue-400 hover:bg-blue-600 hover:text-white transition"
+                  className="size-11 flex items-center justify-center rounded-full bg-blue-600/20 text-blue-400 hover:bg-blue-600 hover:text-white transition"
                   title="Bolt szerkesztése"
                 >
                   ✎
@@ -132,7 +132,7 @@ export default function GlobalDashboard() {
                 {/* TÖRLÉS GOMB (Ide bekötve a handleDeleteStore) */}
                 <button 
                   onClick={(e) => handleDeleteStore(e, store.id, store.name)}
-                  className="w-8 h-8 flex items-center justify-center rounded-full bg-red-600/20 text-red-500 hover:bg-red-600 hover:text-white transition"
+                  className="size-11 flex items-center justify-center rounded-full bg-red-600/20 text-red-200 hover:bg-red-600 hover:text-white transition"
                   title="Törlés"
                 >
                   ✕
@@ -141,16 +141,18 @@ export default function GlobalDashboard() {
 
               <div className="mb-6">
                 <div className="w-12 h-12 bg-blue-600/20 rounded-xl flex items-center justify-center text-xl mb-4 text-blue-400">🏬</div>
-                <h2 className="text-2xl font-bold mb-1">{store.name}</h2>
-                <p className="text-gray-500 text-xs font-mono italic">slug: /{store.slug}</p>
+                <h2 id={`dashboard-store-${store.id}`} className="break-words text-xl font-bold mb-1">{store.name}</h2>
+                <p className="break-all text-slate-300 text-xs font-mono">slug: /{store.slug}</p>
               </div>
 
-              <button 
-                className="w-full bg-blue-600 text-white py-3 rounded-xl font-bold hover:bg-blue-500 transition shadow-lg shadow-blue-900/20"
+              <button type="button" onClick={event => {
+                event.stopPropagation();
+                router.push(`/stores/${store.id}`);
+              }} className="w-full bg-blue-600 text-white py-3 rounded-xl font-bold hover:bg-blue-500 transition shadow-lg shadow-blue-900/20"
               >
                 Kezelés
               </button>
-            </div>
+            </article>
           ))}
         </div>
       )}

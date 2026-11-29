@@ -169,6 +169,8 @@ export default function PublicShopPage() {
 
   const config = storeData.config || {};
   const products = storeData.products || [];
+  const accent = config.primaryColor || '#2563eb';
+  const accentText = contrastingText(accent);
   
   const pageBlocks = activePage?.blocks || [];
   const activeBgColor = activePage?.settings?.backgroundColor || config.backgroundColor || '#000b1a';
@@ -202,7 +204,7 @@ export default function PublicShopPage() {
         {block.type === 'HERO' && (
           <header className={`relative py-12 px-4 sm:px-8 rounded-[2rem] w-full flex flex-col h-full ${alignClass}`}>
             {block.styles?.backgroundColor === 'transparent' && <div className="absolute inset-0" style={{ background: `linear-gradient(to bottom right, ${config.secondaryColor || '#001529'}, transparent)` }}></div>}
-            <div className="absolute top-0 right-0 w-2/3 h-full blur-[120px] rounded-full opacity-20 pointer-events-none" style={{ backgroundColor: config.primaryColor || '#3b82f6' }}></div>
+            <div className="absolute top-0 right-0 w-2/3 h-full blur-[120px] rounded-full opacity-20 pointer-events-none" style={{ backgroundColor: accent, color: accentText }}></div>
             <div className="relative z-10 w-full h-full flex flex-col justify-inherit">
               <StorefrontTitle className="break-words text-3xl sm:text-5xl lg:text-7xl font-black mb-6 leading-[1.1] w-full" title={block.content?.title} />
               <p className="text-xl whitespace-pre-wrap w-full" style={{ color: textColorStyle, fontFamily: fontFamilyStyle }}>{block.content?.subtitle}</p>
@@ -224,7 +226,7 @@ export default function PublicShopPage() {
 
         {block.type === 'BUTTON' && (
           <div className={`p-6 w-full h-full flex ${alignClass}`}>
-            <button onClick={() => handleNavClick(block.content?.targetPageId)} className="px-8 py-4 text-white rounded-xl font-black shadow-lg hover:scale-105 transition w-auto" style={{ backgroundColor: config.primaryColor }}>
+            <button onClick={() => handleNavClick(block.content?.targetPageId)} className="px-8 py-4 text-white rounded-xl font-black shadow-lg hover:scale-105 transition w-auto" style={{ backgroundColor: accent, color: accentText }}>
               {block.content?.text}
             </button>
           </div>
@@ -262,8 +264,8 @@ export default function PublicShopPage() {
 
         {block.type === 'PRODUCT_GRID' && (
           <div className={`p-8 w-full h-full ${alignClass}`}>
-            <h3 className="text-4xl font-black mb-2 w-full text-white">{block.content?.title}</h3>
-            <div className={`h-1.5 w-16 mb-8 rounded-full ${block.styles?.textAlign === 'center' ? 'mx-auto' : block.styles?.textAlign === 'right' ? 'ml-auto' : ''}`} style={{ backgroundColor: config.primaryColor }}></div>
+            <h3 className="text-4xl font-black mb-2 w-full">{block.content?.title}</h3>
+            <div className={`h-1.5 w-16 mb-8 rounded-full ${block.styles?.textAlign === 'center' ? 'mx-auto' : block.styles?.textAlign === 'right' ? 'ml-auto' : ''}`} style={{ backgroundColor: accent, color: accentText }}></div>
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 w-full">
               {products.filter((p: any) => block.content?.productIds?.includes(p.id)).map((p: any) => {
                 const priceNum = Number(p.price);
@@ -297,14 +299,14 @@ export default function PublicShopPage() {
                     <div className="mt-auto space-y-2">
                       <button 
                         onClick={() => router.push(`/shop/${storeId}/product/${p.id}`)} 
-                        className="w-full py-2 text-sm text-gray-300 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 transition font-bold"
+                        className="w-full py-2 text-sm border border-current rounded-lg hover:bg-white/10 transition font-bold"
                       >
                         Részletek
                       </button>
                       <button 
                         onClick={() => addToCart(p)} 
                         className="w-full py-2 text-sm text-white rounded-lg font-bold shadow-lg hover:scale-105 transition-transform" 
-                        style={{ backgroundColor: config.primaryColor || '#3b82f6' }}
+                        style={{ backgroundColor: accent, color: accentText }}
                       >
                         Kosárba
                       </button>
@@ -427,7 +429,7 @@ export default function PublicShopPage() {
 
       <CartDrawer open={isCartOpen} onClose={() => setIsCartOpen(false)}
         cart={cart} onRemove={removeFromCart} checkoutHref={`/shop/${storeId}/checkout`}
-        accent={config.primaryColor || '#2563eb'} />
+        accent={accent} />
     </div>
   );
 }

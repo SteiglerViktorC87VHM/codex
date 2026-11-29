@@ -27,8 +27,8 @@ async function run() {
     assert.equal(result.status(), 201, `${path} fixture failed`);
     return result.json();
   }
-  async function browserPage(token, width = 390) {
-    const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
+  async function browserPage(token, width = 390, touch = false) {
+    const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce', hasTouch: touch, isMobile: touch });
     await page.route('**/*', route => localHosts.includes(new URL(route.request().url()).hostname)
       ? route.fallback() : route.abort());
     if (token) {
@@ -63,6 +63,10 @@ async function run() {
     await goto(page, builderPath);
     const menu = page.getByRole('button', { name: 'Menü', exact: true });
     await menu.focus();
+    assert.ok(await menu.evaluate(node =>
+      matchMedia('(prefers-reduced-motion: reduce)').matches &&
+      Number.parseFloat(getComputedStyle(node).transitionDuration) < 0.01 &&
+      getComputedStyle(node).outlineStyle !== 'none'));
     await page.keyboard.press('Enter');
     const menuDialog = page.getByRole('dialog', { name: 'Boltkezelés' });
     await menuDialog.waitFor();
@@ -139,11 +143,29 @@ async function run() {
     await save.click();
     await page.getByRole('status').filter({ hasText: 'sikeresen mentve' }).waitFor();
     await page.getByText('Nincs mentetlen módosítás', { exact: true }).waitFor();
+    await page.route('**/component/page/*', route => route.abort(), { times: 1 });
     await goto(page, shopPath);
+    await page.getByRole('alert').filter({ hasText: 'Az oldal tartalma nem érhető el' }).waitFor();
+    await page.getByRole('button', { name: 'Újrapróbálás' }).click();
     await page.getByText('Beágyazott tesztszöveg').waitFor();
     await page.getByText('UI próbatáska').waitFor();
     await page.getByRole('img', { name: 'Helyi próbakép' }).waitFor();
     console.log('Builder palette (eight types), focus, keyboard movement, nested editing and persistence verified.');
+    const touchPage = await browserPage(owner, 390, true);
+    await goto(touchPage, builderPath);
+    await touchPage.getByRole('button', { name: /Főcím/ }).tap();
+    await touchPage.getByRole('region', { name: 'Szerkesztési beállítások' }).waitFor();
+    await touchPage.close();
+
+    await goto(page, '/stores');
+    const otherStore = page.getByRole('article', { name: foreign.name, exact: true });
+    await otherStore.getByRole('button', { name: 'Kezelés' }).press('Enter');
+    await page.waitForURL(`**/stores/${foreign.id}`);
+    await page.getByRole('button', { name: 'Menü', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Boltkezelés' }).getByRole('link', { name: /Összes bolt/ }).click();
+    await page.waitForURL('**/stores');
+    console.log('Touch palette and switching stores through keyboard-accessible navigation verified.');
+
 
     const delegate = await browserPage(member);
     await goto(delegate, builderPath);

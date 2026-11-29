@@ -210,7 +210,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         let defaultBgColor = '#000b1a';
         if (activeStore.config) {
           let dbBgColor = activeStore.config.backgroundColor;
-          if (!dbBgColor || dbBgColor === '#ffffff') dbBgColor = '#000b1a';
+          if (!dbBgColor) dbBgColor = '#000b1a';
           defaultBgColor = dbBgColor;
 
           setConfig({
@@ -851,7 +851,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         {block.type === 'HERO' && (
           <header className={`relative py-12 px-4 sm:px-8 rounded-2xl w-full flex flex-col h-full ${alignClass}`}>
             {block.styles.backgroundColor === 'transparent' && <div className="absolute inset-0" style={{ background: `linear-gradient(to bottom right, ${config.secondaryColor}, transparent)` }}></div>}
-            <div className="absolute top-0 right-0 w-2/3 h-full blur-[120px] rounded-full opacity-20 pointer-events-none" style={{ backgroundColor: config.primaryColor }}></div>
+            <div className="absolute top-0 right-0 w-2/3 h-full blur-[120px] rounded-full opacity-20 pointer-events-none" style={{ backgroundColor: config.primaryColor, color: accentText }}></div>
             <div className="relative z-10 w-full h-full flex flex-col justify-inherit">
               <StorefrontTitle className="break-words text-3xl md:text-5xl font-black mb-6 leading-[1.1] w-full" title={block.content.title} />
               <p className="text-xl whitespace-pre-wrap w-full" style={{ color: textColorStyle, fontFamily: fontFamilyStyle }}>{block.content.subtitle}</p>
@@ -877,7 +877,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
 
         {block.type === 'BUTTON' && (
           <div className={`p-6 w-full h-full flex ${alignClass}`}>
-            <button type="button" tabIndex={-1} className="px-8 py-4 text-white rounded-xl font-black shadow-lg hover:scale-105 transition w-auto pointer-events-none" style={{ backgroundColor: config.primaryColor }}>{block.content.text}</button>
+            <button type="button" tabIndex={-1} className="px-8 py-4 text-white rounded-xl font-black shadow-lg hover:scale-105 transition w-auto pointer-events-none" style={{ backgroundColor: config.primaryColor, color: accentText }}>{block.content.text}</button>
           </div>
         )}
 
@@ -908,7 +908,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         {block.type === 'PRODUCT_GRID' && (
           <div className={`p-4 sm:p-6 w-full h-full ${alignClass}`}>
             <h3 className="text-4xl font-black mb-2 w-full">{block.content.title}</h3>
-            <div className={`h-1.5 w-16 mb-8 rounded-full ${block.styles.textAlign === 'center' ? 'mx-auto' : block.styles.textAlign === 'right' ? 'ml-auto' : ''}`} style={{ backgroundColor: config.primaryColor }}></div>
+            <div className={`h-1.5 w-16 mb-8 rounded-full ${block.styles.textAlign === 'center' ? 'mx-auto' : block.styles.textAlign === 'right' ? 'ml-auto' : ''}`} style={{ backgroundColor: config.primaryColor, color: accentText }}></div>
             <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-6 pointer-events-none w-full">
               {(() => {
                 const selectedIds = block.content.productIds || [];
@@ -928,16 +928,16 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
                         {thumb ? <img src={thumb} alt={p.name} className="w-full h-full object-cover" /> : '📦'}
                       </div>
                       <p className="text-[10px] text-gray-400 tracking-[0.2em] uppercase mb-1">{categoryLabel || 'ÁLTALÁNOS'}</p>
-                      <h4 className="font-bold text-lg mb-2 text-white">{p.name}</h4>
+                      <h4 className="font-bold text-lg mb-2">{p.name}</h4>
                       <div className="flex items-baseline gap-2 mb-6">
-                        <p className="text-white text-xl font-black">{priceNum.toLocaleString('hu-HU')} Ft</p>
+                        <p className="text-xl font-black">{priceNum.toLocaleString('hu-HU')} Ft</p>
                         {hasDiscount && (
                           <p className="text-slate-300 text-xs line-through">{compareNum!.toLocaleString('hu-HU')} Ft</p>
                         )}
                       </div>
                       <div className="mt-auto space-y-2">
-                        <button type="button" tabIndex={-1} className="w-full py-2 text-sm text-gray-300 border border-white/10 rounded-lg">Részletek</button>
-                        <button type="button" tabIndex={-1} className="w-full py-2 text-sm text-white rounded-lg font-bold" style={{ backgroundColor: config.primaryColor }}>Kosárba</button>
+                        <button type="button" tabIndex={-1} className="w-full py-2 text-sm border border-current rounded-lg">Részletek</button>
+                        <button type="button" tabIndex={-1} className="w-full py-2 text-sm text-white rounded-lg font-bold" style={{ backgroundColor: config.primaryColor, color: accentText }}>Kosárba</button>
                       </div>
                     </div>
                   );
@@ -974,6 +974,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
 
   const activeCanvasBgColor = currentPage?.settings?.backgroundColor || config.backgroundColor;
   const canvasTextColor = contrastingText(activeCanvasBgColor);
+  const accentText = contrastingText(config.primaryColor);
 
   return (
     <div className="flex min-h-[65dvh] xl:h-[calc(100dvh-7.5rem)] flex-col xl:grid xl:grid-cols-[13rem_minmax(0,1fr)_15rem] 2xl:grid-cols-[15rem_minmax(0,1fr)_18rem] bg-[#000b1a] text-white xl:overflow-hidden rounded-xl border border-blue-900/30 relative">
