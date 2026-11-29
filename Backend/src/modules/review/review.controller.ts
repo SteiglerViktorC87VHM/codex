@@ -1,0 +1,142 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  Query,
+  Request,
+  UseGuards,
+  ParseUUIDPipe,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ReviewService } from './review.service';
+import {
+  CreateReviewDto,
+  UpdateReviewDto,
+  StoreReplyReviewDto,
+  FlagReviewDto,
+  ResolveFlagDto,
+} from './dto/review.dto';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { StorePermissionGuard } from '../auth/guards/store-permission.guard';
+import { RequireStorePermission } from '../auth/decorators/require-store-permission.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { Role } from '../user/enum/role.enum';
+
+@ApiTags('reviews')
+@Controller('reviews')
+export class ReviewController {
+  constructor(private readonly reviewService: ReviewService) {}
+
+  // Publikus terméken lévő értékelések
+  @Get('product/:productId')
+  findByProduct(
+    @Param('productId', ParseUUIDPipe) productId: string,
+    @Query('verifiedOnly') verifiedOnly?: string,
+  ) {
+    return this.reviewService.findByProduct(productId, verifiedOnly === 'true');
+  }
+
+  // Új értékelés írása (bárki, aki be van lépve)
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Post('product/:productId')
+  create(
+    @Param('productId', ParseUUIDPipe) productId: string,
+    @Body() dto: CreateReviewDto,
+    @Request() req,
+  ) {
+    return this.reviewService.create(productId, dto, req.user);
+  }
+
+  // Saját értékelés szerkesztése
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Patch(':reviewId')
+  updateOwn(
+    @Param('reviewId', ParseUUIDPipe) reviewId: string,
+    @Body() dto: UpdateReviewDto,
+    @Request() req,
+  ) {
+    return this.reviewService.updateOwn(reviewId, dto, req.user);
+  }
+
+  // Értékelés törlése (csak saját szerző vagy ADMIN; store staff nem törölhet közvetlenül)
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Delete(':reviewId')
+  remove(@Param('reviewId', ParseUUIDPipe) reviewId: string, @Request() req) {
+    return this.reviewService.removeReview(reviewId, req.user);
+  }
+
+  // Bolt nézet: bolt értékeléseinek listázása (akár csak jelentettek)
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard, StorePermissionGuard)
+  @RequireStorePermission('canManageReviews')
+  @Get('store/:storeId')
+  findByStore(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Query('onlyFlagged') onlyFlagged: string,
+    @Request() req,
+  ) {
+    return this.reviewService.findByStore(storeId, req.user, onlyFlagged === 'true');
+  }
+
+  // Bolt nézet: hivatalos bolti válasz írása
+  // A bolti jogosultságot ('canManageReviews') a ReviewService ellenőrzi a review.storeId alapján
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Post(':reviewId/reply')
+  replyAsStore(
+    @Param('reviewId', ParseUUIDPipe) reviewId: string,
+    @Body() dto: StoreReplyReviewDto,
+    @Request() req,
+  ) {
+    return this.reviewService.replyAsStore(reviewId, dto, req.user);
+  }
+
+  // Bolt nézet: értékelés jelentése moderációra az admin felé
+  // A bolti jogosultságot ('canManageReviews') a ReviewService ellenőrzi a review.storeId alapján
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Post(':reviewId/flag')
+  flagReview(
+    @Param('reviewId', ParseUUIDPipe) reviewId: string,
+    @Body() dto: FlagReviewDto,
+    @Request() req,
+  ) {
+    return this.reviewService.flagReview(reviewId, dto, req.user);
+  }
+
+  // Platform ADMIN: összes / jelentett értékelés listázása
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @Get('admin/all')
+  findAllForAdmin(
+    @Query('storeId') storeId?: string,
+    @Query('onlyFlagged') onlyFlagged?: string,
+  ) {
+    return this.reviewService.findAllForAdmin({
+      storeId,
+      onlyFlagged: onlyFlagged === 'true',
+    });
+  }
+
+  // Platform ADMIN: jelentés elbírálása (törlés vagy elutasítás)
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @Post(':reviewId/resolve-flag')
+  resolveFlag(
+    @Param('reviewId', ParseUUIDPipe) reviewId: string,
+    @Body() dto: ResolveFlagDto,
+    @Request() req,
+  ) {
+    return this.reviewService.resolveFlag(reviewId, dto.deleteReview, req.user);
+  }
+}

@@ -1,0 +1,550 @@
+'use client';
+import { useState, useEffect, useRef } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { loadStripe } from '@stripe/stripe-js';
+import { Elements, CardElement, useStripe, useElements } from '@stripe/react-stripe-js';
+import { getCheckoutKey, finishCheckout, checkoutAction, hasCheckoutKey } from './checkout-attempt';
+import { couponCartKey, couponQuoteKey, currentCouponQuote, parseCouponQuote, canAcceptCouponResponse, type AppliedCoupon } from './coupon-preview';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
+const stripePromise = loadStripe(
+  'pk_test_51TSML0R3uPrenGxaOPBQfbX8N4dw0pnsQ5wAtM2vMs7z2BCvF2AQ6Pp5PwApqLqAL5KE96R3Cm8bbjroCox80lKM00bBtkEuVj',
+);
+
+function CheckoutForm({ storeData, cart, cartTotal, userId }: any) {
+  const stripe = useStripe();
+  const elements = useElements();
+  const router = useRouter();
+  const { storeId } = useParams();
+
+  const resolvedStoreId = storeData?.id || (Array.isArray(storeId) ? storeId[0] : storeId);
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const [retryMessage, setRetryMessage] = useState<string | null>(null);
+  const [customerName, setCustomerName] = useState('');
+  const [customerEmail, setCustomerEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [city, setCity] = useState('');
+  const [shippingZip, setShippingZip] = useState('');
+  const [address, setAddress] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card'>('cash');
+
+  // --- KUPON ÁLLAPOTOK ---
+  const [couponInput, setCouponInput] = useState('');
+  const [selectedCode, setSelectedCode] = useState('');
+  const [revision, setRevision] = useState(0);
+  const [quote, setQuote] = useState<{ key: string; data: AppliedCoupon | null; error: string | null } | null>(null);
+  const [inputError, setInputError] = useState<string | null>(null);
+  const [resumeAvailable, setResumeAvailable] = useState(false);
+  const [resumeOnly, setResumeOnly] = useState(false);
+  const requestVersion = useRef(0);
+
+  // --- HÍRLEVÉL / BOLTI PROMÓCIÓ FELIRATKOZÁS CHECKBOX ---
+  const [subscribeToNewsletter, setSubscribeToNewsletter] = useState(false);
+
+  const cartItems = (Array.isArray(cart) ? cart : []).map((item: any) => ({
+    productId: item.product.id,
+    quantity: Number(item.quantity),
+  }));
+  const cartKey = couponCartKey(resolvedStoreId, cartItems.map((item, index) => ({ ...item, priceSnapshot: Number(cart[index]?.product?.price) })));
+  const quoteKey = couponQuoteKey(cartKey, selectedCode, revision);
+  const appliedCoupon = resumeOnly ? null : currentCouponQuote(quote, quoteKey);
+  const isValidatingCoupon = !resumeOnly && !!selectedCode && quote?.key !== quoteKey;
+  const couponError = (quote?.key === quoteKey ? quote.error : null) ?? inputError;
+  const subtotal = appliedCoupon?.subtotal ?? (Number(cartTotal) || 0);
+  const discountAmount = appliedCoupon?.discountAmount ?? 0;
+  const payableTotal = appliedCoupon?.finalTotal ?? Math.max(0, Math.round(subtotal));
+  const couponBlocksCheckout = !resumeOnly && !!selectedCode && !appliedCoupon;
+
+  useEffect(() => {
+    try { setResumeAvailable(hasCheckoutKey(sessionStorage, resolvedStoreId)); }
+    catch { setResumeAvailable(false); }
+  }, [resolvedStoreId]);
+
+  // The ordered item identity/quantity, store, code and generation bind each response.
+  // Even before the effect runs, a response for a different cart is not displayed.
+  useEffect(() => {
+    if (!selectedCode || resumeOnly) return;
+    setQuote(null);
+    const version = ++requestVersion.current;
+    const controller = new AbortController();
+    const accept = () => canAcceptCouponResponse(controller.signal, version, requestVersion.current);
+    if (!resolvedStoreId || !cartItems.length) {
+      setQuote({ key: quoteKey, data: null, error: 'A kosár üres vagy a bolt nem elérhető.' });
+      return;
+    }
+    fetch(`${API_URL}/coupon/validate`, {
+      method: 'POST', cache: 'no-store', signal: controller.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ storeId: resolvedStoreId, code: selectedCode, items: cartItems }),
+    }).then(async res => {
+      const data = await res.json();
+      if (!accept()) return;
+      if (!res.ok) throw new Error(typeof data?.message === 'string' ? data.message : 'A kupon nem érvényes a kosárra.');
+      setQuote({ key: quoteKey, data: parseCouponQuote(data, selectedCode), error: null });
+    }).catch(err => {
+      if (accept()) setQuote({ key: quoteKey, data: null, error: err instanceof Error ? err.message : 'A kupon ellenőrzése sikertelen.' });
+    });
+    return () => { controller.abort(); };
+    // cartKey captures the exact ordered payload, not merely its subtotal.
+  }, [quoteKey, resumeOnly]);
+
+  const handleApplyCoupon = () => {
+    if (submittingRef.current || resumeOnly) return;
+    const code = couponInput.trim().toUpperCase();
+    if (!code) { setInputError('Add meg a kuponkódot!'); return; }
+    ++requestVersion.current;
+    setInputError(null);
+    setSelectedCode(code);
+    setRevision(v => v + 1);
+  };
+
+  const handleRemoveCoupon = () => {
+    if (submittingRef.current) return;
+    ++requestVersion.current;
+    setSelectedCode(''); setQuote(null); setCouponInput(''); setInputError(null);
+  };
+
+  const handleCheckout = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submittingRef.current || couponBlocksCheckout || !cartItems.length) return;
+    // A typed code must be explicitly applied (or cleared), never silently ignored.
+    if (!resumeOnly && couponInput.trim() && !appliedCoupon) {
+      setInputError('Előbb váltsd be vagy töröld a kuponkódot!'); return;
+    }
+
+    if (paymentMethod === 'card' && (!stripe || !elements)) {
+      alert('A fizetési szolgáltató még töltődik. Kérlek várj egy pillanatot!');
+      return;
+    }
+
+    submittingRef.current = true;
+    setIsSubmitting(true);
+    setRetryMessage(null);
+    let completed = false;
+    try {
+      const token = localStorage.getItem('token');
+      const checkoutHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) checkoutHeaders.Authorization = `Bearer ${token}`;
+      // A kulcs már az első hálózati kérés előtt tartós a böngészőfülben.
+      if (resumeOnly && !hasCheckoutKey(sessionStorage, resolvedStoreId)) throw new Error('Nincs folytatható vásárlási azonosító.');
+      const checkoutKey = getCheckoutKey(sessionStorage, resolvedStoreId, () => crypto.randomUUID());
+      setResumeAvailable(true);
+
+      const orderPayload = {
+        store_id: resolvedStoreId,
+        customerName,
+        customerEmail,
+        phone,
+        city,
+        shippingZip,
+        address,
+        paymentMethod,
+        total: Number(payableTotal),
+        ...(resumeOnly ? { resumeOnly: true, ...(couponInput.trim() ? { couponCode: couponInput.trim().toUpperCase() } : {}) }
+          : appliedCoupon ? { couponCode: appliedCoupon.code, expectedTotal: appliedCoupon.finalTotal } : {}),
+        status: paymentMethod === 'cash' ? 'FELDOLGOZAS_ALATT' : 'PENDING',
+        subscribeToNewsletter,
+        items: cart.map((item: any) => ({
+          product_id: item.product.id,
+          product_name: item.product.name,
+          unit_price: Number(item.product.price),
+          quantity: Number(item.quantity),
+          categoryId: item.product?.category?.id ?? item.product?.categoryId ?? null,
+        })),
+      };
+
+      const response = await fetch(`${API_URL}/order`, {
+        method: 'POST',
+        headers: { ...checkoutHeaders, 'Idempotency-Key': checkoutKey },
+        body: JSON.stringify(orderPayload),
+      });
+
+      if (!response.ok) {
+        const errData = await response.json().catch(() => null);
+        if (errData?.code === 'CHECKOUT_TOTAL_CHANGED') {
+          ++requestVersion.current;
+          setRevision(v => v + 1);
+          setInputError('Az összeg megváltozott. Ellenőrizd az új végösszeget, majd erősítsd meg ismét.');
+          return;
+        }
+        if (errData?.code === 'CHECKOUT_NOT_FOUND') {
+          setResumeOnly(false);
+          setInputError('Nincs mentett rendelés. Ellenőrizd a kosarat és a kupont, majd indítsd a vásárlást.');
+          return;
+        }
+        if (response.status === 400 && appliedCoupon) {
+          ++requestVersion.current;
+          setRevision(v => v + 1);
+          setInputError(typeof errData?.message === 'string' ? errData.message : 'A rendelés nem hozható létre. Ellenőrizd a kupont.');
+        }
+        throw new Error(response.status === 409 ? 'A korábbi vásárlási kísérlet adatai eltérnek. Állítsd vissza az eredeti adatokat, vagy egyeztess a bolttal.' : errData?.message || 'Hiba történt a rendelés létrehozásakor.');
+      }
+
+      const createdOrder = await response.json();
+      const serverFinalTotal = Number(createdOrder?.total);
+      if (createdOrder?.total == null || !Number.isSafeInteger(serverFinalTotal) || serverFinalTotal < 0) throw new Error('A rendelés mentett végösszege érvénytelen.');
+
+      if (!createdOrder?.id) throw new Error('Hiányzik a rendelés azonosítója.');
+      if (checkoutAction(createdOrder) === 'pay') {
+        // Recovery always uses the saved order amount, not the new preview.
+        if ((resumeOnly || serverFinalTotal !== payableTotal) &&
+            !window.confirm(`A mentett rendelés fizetendő összege ${serverFinalTotal.toLocaleString('hu-HU')} Ft. Folytatod a fizetést?`)) {
+          throw new Error('A fizetés nem indult el; a mentett rendelés folytatható.');
+        }
+        if (!stripe || !elements) throw new Error('A fizetési szolgáltató még töltődik.');
+        if (!token && !createdOrder.guestCheckoutToken) throw new Error('A vendégfizetési jogosultság nem elérhető; egyeztetés szükséges.');
+        const sessionId = createdOrder.id;
+
+        const cartItemsPayload = cart.map((item: any) => ({
+          productId: item.product.id,
+          quantity: Number(item.quantity),
+        }));
+
+        const payRes = await fetch(`${API_URL}/order/create-payment-intent`, {
+          method: 'POST',
+          headers: checkoutHeaders,
+          body: JSON.stringify({
+            guestCheckoutToken: createdOrder.guestCheckoutToken,
+            amount: Math.round(serverFinalTotal),
+            orderId: createdOrder.id,
+            storeId: resolvedStoreId,
+            cartItems: cartItemsPayload,
+            sessionId,
+          }),
+        });
+
+        if (!payRes.ok) {
+          const errorData = await payRes.json().catch(() => null);
+          if ([400, 401, 403, 409].includes(payRes.status) && errorData?.message) {
+            throw new Error(errorData.message);
+          }
+          throw new Error('Nem sikerült kapcsolódni a fizetési szerverhez.');
+        }
+
+        const { clientSecret } = await payRes.json();
+
+        if (typeof clientSecret !== 'string' || !clientSecret) throw new Error('Hiányzó fizetési azonosító.');
+        // Elveszett válasz után az előző PaymentIntent már sikeres is lehet.
+        const current = await stripe.retrievePaymentIntent(clientSecret);
+        if (current.error) throw new Error(current.error.message || 'A fizetés állapota nem ellenőrizhető.');
+        if (current.paymentIntent?.status === 'processing') {
+          throw new Error('A fizetés feldolgozás alatt áll. Ne indíts új rendelést.');
+        }
+        if (current.paymentIntent?.status !== 'succeeded') {
+          const card = elements.getElement(CardElement);
+          if (!card) throw new Error('A kártyamező még nem elérhető.');
+          const result = await stripe.confirmCardPayment(clientSecret, {
+            payment_method: { card, billing_details: { name: customerName, email: customerEmail } },
+          });
+          if (result.error) throw new Error(result.error.message || 'A fizetés nem sikerült.');
+          if (result.paymentIntent?.status !== 'succeeded') {
+            throw new Error('A fizetés még nem zárult le. Ne indíts új rendelést.');
+          }
+        }
+      }
+
+      localStorage.removeItem(`cart_${storeId}`);
+      if (resolvedStoreId && resolvedStoreId !== storeId) {
+        localStorage.removeItem(`cart_${resolvedStoreId}`);
+      }
+      localStorage.removeItem('checkout_session_id');
+      finishCheckout(sessionStorage, resolvedStoreId, checkoutKey);
+      completed = true;
+
+      router.push(userId ? '/customer/dashboard' : `/shop/${storeId}`);
+    } catch (err: any) {
+      setRetryMessage('A vásárlási azonosító megmarad. Ugyanezekkel az adatokkal próbáld újra. Bizonytalan fizetésnél ne indíts új rendelést.');
+      alert('Hiba: ' + err.message);
+    } finally {
+      if (!completed) {
+        submittingRef.current = false;
+        setIsSubmitting(false);
+      }
+    }
+  };
+
+  return (
+    <div className="max-w-4xl mx-auto p-8 text-white">
+      <form onSubmit={handleCheckout} className="space-y-8">
+        <h1 className="text-4xl font-black uppercase italic">Pénztár</h1>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-[#001529] p-8 rounded-[2.5rem] border border-blue-900/20">
+          <input
+            placeholder="Név"
+            required
+            className="w-full bg-black/40 p-4 rounded-2xl border border-white/5 outline-none"
+            value={customerName}
+            onChange={(e) => setCustomerName(e.target.value)}
+          />
+          <input
+            placeholder="Email"
+            type="email"
+            required
+            className="w-full bg-black/40 p-4 rounded-2xl border border-white/5 outline-none"
+            value={customerEmail}
+            onChange={(e) => setCustomerEmail(e.target.value)}
+          />
+          <input
+            placeholder="Telefon"
+            required
+            className="w-full bg-black/40 p-4 rounded-2xl border border-white/5 outline-none"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+          />
+          <input
+            placeholder="Irányítószám"
+            required
+            inputMode="numeric"
+            pattern="[0-9]{4}"
+            maxLength={4}
+            className="w-full bg-black/40 p-4 rounded-2xl border border-white/5 outline-none"
+            value={shippingZip}
+            onChange={(e) => setShippingZip(e.target.value)}
+          />
+          <input
+            placeholder="Város"
+            required
+            className="w-full bg-black/40 p-4 rounded-2xl border border-white/5 outline-none"
+            value={city}
+            onChange={(e) => setCity(e.target.value)}
+          />
+          <input
+            placeholder="Cím"
+            required
+            className="md:col-span-2 w-full bg-black/40 p-4 rounded-2xl border border-white/5 outline-none"
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
+          />
+        </div>
+
+        {/* --- KUPONKÓD --- */}
+        <div className="bg-[#001529] p-6 md:p-8 rounded-[2rem] border border-blue-900/20 space-y-4">
+          <div className="flex justify-between items-center">
+            <p className="text-sm font-black text-blue-500 uppercase tracking-widest">Kuponkód</p>
+            {appliedCoupon && (
+              <span className="text-xs font-black text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-3 py-1 rounded-full">
+                ✓ {appliedCoupon.code} ellenőrizve
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-3">
+            <input
+              type="text"
+              placeholder="Írd be a kuponkódot (pl. VIP20)"
+              value={couponInput}
+              disabled={isSubmitting || (!resumeOnly && (!!selectedCode || isValidatingCoupon))}
+              onChange={(e) => {
+                setCouponInput(e.target.value.toUpperCase());
+                if (couponError) setInputError(null);
+              }}
+              className="flex-1 bg-black/40 p-4 rounded-2xl border border-white/10 outline-none focus:border-blue-500 font-mono uppercase text-sm disabled:opacity-60"
+            />
+            {!resumeOnly && !selectedCode ? (
+              <button
+                type="button"
+                onClick={handleApplyCoupon}
+                disabled={isSubmitting || isValidatingCoupon || !cartItems.length}
+                className="px-6 py-4 bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/30 rounded-2xl text-xs font-black uppercase tracking-widest transition disabled:opacity-40"
+              >
+                {isValidatingCoupon ? 'Ellenőrzés...' : 'Beváltás'}
+              </button>
+            ) : !resumeOnly ? (
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={handleRemoveCoupon}
+                className="px-6 py-4 bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/30 rounded-2xl text-xs font-black uppercase tracking-widest transition"
+              >
+                Eltávolítás
+              </button>
+            ) : null}
+          </div>
+
+          {isValidatingCoupon && <p role="status" className="text-sm text-blue-300">Kupon ellenőrzése...</p>}
+          {couponError && <p role="alert" className="text-xs text-red-400 font-bold">{couponError}</p>}
+          {!resumeOnly && selectedCode && quote?.key === quoteKey && quote.error && <button type="button" disabled={isSubmitting}
+            onClick={() => { ++requestVersion.current; setInputError(null); setRevision(v => v + 1); }}
+            className="text-sm text-blue-300 underline disabled:opacity-50">Kupon újbóli ellenőrzése</button>}
+
+          {appliedCoupon && (
+            <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-sm font-bold">
+              A(z) <span className="font-mono text-white">{appliedCoupon.code}</span> kupon érvényes — a
+              rendelésed a jelenlegi árak szerint így{' '}
+              <span className="text-white font-black">
+                {discountAmount.toLocaleString('hu-HU')} Ft-tal olcsóbb!
+              </span>
+            </div>
+          )}
+
+          {appliedCoupon && <p className="text-xs text-gray-400">Az ellenőrzés nem foglal kupont. Az ár és az elérhetőség a rendelés rögzítésekor ismét ellenőrzésre kerül.</p>}
+
+          {!resumeOnly && <div className="pt-3 border-t border-white/10 space-y-2 text-sm">
+            <div className="flex justify-between text-gray-400">
+              <span>Részösszeg:</span>
+              <span className="font-mono">{subtotal.toLocaleString('hu-HU')} Ft</span>
+            </div>
+            {appliedCoupon && (
+              <div className="flex justify-between text-emerald-400 font-bold">
+                <span>Kedvezmény ({appliedCoupon.code}):</span>
+                <span className="font-mono">-{discountAmount.toLocaleString('hu-HU')} Ft</span>
+              </div>
+            )}
+            <div className="flex justify-between text-white font-black text-base pt-1">
+              <span>Fizetendő végösszeg:</span>
+              <span className="font-mono">{payableTotal.toLocaleString('hu-HU')} Ft</span>
+            </div>
+          </div>}
+        </div>
+
+        {/* --- HÍRLEVÉL / MARKETING FELIRATKOZÁS CHECKBOX --- */}
+        <div className="bg-[#001529] p-6 rounded-[2rem] border border-blue-900/20 flex items-center gap-4">
+          <input
+            type="checkbox"
+            id="newsletter-sub"
+            checked={subscribeToNewsletter}
+            onChange={(e) => setSubscribeToNewsletter(e.target.checked)}
+            className="w-5 h-5 accent-blue-600 rounded cursor-pointer"
+          />
+          <label
+            htmlFor="newsletter-sub"
+            className="text-sm text-gray-300 cursor-pointer font-medium select-none"
+          >
+            Szeretnék értesülni a(z){' '}
+            <span className="text-blue-400 font-bold">{storeData?.name || 'bolt'}</span> akcióiról,
+            újdonságairól és hírleveleiről.
+          </label>
+        </div>
+
+        <div className="bg-[#001529] p-8 rounded-[2.5rem] border border-blue-900/20 space-y-6">
+          <p className="text-sm font-black text-blue-500 uppercase tracking-widest">Fizetés</p>
+          <div className="grid grid-cols-2 gap-4">
+            <button
+              type="button"
+              onClick={() => setPaymentMethod('cash')}
+              className={`py-4 rounded-2xl border-2 transition-all ${
+                paymentMethod === 'cash' ? 'border-blue-500 bg-blue-500/10' : 'border-white/5'
+              }`}
+            >
+              Utánvét
+            </button>
+            <button
+              type="button"
+              onClick={() => setPaymentMethod('card')}
+              className={`py-4 rounded-2xl border-2 transition-all ${
+                paymentMethod === 'card' ? 'border-blue-500 bg-blue-500/10' : 'border-white/5'
+              }`}
+            >
+              Kártya
+            </button>
+          </div>
+
+          {paymentMethod === 'card' && (
+            <div className="p-6 bg-black/40 rounded-2xl border border-white/10">
+              <CardElement options={{ style: { base: { color: '#fff', fontSize: '16px' } } }} />
+            </div>
+          )}
+        </div>
+
+        {resumeAvailable && <div className="text-sm text-amber-300 space-y-2">
+          <label className="flex gap-2 items-center">
+            <input type="checkbox" checked={resumeOnly} disabled={isSubmitting} onChange={e => {
+              ++requestVersion.current;
+              setResumeOnly(e.target.checked); setSelectedCode(''); setQuote(null); setInputError(null); setRevision(v => v + 1);
+            }}/>
+            Korábbi vásárlási kísérlet folytatása
+          </label>
+          {resumeOnly && <p>Add meg a korábbi rendelés eredeti adatait és kuponkódját (ha volt). Ez a mód nem hoz létre új rendelést; a meglévő rendelés mentett összege érvényes.</p>}
+        </div>}
+        {retryMessage && <p role="status" className="text-sm text-amber-300">{retryMessage}</p>}
+        <button
+          type="submit"
+          disabled={isSubmitting || couponBlocksCheckout || !cartItems.length}
+          className="w-full py-6 bg-blue-600 rounded-[2rem] font-black text-xl uppercase tracking-widest hover:bg-blue-500 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-2xl shadow-blue-600/20"
+        >
+          {isSubmitting ? 'Feldolgozás...' : resumeOnly ? 'Korábbi rendelés folytatása' : `Fizetés • ${payableTotal.toLocaleString('hu-HU')} Ft`}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+export default function CheckoutPage() {
+  const { storeId } = useParams();
+  const storeParam = Array.isArray(storeId) ? storeId[0] : storeId;
+
+  const [cart, setCart] = useState<any[]>([]);
+  const [storeData, setStoreData] = useState<any>(null);
+  const [cartTotal, setCartTotal] = useState(0);
+  const [userId, setUserId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!storeParam) return;
+    let cancelled = false;
+    setStoreData(null);
+
+    const loadStore = async () => {
+      try {
+        const bySlugRes = await fetch(`${API_URL}/store/by-slug/${storeParam}`);
+        if (bySlugRes.ok) {
+          const data = await bySlugRes.json();
+          if (!cancelled) setStoreData(data);
+          return;
+        }
+        const byIdRes = await fetch(`${API_URL}/store/${storeParam}`);
+        if (byIdRes.ok) {
+          const data = await byIdRes.json();
+          if (!cancelled) setStoreData(data);
+        }
+      } catch (e) {
+        console.error('Hiba a bolt betöltésekor:', e);
+      }
+    };
+
+    loadStore();
+
+    const loadCart = () => { try {
+      const savedCart = JSON.parse(localStorage.getItem(`cart_${storeParam}`) || '[]');
+      setCart(Array.isArray(savedCart) ? savedCart : []);
+      setCartTotal(
+        (Array.isArray(savedCart) ? savedCart : []).reduce(
+          (sum: number, item: any) => sum + Number(item.product.price) * Number(item.quantity),
+          0,
+        ),
+      );
+    } catch {
+      setCart([]);
+      setCartTotal(0);
+    } };
+    loadCart();
+    const onStorage = (event: StorageEvent) => { if (event.key === `cart_${storeParam}` || event.key === null) loadCart(); };
+    window.addEventListener('storage', onStorage);
+
+    const token = localStorage.getItem('token');
+    if (token) {
+      try {
+        const payload = JSON.parse(atob(token.split('.')[1]));
+        setUserId(payload.sub || payload.id || null);
+      } catch {}
+    }
+    return () => { cancelled = true; window.removeEventListener('storage', onStorage); };
+  }, [storeParam]);
+
+  if (!storeData) {
+    return (
+      <div className="min-h-screen bg-[#000b1a] flex items-center justify-center text-blue-500 font-bold italic">
+        Töltés...
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#000b1a]">
+      <Elements stripe={stripePromise}>
+        <CheckoutForm key={storeData.id} storeData={storeData} cart={cart} cartTotal={cartTotal} userId={userId} />
+      </Elements>
+    </div>
+  );
+}

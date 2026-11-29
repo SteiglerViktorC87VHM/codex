@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body { font-family: Arial, sans-serif; color: #333; background-color: #f9f9f9; padding: 20px; }
+        .container { max-w-md: 600px; margin: 0 auto; background: #fff; padding: 30px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+        h1 { color: #4f46e5; }
+        .footer { margin-top: 30px; font-size: 12px; color: #888; text-align: center; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { padding: 10px; border-bottom: 1px solid #eee; text-align: left; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Sikeres rendelés! 🎉</h1>
+        <p>Kedves {{customerName}},</p>
+        <p>Köszönjük a rendelésedet. A csomagodat elkezdtük összekészíteni.</p>
+        
+        <p><strong>Rendelési azonosító:</strong> {{trackingNumber}}</p>
+        
+        <h3>Rendelt termékek:</h3>
+        <table>
+            <tr>
+                <th>Termék</th>
+                <th>Mennyiség</th>
+                <th>Ár</th>
+            </tr>
+            {{#each items}}
+            <tr>
+                <td>{{this.name}}</td>
+                <td>{{this.quantity}} db</td>
+                <td>{{this.price}} Ft</td>
+            </tr>
+            {{/each}}
+        </table>
+        
+        <h3>Végösszeg: {{totalPrice}} Ft</h3>
+
+        <div class="footer">
+            <p>Ez egy automatikusan generált e-mail. Kérjük, ne válaszolj rá.</p>
+            <p>&copy; 2026 Modular Platform</p>
+        </div>
+    </div>
+</body>
+</html>

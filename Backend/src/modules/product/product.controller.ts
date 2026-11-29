@@ -1,0 +1,75 @@
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Request, Query, UseInterceptors, Header, ParseUUIDPipe } from '@nestjs/common';
+import { ProductService } from './product.service';
+import { CacheInterceptor } from '@nestjs/cache-manager';
+import { CreateProductDto } from './dto/create-product.dto';
+import { UpdateProductDto } from './dto/update-product.dto';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { Role } from '../user/enum/role.enum';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { StorePermissionGuard } from '../auth/guards/store-permission.guard';
+import { RequireStorePermission } from '../auth/decorators/require-store-permission.decorator';
+
+@ApiTags('product')
+@ApiBearerAuth()
+@Controller('product')
+@UseGuards(JwtAuthGuard, RolesGuard, StorePermissionGuard) // <-- Közös Guard bekötve
+export class ProductController {
+  constructor(private readonly productService: ProductService) {}
+
+  @UseInterceptors(CacheInterceptor)
+  @Get('store/:storeId')
+  // A termékek listáját általában minden csapattag (pl. pénztáros) láthatja, így ide nem teszünk szigorú RequireStorePermission-t
+  async getStoreProducts(@Param('storeId') storeId: string) {
+    console.log(`[REDIS TESZT] Adatbázis lekérdezés indult a bolthoz: ${storeId}`);
+    return this.productService.findAllByStore(storeId);
+  }
+
+  @Get('manage/store/:storeId')
+  @RequireStorePermission('canManageProducts')
+  @Header('Cache-Control', 'no-store')
+  async getManagedStoreProducts(@Param('storeId', ParseUUIDPipe) storeId: string) {
+    return this.productService.findAllByStore(storeId);
+  }
+
+  @Post('store/:storeId')
+  @RequireStorePermission('canManageProducts') // <-- ÚJ JOG! (És levettük a régi tulajdonos ellenőrzőt)
+  async create(
+    @Param('storeId') storeId: string, 
+    @Body() createProductDto: CreateProductDto, 
+    @Request() req
+  ) {
+    return await this.productService.create(storeId, createProductDto, req.user);
+  }
+
+  @Get()
+  @Roles(Role.ADMIN, Role.STORE_OWNER) // Ez a platform szintű globális lista, itt marad a régi!
+  async findAll(
+    @Request() req,
+    @Query() query: { storeId?: string; search?: string; minPrice?: number; maxPrice?: number }
+  ) {
+    return await this.productService.findAll(req.user, query);
+  }
+
+  @Get(':id')
+  async findOne(@Param('id') id: string) {
+    return await this.productService.findOne(id);
+  }
+
+  @Patch(':id')
+  @RequireStorePermission('canManageProducts') // <-- ÚJ JOG! (Frontendről küldeni kell a storeId-t a Body-ban vagy Query-ben!)
+  async update(
+    @Param('id') id: string,
+    @Body() updateProductDto: UpdateProductDto,
+    @Request() req
+  ) {
+    return await this.productService.update(id, updateProductDto, req.user, req.authorizedStoreId);
+  }
+
+  @Delete(':id')
+  @RequireStorePermission('canManageProducts') // <-- ÚJ JOG! (Frontendről küldeni kell a storeId-t a Query-ben, pl: ?storeId=...)
+  async remove(@Param('id') id: string, @Request() req) {
+    return await this.productService.remove(id, req.user, req.authorizedStoreId);
+  }
+}

@@ -1,0 +1,207 @@
+
+
+import { Injectable, ConflictException, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, ILike, FindOptionsWhere } from 'typeorm';
+import { Category } from './entities/category.entity';
+import { CreateCategoryDto } from './dto/create-category.dto';
+import { UpdateCategoryDto } from './dto/update-category.dto';
+
+@Injectable()
+export class CategoryService {
+  constructor(
+    @InjectRepository(Category)
+    private categoryRepository: Repository<Category>,
+  ) {}
+
+  private generateSlug(text: string): string {
+    return text
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/\s+/g, '-')
+      .replace(/[^\w\-]+/g, '')
+      .replace(/\-\-+/g, '-')
+      .replace(/^-+/, '')
+      .replace(/-+$/, '');
+  }
+
+  async create(createCategoryDto: CreateCategoryDto) {
+    const { name, storeId } = createCategoryDto;
+    
+    let slug = createCategoryDto.slug;
+    if (!slug || slug.trim() === '') {
+      slug = this.generateSlug(name);
+    }
+
+    const existingCategory = await this.categoryRepository.findOne({
+      where: { 
+        slug: slug, 
+        store: { id: storeId } 
+      },
+    });
+
+    if (existingCategory) {
+      return existingCategory;
+    }
+
+    const newCategory = this.categoryRepository.create({
+      ...createCategoryDto,
+      slug,
+      store: { id: storeId } as any,
+    });
+
+    return await this.categoryRepository.save(newCategory);
+  }
+  
+// --- ÚJ: KATEGÓRIÁK LEKÉRÉSE BOLTONKÉNT ---
+  async findAllByStore(storeId: string) {
+    return await this.categoryRepository.find({
+      where: { store: { id: storeId } }, // Csak az adott bolt kategóriáit hozza!
+      relations: ['store'],
+    });
+  }
+
+
+
+async findAllGlobal(currentUser: any, filters?: { storeId?: string; search?: string }) {
+    const baseWhere: FindOptionsWhere<Category> = {};
+    
+    // --- BIZTONSÁGOS ADMIN ELLENŐRZÉS ---
+    const rawRoles = currentUser?.role || currentUser?.roles;
+    const userRoles = Array.isArray(rawRoles) ? rawRoles : [rawRoles];
+    const isAdmin = userRoles.some(r => typeof r === 'string' && r.toUpperCase() === 'ADMIN');
+
+    let enforcedStoreId = filters?.storeId;
+
+    // Ha NEM admin, erőszakkal felülírjuk a saját boltjára!
+    if (!isAdmin) {
+       enforcedStoreId = currentUser?.storeId || currentUser?.userId; 
+    }
+
+    // Ha van enforcedStoreId, alkalmazzuk
+    if (enforcedStoreId) {
+       if (!isAdmin) {
+         baseWhere.store = { owner: { id: enforcedStoreId } } as any; 
+       } else {
+         // Ha az admin hívja egy adott bolt ID-jával a szűrőből
+         baseWhere.store = { id: enforcedStoreId };
+       }
+    }
+
+    let finalWhere: FindOptionsWhere<Category> | FindOptionsWhere<Category>[] = baseWhere;
+
+    // Szöveges keresés a kategória nevére (ILike kompatibilis Postgreshez)
+    if (filters?.search) {
+      finalWhere = [
+        { ...baseWhere, name: ILike(`%${filters?.search}%`) },
+        { ...baseWhere, slug: ILike(`%${filters?.search}%`) }
+      ];
+    }
+
+    return await this.categoryRepository.find({
+      where: finalWhere,
+      relations: ['store', 'store.owner'], // Behozzuk a store.owner-t is a biztonság kedvéért
+    });
+  }
+
+  async findOne(id: string) {
+    const category = await this.categoryRepository.findOne({
+      where: { id },
+      relations: ['store'],
+    });
+
+    if (!category) {
+      throw new NotFoundException('A keresett kategória nem található!');
+    }
+
+    return category;
+  }
+
+// --- ÚJ: BIZTONSÁGOS KATEGÓRIA TÖRLÉS ---
+  async remove(id: string, user: any) {
+    const category = await this.categoryRepository.findOne({
+      where: { id },
+      relations: ['store', 'store.owner', 'products'],
+    });
+
+    if (!category) {
+      throw new NotFoundException('A keresett kategória nem található!');
+    }
+
+    // Biztonságos admin ellenőrzés
+    const rawRoles = user?.role || user?.roles;
+    const userRoles = Array.isArray(rawRoles) ? rawRoles : [rawRoles];
+    const isAdmin = userRoles.some(r => typeof r === 'string' && r.toUpperCase() === 'ADMIN');
+
+    const isOwner = category.store?.owner?.id === user?.userId;
+
+    // 1. Jogosultság ellenőrzése: Csak akkor tiltjuk, ha SEM nem admin, SEM nem a tulajdonos
+    if (!isAdmin && !isOwner) {
+      throw new ForbiddenException('Nincs jogosultságod törölni ezt a kategóriát!');
+    }
+
+    // 2. Üzleti logika ellenőrzése (Vannak-e benne termékek?)
+    if (category.products && category.products.length > 0) {
+      throw new ConflictException(
+        `Nem törölheted ezt a kategóriát, mert még ${category.products.length} termék van benne! Először helyezd át vagy töröld a termékeket.`
+      );
+    }
+
+    await this.categoryRepository.remove(category);
+    return { message: 'Kategória sikeresen törölve' };
+  }
+
+  async update(id: string, updateCategoryDto: UpdateCategoryDto, user: any) {
+    const category = await this.findOne(id);
+    
+    // Lekérjük a boltot a tulajdonos ellenőrzéséhez, ha a findOne nem hozta volna be
+    const categoryWithStore = await this.categoryRepository.findOne({
+      where: { id },
+      relations: ['store', 'store.owner']
+    });
+
+    // Biztonságos admin ellenőrzés itt is
+    const rawRoles = user?.role || user?.roles;
+    const userRoles = Array.isArray(rawRoles) ? rawRoles : [rawRoles];
+    const isAdmin = userRoles.some(r => typeof r === 'string' && r.toUpperCase() === 'ADMIN');
+
+    const isOwner = categoryWithStore?.store?.owner?.id === user?.userId;
+
+    // 1. Jogosultság ellenőrzése
+    if (!isAdmin && !isOwner) {
+      throw new ForbiddenException('Nincs jogosultságod módosítani ezt a kategóriát!');
+    }
+
+    let newSlug = category.slug;
+
+    if (updateCategoryDto.name) {
+      category.name = updateCategoryDto.name;
+      newSlug = updateCategoryDto.slug || this.generateSlug(updateCategoryDto.name);
+    } else if (updateCategoryDto.slug) {
+      newSlug = updateCategoryDto.slug;
+    }
+
+    if (newSlug !== category.slug) {
+      const existingCategory = await this.categoryRepository.findOne({
+        where: { 
+          slug: newSlug, 
+          store: { id: category.store.id } 
+        },
+      });
+
+      if (existingCategory) {
+        throw new ConflictException('Már létezik ilyen nevű (vagy URL azonosítójú) kategória ebben a boltban!');
+      }
+      
+      category.slug = newSlug;
+    }
+
+    return await this.categoryRepository.save(category);
+  }
+}
+
+
+
+
+

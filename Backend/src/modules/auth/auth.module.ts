@@ -1,0 +1,28 @@
+import { Module } from '@nestjs/common';
+import { AuthService } from './auth.service';
+import { AuthController } from './auth.controller';
+import { UserModule } from '../user/user.module'; // <--- A modult importáljuk
+import { JwtModule } from '@nestjs/jwt';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { PassportModule } from '@nestjs/passport';
+import { createJwtOptions } from './jwt.config';
+import { JwtStrategy } from './strategies/jwt.strategy';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { LoginAuditLog } from './entities/login-audit-log.entity';
+import { LoginAuditService } from './login-audit.service';
+
+@Module({
+  imports: [
+    UserModule, // <--- Ettől fog működni a UserService a konstruktorban!
+    PassportModule,
+    TypeOrmModule.forFeature([LoginAuditLog]),
+JwtModule.registerAsync({
+  imports: [ConfigModule],
+  inject: [ConfigService],
+  useFactory: createJwtOptions,
+}),
+  ],
+  providers: [AuthService, JwtStrategy, LoginAuditService,],
+  controllers: [AuthController],
+})
+export class AuthModule {}

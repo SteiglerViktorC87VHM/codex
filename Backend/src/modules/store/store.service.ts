@@ -1,0 +1,242 @@
+import { Injectable, ConflictException, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, ILike, FindOptionsWhere, Brackets } from 'typeorm';
+import { Store } from './entities/store.entity';
+import { StoreConfig } from './entities/store-config';
+import { CreateStoreDto } from './dto/create-store.dto';
+import { UpdateStoreDto } from './dto/update-store.dto';
+import { Role } from '../user/enum/role.enum';
+import { SystemSettingsService } from '../system-settings/system-settings.service';
+
+
+@Injectable()
+export class StoreService {
+  
+
+  constructor(
+    @InjectRepository(Store)
+    private storeRepository: Repository<Store>,
+    @InjectRepository(StoreConfig)
+    private storeConfigRepository: Repository<StoreConfig>,
+    private readonly systemSettingsService: SystemSettingsService,
+  ){
+    
+  }
+
+  private isAdmin(user: any): boolean {
+    return String(user?.role).toLowerCase() === String(Role.ADMIN).toLowerCase();
+  }
+
+  private generateSlug(text: string): string {
+    return text
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/\s+/g, '-')
+      .replace(/[^\w\-]+/g, '')
+      .replace(/\-\-+/g, '-')
+      .replace(/^-+/, '')
+      .replace(/-+$/, '');
+  }
+
+
+// Ez keres a URL alapján
+  async findBySlug(slug: string) {
+    const store = await this.storeRepository.findOne({
+      where: { slug },
+      relations: ['config', 'products'], // Itt mindent be kell húzni, ami a publikus oldalnak kell
+    });
+    if (!store) throw new NotFoundException('Ez a bolt nem létezik!');
+    return store;
+  }
+
+
+
+
+async create(createStoreDto: CreateStoreDto, user: any) {
+    // --- GLOBÁLIS BEÁLLÍTÁS ELLENŐRZÉSE ---
+    const settings = await this.systemSettingsService.getSettings();
+    const rawRoles = user?.role || user?.roles;
+    const userRoles = Array.isArray(rawRoles) ? rawRoles : [rawRoles];
+    const isAdmin = userRoles.some(
+      (r) => typeof r === 'string' && r.toUpperCase() === 'ADMIN',
+    );
+
+    if (!settings.allow_new_stores && !isAdmin) {
+      throw new ForbiddenException(
+        'Új boltok létrehozása jelenleg ideiglenesen szünetel!',
+      );
+    }
+    // --------------------------------------
+
+    const slug = createStoreDto.slug
+      ? this.generateSlug(createStoreDto.slug)
+      : this.generateSlug(createStoreDto.name || '');
+
+    const existingStore = await this.storeRepository.findOne({ where: { slug } });
+    if (existingStore) {
+      throw new ConflictException('Ez a bolt név vagy URL azonosító már foglalt!');
+    }
+
+    const newStore = this.storeRepository.create({
+      ...createStoreDto,
+      slug,
+      owner: { id: user.userId } as any,
+    });
+
+    const defaultConfig = new StoreConfig();
+    defaultConfig.primaryColor = '#3b82f6';
+    defaultConfig.secondaryColor = '#1d4ed8';
+    defaultConfig.backgroundColor = '#ffffff';
+    defaultConfig.bannerText = `Üdvözöljük a ${createStoreDto.name} boltban!`;
+
+    newStore.config = defaultConfig;
+
+    return await this.storeRepository.save(newStore);
+  }
+
+  async updateConfig(storeId: string, configData: any, user: any) {
+    const store = await this.storeRepository.findOne({
+      where: { id: storeId },
+      relations: ['owner', 'config'],
+    });
+
+    if (!store) throw new NotFoundException('Bolt nem található');
+    if (store.owner?.id !== user.userId && !this.isAdmin(user)) {
+      throw new ForbiddenException('Nincs jogosultságod módosítani!');
+    }
+
+    if (!store.config) {
+      const newConfig = new StoreConfig();
+      Object.assign(newConfig, configData); 
+      store.config = newConfig; 
+    } else {
+      Object.assign(store.config, configData);
+    }
+
+    return await this.storeRepository.save(store);
+  }
+
+async findAll(currentUser: any, filters?: { storeId?: string; ownerId?: string; search?: string }) {
+    const qb = this.storeRepository.createQueryBuilder('store')
+      .leftJoinAndSelect('store.owner', 'owner')
+      .leftJoinAndSelect('store.config', 'config');
+
+    let enforcedOwnerId = filters?.ownerId;
+
+    if (currentUser && !this.isAdmin(currentUser)) {
+      if (enforcedOwnerId) {
+        qb.andWhere('owner.id = :enforcedOwnerId', { enforcedOwnerId });
+      } else {
+        // Ha nem admin, láthatja azokat, aminek ő a tulajdonosa VAGY aminek a csapattagja
+        qb.leftJoin('store.members', 'member')
+          .leftJoin('member.user', 'memberUser')
+          .andWhere(new Brackets(qb2 => {
+            qb2.where('owner.id = :userId', { userId: currentUser.userId })
+               .orWhere('memberUser.id = :userId', { userId: currentUser.userId });
+          }));
+      }
+    } else {
+      if (enforcedOwnerId) {
+        qb.andWhere('owner.id = :enforcedOwnerId', { enforcedOwnerId });
+      }
+    }
+
+    if (filters?.storeId) {
+      qb.andWhere('store.id = :storeId', { storeId: filters.storeId });
+    }
+
+    if (filters?.search) {
+      qb.andWhere(new Brackets(qb2 => {
+        qb2.where('store.name ILIKE :search', { search: `%${filters.search}%` })
+           .orWhere('store.slug ILIKE :search', { search: `%${filters.search}%` });
+      }));
+    }
+
+    qb.orderBy('store.createdAt', 'DESC');
+    return await qb.getMany();
+  }
+
+  async findOne(id: string, currentUser?: any) {
+    const qb = this.storeRepository.createQueryBuilder('store')
+      .leftJoinAndSelect('store.owner', 'owner')
+      .leftJoinAndSelect('store.config', 'config')
+      .leftJoinAndSelect('store.products', 'products')
+      .where('store.id = :id', { id });
+
+    if (currentUser && !this.isAdmin(currentUser)) {
+      qb.leftJoin('store.members', 'member')
+        .leftJoin('member.user', 'memberUser')
+        .andWhere(new Brackets(qb2 => {
+          qb2.where('owner.id = :userId', { userId: currentUser.userId })
+             .orWhere('memberUser.id = :userId', { userId: currentUser.userId });
+        }));
+    }
+
+    const store = await qb.getOne();
+    if (!store) throw new NotFoundException('Bolt nem található, vagy nincs hozzá jogosultságod!');
+    return store;
+  }
+
+  async findAllByUser(userId: string) {
+    const qb = this.storeRepository.createQueryBuilder('store')
+      .leftJoinAndSelect('store.owner', 'owner')
+      .leftJoinAndSelect('store.config', 'config')
+      .leftJoinAndSelect('store.products', 'products')
+      .leftJoin('store.members', 'member')
+      .leftJoin('member.user', 'memberUser')
+      .where('owner.id = :userId', { userId })
+      .orWhere('memberUser.id = :userId', { userId });
+
+    return await qb.getMany();
+  }
+
+
+
+ async update(id: string, updateStoreDto: any, user: any) {
+    // Elég lekérni a boltot (a Guard már ellenőrizte, hogy a usernek van joga a módosításhoz)
+    const store = await this.findOne(id, user);
+
+    if (updateStoreDto.config) {
+      if (store.config) {
+        Object.assign(store.config, updateStoreDto.config);
+      } else {
+        const newConfig = new StoreConfig();
+        Object.assign(newConfig, updateStoreDto.config);
+        store.config = newConfig;
+      }
+      delete updateStoreDto.config;
+    }
+
+    if (updateStoreDto.name !== undefined) {
+      store.name = updateStoreDto.name;
+    }
+
+    if (updateStoreDto.description !== undefined) {
+      store.description = updateStoreDto.description;
+    }
+
+    if (updateStoreDto.slug !== undefined && updateStoreDto.slug.trim() !== '') {
+      const newSlug = this.generateSlug(updateStoreDto.slug);
+      if (newSlug !== store.slug) {
+        const existing = await this.storeRepository.findOne({ where: { slug: newSlug } });
+        if (existing && existing.id !== id) {
+          throw new ConflictException('Ez a slug (URL azonosító) már foglalt!');
+        }
+        store.slug = newSlug;
+      }
+    } else if (updateStoreDto.name && !store.slug) {
+      store.slug = this.generateSlug(updateStoreDto.name);
+    }
+
+    return await this.storeRepository.save(store);
+  }
+
+  async remove(id: string, user: any) {
+    const store = await this.findOne(id, user);
+    if (store.owner?.id !== user.userId && !this.isAdmin(user)) {
+      throw new ForbiddenException('Nincs jogosultságod a bolt törléséhez!');
+    }
+    return await this.storeRepository.remove(store);
+  }
+}

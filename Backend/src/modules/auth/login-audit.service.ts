@@ -1,0 +1,215 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { LoginAuditLog } from './entities/login-audit-log.entity';
+
+export interface GeoLocationInfo {
+  country: string | null;
+  region: string | null;
+  city: string | null;
+}
+
+@Injectable()
+export class LoginAuditService {
+  constructor(
+    @InjectRepository(LoginAuditLog)
+    private readonly loginAuditRepo: Repository<LoginAuditLog>,
+  ) {}
+
+  extractIp(req: any): string | null {
+    const xForwardedFor = req?.headers?.['x-forwarded-for'];
+    if (typeof xForwardedFor === 'string' && xForwardedFor.trim()) {
+      const firstIp = xForwardedFor.split(',')[0].trim();
+      return firstIp.replace(/^::ffff:/, '');
+    }
+
+    const xRealIp = req?.headers?.['x-real-ip'];
+    if (typeof xRealIp === 'string' && xRealIp.trim()) {
+      return xRealIp.trim().replace(/^::ffff:/, '');
+    }
+
+    const rawIp = req?.ip || req?.socket?.remoteAddress || null;
+    if (!rawIp) return null;
+    return String(rawIp).replace(/^::ffff:/, '');
+  }
+
+  private isPrivateOrLocalIp(ip: string | null): boolean {
+    if (!ip) return true;
+    const normalized = ip.trim().toLowerCase();
+    if (
+      normalized === '::1' ||
+      normalized === 'localhost' ||
+      normalized.startsWith('127.') ||
+      normalized.startsWith('10.') ||
+      normalized.startsWith('192.168.') ||
+      normalized.startsWith('fc') ||
+      normalized.startsWith('fd')
+    ) {
+      return true;
+    }
+
+    // 172.16.0.0 - 172.31.255.255 tartomány
+    if (normalized.startsWith('172.')) {
+      const secondOctet = Number(normalized.split('.')[1]);
+      if (secondOctet >= 16 && secondOctet <= 31) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  async resolveGeoLocation(ip: string | null): Promise<GeoLocationInfo> {
+    if (!ip || this.isPrivateOrLocalIp(ip)) {
+      return {
+        country: 'Helyi hálózat',
+        region: null,
+        city: 'Localhost',
+      };
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 1800);
+
+    try {
+      const res = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`, {
+        signal: controller.signal,
+      });
+      if (!res.ok) {
+        return { country: null, region: null, city: null };
+      }
+      const data: any = await res.json();
+      if (data?.success === false) {
+        return { country: null, region: null, city: null };
+      }
+      return {
+        country: data?.country || null,
+        region: data?.region || null,
+        city: data?.city || null,
+      };
+    } catch {
+      return { country: null, region: null, city: null };
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  summarizeUserAgent(ua: string | null): string {
+    if (!ua) return 'Ismeretlen eszköz';
+
+    const os = /windows nt/i.test(ua)
+      ? 'Windows'
+      : /mac os x|macintosh/i.test(ua)
+        ? 'macOS'
+        : /android/i.test(ua)
+          ? 'Android'
+          : /iphone|ipad|ipod/i.test(ua)
+            ? 'iOS'
+            : /linux/i.test(ua)
+              ? 'Linux'
+              : 'Egyéb OS';
+
+    const browser = /edg\//i.test(ua)
+      ? 'Edge'
+      : /opr\/|opera/i.test(ua)
+        ? 'Opera'
+        : /chrome\//i.test(ua)
+          ? 'Chrome'
+          : /firefox\//i.test(ua)
+            ? 'Firefox'
+            : /safari\//i.test(ua)
+              ? 'Safari'
+              : 'Egyéb böngésző';
+
+    return `${browser} · ${os}`;
+  }
+
+  async recordLoginAttempt(params: {
+    req: any;
+    attemptedEmail?: string | null;
+    user?: {
+      id?: string;
+      email?: string | null;
+      username?: string | null;
+      role?: string | null;
+    } | null;
+    success: boolean;
+    failureReason?: string | null;
+  }): Promise<void> {
+    try {
+      const ipAddress = this.extractIp(params.req);
+      const userAgent =
+        typeof params.req?.headers?.['user-agent'] === 'string'
+          ? params.req.headers['user-agent']
+          : null;
+      const deviceSummary = this.summarizeUserAgent(userAgent);
+      const geo = await this.resolveGeoLocation(ipAddress);
+
+      const entry = this.loginAuditRepo.create({
+        userId: params.user?.id ?? null,
+        attemptedEmail:
+          params.user?.email || params.attemptedEmail?.trim().toLowerCase() || null,
+        username: params.user?.username ?? null,
+        role: params.user?.role ?? null,
+        success: params.success,
+        failureReason: params.success ? null : (params.failureReason ?? 'INVALID_CREDENTIALS'),
+        ipAddress,
+        country: geo.country,
+        region: geo.region,
+        city: geo.city,
+        deviceSummary,
+        userAgent,
+      });
+
+      await this.loginAuditRepo.save(entry);
+    } catch (err) {
+      console.error('❌ LoginAuditLog mentési hiba:', err);
+    }
+  }
+
+  async findAllForAdmin(filters?: {
+    search?: string;
+    ip?: string;
+    city?: string;
+    success?: string;
+    limit?: number;
+  }) {
+    const qb = this.loginAuditRepo
+      .createQueryBuilder('log')
+      .orderBy('log.createdAt', 'DESC')
+      .take(filters?.limit && filters.limit > 0 ? Math.min(filters.limit, 500) : 200);
+
+    if (filters?.success === 'true' || filters?.success === 'false') {
+      qb.andWhere('log.success = :success', {
+        success: filters.success === 'true',
+      });
+    }
+
+    if (filters?.ip?.trim()) {
+      qb.andWhere('LOWER(log.ipAddress) LIKE :ip', {
+        ip: `%${filters.ip.trim().toLowerCase()}%`,
+      });
+    }
+
+    if (filters?.city?.trim()) {
+      qb.andWhere('LOWER(COALESCE(log.city, \'\')) LIKE :city', {
+        city: `%${filters.city.trim().toLowerCase()}%`,
+      });
+    }
+
+    if (filters?.search?.trim()) {
+      const q = `%${filters.search.trim().toLowerCase()}%`;
+      qb.andWhere(
+        `(LOWER(COALESCE(log.attemptedEmail, '')) LIKE :q
+          OR LOWER(COALESCE(log.username, '')) LIKE :q
+          OR LOWER(COALESCE(log.ipAddress, '')) LIKE :q
+          OR LOWER(COALESCE(log.city, '')) LIKE :q
+          OR LOWER(COALESCE(log.country, '')) LIKE :q
+          OR LOWER(COALESCE(log.deviceSummary, '')) LIKE :q)`,
+        { q },
+      );
+    }
+
+    return await qb.getMany();
+  }
+}

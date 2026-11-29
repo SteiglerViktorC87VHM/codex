@@ -1,0 +1,189 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { ForbiddenException } from '@nestjs/common';
+import { AuditLogService } from './audit-log.service';
+import { AuditLog } from './entities/audit-log.entity';
+import { User } from '../user/entities/user.entity';
+import { Store } from '../store/entities/store.entity';
+import { StoreTeamService } from '../store-team/store-team.service';
+import { Role } from '../user/enum/role.enum';
+
+describe('AuditLogService', () => {
+  let service: AuditLogService;
+  const storeId = 'store-1';
+  const owner = { userId: 'owner-1', role: Role.STORE_OWNER };
+  const foreignUser = { userId: 'foreign-1', role: Role.USER };
+  const admin = { userId: 'admin-1', role: Role.ADMIN };
+  const input = {
+    action: 'ORDER_STATUS_CHANGED',
+    entityType: 'order',
+  };
+  const logRepo = {
+    create: jest.fn(),
+    save: jest.fn(),
+    createQueryBuilder: jest.fn(),
+  };
+  const userRepo = { find: jest.fn() };
+  const storeRepo = { findOne: jest.fn(), find: jest.fn() };
+  const team = { validateStoreAccess: jest.fn(), getMembers: jest.fn() };
+  const qb = {
+    where: jest.fn(),
+    andWhere: jest.fn(),
+    orderBy: jest.fn(),
+    take: jest.fn(),
+    select: jest.fn(),
+    getMany: jest.fn(),
+    getRawMany: jest.fn(),
+  };
+  const distinctQb = {
+    select: jest.fn(),
+    where: jest.fn(),
+    andWhere: jest.fn(),
+    getRawMany: jest.fn(),
+  };
+
+  beforeEach(async () => {
+    jest.resetAllMocks();
+    logRepo.create.mockImplementation((data) => data);
+    logRepo.save.mockImplementation(async (data) => data);
+    for (const method of [qb.where, qb.andWhere, qb.orderBy, qb.take, qb.select]) {
+      method.mockReturnValue(qb);
+    }
+    for (const method of [distinctQb.select, distinctQb.where, distinctQb.andWhere]) {
+      method.mockReturnValue(distinctQb);
+    }
+    qb.getMany.mockResolvedValue([]);
+    qb.getRawMany.mockResolvedValue([]);
+    distinctQb.getRawMany.mockResolvedValue([]);
+    logRepo.createQueryBuilder.mockReturnValue(qb);
+    userRepo.find.mockResolvedValue([]);
+    storeRepo.findOne.mockResolvedValue({
+      id: storeId, name: 'Test store', owner: { id: owner.userId },
+    });
+    storeRepo.find.mockResolvedValue([{ id: storeId, name: 'Test store' }]);
+    team.validateStoreAccess.mockResolvedValue(true);
+    team.getMembers.mockResolvedValue([]);
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        AuditLogService,
+        { provide: getRepositoryToken(AuditLog), useValue: logRepo },
+        { provide: getRepositoryToken(User), useValue: userRepo },
+        { provide: getRepositoryToken(Store), useValue: storeRepo },
+        { provide: StoreTeamService, useValue: team },
+      ],
+    }).compile();
+    service = module.get<AuditLogService>(AuditLogService);
+  });
+
+  it('UT-AUD-01: should persist the actor, store, action and metadata', async () => {
+    const metadata = { previousStatus: 'PENDING', newStatus: 'PROCESSING' };
+    await service.record({ ...input, user: owner, storeId, entityId: 'order-1', metadata, ipAddress: '192.0.2.1' });
+    const expected = {
+      actorUserId: owner.userId, actorRole: owner.role, storeId,
+      ...input, entityId: 'order-1', metadata, ipAddress: '192.0.2.1',
+    };
+    expect(logRepo.create).toHaveBeenCalledWith(expected);
+    expect(logRepo.save).toHaveBeenCalledTimes(1);
+    expect(logRepo.save).toHaveBeenCalledWith(expected);
+  });
+
+  it('UT-AUD-02: should support JWT subject and array of roles', async () => {
+    await service.record({ ...input, user: { sub: 'jwt-user', roles: ['admin'] } });
+    expect(logRepo.save).toHaveBeenCalledWith(expect.objectContaining({
+      actorUserId: 'jwt-user', actorRole: 'admin',
+    }));
+  });
+
+  it('UT-AUD-03: should record system events with nullable actor fields', async () => {
+    await service.record(input);
+    expect(logRepo.save).toHaveBeenCalledWith({
+      ...input, actorUserId: null, actorRole: null, storeId: null,
+      entityId: null, metadata: {}, ipAddress: null,
+    });
+  });
+
+  it('UT-AUD-04: should preserve a scalar roles claim in the audit entry', async () => {
+    await service.record({ ...input, user: { id: 'actor-1', roles: 'admin' } });
+    expect(logRepo.save).toHaveBeenCalledWith(expect.objectContaining({
+      actorUserId: 'actor-1', actorRole: 'admin',
+    }));
+  });
+
+  it('UT-AUD-05: should report a persistence error under the current best-effort policy', async () => {
+    const error = new Error('Audit database unavailable');
+    logRepo.save.mockRejectedValue(error);
+    const spy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      await expect(service.record(input)).resolves.toBeUndefined();
+      expect(spy).toHaveBeenCalledWith(expect.any(String), error);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('UT-AUD-06: should reject unauthorized store access before querying logs', async () => {
+    team.validateStoreAccess.mockRejectedValue(new ForbiddenException());
+    await expect(service.findByStore(storeId, foreignUser)).rejects.toThrow(ForbiddenException);
+    expect(team.validateStoreAccess).toHaveBeenCalledWith(storeId, foreignUser, 'canManageOrders');
+    expect(logRepo.createQueryBuilder).not.toHaveBeenCalled();
+    expect(userRepo.find).not.toHaveBeenCalled();
+  });
+
+  it('UT-AUD-07: should scope both log and actor queries to the requested store', async () => {
+    logRepo.createQueryBuilder.mockReturnValueOnce(qb).mockReturnValueOnce(distinctQb);
+    await service.findByStore(storeId, owner);
+    expect(team.validateStoreAccess).toHaveBeenCalledWith(storeId, owner, 'canManageOrders');
+    expect(qb.where).toHaveBeenCalledWith('log.storeId = :storeId', { storeId });
+    expect(distinctQb.where).toHaveBeenCalledWith('log.storeId = :storeId', { storeId });
+    expect(qb.orderBy).toHaveBeenCalledWith('log.createdAt', 'DESC');
+    expect(qb.take).toHaveBeenCalledWith(150);
+  });
+
+  it('UT-AUD-08: should apply store filters and cap the result limit at 500', async () => {
+    await service.findByStore(storeId, owner, {
+      actorUserId: owner.userId, action: input.action, entityType: input.entityType, limit: 1000,
+    });
+    expect(qb.andWhere).toHaveBeenCalledWith('log.actorUserId = :actorUserId', { actorUserId: owner.userId });
+    expect(qb.andWhere).toHaveBeenCalledWith('log.action = :action', { action: input.action });
+    expect(qb.andWhere).toHaveBeenCalledWith('log.entityType = :entityType', { entityType: input.entityType });
+    expect(qb.take).toHaveBeenCalledWith(500);
+  });
+
+  it('UT-AUD-09: should allow a global administrator to query a store', async () => {
+    await service.findByStore(storeId, admin);
+    expect(team.validateStoreAccess).not.toHaveBeenCalled();
+    expect(qb.where).toHaveBeenCalledWith('log.storeId = :storeId', { storeId });
+  });
+
+  it('UT-AUD-10: should enrich logs and label the store owner without exposing passwords', async () => {
+    qb.getMany.mockResolvedValue([{ id: 'log-1', actorUserId: owner.userId, storeId, metadata: {} }]);
+    userRepo.find.mockResolvedValue([{ id: owner.userId, username: 'owner', email: 'owner@example.test', password: 'mock-hash' }]);
+    const result = await service.findByStore(storeId, owner);
+    expect(result.logs[0]).toEqual(expect.objectContaining({
+      storeName: 'Test store', actorName: 'owner', actorEmail: 'owner@example.test',
+    }));
+    expect(result.actors).toEqual([{
+      id: owner.userId, username: 'owner', email: 'owner@example.test', roleLabel: 'Tulajdonos',
+    }]);
+    expect(result.logs[0]).not.toHaveProperty('password');
+  });
+
+  it('UT-AUD-11: should query store-related global audit logs with default ordering and limit', async () => {
+    const result = await service.findAll();
+    expect(qb.where).toHaveBeenCalledWith('log.storeId IS NOT NULL');
+    expect(qb.orderBy).toHaveBeenCalledWith('log.createdAt', 'DESC');
+    expect(qb.take).toHaveBeenCalledWith(250);
+    expect(result.stores).toEqual([{ id: storeId, name: 'Test store' }]);
+    expect(result.logs).toEqual([]);
+  });
+
+  it('UT-AUD-12: should apply global audit filters and cap the limit', async () => {
+    await service.findAll({ storeId, actorUserId: owner.userId, action: input.action, entityType: input.entityType, limit: 501 });
+    expect(qb.andWhere).toHaveBeenCalledWith('log.storeId = :storeId', { storeId });
+    expect(qb.andWhere).toHaveBeenCalledWith('log.actorUserId = :actorUserId', { actorUserId: owner.userId });
+    expect(qb.andWhere).toHaveBeenCalledWith('log.action = :action', { action: input.action });
+    expect(qb.andWhere).toHaveBeenCalledWith('log.entityType = :entityType', { entityType: input.entityType });
+    expect(qb.take).toHaveBeenCalledWith(500);
+  });
+});

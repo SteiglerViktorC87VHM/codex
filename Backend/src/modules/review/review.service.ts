@@ -1,0 +1,485 @@
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+  ConflictException,
+  BadRequestException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, DataSource, EntityManager } from 'typeorm';
+import { Review } from './entities/review.entity';
+import { Product } from '../product/entities/product.entity';
+import { Order } from '../order/entities/order.entity';
+import {
+  CreateReviewDto,
+  UpdateReviewDto,
+  StoreReplyReviewDto,
+  FlagReviewDto,
+} from './dto/review.dto';
+import { StoreTeamService } from '../store-team/store-team.service';
+import { AuditLogService } from '../audit-log/audit-log.service';
+
+@Injectable()
+export class ReviewService {
+  private readonly verifiedStatuses = ['DELIVERED'];
+
+  constructor(
+    @InjectRepository(Review)
+    private readonly reviewRepository: Repository<Review>,
+    @InjectRepository(Product)
+    private readonly productRepository: Repository<Product>,
+    @InjectRepository(Order)
+    private readonly orderRepository: Repository<Order>,
+    private readonly storeTeamService: StoreTeamService,
+    private readonly dataSource: DataSource,
+    private readonly auditLogService: AuditLogService,
+  ) {}
+
+  private extractUserId(user: any): string {
+    const id = user?.userId || user?.sub || user?.id;
+    if (!id) throw new ForbiddenException('Érvénytelen felhasználói azonosító.');
+    return id;
+  }
+
+  private isAdmin(user: any): boolean {
+    const rawRoles = user?.role || user?.roles;
+    const roles = Array.isArray(rawRoles) ? rawRoles : [rawRoles];
+    return roles.some((r) => typeof r === 'string' && r.toUpperCase() === 'ADMIN');
+  }
+
+  private extractReviewSnapshot(review: Review) {
+    return {
+      rating: review.rating,
+      title: review.title ?? null,
+      comment: review.comment ?? null,
+      isVerifiedPurchase: Boolean(review.isVerifiedPurchase),
+    };
+  }
+
+  private buildReviewDiff(
+    beforeSnapshot: Record<string, unknown>,
+    afterSnapshot: Record<string, unknown>,
+  ) {
+    const diff: Record<string, { before: unknown; after: unknown }> = {};
+    const keys = new Set([
+      ...Object.keys(beforeSnapshot),
+      ...Object.keys(afterSnapshot),
+    ]);
+
+    for (const key of keys) {
+      if (JSON.stringify(beforeSnapshot[key] ?? null) !== JSON.stringify(afterSnapshot[key] ?? null)) {
+        diff[key] = {
+          before: beforeSnapshot[key] ?? null,
+          after: afterSnapshot[key] ?? null,
+        };
+      }
+    }
+
+    return Object.keys(diff).length > 0 ? diff : null;
+  }
+
+  private async hasVerifiedPurchase(
+    userId: string,
+    storeId: string,
+    productId: string,
+    manager?: EntityManager,
+  ): Promise<boolean> {
+    const orderRepo = manager ? manager.getRepository(Order) : this.orderRepository;
+
+    const count = await orderRepo
+      .createQueryBuilder('order')
+      .innerJoin('order.items', 'item')
+      .where('order.user_id = :userId', { userId })
+      .andWhere('order.store_id = :storeId', { storeId })
+      .andWhere('item.product_id = :productId', { productId })
+      .andWhere('order.status IN (:...statuses)', { statuses: this.verifiedStatuses })
+      .getCount();
+
+    return count > 0;
+  }
+
+  private async recalculateProductRating(productId: string, manager: EntityManager) {
+    const reviewRepo = manager.getRepository(Review);
+    const productRepo = manager.getRepository(Product);
+
+    const agg = await reviewRepo
+      .createQueryBuilder('review')
+      .select('COUNT(review.id)', 'count')
+      .addSelect('COALESCE(AVG(review.rating), 0)', 'avg')
+      .where('review.productId = :productId', { productId })
+      .andWhere('review.deletedAt IS NULL')
+      .getRawOne();
+
+    const count = parseInt(agg?.count || '0', 10);
+    const avg = count > 0 ? Number(parseFloat(agg?.avg || '0').toFixed(2)) : 0;
+
+    await productRepo.update(productId, {
+      reviewCount: count,
+      averageRating: avg,
+    });
+  }
+
+  async findByProduct(productId: string, verifiedOnly = false) {
+    const qb = this.reviewRepository
+      .createQueryBuilder('review')
+      .leftJoin('review.user', 'user')
+      .addSelect(['user.id', 'user.username', 'user.email'])
+      .where('review.productId = :productId', { productId })
+      .andWhere('review.deletedAt IS NULL')
+      .orderBy('review.createdAt', 'DESC');
+
+    if (verifiedOnly) {
+      qb.andWhere('review.isVerifiedPurchase = :verified', { verified: true });
+    }
+
+    const reviews = await qb.getMany();
+    return reviews.map((r) => ({
+      ...r,
+      authorName: r.user?.username || 'Vásárló',
+      user: undefined,
+    }));
+  }
+
+  async findByStore(storeId: string, user: any, onlyFlagged = false) {
+    if (!this.isAdmin(user)) {
+      await this.storeTeamService.validateStoreAccess(storeId, user, 'canManageReviews');
+    }
+
+    const qb = this.reviewRepository
+      .createQueryBuilder('review')
+      .leftJoin('review.user', 'user')
+      .addSelect(['user.id', 'user.username', 'user.email'])
+      .leftJoin('review.product', 'product')
+      .addSelect(['product.id', 'product.name', 'product.imageUrl'])
+      .where('review.storeId = :storeId', { storeId })
+      .andWhere('review.deletedAt IS NULL')
+      .orderBy('review.isFlagged', 'DESC')
+      .addOrderBy('review.createdAt', 'DESC');
+
+    if (onlyFlagged) {
+      qb.andWhere('review.isFlagged = :flagged', { flagged: true });
+    }
+
+    const reviews = await qb.getMany();
+    return reviews.map((r) => ({
+      ...r,
+      authorName: r.user?.username || 'Vásárló',
+      user: undefined,
+    }));
+  }
+
+  async findAllForAdmin(filters?: { storeId?: string; onlyFlagged?: boolean }) {
+    const qb = this.reviewRepository
+      .createQueryBuilder('review')
+      .withDeleted()
+      .leftJoin('review.user', 'user')
+      .addSelect(['user.id', 'user.username', 'user.email'])
+      .leftJoin('review.product', 'product')
+      .addSelect(['product.id', 'product.name'])
+      .leftJoin('review.store', 'store')
+      .addSelect(['store.id', 'store.name', 'store.slug'])
+      .orderBy('review.createdAt', 'DESC');
+
+    if (filters?.storeId) {
+      qb.andWhere('review.storeId = :storeId', { storeId: filters.storeId });
+    }
+    if (filters?.onlyFlagged) {
+      qb.andWhere('review.isFlagged = :flagged', { flagged: true });
+      qb.andWhere('review.deletedAt IS NULL');
+    }
+
+    const reviews = await qb.getMany();
+    return reviews.map((r) => ({
+      ...r,
+      authorName: r.user?.username || 'Vásárló',
+      user: undefined,
+    }));
+  }
+
+  async create(productId: string, dto: CreateReviewDto, user: any) {
+    const userId = this.extractUserId(user);
+
+    const saved = await this.dataSource.transaction(async (manager) => {
+      const product = await manager.findOne(Product, { where: { id: productId } });
+      if (!product) {
+        throw new NotFoundException('A termék nem található.');
+      }
+
+      const existing = await manager.findOne(Review, {
+        where: { productId, userId },
+      });
+      if (existing) {
+        throw new ConflictException('Ehhez a termékhez már írtál értékelést (szerkeszteni tudod).');
+      }
+
+      const isVerifiedPurchase = await this.hasVerifiedPurchase(
+        userId,
+        product.storeId,
+        product.id,
+        manager,
+      );
+
+      const review = manager.create(Review, {
+        productId: product.id,
+        storeId: product.storeId,
+        userId,
+        rating: dto.rating,
+        title: dto.title?.trim() || null,
+        comment: dto.comment?.trim() || null,
+        isVerifiedPurchase,
+        isFlagged: false,
+      });
+
+      const savedReview = await manager.save(review);
+      await this.recalculateProductRating(product.id, manager);
+
+      return savedReview;
+    });
+
+    await this.auditLogService.record({
+      user,
+      storeId: saved.storeId ?? null,
+      action: 'REVIEW_CREATED',
+      entityType: 'REVIEW',
+      entityId: saved.id,
+      metadata: {
+        productId: saved.productId,
+        rating: saved.rating,
+        title: saved.title ?? null,
+        comment: saved.comment ?? null,
+        isVerifiedPurchase: Boolean(saved.isVerifiedPurchase),
+      },
+    });
+
+    return saved;
+  }
+
+  async updateOwn(reviewId: string, dto: UpdateReviewDto, user: any) {
+    const userId = this.extractUserId(user);
+
+    const { saved, changes } = await this.dataSource.transaction(async (manager) => {
+      const review = await manager.findOne(Review, { where: { id: reviewId } });
+      if (!review) {
+        throw new NotFoundException('Az értékelés nem található.');
+      }
+      if (review.userId !== userId) {
+        throw new ForbiddenException('Csak a saját értékelésedet módosíthatod.');
+      }
+
+      const beforeSnapshot = this.extractReviewSnapshot(review);
+
+      if (dto.rating !== undefined) review.rating = dto.rating;
+      if (dto.title !== undefined) review.title = dto.title?.trim() || null;
+      if (dto.comment !== undefined) review.comment = dto.comment?.trim() || null;
+
+      // Frissítjük a hitelesített vásárlás státuszt is, ha közben kézbesítve lett a rendelés
+      review.isVerifiedPurchase = await this.hasVerifiedPurchase(
+        userId,
+        review.storeId,
+        review.productId,
+        manager,
+      );
+
+      const savedReview = await manager.save(review);
+      await this.recalculateProductRating(review.productId, manager);
+
+      const afterSnapshot = this.extractReviewSnapshot(savedReview);
+      return {
+        saved: savedReview,
+        changes: this.buildReviewDiff(beforeSnapshot, afterSnapshot),
+      };
+    });
+
+    await this.auditLogService.record({
+      user,
+      storeId: saved.storeId ?? null,
+      action: 'REVIEW_UPDATED',
+      entityType: 'REVIEW',
+      entityId: saved.id,
+      metadata: {
+        productId: saved.productId,
+        changes: changes ?? {},
+      },
+    });
+
+    return saved;
+  }
+
+  async removeReview(reviewId: string, user: any) {
+    const userId = this.extractUserId(user);
+    const admin = this.isAdmin(user);
+
+    const deletedMeta = await this.dataSource.transaction(async (manager) => {
+      const review = await manager.findOne(Review, { where: { id: reviewId } });
+      if (!review) {
+        throw new NotFoundException('Az értékelés nem található.');
+      }
+
+      const isAuthor = review.userId === userId;
+      if (!isAuthor && !admin) {
+        throw new ForbiddenException(
+          'A bolt csapata nem törölhet vevői értékelést — jelentheted moderációra az adminnak.',
+        );
+      }
+
+      const snapshot = {
+        id: review.id,
+        productId: review.productId,
+        storeId: review.storeId,
+        authorUserId: review.userId,
+        rating: review.rating,
+        title: review.title ?? null,
+        comment: review.comment ?? null,
+        isVerifiedPurchase: Boolean(review.isVerifiedPurchase),
+        wasFlagged: Boolean(review.isFlagged),
+        flagReason: review.flagReason ?? null,
+      };
+
+      review.deletedByUserId = userId;
+      review.isFlagged = false;
+      await manager.save(review);
+      await manager.softDelete(Review, review.id);
+
+      await this.recalculateProductRating(review.productId, manager);
+
+      return snapshot;
+    });
+
+    await this.auditLogService.record({
+      user,
+      storeId: deletedMeta.storeId ?? null,
+      action: 'REVIEW_DELETED',
+      entityType: 'REVIEW',
+      entityId: deletedMeta.id,
+      metadata: {
+        productId: deletedMeta.productId,
+        deletedSnapshot: deletedMeta,
+      },
+    });
+
+    return { message: 'Értékelés eltávolítva.' };
+  }
+
+  async replyAsStore(reviewId: string, dto: StoreReplyReviewDto, user: any) {
+    const userId = this.extractUserId(user);
+    const review = await this.reviewRepository.findOne({ where: { id: reviewId } });
+    if (!review) {
+      throw new NotFoundException('Az értékelés nem található.');
+    }
+
+    if (!this.isAdmin(user)) {
+      await this.storeTeamService.validateStoreAccess(review.storeId, user, 'canManageReviews');
+    }
+
+    if (!dto.reply || !dto.reply.trim()) {
+      throw new BadRequestException('A válasz szövege nem lehet üres.');
+    }
+
+    const previousReply = review.storeReply ?? null;
+    review.storeReply = dto.reply.trim();
+    review.storeReplyByUserId = userId;
+    review.storeReplyAt = new Date();
+
+    const saved = await this.reviewRepository.save(review);
+
+    await this.auditLogService.record({
+      user,
+      storeId: saved.storeId ?? null,
+      action: 'REVIEW_STORE_REPLIED',
+      entityType: 'REVIEW',
+      entityId: saved.id,
+      metadata: {
+        productId: saved.productId,
+        previousReply,
+        storeReply: saved.storeReply,
+      },
+    });
+
+    return saved;
+  }
+
+  async flagReview(reviewId: string, dto: FlagReviewDto, user: any) {
+    const userId = this.extractUserId(user);
+    const review = await this.reviewRepository.findOne({ where: { id: reviewId } });
+    if (!review) {
+      throw new NotFoundException('Az értékelés nem található.');
+    }
+
+    if (!this.isAdmin(user)) {
+      await this.storeTeamService.validateStoreAccess(review.storeId, user, 'canManageReviews');
+    }
+
+    if (!dto.reason || !dto.reason.trim()) {
+      throw new BadRequestException('A jelentés indoklása kötelező.');
+    }
+
+    review.isFlagged = true;
+    review.flagReason = dto.reason.trim();
+    review.flaggedByUserId = userId;
+    review.flaggedAt = new Date();
+
+    const saved = await this.reviewRepository.save(review);
+
+    await this.auditLogService.record({
+      user,
+      storeId: saved.storeId ?? null,
+      action: 'REVIEW_FLAGGED',
+      entityType: 'REVIEW',
+      entityId: saved.id,
+      metadata: {
+        productId: saved.productId,
+        reason: saved.flagReason,
+      },
+    });
+
+    return saved;
+  }
+
+  async resolveFlag(reviewId: string, deleteReview: boolean, user: any) {
+    const review = await this.reviewRepository.findOne({ where: { id: reviewId } });
+    if (!review) {
+      throw new NotFoundException('Az értékelés nem található.');
+    }
+
+    const previousReason = review.flagReason ?? null;
+
+    if (deleteReview) {
+      const result = await this.removeReview(reviewId, user);
+      await this.auditLogService.record({
+        user,
+        storeId: review.storeId ?? null,
+        action: 'REVIEW_FLAG_RESOLVED',
+        entityType: 'REVIEW',
+        entityId: review.id,
+        metadata: {
+          productId: review.productId,
+          resolution: 'DELETED',
+          previousReason,
+        },
+      });
+      return result;
+    }
+
+    review.isFlagged = false;
+    review.flagReason = null;
+    review.flaggedByUserId = null;
+    review.flaggedAt = null;
+
+    const saved = await this.reviewRepository.save(review);
+
+    await this.auditLogService.record({
+      user,
+      storeId: saved.storeId ?? null,
+      action: 'REVIEW_FLAG_RESOLVED',
+      entityType: 'REVIEW',
+      entityId: saved.id,
+      metadata: {
+        productId: saved.productId,
+        resolution: 'DISMISSED',
+        previousReason,
+      },
+    });
+
+    return saved;
+  }
+}
