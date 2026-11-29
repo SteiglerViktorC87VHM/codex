@@ -281,75 +281,81 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: any)
   };
 
   return (
-    <div className="max-w-4xl mx-auto p-8 text-white">
+    <div className="max-w-4xl mx-auto px-3 py-6 sm:p-8 text-white">
       <form onSubmit={handleCheckout} className="space-y-8">
-        <h1 className="text-4xl font-black uppercase italic">Pénztár</h1>
+        <h1 className="text-3xl sm:text-4xl font-black">Pénztár</h1>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-[#001529] p-8 rounded-[2.5rem] border border-blue-900/20">
-          <input
-            placeholder="Név"
-            aria-label="Név"
-            autoComplete="name"
-            required
-            className="w-full bg-black/40 p-4 rounded-2xl border border-white/5 outline-none"
-            value={customerName}
-            onChange={(e) => setCustomerName(e.target.value)}
-          />
-          <input
-            placeholder="Email"
-            aria-label="Email"
-            autoComplete="email"
-            type="email"
-            required
-            className="w-full bg-black/40 p-4 rounded-2xl border border-white/5 outline-none"
-            value={customerEmail}
-            onChange={(e) => setCustomerEmail(e.target.value)}
-          />
-          <input
-            placeholder="Telefon"
-            aria-label="Telefon"
-            autoComplete="tel"
-            required
-            className="w-full bg-black/40 p-4 rounded-2xl border border-white/5 outline-none"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-          />
-          <input
-            placeholder="Irányítószám"
-            aria-label="Irányítószám"
-            autoComplete="postal-code"
-            required
-            inputMode="numeric"
-            pattern="[0-9]{4}"
-            maxLength={4}
-            className="w-full bg-black/40 p-4 rounded-2xl border border-white/5 outline-none"
-            value={shippingZip}
-            onChange={(e) => setShippingZip(e.target.value)}
-          />
-          <input
-            placeholder="Város"
-            aria-label="Város"
-            autoComplete="address-level2"
-            required
-            className="w-full bg-black/40 p-4 rounded-2xl border border-white/5 outline-none"
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-          />
-          <input
-            placeholder="Cím"
-            aria-label="Cím"
-            autoComplete="street-address"
-            required
-            className="md:col-span-2 w-full bg-black/40 p-4 rounded-2xl border border-white/5 outline-none"
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-          />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-[#001529] p-4 sm:p-6 rounded-2xl border border-blue-900/20">
+          <label className="block min-w-0">
+            <span className="mb-1.5 block text-sm font-medium text-slate-200">Név</span>
+            <input name="name"
+              autoComplete="name"
+              required
+              className="w-full bg-black/40 p-4 rounded-2xl border border-white/25"
+              value={customerName}
+              onChange={(e) => setCustomerName(e.target.value)}
+            />
+          </label>
+          <label className="block min-w-0">
+            <span className="mb-1.5 block text-sm font-medium text-slate-200">Email</span>
+            <input name="email"
+              autoComplete="email"
+              type="email"
+              required
+              className="w-full bg-black/40 p-4 rounded-2xl border border-white/25"
+              value={customerEmail}
+              onChange={(e) => setCustomerEmail(e.target.value)}
+            />
+          </label>
+          <label className="block min-w-0">
+            <span className="mb-1.5 block text-sm font-medium text-slate-200">Telefon</span>
+            <input name="phone"
+              autoComplete="tel" type="tel"
+              required
+              className="w-full bg-black/40 p-4 rounded-2xl border border-white/25"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+            />
+          </label>
+          <label className="block min-w-0">
+            <span className="mb-1.5 block text-sm font-medium text-slate-200">Irányítószám</span>
+            <input name="zip"
+              autoComplete="postal-code"
+              required
+              inputMode="numeric"
+              pattern="[0-9]{4}"
+              maxLength={4}
+              className="w-full bg-black/40 p-4 rounded-2xl border border-white/25"
+              value={shippingZip}
+              onChange={(e) => setShippingZip(e.target.value)}
+            />
+          </label>
+          <label className="block min-w-0">
+            <span className="mb-1.5 block text-sm font-medium text-slate-200">Város</span>
+            <input name="city"
+              autoComplete="address-level2"
+              required
+              className="w-full bg-black/40 p-4 rounded-2xl border border-white/25"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+            />
+          </label>
+          <label className="block min-w-0 sm:col-span-2">
+            <span className="mb-1.5 block text-sm font-medium text-slate-200">Cím</span>
+            <input name="address"
+              autoComplete="street-address"
+              required
+              className="w-full bg-black/40 p-4 rounded-2xl border border-white/25"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+            />
+          </label>
         </div>
 
         {/* --- KUPONKÓD --- */}
         <div className="bg-[#001529] p-6 md:p-8 rounded-[2rem] border border-blue-900/20 space-y-4">
-          <div className="flex justify-between items-center">
-            <p className="text-sm font-black text-blue-500 uppercase tracking-widest">Kuponkód</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label htmlFor="checkout-coupon" className="text-sm font-bold text-blue-300">Kuponkód</label>
             {appliedCoupon && (
               <span className="text-xs font-black text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-3 py-1 rounded-full">
                 ✓ {appliedCoupon.code} ellenőrizve
@@ -360,6 +366,7 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: any)
           <div className="flex flex-col sm:flex-row gap-3">
             <input
               type="text"
+              id="checkout-coupon"
               placeholder="Írd be a kuponkódot (pl. VIP20)"
               value={couponInput}
               disabled={isSubmitting || (!resumeOnly && (!!selectedCode || isValidatingCoupon))}
@@ -367,7 +374,7 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: any)
                 setCouponInput(e.target.value.toUpperCase());
                 if (couponError) setInputError(null);
               }}
-              className="flex-1 bg-black/40 p-4 rounded-2xl border border-white/10 outline-none focus:border-blue-500 font-mono uppercase text-sm disabled:opacity-60"
+              className="min-w-0 flex-1 bg-black/40 p-4 rounded-2xl border border-white/10 outline-none focus:border-blue-500 font-mono uppercase text-sm disabled:opacity-60"
             />
             {!resumeOnly && !selectedCode ? (
               <button
@@ -445,11 +452,12 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: any)
           </label>
         </div>
 
-        <div className="bg-[#001529] p-8 rounded-[2.5rem] border border-blue-900/20 space-y-6">
-          <p className="text-sm font-black text-blue-500 uppercase tracking-widest">Fizetés</p>
+        <section aria-labelledby="checkout-payment-title" className="bg-[#001529] p-4 sm:p-6 rounded-2xl border border-blue-900/20 space-y-4">
+          <h2 id="checkout-payment-title" className="text-sm font-bold text-blue-300">Fizetési mód</h2>
           <div className="grid grid-cols-2 gap-4">
             <button
               type="button"
+              aria-pressed={paymentMethod === 'cash'}
               onClick={() => setPaymentMethod('cash')}
               className={`py-4 rounded-2xl border-2 transition-all ${
                 paymentMethod === 'cash' ? 'border-blue-500 bg-blue-500/10' : 'border-white/5'
@@ -459,6 +467,7 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: any)
             </button>
             <button
               type="button"
+              aria-pressed={paymentMethod === 'card'}
               onClick={() => setPaymentMethod('card')}
               className={`py-4 rounded-2xl border-2 transition-all ${
                 paymentMethod === 'card' ? 'border-blue-500 bg-blue-500/10' : 'border-white/5'
@@ -469,11 +478,11 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: any)
           </div>
 
           {paymentMethod === 'card' && (
-            <div className="p-6 bg-black/40 rounded-2xl border border-white/10">
+            <div className="p-3 sm:p-6 bg-black/40 rounded-2xl border border-white/10">
               <CardElement options={{ style: { base: { color: '#fff', fontSize: '16px' } } }} />
             </div>
           )}
-        </div>
+        </section>
 
         {resumeAvailable && <div className="text-sm text-amber-300 space-y-2">
           <label className="flex gap-2 items-center">

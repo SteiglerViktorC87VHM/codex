@@ -66,7 +66,7 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
     await guest.route("https://js.stripe.com/**", route => route.abort());
     await guest.goto(`${webURL}/shop/${store.slug}/product/${item.id}`);
     await guest.getByRole('button', { name: /Kosárba rakom/ }).click();
-    await guest.getByRole('button', { name: /Tovább a pénztárhoz/ }).click();
+    await guest.getByRole('link', { name: /Tovább a pénztárhoz/ }).click();
     await guest.getByRole('heading', { name: 'Pénztár' }).waitFor();
     const guestEmail = `guest-${randomUUID()}@example.test`;
     for (const [label, value] of Object.entries({

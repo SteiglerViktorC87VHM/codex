@@ -1,4 +1,5 @@
 'use client';
+import CartDrawer from '@/src/components/CartDrawer';
 import { API_URL } from "../../../../../lib/api-base";
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
@@ -129,7 +130,6 @@ export default function ProductDetailsPage() {
 
   const config = storeData?.config || {};
   const cartItemsCount = cart.reduce((count, item) => count + item.quantity, 0);
-  const cartTotal = cart.reduce((total, item) => total + Number(item.product.price) * item.quantity, 0);
 
   const allImages: string[] = Array.from(
     new Set([product.imageUrl, ...(Array.isArray(product.images) ? product.images : [])].filter(Boolean)),
@@ -165,7 +165,7 @@ export default function ProductDetailsPage() {
         </div>
 
         <button
-          onClick={() => setIsCartOpen(true)}
+          aria-haspopup="dialog" onClick={() => setIsCartOpen(true)}
           className="relative p-2 bg-white/10 hover:bg-white/20 rounded-full transition-all border border-white/10"
         >
           <span className="text-xl">🛒</span>
@@ -212,7 +212,7 @@ export default function ProductDetailsPage() {
                         : 'border-white/10 opacity-60 hover:opacity-100'
                     }`}
                   >
-                    <img src={imgUrl} alt="" className="w-full h-full object-cover" />
+                    <img src={imgUrl} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
                   </button>
                 ))}
               </div>
@@ -304,76 +304,9 @@ export default function ProductDetailsPage() {
         )}
       </main>
 
-      {/* BEÚSZÓ KOSÁR OLDALSÁV */}
-      {isCartOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end">
-          <div
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-            onClick={() => setIsCartOpen(false)}
-          ></div>
-          <div className="relative w-full max-w-md bg-[#001529] h-full shadow-2xl flex flex-col animate-in slide-in-from-right duration-300 border-l border-blue-900/30">
-            <div className="p-6 border-b border-white/10 flex justify-between items-center bg-[#000b1a]">
-              <h2 className="text-2xl font-black text-white uppercase italic">🛒 Kosarad</h2>
-              <button onClick={() => setIsCartOpen(false)} className="text-gray-500 hover:text-white text-xl">
-                ✕
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto p-6 space-y-4 custom-scrollbar">
-              {cart.length === 0 ? (
-                <div className="text-center text-gray-500 mt-20">
-                  <span className="text-6xl mb-4 block opacity-30">🛍️</span>
-                  <p className="font-bold uppercase tracking-widest text-[10px]">A kosarad jelenleg üres.</p>
-                </div>
-              ) : (
-                cart.map((item, index) => (
-                  <div
-                    key={index}
-                    className="flex gap-4 bg-white/5 p-4 rounded-2xl border border-white/5 relative group"
-                  >
-                    <div className="w-16 h-16 bg-black/40 rounded-xl overflow-hidden flex-shrink-0 flex items-center justify-center">
-                      {item.product.imageUrl ? (
-                        <img src={item.product.imageUrl} alt={item.product.name} className="w-full h-full object-cover" />
-                      ) : (
-                        <span className="text-xl opacity-20">📦</span>
-                      )}
-                    </div>
-                    <div className="flex-1">
-                      <h4 className="text-white font-bold text-sm leading-tight pr-6">{item.product.name}</h4>
-                      <p className="text-blue-400 font-black text-xs mt-1">
-                        {Number(item.product.price).toLocaleString('hu-HU')} Ft
-                      </p>
-                      <p className="text-gray-500 text-[10px] uppercase font-bold mt-2">
-                        Mennyiség: {item.quantity} db
-                      </p>
-                    </div>
-                    <button
-                      onClick={() => removeFromCart(item.product.id)}
-                      className="absolute top-4 right-4 text-gray-600 hover:text-red-500 transition opacity-0 group-hover:opacity-100"
-                    >
-                      🗑️
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-            {cart.length > 0 && (
-              <div className="p-6 bg-[#000b1a] border-t border-white/10">
-                <div className="flex justify-between items-center mb-6">
-                  <span className="text-gray-400 font-bold text-sm uppercase">Összesen:</span>
-                  <span className="text-2xl font-black text-white">{cartTotal.toLocaleString('hu-HU')} Ft</span>
-                </div>
-                <button
-                  onClick={() => router.push(`/shop/${storeParam}/checkout`)}
-                  className="w-full py-4 text-white rounded-xl font-black uppercase tracking-widest shadow-lg"
-                  style={{ backgroundColor: config.primaryColor || '#3b82f6' }}
-                >
-                  Tovább a pénztárhoz →
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+      <CartDrawer open={isCartOpen} onClose={() => setIsCartOpen(false)}
+        cart={cart} onRemove={removeFromCart} checkoutHref={`/shop/${storeParam}/checkout`}
+        accent={config.primaryColor || '#2563eb'} />
     </div>
   );
 }
