@@ -88,6 +88,18 @@ describe('AuditLogService', () => {
     expect(logRepo.save).toHaveBeenCalledWith(expected);
   });
 
+  it('redacts plugin configuration at ingestion and on both legacy log views', async () => {
+    const metadata = { pluginName: 'Invoicing', changes: { config: { before: { apiKey: 'synthetic' } } } };
+    const safe = { pluginName: 'Invoicing', changes: { config: { redacted: true } } };
+    const row = { action: 'PLUGIN_UPDATED', entityType: 'INSTALLED_PLUGIN', storeId, metadata };
+    await service.record(row);
+    expect(logRepo.save).toHaveBeenCalledWith(expect.objectContaining({ metadata: safe }));
+    qb.getMany.mockResolvedValue([row]);
+    expect((await service.findByStore(storeId, owner)).logs[0].metadata).toEqual(safe);
+    expect((await service.findAll()).logs[0].metadata).toEqual(safe);
+    expect(row.metadata.changes.config.before.apiKey).toBe('synthetic');
+  });
+
   it('UT-AUD-02: should support JWT subject and array of roles', async () => {
     await service.record({ ...input, user: { sub: 'jwt-user', roles: ['admin'] } });
     expect(logRepo.save).toHaveBeenCalledWith(expect.objectContaining({
@@ -116,7 +128,7 @@ describe('AuditLogService', () => {
     const spy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
     try {
       await expect(service.record(input)).resolves.toBeUndefined();
-      expect(spy).toHaveBeenCalledWith(expect.any(String), error);
+      expect(spy).toHaveBeenCalledWith('Az auditnapló mentése sikertelen.');
     } finally {
       spy.mockRestore();
     }

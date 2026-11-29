@@ -156,3 +156,17 @@ configuration.
    `STRIPE_WEBHOOK_SECRET`. Rotate that secret independently if it was
    exposed. Use the signing secret from the corresponding endpoint and
    verify delivery in Stripe's test environment.
+
+### Phase 4 production defaults
+
+Swagger is disabled by default when `NODE_ENV=production`. Set
+`SWAGGER_ENABLED=true` only if the deployment intentionally serves the
+documentation. Set `SWAGGER_ENABLED=false` to disable it in development.
+Configure `TRUST_PROXY_HOPS` to match the deployment's trusted proxy topology.
+The rate limiter and login audit both use the address resolved by Express.
+
+Webhook audit views return selected event fields and associated identifiers.
+New payment event records omit payload fields outside this allowlist. Audit
+views also mask full configuration values in historical plugin audit records.
+Review access to historical backups and database snapshots and rotate provider
+credentials previously stored in raw logs in accordance with retention policy.

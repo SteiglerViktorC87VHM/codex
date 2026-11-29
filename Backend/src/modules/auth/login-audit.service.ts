@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -17,20 +18,10 @@ export class LoginAuditService {
   ) {}
 
   extractIp(req: any): string | null {
-    const xForwardedFor = req?.headers?.['x-forwarded-for'];
-    if (typeof xForwardedFor === 'string' && xForwardedFor.trim()) {
-      const firstIp = xForwardedFor.split(',')[0].trim();
-      return firstIp.replace(/^::ffff:/, '');
-    }
-
-    const xRealIp = req?.headers?.['x-real-ip'];
-    if (typeof xRealIp === 'string' && xRealIp.trim()) {
-      return xRealIp.trim().replace(/^::ffff:/, '');
-    }
-
-    const rawIp = req?.ip || req?.socket?.remoteAddress || null;
-    if (!rawIp) return null;
-    return String(rawIp).replace(/^::ffff:/, '');
+    const ip = req?.ip ?? req?.socket?.remoteAddress;
+    if (typeof ip !== 'string') return null;
+    const normalized = ip.replace(/^::ffff:/i, '');
+    return isIP(normalized) ? normalized : null;
   }
 
   private isPrivateOrLocalIp(ip: string | null): boolean {

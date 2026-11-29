@@ -86,137 +86,137 @@ A fenti build- és tesztfutások a környezetbeállításból származnak. Ez a 
 | Webhook, feed | A webhook külön szolgáltatói vagy bolthoz kötött hitelesítést alkalmaz. A publikus marketplace feed lekérdezése célboltra szűkül, a kimenet csak feedmezőket tartalmaz. A Stripe és a logisztikai webhook meglévő tesztjei, valamint a feed kétboltos E2E-je futnak. |
 ### Végpont–szerepkör–jogosultság mátrix
 
-A mátrix 127 végpont controllerben deklarált belépési feltételeit mutatja, beleértve a harmadik fázisban hozzáadott builder mentést. JWT esetén a szerepkör megnevezése az előfeltétel. A tényleges erőforrás-hozzáféréshez a fenti szolgáltatásszintű tenantfeltételek is szükségesek. A tulajdonos, a bolti munkatárs és a vásárló közötti különbséget a konkrét rekord kapcsolatai és a bolti engedélyek adják. A táblázat forrásleltár, a futtatott ellenőrzések az előző táblákban szerepelnek.
+A mátrix 127 végpont controllerben deklarált belépési feltételeit mutatja, beleértve a harmadik fázisban hozzáadott builder mentést. JWT esetén a szerepkör megnevezése az előfeltétel. A tényleges erőforrás-hozzáféréshez a fenti szolgáltatásszintű tenantfeltételek is szükségesek. A tulajdonos, a bolti munkatárs és a vásárló közötti különbséget a konkrét rekord kapcsolatai és a bolti engedélyek adják. A PostgreSQL HTTP jelzés az alkalmazás szintetikus tesztadatokkal futtatott konkrét kérését jelenti. A forrásjelzés a controller és guard deklarációját rögzíti. A HTTP jelzés az adott tesztágakat igazolja, a szerepkörök teljes kombinációit külön kell ellenőrizni.
 
-| Végpont | Controller belépési feltétel | További guard és bolti jog | Forrás |
-| --- | --- | --- | --- |
-| `GET /analytics/store/:storeId` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageAnalytics` | [AnalyticsController](Backend/src/modules/analytics/analytics.controller.ts#L17) |
-| `GET /analytics/platform` | admin | — | [AnalyticsController](Backend/src/modules/analytics/analytics.controller.ts#L28) |
-| `GET /audit-logs/store/:storeId` | Minden JWT-szerepkör | `StorePermissionGuard`, `canViewAuditLogs` | [AuditLogController](Backend/src/modules/audit-log/audit-log.controller.ts#L28) |
-| `GET /audit-logs/admin` | admin | — | [AuditLogController](Backend/src/modules/audit-log/audit-log.controller.ts#L49) |
-| `POST /auth/login` | Nyilvános belépési pont | `AuthRateLimitGuard` | [AuthController](Backend/src/modules/auth/auth.controller.ts#L33) |
-| `GET /auth/login-logs` | admin | — | [AuthController](Backend/src/modules/auth/auth.controller.ts#L71) |
-| `POST /auth/password-reset/request` | Nyilvános belépési pont | `AuthRateLimitGuard` | [PasswordResetController](Backend/src/modules/auth/password-reset.controller.ts#L10) |
-| `POST /auth/password-reset/confirm` | Nyilvános belépési pont | `AuthRateLimitGuard` | [PasswordResetController](Backend/src/modules/auth/password-reset.controller.ts#L17) |
-| `GET /order/:id/invoice-status` | Minden JWT-szerepkör | — | [InvoiceRecoveryController](Backend/src/modules/billing/invoice-recovery.controller.ts#L13) |
-| `POST /order/:id/retry-invoice` | Minden JWT-szerepkör | — | [InvoiceRecoveryController](Backend/src/modules/billing/invoice-recovery.controller.ts#L19) |
-| `POST /order/:id/reconcile-invoice` | Minden JWT-szerepkör | — | [InvoiceRecoveryController](Backend/src/modules/billing/invoice-recovery.controller.ts#L26) |
-| `GET /order/:id/invoice-billing-details` | Minden JWT-szerepkör | — | [InvoiceRecoveryController](Backend/src/modules/billing/invoice-recovery.controller.ts#L33) |
-| `PATCH /order/:id/invoice-billing-details` | Minden JWT-szerepkör | — | [InvoiceRecoveryController](Backend/src/modules/billing/invoice-recovery.controller.ts#L39) |
-| `POST /order/:id/confirm-delivery` | Minden JWT-szerepkör | — | [ManualDeliveryController](Backend/src/modules/billing/manual-delivery.controller.ts#L12) |
-| `GET /categories/store/:storeId` | Nyilvános belépési pont | — | [CategoryController](Backend/src/modules/category/category.controller.ts#L18) |
-| `GET /categories/:id` | Nyilvános belépési pont | — | [CategoryController](Backend/src/modules/category/category.controller.ts#L23) |
-| `GET /categories` | admin, store_owner | — | [CategoryController](Backend/src/modules/category/category.controller.ts#L28) |
-| `POST /categories` | store_owner, admin | `StorePermissionGuard`, `canManageProducts` | [CategoryController](Backend/src/modules/category/category.controller.ts#L40) |
-| `PATCH /categories/:id` | store_owner, admin | — | [CategoryController](Backend/src/modules/category/category.controller.ts#L49) |
-| `DELETE /categories/:id` | store_owner, admin | — | [CategoryController](Backend/src/modules/category/category.controller.ts#L61) |
-| `GET /component/page/:pageId` | Nyilvános belépési pont | — | [ComponentController](Backend/src/modules/component/component.controller.ts#L18) |
-| `GET /component/:id` | Nyilvános belépési pont | — | [ComponentController](Backend/src/modules/component/component.controller.ts#L26) |
-| `PUT /component/page/:pageId/sync` | store_owner, admin | — | [ComponentController](Backend/src/modules/component/component.controller.ts#L32) |
-| `PUT /component/store/:storeId/builder` | store_owner, admin | Tényleges tulajdonos vagy admin, minden oldal a célbolthoz tartozik | [ComponentController](Backend/src/modules/component/component.controller.ts#L45) |
-| `POST /component` | store_owner, admin | — | [ComponentController](Backend/src/modules/component/component.controller.ts#L45) |
-| `PATCH /component/:id` | store_owner, admin | — | [ComponentController](Backend/src/modules/component/component.controller.ts#L54) |
-| `DELETE /component/:id` | store_owner, admin | — | [ComponentController](Backend/src/modules/component/component.controller.ts#L67) |
-| `GET /component` | admin | — | [ComponentController](Backend/src/modules/component/component.controller.ts#L76) |
-| `POST /coupon/validate` | Nyilvános belépési pont | `MaintenanceGuard` | [CouponController](Backend/src/modules/coupon/coupon.controller.ts#L31) |
-| `GET /coupon/store/:storeId` | Minden JWT-szerepkör | — | [CouponController](Backend/src/modules/coupon/coupon.controller.ts#L53) |
-| `POST /coupon/store/:storeId` | Minden JWT-szerepkör | — | [CouponController](Backend/src/modules/coupon/coupon.controller.ts#L61) |
-| `PATCH /coupon/:couponId` | Minden JWT-szerepkör | — | [CouponController](Backend/src/modules/coupon/coupon.controller.ts#L73) |
-| `DELETE /coupon/:couponId` | Minden JWT-szerepkör | — | [CouponController](Backend/src/modules/coupon/coupon.controller.ts#L86) |
-| `GET /coupon/admin/all` | admin | — | [CouponController](Backend/src/modules/coupon/coupon.controller.ts#L98) |
-| `POST /installed-plugins` | Minden JWT-szerepkör | — | [InstalledPluginController](Backend/src/modules/installed-plugin/installed-plugin.controller.ts#L20) |
-| `GET /installed-plugins` | admin | — | [InstalledPluginController](Backend/src/modules/installed-plugin/installed-plugin.controller.ts#L26) |
-| `GET /installed-plugins/store/:storeId` | Minden JWT-szerepkör | — | [InstalledPluginController](Backend/src/modules/installed-plugin/installed-plugin.controller.ts#L33) |
-| `GET /installed-plugins/:id` | Minden JWT-szerepkör | — | [InstalledPluginController](Backend/src/modules/installed-plugin/installed-plugin.controller.ts#L41) |
-| `PATCH /installed-plugins/:id` | Minden JWT-szerepkör | — | [InstalledPluginController](Backend/src/modules/installed-plugin/installed-plugin.controller.ts#L47) |
-| `DELETE /installed-plugins/:id` | Minden JWT-szerepkör | — | [InstalledPluginController](Backend/src/modules/installed-plugin/installed-plugin.controller.ts#L54) |
-| `GET /marketplace/channels` | Nyilvános belépési pont | — | [MarketplaceController](Backend/src/modules/marketplace/marketplace.controller.ts#L9) |
-| `GET /marketplace/feeds/:storeIdentifier/:channelKey` | Nyilvános belépési pont | — | [MarketplaceController](Backend/src/modules/marketplace/marketplace.controller.ts#L14) |
-| `GET /notifications/my-notifications` | Minden JWT-szerepkör | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L34) |
-| `PATCH /notifications/read-all` | Minden JWT-szerepkör | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L39) |
-| `DELETE /notifications/delete-all` | Minden JWT-szerepkör | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L44) |
-| `GET /notifications/store/:storeId` | Minden JWT-szerepkör | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L53) |
-| `PATCH /notifications/store/:storeId/read-all` | Minden JWT-szerepkör | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L58) |
-| `DELETE /notifications/store/:storeId/delete-all` | Minden JWT-szerepkör | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L63) |
-| `DELETE /notifications/:id` | Minden JWT-szerepkör | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L72) |
-| `POST /notifications/send` | admin | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L78) |
-| `POST /notifications/send-user` | admin | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L85) |
-| `POST /notifications/broadcast` | admin | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L94) |
-| `POST /notifications/send-users` | admin | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L103) |
-| `GET /notifications/store/:storeId/marketing-status` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageCustomers` | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L116) |
-| `POST /notifications/store/:storeId/marketing` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageCustomers` | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L123) |
-| `POST /order/create-payment-intent` | Vendég vagy JWT | `MaintenanceGuard` | [OrderController](Backend/src/modules/order/order.controller.ts#L22) |
-| `POST /order` | Vendég vagy JWT | `MaintenanceGuard` | [OrderController](Backend/src/modules/order/order.controller.ts#L42) |
-| `GET /order/my-orders` | Minden JWT-szerepkör | — | [OrderController](Backend/src/modules/order/order.controller.ts#L60) |
-| `GET /order/:id` | Minden JWT-szerepkör | — | [OrderController](Backend/src/modules/order/order.controller.ts#L69) |
-| `GET /order/store/:storeId` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageOrders` | [OrderController](Backend/src/modules/order/order.controller.ts#L82) |
-| `PATCH /order/:id` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageOrders` | [OrderController](Backend/src/modules/order/order.controller.ts#L90) |
-| `POST /order/:id/reconcile-payment` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageOrders` | [OrderController](Backend/src/modules/order/order.controller.ts#L103) |
-| `DELETE /order/:id` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageOrders` | [OrderController](Backend/src/modules/order/order.controller.ts#L112) |
-| `GET /order` | admin | — | [OrderController](Backend/src/modules/order/order.controller.ts#L126) |
-| `GET /page/store/:storeId` | Nyilvános belépési pont | — | [PageController](Backend/src/modules/page/page.controller.ts#L19) |
-| `GET /page/:id` | Nyilvános belépési pont | — | [PageController](Backend/src/modules/page/page.controller.ts#L26) |
-| `POST /page` | store_owner, admin | — | [PageController](Backend/src/modules/page/page.controller.ts#L33) |
-| `PATCH /page/:id` | store_owner, admin | — | [PageController](Backend/src/modules/page/page.controller.ts#L41) |
-| `DELETE /page/:id` | store_owner, admin | — | [PageController](Backend/src/modules/page/page.controller.ts#L53) |
-| `GET /page` | admin, store_owner | — | [PageController](Backend/src/modules/page/page.controller.ts#L63) |
-| `GET /stripe/connect` | Minden JWT-szerepkör | — | [StripeController](Backend/src/modules/payment/stripe.controller.ts#L94) |
-| `GET /stripe/callback` | Nyilvános belépési pont | — | [StripeController](Backend/src/modules/payment/stripe.controller.ts#L153) |
-| `POST /plugins` | admin | — | [PluginController](Backend/src/modules/plugin/plugin.controller.ts#L15) |
-| `GET /plugins` | Minden JWT-szerepkör | — | [PluginController](Backend/src/modules/plugin/plugin.controller.ts#L21) |
-| `GET /plugins/all` | admin | — | [PluginController](Backend/src/modules/plugin/plugin.controller.ts#L27) |
-| `GET /plugins/:id` | Minden JWT-szerepkör | — | [PluginController](Backend/src/modules/plugin/plugin.controller.ts#L38) |
-| `PATCH /plugins/:id` | admin | — | [PluginController](Backend/src/modules/plugin/plugin.controller.ts#L44) |
-| `DELETE /plugins/:id` | admin | — | [PluginController](Backend/src/modules/plugin/plugin.controller.ts#L50) |
-| `PATCH /plugins/:id/toggle-active` | admin | — | [PluginController](Backend/src/modules/plugin/plugin.controller.ts#L56) |
-| `PATCH /plugins/:id/toggle-archive` | admin | — | [PluginController](Backend/src/modules/plugin/plugin.controller.ts#L62) |
-| `GET /product/store/:storeId` | Minden JWT-szerepkör | `StorePermissionGuard` | [ProductController](Backend/src/modules/product/product.controller.ts#L21) |
-| `GET /product/manage/store/:storeId` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageProducts` | [ProductController](Backend/src/modules/product/product.controller.ts#L29) |
-| `POST /product/store/:storeId` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageProducts` | [ProductController](Backend/src/modules/product/product.controller.ts#L36) |
-| `GET /product` | admin, store_owner | `StorePermissionGuard` | [ProductController](Backend/src/modules/product/product.controller.ts#L46) |
-| `GET /product/:id` | Minden JWT-szerepkör | `StorePermissionGuard` | [ProductController](Backend/src/modules/product/product.controller.ts#L55) |
-| `PATCH /product/:id` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageProducts` | [ProductController](Backend/src/modules/product/product.controller.ts#L60) |
-| `DELETE /product/:id` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageProducts` | [ProductController](Backend/src/modules/product/product.controller.ts#L70) |
-| `GET /reviews/product/:productId` | Nyilvános belépési pont | — | [ReviewController](Backend/src/modules/review/review.controller.ts#L36) |
-| `POST /reviews/product/:productId` | Minden JWT-szerepkör | — | [ReviewController](Backend/src/modules/review/review.controller.ts#L45) |
-| `PATCH /reviews/:reviewId` | Minden JWT-szerepkör | — | [ReviewController](Backend/src/modules/review/review.controller.ts#L57) |
-| `DELETE /reviews/:reviewId` | Minden JWT-szerepkör | — | [ReviewController](Backend/src/modules/review/review.controller.ts#L69) |
-| `GET /reviews/store/:storeId` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageReviews` | [ReviewController](Backend/src/modules/review/review.controller.ts#L77) |
-| `POST /reviews/:reviewId/reply` | Minden JWT-szerepkör | — | [ReviewController](Backend/src/modules/review/review.controller.ts#L91) |
-| `POST /reviews/:reviewId/flag` | Minden JWT-szerepkör | — | [ReviewController](Backend/src/modules/review/review.controller.ts#L104) |
-| `GET /reviews/admin/all` | admin | — | [ReviewController](Backend/src/modules/review/review.controller.ts#L116) |
-| `POST /reviews/:reviewId/resolve-flag` | admin | — | [ReviewController](Backend/src/modules/review/review.controller.ts#L131) |
-| `GET /store-team/store/:storeId/access/:section` | Minden JWT-szerepkör | `StorePermissionGuard` | [StoreTeamController](Backend/src/modules/store-team/store-team.controller.ts#L18) |
-| `GET /store-team/store/:storeId/roles` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageTeam` | [StoreTeamController](Backend/src/modules/store-team/store-team.controller.ts#L30) |
-| `POST /store-team/store/:storeId/roles` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageTeam` | [StoreTeamController](Backend/src/modules/store-team/store-team.controller.ts#L36) |
-| `DELETE /store-team/store/:storeId/roles/:roleId` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageTeam` | [StoreTeamController](Backend/src/modules/store-team/store-team.controller.ts#L46) |
-| `GET /store-team/store/:storeId/members` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageTeam` | [StoreTeamController](Backend/src/modules/store-team/store-team.controller.ts#L57) |
-| `POST /store-team/store/:storeId/members` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageTeam` | [StoreTeamController](Backend/src/modules/store-team/store-team.controller.ts#L63) |
-| `DELETE /store-team/store/:storeId/members/:memberId` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageTeam` | [StoreTeamController](Backend/src/modules/store-team/store-team.controller.ts#L73) |
-| `GET /store/my-stores` | store_owner, admin | — | [StoreController](Backend/src/modules/store/store.controller.ts#L19) |
-| `GET /store/:id` | Nyilvános belépési pont | — | [StoreController](Backend/src/modules/store/store.controller.ts#L26) |
-| `GET /store/by-slug/:slug` | Nyilvános belépési pont | — | [StoreController](Backend/src/modules/store/store.controller.ts#L32) |
-| `POST /store` | store_owner, admin | — | [StoreController](Backend/src/modules/store/store.controller.ts#L37) |
-| `GET /store` | admin, store_owner | — | [StoreController](Backend/src/modules/store/store.controller.ts#L44) |
-| `PATCH /store/:storeId` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageStore` | [StoreController](Backend/src/modules/store/store.controller.ts#L58) |
-| `DELETE /store/:id` | store_owner, admin | — | [StoreController](Backend/src/modules/store/store.controller.ts#L69) |
-| `GET /system-settings` | Nyilvános belépési pont | — | [SystemSettingsController](Backend/src/modules/system-settings/system-settings.controller.ts#L12) |
-| `PATCH /system-settings` | admin | — | [SystemSettingsController](Backend/src/modules/system-settings/system-settings.controller.ts#L19) |
-| `POST /system-settings/cache/clear` | Nyilvános belépési pont | — | [SystemSettingsController](Backend/src/modules/system-settings/system-settings.controller.ts#L36) |
-| `POST /user` | Nyilvános belépési pont | — | [UserController](Backend/src/modules/user/user.controller.ts#L16) |
-| `GET /user/purchased-stores` | Minden JWT-szerepkör | — | [UserController](Backend/src/modules/user/user.controller.ts#L23) |
-| `PATCH /user/change-password` | Minden JWT-szerepkör | — | [UserController](Backend/src/modules/user/user.controller.ts#L32) |
-| `GET /user` | admin, store_owner | — | [UserController](Backend/src/modules/user/user.controller.ts#L40) |
-| `GET /user/:id` | Minden JWT-szerepkör | — | [UserController](Backend/src/modules/user/user.controller.ts#L53) |
-| `PATCH /user/:id/admin-update` | admin | — | [UserController](Backend/src/modules/user/user.controller.ts#L64) |
-| `DELETE /user/:id/admin-delete` | admin | — | [UserController](Backend/src/modules/user/user.controller.ts#L72) |
-| `PATCH /user/preferences` | Minden JWT-szerepkör | — | [UserController](Backend/src/modules/user/user.controller.ts#L84) |
-| `PATCH /user/:id` | Minden JWT-szerepkör | — | [UserController](Backend/src/modules/user/user.controller.ts#L92) |
-| `DELETE /user/:id` | Minden JWT-szerepkör | — | [UserController](Backend/src/modules/user/user.controller.ts#L99) |
-| `POST /webhook-events/payment/:provider` | Szolgáltatói hitelesítés | `PaymentWebhookGuard` | [WebhookEventController](Backend/src/modules/webhook-event/webhook-event.controller.ts#L20) |
-| `POST /webhook-events/logistics` | Szolgáltatói hitelesítés | `LogisticsWebhookGuard` | [WebhookEventController](Backend/src/modules/webhook-event/webhook-event.controller.ts#L31) |
-| `GET /webhook-events` | admin, store_owner | — | [WebhookEventController](Backend/src/modules/webhook-event/webhook-event.controller.ts#L39) |
-| `GET /webhook-events/:id` | Minden JWT-szerepkör | — | [WebhookEventController](Backend/src/modules/webhook-event/webhook-event.controller.ts#L51) |
+| Végpont | Controller belépési feltétel | További guard és bolti jog | Forrás | Bizonyíték |
+| --- | --- | --- | --- | --- |
+| `GET /analytics/store/:storeId` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageAnalytics` | [AnalyticsController](Backend/src/modules/analytics/analytics.controller.ts#L17) | PostgreSQL HTTP |
+| `GET /analytics/platform` | admin | — | [AnalyticsController](Backend/src/modules/analytics/analytics.controller.ts#L28) | Forrás |
+| `GET /audit-logs/store/:storeId` | Minden JWT-szerepkör | `StorePermissionGuard`, `canViewAuditLogs` | [AuditLogController](Backend/src/modules/audit-log/audit-log.controller.ts#L28) | Forrás |
+| `GET /audit-logs/admin` | admin | — | [AuditLogController](Backend/src/modules/audit-log/audit-log.controller.ts#L49) | Forrás |
+| `POST /auth/login` | Nyilvános belépési pont | `AuthRateLimitGuard` | [AuthController](Backend/src/modules/auth/auth.controller.ts#L33) | PostgreSQL HTTP |
+| `GET /auth/login-logs` | admin | — | [AuthController](Backend/src/modules/auth/auth.controller.ts#L71) | Forrás |
+| `POST /auth/password-reset/request` | Nyilvános belépési pont | `AuthRateLimitGuard` | [PasswordResetController](Backend/src/modules/auth/password-reset.controller.ts#L10) | PostgreSQL HTTP |
+| `POST /auth/password-reset/confirm` | Nyilvános belépési pont | `AuthRateLimitGuard` | [PasswordResetController](Backend/src/modules/auth/password-reset.controller.ts#L17) | PostgreSQL HTTP |
+| `GET /order/:id/invoice-status` | Minden JWT-szerepkör | — | [InvoiceRecoveryController](Backend/src/modules/billing/invoice-recovery.controller.ts#L13) | PostgreSQL HTTP |
+| `POST /order/:id/retry-invoice` | Minden JWT-szerepkör | — | [InvoiceRecoveryController](Backend/src/modules/billing/invoice-recovery.controller.ts#L19) | Forrás |
+| `POST /order/:id/reconcile-invoice` | Minden JWT-szerepkör | — | [InvoiceRecoveryController](Backend/src/modules/billing/invoice-recovery.controller.ts#L26) | Forrás |
+| `GET /order/:id/invoice-billing-details` | Minden JWT-szerepkör | — | [InvoiceRecoveryController](Backend/src/modules/billing/invoice-recovery.controller.ts#L33) | PostgreSQL HTTP |
+| `PATCH /order/:id/invoice-billing-details` | Minden JWT-szerepkör | — | [InvoiceRecoveryController](Backend/src/modules/billing/invoice-recovery.controller.ts#L39) | Forrás |
+| `POST /order/:id/confirm-delivery` | Minden JWT-szerepkör | — | [ManualDeliveryController](Backend/src/modules/billing/manual-delivery.controller.ts#L12) | Forrás |
+| `GET /categories/store/:storeId` | Nyilvános belépési pont | — | [CategoryController](Backend/src/modules/category/category.controller.ts#L18) | Forrás |
+| `GET /categories/:id` | Nyilvános belépési pont | — | [CategoryController](Backend/src/modules/category/category.controller.ts#L23) | Forrás |
+| `GET /categories` | admin, store_owner | — | [CategoryController](Backend/src/modules/category/category.controller.ts#L28) | Forrás |
+| `POST /categories` | store_owner, admin | `StorePermissionGuard`, `canManageProducts` | [CategoryController](Backend/src/modules/category/category.controller.ts#L40) | PostgreSQL HTTP |
+| `PATCH /categories/:id` | store_owner, admin | — | [CategoryController](Backend/src/modules/category/category.controller.ts#L49) | Forrás |
+| `DELETE /categories/:id` | store_owner, admin | — | [CategoryController](Backend/src/modules/category/category.controller.ts#L61) | Forrás |
+| `GET /component/page/:pageId` | Nyilvános belépési pont | — | [ComponentController](Backend/src/modules/component/component.controller.ts#L18) | Forrás |
+| `GET /component/:id` | Nyilvános belépési pont | — | [ComponentController](Backend/src/modules/component/component.controller.ts#L26) | Forrás |
+| `PUT /component/page/:pageId/sync` | store_owner, admin | — | [ComponentController](Backend/src/modules/component/component.controller.ts#L32) | PostgreSQL HTTP |
+| `PUT /component/store/:storeId/builder` | store_owner, admin | Tényleges tulajdonos vagy admin, minden oldal a célbolthoz tartozik | [ComponentController](Backend/src/modules/component/component.controller.ts#L45) | PostgreSQL HTTP |
+| `POST /component` | store_owner, admin | — | [ComponentController](Backend/src/modules/component/component.controller.ts#L45) | Forrás |
+| `PATCH /component/:id` | store_owner, admin | — | [ComponentController](Backend/src/modules/component/component.controller.ts#L54) | Forrás |
+| `DELETE /component/:id` | store_owner, admin | — | [ComponentController](Backend/src/modules/component/component.controller.ts#L67) | Forrás |
+| `GET /component` | admin | — | [ComponentController](Backend/src/modules/component/component.controller.ts#L76) | Forrás |
+| `POST /coupon/validate` | Nyilvános belépési pont | `MaintenanceGuard` | [CouponController](Backend/src/modules/coupon/coupon.controller.ts#L31) | Forrás |
+| `GET /coupon/store/:storeId` | Minden JWT-szerepkör | — | [CouponController](Backend/src/modules/coupon/coupon.controller.ts#L53) | Forrás |
+| `POST /coupon/store/:storeId` | Minden JWT-szerepkör | — | [CouponController](Backend/src/modules/coupon/coupon.controller.ts#L61) | Forrás |
+| `PATCH /coupon/:couponId` | Minden JWT-szerepkör | — | [CouponController](Backend/src/modules/coupon/coupon.controller.ts#L73) | Forrás |
+| `DELETE /coupon/:couponId` | Minden JWT-szerepkör | — | [CouponController](Backend/src/modules/coupon/coupon.controller.ts#L86) | Forrás |
+| `GET /coupon/admin/all` | admin | — | [CouponController](Backend/src/modules/coupon/coupon.controller.ts#L98) | Forrás |
+| `POST /installed-plugins` | Minden JWT-szerepkör | — | [InstalledPluginController](Backend/src/modules/installed-plugin/installed-plugin.controller.ts#L20) | Forrás |
+| `GET /installed-plugins` | admin | — | [InstalledPluginController](Backend/src/modules/installed-plugin/installed-plugin.controller.ts#L26) | Forrás |
+| `GET /installed-plugins/store/:storeId` | Minden JWT-szerepkör | — | [InstalledPluginController](Backend/src/modules/installed-plugin/installed-plugin.controller.ts#L33) | PostgreSQL HTTP |
+| `GET /installed-plugins/:id` | Minden JWT-szerepkör | — | [InstalledPluginController](Backend/src/modules/installed-plugin/installed-plugin.controller.ts#L41) | Forrás |
+| `PATCH /installed-plugins/:id` | Minden JWT-szerepkör | — | [InstalledPluginController](Backend/src/modules/installed-plugin/installed-plugin.controller.ts#L47) | Forrás |
+| `DELETE /installed-plugins/:id` | Minden JWT-szerepkör | — | [InstalledPluginController](Backend/src/modules/installed-plugin/installed-plugin.controller.ts#L54) | Forrás |
+| `GET /marketplace/channels` | Nyilvános belépési pont | — | [MarketplaceController](Backend/src/modules/marketplace/marketplace.controller.ts#L9) | PostgreSQL HTTP |
+| `GET /marketplace/feeds/:storeIdentifier/:channelKey` | Nyilvános belépési pont | — | [MarketplaceController](Backend/src/modules/marketplace/marketplace.controller.ts#L14) | PostgreSQL HTTP |
+| `GET /notifications/my-notifications` | Minden JWT-szerepkör | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L34) | Forrás |
+| `PATCH /notifications/read-all` | Minden JWT-szerepkör | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L39) | Forrás |
+| `DELETE /notifications/delete-all` | Minden JWT-szerepkör | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L44) | Forrás |
+| `GET /notifications/store/:storeId` | Minden JWT-szerepkör | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L53) | Forrás |
+| `PATCH /notifications/store/:storeId/read-all` | Minden JWT-szerepkör | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L58) | Forrás |
+| `DELETE /notifications/store/:storeId/delete-all` | Minden JWT-szerepkör | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L63) | Forrás |
+| `DELETE /notifications/:id` | Minden JWT-szerepkör | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L72) | Forrás |
+| `POST /notifications/send` | admin | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L78) | Forrás |
+| `POST /notifications/send-user` | admin | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L85) | Forrás |
+| `POST /notifications/broadcast` | admin | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L94) | Forrás |
+| `POST /notifications/send-users` | admin | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L103) | Forrás |
+| `GET /notifications/store/:storeId/marketing-status` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageCustomers` | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L116) | Forrás |
+| `POST /notifications/store/:storeId/marketing` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageCustomers` | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L123) | Forrás |
+| `POST /order/create-payment-intent` | Vendég vagy JWT | `MaintenanceGuard` | [OrderController](Backend/src/modules/order/order.controller.ts#L22) | Forrás |
+| `POST /order` | Vendég vagy JWT | `MaintenanceGuard` | [OrderController](Backend/src/modules/order/order.controller.ts#L42) | PostgreSQL HTTP |
+| `GET /order/my-orders` | Minden JWT-szerepkör | — | [OrderController](Backend/src/modules/order/order.controller.ts#L60) | Forrás |
+| `GET /order/:id` | Minden JWT-szerepkör | — | [OrderController](Backend/src/modules/order/order.controller.ts#L69) | PostgreSQL HTTP |
+| `GET /order/store/:storeId` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageOrders` | [OrderController](Backend/src/modules/order/order.controller.ts#L82) | PostgreSQL HTTP |
+| `PATCH /order/:id` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageOrders` | [OrderController](Backend/src/modules/order/order.controller.ts#L90) | Forrás |
+| `POST /order/:id/reconcile-payment` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageOrders` | [OrderController](Backend/src/modules/order/order.controller.ts#L103) | Forrás |
+| `DELETE /order/:id` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageOrders` | [OrderController](Backend/src/modules/order/order.controller.ts#L112) | Forrás |
+| `GET /order` | admin | — | [OrderController](Backend/src/modules/order/order.controller.ts#L126) | Forrás |
+| `GET /page/store/:storeId` | Nyilvános belépési pont | — | [PageController](Backend/src/modules/page/page.controller.ts#L19) | Forrás |
+| `GET /page/:id` | Nyilvános belépési pont | — | [PageController](Backend/src/modules/page/page.controller.ts#L26) | Forrás |
+| `POST /page` | store_owner, admin | — | [PageController](Backend/src/modules/page/page.controller.ts#L33) | Forrás |
+| `PATCH /page/:id` | store_owner, admin | — | [PageController](Backend/src/modules/page/page.controller.ts#L41) | Forrás |
+| `DELETE /page/:id` | store_owner, admin | — | [PageController](Backend/src/modules/page/page.controller.ts#L53) | Forrás |
+| `GET /page` | admin, store_owner | — | [PageController](Backend/src/modules/page/page.controller.ts#L63) | Forrás |
+| `GET /stripe/connect` | Minden JWT-szerepkör | — | [StripeController](Backend/src/modules/payment/stripe.controller.ts#L94) | Forrás |
+| `GET /stripe/callback` | Nyilvános belépési pont | — | [StripeController](Backend/src/modules/payment/stripe.controller.ts#L153) | Forrás |
+| `POST /plugins` | admin | — | [PluginController](Backend/src/modules/plugin/plugin.controller.ts#L15) | Forrás |
+| `GET /plugins` | Minden JWT-szerepkör | — | [PluginController](Backend/src/modules/plugin/plugin.controller.ts#L21) | Forrás |
+| `GET /plugins/all` | admin | — | [PluginController](Backend/src/modules/plugin/plugin.controller.ts#L27) | Forrás |
+| `GET /plugins/:id` | Minden JWT-szerepkör | — | [PluginController](Backend/src/modules/plugin/plugin.controller.ts#L38) | Forrás |
+| `PATCH /plugins/:id` | admin | — | [PluginController](Backend/src/modules/plugin/plugin.controller.ts#L44) | Forrás |
+| `DELETE /plugins/:id` | admin | — | [PluginController](Backend/src/modules/plugin/plugin.controller.ts#L50) | Forrás |
+| `PATCH /plugins/:id/toggle-active` | admin | — | [PluginController](Backend/src/modules/plugin/plugin.controller.ts#L56) | Forrás |
+| `PATCH /plugins/:id/toggle-archive` | admin | — | [PluginController](Backend/src/modules/plugin/plugin.controller.ts#L62) | Forrás |
+| `GET /product/store/:storeId` | Minden JWT-szerepkör | `StorePermissionGuard` | [ProductController](Backend/src/modules/product/product.controller.ts#L21) | Forrás |
+| `GET /product/manage/store/:storeId` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageProducts` | [ProductController](Backend/src/modules/product/product.controller.ts#L29) | PostgreSQL HTTP |
+| `POST /product/store/:storeId` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageProducts` | [ProductController](Backend/src/modules/product/product.controller.ts#L36) | Forrás |
+| `GET /product` | admin, store_owner | `StorePermissionGuard` | [ProductController](Backend/src/modules/product/product.controller.ts#L46) | Forrás |
+| `GET /product/:id` | Minden JWT-szerepkör | `StorePermissionGuard` | [ProductController](Backend/src/modules/product/product.controller.ts#L55) | Forrás |
+| `PATCH /product/:id` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageProducts` | [ProductController](Backend/src/modules/product/product.controller.ts#L60) | PostgreSQL HTTP |
+| `DELETE /product/:id` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageProducts` | [ProductController](Backend/src/modules/product/product.controller.ts#L70) | Forrás |
+| `GET /reviews/product/:productId` | Nyilvános belépési pont | — | [ReviewController](Backend/src/modules/review/review.controller.ts#L36) | Forrás |
+| `POST /reviews/product/:productId` | Minden JWT-szerepkör | — | [ReviewController](Backend/src/modules/review/review.controller.ts#L45) | Forrás |
+| `PATCH /reviews/:reviewId` | Minden JWT-szerepkör | — | [ReviewController](Backend/src/modules/review/review.controller.ts#L57) | Forrás |
+| `DELETE /reviews/:reviewId` | Minden JWT-szerepkör | — | [ReviewController](Backend/src/modules/review/review.controller.ts#L69) | Forrás |
+| `GET /reviews/store/:storeId` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageReviews` | [ReviewController](Backend/src/modules/review/review.controller.ts#L77) | Forrás |
+| `POST /reviews/:reviewId/reply` | Minden JWT-szerepkör | — | [ReviewController](Backend/src/modules/review/review.controller.ts#L91) | Forrás |
+| `POST /reviews/:reviewId/flag` | Minden JWT-szerepkör | — | [ReviewController](Backend/src/modules/review/review.controller.ts#L104) | Forrás |
+| `GET /reviews/admin/all` | admin | — | [ReviewController](Backend/src/modules/review/review.controller.ts#L116) | Forrás |
+| `POST /reviews/:reviewId/resolve-flag` | admin | — | [ReviewController](Backend/src/modules/review/review.controller.ts#L131) | Forrás |
+| `GET /store-team/store/:storeId/access/:section` | Minden JWT-szerepkör | `StorePermissionGuard` | [StoreTeamController](Backend/src/modules/store-team/store-team.controller.ts#L18) | Forrás |
+| `GET /store-team/store/:storeId/roles` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageTeam` | [StoreTeamController](Backend/src/modules/store-team/store-team.controller.ts#L30) | PostgreSQL HTTP |
+| `POST /store-team/store/:storeId/roles` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageTeam` | [StoreTeamController](Backend/src/modules/store-team/store-team.controller.ts#L36) | PostgreSQL HTTP |
+| `DELETE /store-team/store/:storeId/roles/:roleId` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageTeam` | [StoreTeamController](Backend/src/modules/store-team/store-team.controller.ts#L46) | Forrás |
+| `GET /store-team/store/:storeId/members` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageTeam` | [StoreTeamController](Backend/src/modules/store-team/store-team.controller.ts#L57) | PostgreSQL HTTP |
+| `POST /store-team/store/:storeId/members` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageTeam` | [StoreTeamController](Backend/src/modules/store-team/store-team.controller.ts#L63) | Forrás |
+| `DELETE /store-team/store/:storeId/members/:memberId` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageTeam` | [StoreTeamController](Backend/src/modules/store-team/store-team.controller.ts#L73) | Forrás |
+| `GET /store/my-stores` | store_owner, admin | — | [StoreController](Backend/src/modules/store/store.controller.ts#L19) | PostgreSQL HTTP |
+| `GET /store/:id` | Nyilvános belépési pont | — | [StoreController](Backend/src/modules/store/store.controller.ts#L26) | PostgreSQL HTTP |
+| `GET /store/by-slug/:slug` | Nyilvános belépési pont | — | [StoreController](Backend/src/modules/store/store.controller.ts#L32) | PostgreSQL HTTP |
+| `POST /store` | store_owner, admin | — | [StoreController](Backend/src/modules/store/store.controller.ts#L37) | Forrás |
+| `GET /store` | admin, store_owner | — | [StoreController](Backend/src/modules/store/store.controller.ts#L44) | PostgreSQL HTTP |
+| `PATCH /store/:storeId` | Minden JWT-szerepkör | `StorePermissionGuard`, `canManageStore` | [StoreController](Backend/src/modules/store/store.controller.ts#L58) | Forrás |
+| `DELETE /store/:id` | store_owner, admin | — | [StoreController](Backend/src/modules/store/store.controller.ts#L69) | Forrás |
+| `GET /system-settings` | Nyilvános belépési pont | — | [SystemSettingsController](Backend/src/modules/system-settings/system-settings.controller.ts#L12) | Forrás |
+| `PATCH /system-settings` | admin | — | [SystemSettingsController](Backend/src/modules/system-settings/system-settings.controller.ts#L19) | Forrás |
+| `POST /system-settings/cache/clear` | Nyilvános belépési pont | — | [SystemSettingsController](Backend/src/modules/system-settings/system-settings.controller.ts#L36) | Forrás |
+| `POST /user` | Nyilvános belépési pont | — | [UserController](Backend/src/modules/user/user.controller.ts#L16) | Forrás |
+| `GET /user/purchased-stores` | Minden JWT-szerepkör | — | [UserController](Backend/src/modules/user/user.controller.ts#L23) | Forrás |
+| `PATCH /user/change-password` | Minden JWT-szerepkör | — | [UserController](Backend/src/modules/user/user.controller.ts#L32) | Forrás |
+| `GET /user` | admin, store_owner | — | [UserController](Backend/src/modules/user/user.controller.ts#L40) | Forrás |
+| `GET /user/:id` | Minden JWT-szerepkör | — | [UserController](Backend/src/modules/user/user.controller.ts#L53) | PostgreSQL HTTP |
+| `PATCH /user/:id/admin-update` | admin | — | [UserController](Backend/src/modules/user/user.controller.ts#L64) | Forrás |
+| `DELETE /user/:id/admin-delete` | admin | — | [UserController](Backend/src/modules/user/user.controller.ts#L72) | Forrás |
+| `PATCH /user/preferences` | Minden JWT-szerepkör | — | [UserController](Backend/src/modules/user/user.controller.ts#L84) | Forrás |
+| `PATCH /user/:id` | Minden JWT-szerepkör | — | [UserController](Backend/src/modules/user/user.controller.ts#L92) | Forrás |
+| `DELETE /user/:id` | Minden JWT-szerepkör | — | [UserController](Backend/src/modules/user/user.controller.ts#L99) | Forrás |
+| `POST /webhook-events/payment/:provider` | Szolgáltatói hitelesítés | `PaymentWebhookGuard` | [WebhookEventController](Backend/src/modules/webhook-event/webhook-event.controller.ts#L20) | PostgreSQL HTTP |
+| `POST /webhook-events/logistics` | Szolgáltatói hitelesítés | `LogisticsWebhookGuard` | [WebhookEventController](Backend/src/modules/webhook-event/webhook-event.controller.ts#L31) | Forrás |
+| `GET /webhook-events` | admin, store_owner | — | [WebhookEventController](Backend/src/modules/webhook-event/webhook-event.controller.ts#L39) | PostgreSQL HTTP |
+| `GET /webhook-events/:id` | Minden JWT-szerepkör | — | [WebhookEventController](Backend/src/modules/webhook-event/webhook-event.controller.ts#L51) | PostgreSQL HTTP |
 
 ### Ellenőrzési eredmények
 
@@ -264,3 +264,29 @@ Egy külön, visszagörgetett tervvizsgálat 100 bolt, 10 000 rendelés és 30 0
 - A szintetikus telepítések ellenőrizték a friss, a második fázisból frissített és a kiinduló, migrációs napló nélküli PostgreSQL-sémát. A meglévő szintetikus felhasználói rekord megmaradt.
 - A harmadik migráció három indexet ad hozzá. A frontend és backend együtt telepítendő, mert a builder új tranzakciós végpontot használ. A teljes mentési csomag JSON-korlátja 50 MB.
 - A következő fázisban a szolgáltatói tesztkörnyezetek, a delegált tenantmátrix és a teljes billentyűzetes, illetve akadálymentességi ellenőrzés a nyitott feladat. A Stripe-kulcs rotációját a fiók kezelője tudja végrehajtani. [Üzemeltetési útmutató](Backend/README.md)
+
+## Negyedik fázis – alkalmazásbiztonság
+
+| ID | Súlyosság és állapot | Megállapítás, javítás és bizonyíték |
+| --- | --- | --- |
+| AUD-015 | Magas, javítva az alkalmazás adatútján | A plugintelepítés és módosítás az audit-metaadatba teljes konfigurációt másolt. Az `INSTALLED_PLUGIN` naplóknál az írás és mindkét olvasási útvonal elfedi a konfigurációt. A regresszió ellenőrzi az új és régi rekordokra alkalmazott maszkolást és a többi metaadat megőrzését. Az adatbázis korábbi nyers rekordjai és mentései külön üzemeltetési feladat. [AuditLogService](Backend/src/modules/audit-log/audit-log.service.ts) |
+| AUD-016 | Közepes, javítva | A belépési audit nyers továbbítási fejléceket olvasott. Az IP most az Express által feloldott címből vagy a socketből származik, a napló csak érvényes IP-t kap. A teszt ellenőrzi az eltérő fejlécek figyelmen kívül hagyását és az IPv4-mapped cím normalizálását. A proxy bizalmi konfiguráció áttekintése telepítési feladat. [LoginAuditService](Backend/src/modules/auth/login-audit.service.ts) |
+| AUD-017 | Magas, javítva az alkalmazás adatútján | A fizetési webhook nyers szolgáltatói mezőket tárolt, az olvasás teljes kapcsolt rendelést és plugint adhatott vissza. A mentés és az olvasás mezőlistát használ, a hitelesített üzleti feldolgozás az eredeti eseményt kapja. Javítva a kisbetűs admin szerep, a keresési oszlop és a nem létező kapcsolt reláció. Az E2E igazolja a jogos admin olvasását, a hozzáférés megtagadását és a legacy rekordból a fizetési titok kihagyását. [WebhookEventService](Backend/src/modules/webhook-event/webhook-event.service.ts) |
+| AUD-018 | Közepes, javítva | A fejlesztői Compose fájl minden interfészre publikálta a PostgreSQL és Redis portját. A két port loopbackhez kötött. A Compose feloldott konfigurációját ellenőriztem. A meglévő konténerek a következő újralétrehozáskor veszik át a portkötést. A fejlesztői alapértékek elkülönített helyi futásra szolgálnak. [Compose](docker-compose.yml) |
+| AUD-019 | Közepes, javítva | A produkciós API alapértelmezetten publikálta a Swagger-leírást. Produkcióban explicit bekapcsolást igényel. Az API és a Next.js kikapcsolja a technológiafejlécet, és `nosniff`, referrer- és keretvédelmi fejlécet alkalmaz. HTTP-próbán ellenőriztem a produkciós Swagger 404-et és a két szolgáltatás fejlécét. A CSP teljes bevezetéséhez Stripe- és builder-kompatibilitási próba szükséges. [API bootstrap](Backend/src/main.ts), [Next.js konfiguráció](Frontend/modular-ecommerce/next.config.ts) |
+| AUD-020 | Magas, részben kezelve | A függőségaudit kritikus és magas súlyosságú jelzéseket adott. Azonos főverzión belül frissült a Next.js, az ESLint-konfigurációja, a js-cookie, a fő NestJS csomagok, a Nodemailer, az EasyPost SDK és több tranzitív függőség. Mindkét lockfile-lal sikeres volt a fagyasztott telepítés. Lásd a fennmaradó jelzéseket alább. [Backend](Backend/package.json), [frontend](Frontend/modular-ecommerce/package.json) |
+| AUD-021 | Közepes, további fejlesztés | A webhook-admin lista szerveroldali lapozás nélkül adja vissza az egyező sorokat. A biztonságos mezőprojekció és a 120 karakterre korlátozott keresőkifejezés csökkenti az egyes válaszmezők kitettségét. A nagy naplóhalmazokra korlátozott, kliensoldalon használható lapozás szükséges. [WebhookEventService](Backend/src/modules/webhook-event/webhook-event.service.ts) |
+
+### Ellenőrzött kockázati területek
+
+- **Autentikáció és tenantok.** Átnéztem a JWT fiókkötését, a Redis limiter kulcsát, a szerepkör-visszavonást, az audit- és webhookolvasást, valamint a StorePermissionGuardot. Az új PostgreSQL HTTP-teszt igazolja a delegált termékkezelési olvasást, a másik bolttól és a csapatkezeléstől való elhatárolást, illetve a jog azonnali visszavonását változatlan JWT mellett. Az AUD-010 nyitott a mátrix fennmaradó szerepkör- és erőforrás-kombinációira.
+- **Pluginok, webhookok és kimenő HTTP.** Ellenőriztem a plugin telepítési jogosultságot, a konfiguráció validálását, a webhook nyers body ellenőrzését, valamint a Billingo fix hosztját, időkorlátját és átirányítás-tiltását. A három nyilvános Redis cache-útvonal kulcsában a konkrét bolt vagy oldal azonosítója szerepel. A teljes plugin-hitelesítőadat-életciklus, a naplóretenció és a szolgáltatói sandbox vizsgálata nyitott.
+- **API-bemenetek és frontend.** Átnéztem a globális validációt, a buildhez és webhookhoz tartozó kérésméret-korlátokat, a rendelés/készlet nyers SQL-hívásainak paramétereit, a tokenes böngészőfolyamatot és a navigációs pontokat. Az alkalmazás továbbra is Bearer-tokent használ a védett API-hívásokhoz és a token böngészőoldali tárolásához. A teljes útvonalankénti DTO-, erőforráslimit-, CSP- és akadálymentességi vizsgálat hátravan.
+- **Üzemeltetés.** Célzott hitelesítési mintakeresés a jelenlegi alkalmazásforrásokon nem adott találatot. Az ellenőrzés nem terjedt ki a Git-előzmények és historikus archívumok tartalmi tisztítására. A korábbi Stripe-kulcs rotációja, valamint a történeti naplóadatok és mentések hozzáférésének felülvizsgálata manuális. [Üzemeltetési útmutató](Backend/README.md)
+
+### Függőségaudit és regresszió
+
+- Backend `npm audit`: **134 → 26** jelzés, kritikus **2 → 0**, magas **47 → 4**. A fennmaradó magas jelzéseket az audit a `js-yaml`, `minimatch`, `picomatch` és `serialize-javascript` függőségi ágakhoz rendelte.
+- Frontend `npm audit`: **35 → 8** jelzés, kritikus **1 → 0**, magas **16 → 0**. A nyolc fennmaradó jelzés mérsékelt.
+- Backend build, frontend production build, TypeScript és a két frontend Node-regresszió sikeres. A backend **1709 unit** és **19 PostgreSQL E2E** tesztje sikeres. A produkciós Chromium-próba igazolta a belépést, billentyűzetes builder-mentést, storefrontot és a vendég utánvétes rendelést, hálózati megszakítás utáni újrapróbálással. A PostgreSQL ellenőrzések a korábbi migrációkkal előkészített szintetikus adatbázison futottak.
+- Ebben a fázisban nem készült adatbázis-migráció. Az AUD-011, AUD-012 és AUD-013 fennmaradó szolgáltatói, üzemeltetési és teljes akadálymentességi feladatai nyitottak.

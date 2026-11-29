@@ -29,6 +29,45 @@ export class WebhookEventService {
     private readonly notificationService: NotificationService,
   ) {}
 
+  private auditFields(value: unknown, names: string[]) {
+    if (!value || typeof value !== 'object') return {};
+    const input = value as Record<string, unknown>;
+    return Object.fromEntries(names.flatMap<[string, string | number | boolean]>(name => {
+      const entry = input[name];
+      return typeof entry === 'string' ? [[name, entry.slice(0, 255)]]
+        : typeof entry === 'number' || typeof entry === 'boolean' ? [[name, entry]] : [];
+    }));
+  }
+
+  private auditPayload(payload: any) {
+    const event = this.auditFields(payload, [
+      'id', 'type', 'order_id', 'status', 'payment_method', 'payment_collected', 'alert_claimed',
+    ]);
+    const intent = payload?.data?.object;
+    if (!intent) return event;
+    return {
+      ...event,
+      data: { object: {
+        ...this.auditFields(intent, ['id', 'object', 'status', 'amount', 'amount_received', 'currency']),
+        metadata: this.auditFields(intent.metadata, ['order_id', 'session_id']),
+      } },
+    };
+  }
+
+  private auditView(event: WebhookEvent) {
+    const { order, plugin, ...fields } = event;
+    return {
+      ...fields,
+      payload: this.auditPayload(event.payload),
+      order: order ? { id: order.id } : null,
+      plugin: plugin ? { id: plugin.id, name: plugin.name } : null,
+    };
+  }
+
+  private isAdmin(user: any) {
+    return typeof user?.role === 'string' && user.role.toLowerCase() === 'admin';
+  }
+
   // --- 1. PRIVÁT: Közös Audit Log elmentése (Kódduplikáció elkerülése) ---
   private async saveAuditLog(createDto: CreateWebhookEventDto) {
     const newEvent = this.webhookRepository.create(createDto);
@@ -77,27 +116,28 @@ export class WebhookEventService {
   }
 
   async findAll(currentUser?: any, filters?: { search?: string }) {
+    if (!currentUser?.userId) throw new ForbiddenException();
     const qb = this.webhookRepository.createQueryBuilder('webhook')
       .leftJoinAndSelect('webhook.order', 'order')
       .leftJoinAndSelect('webhook.plugin', 'plugin');
 
-    if (currentUser && currentUser.role !== 'ADMIN') {
+    if (!this.isAdmin(currentUser)) {
       qb.leftJoin('order.store', 'store')
         .leftJoin('store.owner', 'owner')
         .andWhere('owner.id = :userId', { userId: currentUser.userId });
     }
 
-    if (filters?.search) {
+    if (typeof filters?.search === 'string' && filters.search.trim()) {
+      const search = `%${filters.search.trim().slice(0, 120)}%`;
       qb.andWhere(new Brackets(qb => {
-        qb.where('webhook.eventType ILIKE :search', { search: `%${filters.search}%` })
-          .orWhere('webhook.status ILIKE :search', { search: `%${filters.search}%` })
-          .orWhere('webhook.id::text ILIKE :search', { search: `%${filters.search}%` })
-          .orWhere('plugin.name ILIKE :search', { search: `%${filters.search}%` });
+        qb.where('webhook.event_type ILIKE :search', { search })
+          .orWhere('webhook.id::text ILIKE :search', { search })
+          .orWhere('plugin.name ILIKE :search', { search });
       }));
     }
 
     qb.orderBy('webhook.created_at', 'DESC'); 
-    return await qb.getMany();
+    return (await qb.getMany()).map(event => this.auditView(event));
   }
   
   async findOne(id: string, user: any) {
@@ -105,7 +145,7 @@ export class WebhookEventService {
       where: { id },
       relations: [
         'order', 'order.store', 'order.store.owner', 
-        'plugin', 'plugin.store', 'plugin.store.owner'
+        'plugin'
       ],
     });
     
@@ -113,12 +153,12 @@ export class WebhookEventService {
       throw new NotFoundException(`A webhook esemény nem található!`);
     }
 
-    const storeOwnerId = event.order?.store?.owner?.id || (event.plugin as any)?.store?.owner?.id;
+    const storeOwnerId = event.order?.store?.owner?.id;
 
-    if (storeOwnerId !== user.userId && user.role !== 'ADMIN') {
+    if (!user?.userId || (!this.isAdmin(user) && storeOwnerId !== user.userId)) {
       throw new ForbiddenException('Nincs jogosultságod megtekinteni ezt a webhook eseményt!');
     }
-    return event;
+    return this.auditView(event);
   }
 
   // --- 3. PUBLIKUS: EGYSÉGESÍTETT FIZETÉSI WEBHOOK FELDOLGOZÓ ---
@@ -126,7 +166,7 @@ async processPaymentWebhook(providerName: string, createDto: CreateWebhookEventD
     // A külső eseményazonosító nem a helyi UUID elsődleges kulcs.
     const savedEvent = await this.saveAuditLog({
       event_type: createDto.type ?? createDto.event_type ?? 'unknown',
-      payload: createDto,
+      payload: this.auditPayload(createDto),
     });
 
     const paymentProvider = PaymentFactory.getProvider(`${providerName}-payment`);

@@ -1,5 +1,6 @@
 import { NestFactory } from '@nestjs/core';
 import type { IncomingMessage } from 'node:http';
+import type { Request, Response, NextFunction } from 'express';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
@@ -23,13 +24,25 @@ async function bootstrap() {
   });
 
 
-  const config = new DocumentBuilder()
-    .setTitle('Modular E-commerce API')
-    .setVersion('1.0')
-    .addBearerAuth()
-    .build(); 
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api/docs', app, document);
+  app.disable('x-powered-by');
+  app.use((_request: Request, response: Response, next: NextFunction) => {
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('Referrer-Policy', 'no-referrer');
+    response.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    next();
+  });
+
+  const swaggerEnabled = process.env.SWAGGER_ENABLED === 'true' ||
+    (process.env.NODE_ENV !== 'production' && process.env.SWAGGER_ENABLED !== 'false');
+  if (swaggerEnabled) {
+    const config = new DocumentBuilder()
+      .setTitle('Modular E-commerce API')
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build();
+    const document = SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('api/docs', app, document);
+  }
 
   app.useGlobalPipes(new ValidationPipe({
     whitelist: true,

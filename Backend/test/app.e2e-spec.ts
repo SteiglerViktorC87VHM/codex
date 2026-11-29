@@ -1,3 +1,6 @@
+import { WebhookEvent } from '../src/modules/webhook-event/entities/webhook-event.entity';
+import { StoreMember } from '../src/modules/store-team/entities/store-member.entity';
+import { StoreRole } from '../src/modules/store-team/entities/store-role.entity';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -469,6 +472,57 @@ describe('Store and authentication HTTP contracts', () => {
     await createRole(foreignStore.id).expect(403);
     await createRole(store.id).expect(201);
 
+  });
+
+  it('enforces and revokes delegated permissions independently of the bearer lifetime', async () => {
+    const users = dataSource.getRepository(User);
+    const member = await users.save({ email: `member-${randomUUID()}@example.test`, password: await bcrypt.hash(password, 4), role: Role.USER });
+    const roles = dataSource.getRepository(StoreRole);
+    const role = await roles.save({ store, name: 'Product editor', canManageProducts: true });
+    const members = dataSource.getRepository(StoreMember);
+    const assignment = await members.save({ user: member, store, role });
+    try {
+      const { body } = await request(app.getHttpServer()).post('/auth/login').send({ email: member.email, password }).expect(201);
+      const readProducts = (id: string) => request(app.getHttpServer())
+        .get(`/product/manage/store/${id}`).auth(body.access_token, { type: 'bearer' });
+      await readProducts(store.id).expect(200);
+      await readProducts(foreignStore.id).expect(403);
+      await request(app.getHttpServer()).get(`/store-team/store/${store.id}/members`)
+        .auth(body.access_token, { type: 'bearer' }).expect(403);
+      await roles.update(role.id, { canManageProducts: false });
+      await readProducts(store.id).expect(403);
+    } finally {
+      await members.delete(assignment.id);
+      await roles.delete(role.id);
+      await dataSource.getRepository(LoginAuditLog).delete({ attemptedEmail: member.email });
+      await users.delete(member.id);
+    }
+  });
+
+  it('keeps webhook audit details readable for admins and projects legacy payment data', async () => {
+    const users = dataSource.getRepository(User);
+    const administrator = await users.save({
+      email: `audit-admin-${randomUUID()}@example.test`, password: await bcrypt.hash(password, 4), role: Role.ADMIN,
+    });
+    const events = dataSource.getRepository(WebhookEvent);
+    const trace = await events.save({
+      event_type: 'payment_intent.audit-fixture',
+      payload: { id: 'evt_synthetic', data: { object: { id: 'pi_synthetic', client_secret: 'synthetic-private', amount: 100 } } },
+    });
+    try {
+      const { body } = await request(app.getHttpServer()).post('/auth/login').send({ email: administrator.email, password }).expect(201);
+      const admin = body.access_token;
+      await request(app.getHttpServer()).get(`/webhook-events/${trace.id}`).auth(token, { type: 'bearer' }).expect(403);
+      const detail = await request(app.getHttpServer()).get(`/webhook-events/${trace.id}`).auth(admin, { type: 'bearer' }).expect(200);
+      expect(detail.body.payload.data.object).toEqual({ id: 'pi_synthetic', amount: 100, metadata: {} });
+      const list = await request(app.getHttpServer()).get('/webhook-events').query({ search: 'audit-fixture' })
+        .auth(admin, { type: 'bearer' }).expect(200);
+      expect(list.body).toEqual([detail.body]);
+    } finally {
+      await events.delete(trace.id);
+      await dataSource.getRepository(LoginAuditLog).delete({ attemptedEmail: administrator.email });
+      await users.delete(administrator.id);
+    }
   });
 
   it('uses a single-use reset token and revokes older authentication', async () => {

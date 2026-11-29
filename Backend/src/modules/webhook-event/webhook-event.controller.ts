@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, ParseUUIDPipe, UseGuards, Request, Query } from '@nestjs/common';
+import { Controller, Header, Get, Post, Body, Param, ParseUUIDPipe, UseGuards, Request, Query } from '@nestjs/common';
 import { WebhookEventService } from './webhook-event.service';
 import { CreateWebhookEventDto } from './dto/create-webhook-event.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -39,6 +39,7 @@ export class WebhookEventController {
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN, Role.STORE_OWNER)
+  @Header('Cache-Control', 'no-store')
   @Get()
   findAll(
     @Request() req,
@@ -50,6 +51,7 @@ export class WebhookEventController {
   // --- VÉDETT: Konkrét webhook lekérése (Tulajdonos vagy Admin) ---
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
+  @Header('Cache-Control', 'no-store')
   @Get(':id')
   findOne(@Param('id', ParseUUIDPipe) id: string, @Request() req) { 
     return this.webhookEventService.findOne(id, req.user);

@@ -235,11 +235,13 @@ describe('WebhookEventService - payment processing', () => {
 
   it('UT-WHK-12: should map a raw Stripe event to the audit entity fields', async () => {
     const raw = event('PENDING');
+    raw.data.object.client_secret = 'synthetic-private-value';
     await service.processPaymentWebhook('stripe', raw);
     expect(webhookRepo.create).toHaveBeenCalledWith(expect.objectContaining({
       event_type: raw.type,
-      payload: raw,
+      payload: expect.objectContaining({ id: raw.id, type: raw.type }),
     }));
+    expect(webhookRepo.create.mock.calls[0][0].payload.data.object).not.toHaveProperty('client_secret');
     // A Stripe event ID is not the local UUID primary key.
     expect(webhookRepo.create.mock.calls[0][0].id).not.toBe(raw.id);
   });

@@ -48,6 +48,7 @@ export class AuditLogController {
   // Globális ADMIN: minden bolt vagy szűrt bolt naplója
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
+  @Header('Cache-Control', 'no-store')
   @Get('admin')
   findAllForAdmin(
     @Query('storeId') storeId?: string,
