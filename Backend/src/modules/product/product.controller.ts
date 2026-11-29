@@ -1,6 +1,6 @@
 import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Request, Query, UseInterceptors, Header, ParseUUIDPipe } from '@nestjs/common';
 import { ProductService } from './product.service';
-import { CacheInterceptor } from '@nestjs/cache-manager';
+import { CatalogCacheInterceptor } from '../catalog-cache.interceptor';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -18,7 +18,7 @@ import { RequireStorePermission } from '../auth/decorators/require-store-permiss
 export class ProductController {
   constructor(private readonly productService: ProductService) {}
 
-  @UseInterceptors(CacheInterceptor)
+  @UseInterceptors(CatalogCacheInterceptor)
   @Get('store/:storeId')
   // A termékek listáját általában minden csapattag (pl. pénztáros) láthatja, így ide nem teszünk szigorú RequireStorePermission-t
   async getStoreProducts(@Param('storeId') storeId: string) {

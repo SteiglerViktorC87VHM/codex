@@ -1,5 +1,5 @@
 import { Controller, Get, Post, Body, Patch, Param, Delete, UseInterceptors, UseGuards, Request, Query } from '@nestjs/common';
-import { CacheInterceptor } from '@nestjs/cache-manager';
+import { CatalogCacheInterceptor } from '../catalog-cache.interceptor';
 import { PageService } from './page.service';
 import { CreatePageDto } from './dto/create-page.dto';
 import { UpdatePageDto } from './dto/update-page.dto';
@@ -16,7 +16,7 @@ export class PageController {
 
   // --- NYILVÁNOS VÉGPONTOK (A webshop frontend számára) ---
 
-  @UseInterceptors(CacheInterceptor)
+  @UseInterceptors(CatalogCacheInterceptor)
   @Get('store/:storeId')
   findAllByStore(@Param('storeId') storeId: string) {
     console.log(`[REDIS TESZT] Bolt oldalainak lekérése DB-ből: ${storeId}`);

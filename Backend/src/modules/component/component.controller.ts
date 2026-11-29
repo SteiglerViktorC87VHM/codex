@@ -1,6 +1,6 @@
 import { SaveBuilderDto } from './dto/save-builder.dto';
 import { Controller, Get, Post, Put, Body, Patch, Param, Delete, UseInterceptors, UseGuards, Request, ParseUUIDPipe } from '@nestjs/common';
-import { CacheInterceptor } from '@nestjs/cache-manager';
+import { CatalogCacheInterceptor } from '../catalog-cache.interceptor';
 import { ComponentService } from './component.service';
 import { CreateComponentDto } from './dto/create-component.dto';
 import { UpdateComponentDto } from './dto/update-component.dto';
@@ -16,7 +16,7 @@ export class ComponentController {
   constructor(private readonly componentService: ComponentService) {}
 
   // --- NYILVÁNOS: A frontend lekéri az oldal komponenseit ---
-  @UseInterceptors(CacheInterceptor)
+  @UseInterceptors(CatalogCacheInterceptor)
   @Get('page/:pageId')
   findAllByPage(@Param('pageId') pageId: string) {
     console.log(`[REDIS TESZT] Oldal komponenseinek lekérése DB-ből: ${pageId}`);

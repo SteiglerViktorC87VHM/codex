@@ -176,6 +176,9 @@ describe('Store and authentication HTTP contracts', () => {
     await config.save({ store, primaryColor: '#123456' });
     const origin = dataSource.getRepository(Component);
     await origin.save({ pageId: first.id, type: 'hero', order: 0, config: {} });
+    const readComponents = (suffix = '') => request(app.getHttpServer())
+      .get(`/component/page/${first.id}${suffix}`).expect(200);
+    expect((await readComponents('?preview=fixture')).body).toMatchObject([{ type: 'hero' }]);
     const body = {
       config: { primaryColor: '#654321' },
       pages: [first, second].map(page => ({
@@ -202,6 +205,8 @@ describe('Store and authentication HTTP contracts', () => {
     expect((await pages.findOneByOrFail({ id: second.id })).title).toBe(second.title);
     expect((await origin.findOneByOrFail({ pageId: first.id })).type).toBe('hero');
     await saveBuilder(body).expect(200);
+    expect((await readComponents()).body).toMatchObject([{ type: 'text' }]);
+    expect((await readComponents('?preview=fixture')).body).toMatchObject([{ type: 'text' }]);
     expect((await config.findOneByOrFail({ store: { id: store.id } })).primaryColor).toBe('#654321');
     expect((await pages.findOneByOrFail({ id: first.id })).settings).toEqual({ backgroundColor: '#111' });
     await Promise.all([saveBuilder(body).expect(200), saveBuilder(body).expect(200)]);
