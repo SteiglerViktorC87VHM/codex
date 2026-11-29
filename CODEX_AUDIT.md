@@ -304,3 +304,13 @@ Egy külön, visszagörgetett tervvizsgálat 100 bolt, 10 000 rendelés és 30 0
 A [funkcionális mátrix](CODEX_FUNCTIONAL_AUDIT.md) 33 műveletcsoportot leltároz. A 127 végpontból 33 rendelkezik a PostgreSQL E2E csomagban konkrét HTTP-bizonyítékkal, korábban 28. Az öt újonnan megjelölt útvonal a cache ürítése, preferenciák módosítása, személyes értesítések lekérése, olvasottnak jelölése és egy értesítés törlése. A delegált jogosultság HTTP-n ellenőrzött. A delegált munkatárs önálló Chromium-forgatókönyve, a teljes szerepkörmátrix és a builder típusonkénti paritása hátravan.
 
 Mindkét build, a TypeScript-ellenőrzés, 1709 backend unit, 20 PostgreSQL E2E és 4 frontend regressziós teszt sikeres. A verziókövetett Chromium-smoke admin, bolttulajdonos, vásárló és vendég szerepben futott. A megszakított checkout ugyanazt a kulcsot használta, az egyszeri rendelés az API-n visszaolvasható volt. Az SMTP-, Stripe- és Billingo-szolgáltatói próba, a Stripe-kulcs rotációja, a historikus naplóretenció, a CSP és a négy korábban dokumentált magas backend függőségi jelzés további vizsgálatot igényel. Új migráció nem kellett.
+
+## 6. fázis – Teljesítmény
+
+- **AUD-028, javítva.** Összetett PostgreSQL-index az értesítések felhasználó szerinti olvasásához és a webhooknapló időrendi lapozásához.
+- **AUD-029, javítva.** A checkout az explicit könnyített bolti válaszra váltott. A mérési katalógussal a válasz 1 994 678 bájtról 186 bájtra csökkent.
+- **AUD-030, javítva.** A termék-, oldal- és komponenslisták query stringes változatai a már érvénytelenített Redis-kulcsot használják.
+- **AUD-031, nyitott.** Redis-kiesésben a cache-elt olvasás és a párhuzamos hideg cache-feltöltés skálázása további munkát igényel.
+- **AUD-032, nyitott.** A kompatibilis lapozás a korlátlan termék-, rendelés-, felhasználó- és értesítéslisták következő fejlesztési lépése.
+
+A reprodukció, a késleltetési és memóriamérések, valamint a teljes tesztelési összefoglaló a fázis jelentésében szerepel. [Teljesítményaudit](CODEX_PERFORMANCE_AUDIT.md)
