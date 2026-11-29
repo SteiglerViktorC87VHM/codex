@@ -82,11 +82,11 @@ export default function CustomerDashboard() {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
         <div className="bg-[#001529] p-8 rounded-[2rem] border border-blue-900/20 shadow-xl">
-          <p className="text-gray-500 text-[10px] font-black uppercase mb-2">Rendelések</p>
+          <p className="text-slate-300 text-[10px] font-black uppercase mb-2">Rendelések</p>
           <p className="text-4xl font-black">{orders.length}</p>
         </div>
         <div className="bg-[#001529] p-8 rounded-[2rem] border border-blue-900/20 shadow-xl">
-          <p className="text-gray-500 text-[10px] font-black uppercase mb-2">Kedvencek</p>
+          <p className="text-slate-300 text-[10px] font-black uppercase mb-2">Kedvencek</p>
           <p className="text-4xl font-black">0</p>
         </div>
         <div className="bg-gradient-to-br from-blue-600/10 to-transparent p-8 rounded-[2rem] border border-blue-500/20 shadow-xl">
@@ -101,7 +101,7 @@ export default function CustomerDashboard() {
         {orders.length === 0 ? (
           <div className="bg-[#001529]/50 rounded-[3rem] border border-blue-900/10 py-20 text-center">
             <span className="text-5xl mb-4 opacity-10 block">📦</span>
-            <p className="text-gray-500 font-bold uppercase text-sm tracking-widest">Nincsenek rendelések.</p>
+            <p className="text-slate-300 font-bold uppercase text-sm tracking-widest">Nincsenek rendelések.</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4">
@@ -110,15 +110,15 @@ export default function CustomerDashboard() {
                 <div className="flex flex-col md:flex-row md:items-center gap-4 md:gap-8">
                   <div className="w-12 h-12 bg-black/40 rounded-xl flex items-center justify-center text-xl">🛍️</div>
                   <div>
-                    <p className="text-[10px] text-gray-500 font-black uppercase tracking-widest mb-1">{order.storeName || 'Webshop'}</p>
+                    <p className="text-[10px] text-slate-300 font-black uppercase tracking-widest mb-1">{order.storeName || 'Webshop'}</p>
                     <p className="font-bold text-lg">{order.id}</p>
                   </div>
                   <div>
-                    <p className="text-[10px] text-gray-500 font-black uppercase tracking-widest mb-1">Összeg</p>
+                    <p className="text-[10px] text-slate-300 font-black uppercase tracking-widest mb-1">Összeg</p>
                     <p className="font-black text-blue-400">{order.total ? order.total.toLocaleString('hu-HU') : 0} Ft</p>
                   </div>
                   <div>
-                    <p className="text-[10px] text-gray-500 font-black uppercase tracking-widest mb-1">Dátum</p>
+                    <p className="text-[10px] text-slate-300 font-black uppercase tracking-widest mb-1">Dátum</p>
                     <p className="text-sm text-gray-300">
                       {order.created_at ? new Date(order.created_at).toLocaleDateString('hu-HU', { year: 'numeric', month: '2-digit', day: '2-digit' }) : 'Ismeretlen'}
                     </p>

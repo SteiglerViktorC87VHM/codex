@@ -69,8 +69,8 @@ export default function MembersTab({ storeId }: { storeId: string }) {
       {/* Meghívó Form */}
       <form onSubmit={handleInvite} className="bg-[#000b1a] p-6 rounded-xl border border-blue-900/50 flex flex-col md:flex-row gap-4 items-end">
         <div className="flex-1 w-full">
-          <label className="text-[10px] text-gray-400 font-black uppercase tracking-widest mb-2 block">Tag Email címe (már regisztrált)</label>
-          <input 
+          <label htmlFor="invite-member-email" className="text-[10px] text-gray-400 font-black uppercase tracking-widest mb-2 block">Tag Email címe (már regisztrált)</label>
+          <input id="invite-member-email"
             type="email" 
             placeholder="pelda@email.hu" 
             value={inviteEmail}
@@ -80,8 +80,8 @@ export default function MembersTab({ storeId }: { storeId: string }) {
           />
         </div>
         <div className="flex-1 w-full">
-          <label className="text-[10px] text-gray-400 font-black uppercase tracking-widest mb-2 block">Szerepkör (Opcionális)</label>
-          <select
+          <label htmlFor="invite-member-role" className="text-[10px] text-gray-400 font-black uppercase tracking-widest mb-2 block">Szerepkör (Opcionális)</label>
+          <select id="invite-member-role"
             value={selectedRoleId}
             onChange={(e) => setSelectedRoleId(e.target.value)}
             className="w-full bg-[#001529] border border-blue-900/50 rounded-lg p-3 text-sm text-white focus:border-blue-500 focus:outline-none"
@@ -98,7 +98,7 @@ export default function MembersTab({ storeId }: { storeId: string }) {
       </form>
 
       {/* Tagok Listája */}
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Csapattagok táblázata">
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-[#000b1a] text-[10px] text-blue-500 font-black uppercase tracking-[0.2em] border-b border-blue-900/30">
@@ -113,7 +113,7 @@ export default function MembersTab({ storeId }: { storeId: string }) {
               <tr key={member.id} className="border-b border-white/5 hover:bg-white/5 transition-colors">
                 <td className="p-4">
                   <div className="font-bold text-white">{member.user.firstName} {member.user.lastName}</div>
-                  <div className="text-xs text-gray-500">{member.user.email}</div>
+                  <div className="text-xs text-slate-300">{member.user.email}</div>
                 </td>
                 <td className="p-4">
                   {member.role ? (
@@ -121,7 +121,7 @@ export default function MembersTab({ storeId }: { storeId: string }) {
                       {member.role.name}
                     </span>
                   ) : (
-                    <span className="text-xs text-gray-500 italic">Nincs kiosztva</span>
+                    <span className="text-xs text-slate-300 italic">Nincs kiosztva</span>
                   )}
                 </td>
                 <td className="p-4 text-gray-400 text-xs font-bold">
@@ -139,7 +139,7 @@ export default function MembersTab({ storeId }: { storeId: string }) {
             ))}
             {members.length === 0 && (
               <tr>
-                <td colSpan={4} className="p-8 text-center text-gray-500 italic">Még nincsenek csapattagok meghívva.</td>
+                <td colSpan={4} className="p-8 text-center text-slate-300 italic">Még nincsenek csapattagok meghívva.</td>
               </tr>
             )}
           </tbody>

@@ -95,11 +95,11 @@ export default function StoreOrdersPage() {
     <div className="space-y-8 animate-in fade-in duration-500 text-white">
       <div>
         <h1 className="text-3xl font-black uppercase tracking-widest italic mb-2">Rendelések</h1>
-        <p className="text-gray-500 text-sm">Kövesd nyomon és kezeld a vásárlóid megrendeléseit.</p>
+        <p className="text-slate-300 text-sm">Kövesd nyomon és kezeld a vásárlóid megrendeléseit.</p>
       </div>
 
       <div className="bg-[#001529] border border-blue-900/20 rounded-[2rem] overflow-hidden shadow-2xl">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Rendelések táblázata">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-[#000b1a] text-[10px] text-blue-500 font-black uppercase tracking-[0.2em] border-b border-blue-900/30">
@@ -120,7 +120,7 @@ export default function StoreOrdersPage() {
                   </td>
                   <td className="p-6">
                     <p className="font-bold text-white">{order.customerName}</p>
-                    <p className="text-[10px] text-gray-500 mt-1">{order.customerEmail}</p>
+                    <p className="text-[10px] text-slate-300 mt-1">{order.customerEmail}</p>
                   </td>
                   <td className="p-6 font-black text-white">{order.total ? order.total.toLocaleString('hu-HU') : 0} Ft</td>
                   <td className="p-6">
@@ -140,7 +140,7 @@ export default function StoreOrdersPage() {
               ))}
               {orders.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="p-12 text-center text-gray-500 italic">Még nincsenek rendelések ebben a boltban.</td>
+                  <td colSpan={6} className="p-12 text-center text-slate-300 italic">Még nincsenek rendelések ebben a boltban.</td>
                 </tr>
               )}
             </tbody>

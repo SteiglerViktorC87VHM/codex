@@ -83,9 +83,9 @@ function AuthForm() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#000b1a] text-white p-4">
       <div className="max-w-md w-full bg-[#001529] border border-blue-900/30 p-8 rounded-2xl shadow-2xl">
-        <h2 className="text-3xl font-black mb-6 text-center text-blue-400">
+        <h1 className="text-3xl font-black mb-6 text-center text-blue-400">
           {isLogin ? 'Bejelentkezés' : 'Regisztráció'}
-        </h2>
+        </h1>
 
         {error && (
           <div className="bg-red-500/10 border border-red-500/50 text-red-500 p-3 rounded-lg mb-6 text-sm">
@@ -99,6 +99,7 @@ function AuthForm() {
               <div>
                 <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Felhasználónév</label>
                 <input 
+                  aria-label="Felhasználónév"
                   type="text" required value={username} onChange={(e) => setUsername(e.target.value)}
                   className="w-full p-3 rounded-xl bg-slate-900 border border-slate-700 text-white outline-none focus:border-blue-500 transition"
                 />
@@ -110,14 +111,14 @@ function AuthForm() {
                   {/* 2. JAVÍTÁS: onClick setRole 'user'-re és selectedRole == 'user' vizsgálat */}
                   <button 
                     type="button"
-                    onClick={() => setSelectedRole('user')}
-                    className={`flex-1 p-2 rounded-xl border text-xs font-bold transition-all ${selectedRole === 'user' ? 'border-blue-500 bg-blue-600/20 text-blue-400' : 'border-slate-700 bg-slate-900 text-gray-500'}`}
+                    aria-pressed={selectedRole === 'user'} onClick={() => setSelectedRole('user')}
+                    className={`flex-1 p-2 rounded-xl border text-xs font-bold transition-all ${selectedRole === 'user' ? 'border-blue-500 bg-blue-600/20 text-blue-400' : 'border-slate-700 bg-slate-900 text-slate-300'}`}
                   >🛍️ Vásárló</button>
                   
                   <button 
                     type="button"
-                    onClick={() => setSelectedRole('store_owner')}
-                    className={`flex-1 p-2 rounded-xl border text-xs font-bold transition-all ${selectedRole === 'store_owner' ? 'border-blue-500 bg-blue-600/20 text-blue-400' : 'border-slate-700 bg-slate-900 text-gray-500'}`}
+                    aria-pressed={selectedRole === 'store_owner'} onClick={() => setSelectedRole('store_owner')}
+                    className={`flex-1 p-2 rounded-xl border text-xs font-bold transition-all ${selectedRole === 'store_owner' ? 'border-blue-500 bg-blue-600/20 text-blue-400' : 'border-slate-700 bg-slate-900 text-slate-300'}`}
                   >🏪 Eladó</button>
                 </div>
               </div>

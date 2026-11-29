@@ -1,14 +1,13 @@
 'use client';
 import { useParams, useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { useState } from 'react';
+import ManagementNavigation from '@/src/components/ManagementNavigation';
 import NotificationBell from '@/src/components/NotificationBell';
 
 export default function StoresLayout({ children }: { children: React.ReactNode }) {
   const params = useParams();
   const router = useRouter();
   const pathname = usePathname();
-  const [menuOpen, setMenuOpen] = useState(false);
 
   const storeId =
     typeof params.storeId === 'string'
@@ -25,20 +24,21 @@ export default function StoresLayout({ children }: { children: React.ReactNode }
   const isActive = (path: string) => pathname === path;
 
   return (
-    <div className="flex min-h-screen bg-[#000b1a]">
+    <div className="min-h-screen bg-[#000b1a]">
       {/* SIDEBAR */}
-      <aside id="store-navigation" className={`${menuOpen ? "flex" : "hidden"} md:flex w-64 bg-[#001529] p-6 flex-col border-r border-blue-900/20 fixed h-full z-50 justify-between shadow-2xl overflow-y-auto`}>
+      <ManagementNavigation label="Boltkezelés" headerActions={<>
+        {storeId && <NotificationBell />}
+        <Link href="/customer/dashboard" aria-label="Vásárlói fiókom"
+          className="flex size-11 items-center justify-center rounded-full border border-blue-500/30 bg-blue-900/40 text-sm hover:bg-blue-600/50">👤</Link>
+      </>}>
         <div>
           <div className="mb-10 font-black text-blue-400 text-2xl tracking-[0.3em] italic uppercase">
             MODULAR
           </div>
 
-          <button type="button" onClick={() => setMenuOpen(false)} className="mb-4 md:hidden p-2 text-blue-200">
-            Menü bezárása
-          </button>
-          <nav className="space-y-1" onClick={() => setMenuOpen(false)}>
+          <nav aria-label="Boltkezelés" className="space-y-1">
             <Link
-              href="/stores"
+              href="/stores" aria-current={isActive('/stores') ? 'page' : undefined}
               className={`group flex items-center gap-3 p-3 rounded-xl transition-all ${
                 isActive('/stores')
                   ? 'bg-blue-600 text-white shadow-lg'
@@ -51,7 +51,7 @@ export default function StoresLayout({ children }: { children: React.ReactNode }
 
             {storeId && (
               <div className="mt-8 pt-8 border-t border-blue-900/30 animate-in slide-in-from-left duration-500">
-                <p className="text-[10px] text-blue-500/50 font-black uppercase px-3 mb-4 tracking-[0.2em]">
+                <p className="text-[10px] text-blue-300 font-black uppercase px-3 mb-4 tracking-[0.2em]">
                   Bolt kezelése
                 </p>
 
@@ -68,7 +68,7 @@ export default function StoresLayout({ children }: { children: React.ReactNode }
                 ].map((item) => (
                   <Link
                     key={item.path}
-                    href={item.path}
+                    href={item.path} aria-current={isActive(item.path) ? 'page' : undefined}
                     className={`group flex items-center gap-3 p-3 rounded-xl transition-all mb-1 ${
                       isActive(item.path)
                         ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30'
@@ -102,38 +102,15 @@ export default function StoresLayout({ children }: { children: React.ReactNode }
           <button
             type="button"
             onClick={handleLogout}
-            className="w-full flex items-center gap-3 p-3 text-red-500/60 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-all font-black text-[10px] uppercase tracking-widest"
+            className="w-full flex items-center gap-3 p-3 text-red-300 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-all font-black text-[10px] uppercase tracking-widest"
           >
             🚪 Kijelentkezés
           </button>
         </div>
-      </aside>
+      </ManagementNavigation>
 
       {/* MAIN CONTENT AREA */}
-      <main className="flex-1 min-w-0 md:ml-64 flex flex-col bg-gradient-to-br from-[#000b1a] to-[#001529]">
-        {/* TOP HEADER */}
-        <header className="h-20 bg-[#001529]/80 backdrop-blur-md border-b border-blue-900/30 flex justify-between items-center px-4 md:px-8 sticky top-0 z-40">
-          <div className="flex items-center gap-3">
-            <button type="button" className="md:hidden rounded-lg p-2 text-blue-200"
-              aria-expanded={menuOpen} aria-controls="store-navigation" onClick={() => setMenuOpen(true)}>Menü</button>
-            <h2 className="text-gray-400 text-[10px] font-black uppercase tracking-[0.2em]">
-              Központ
-            </h2>
-          </div>
-
-          <div className="flex items-center gap-6">
-            {storeId && <NotificationBell />}
-
-            <Link
-              href="/customer/dashboard"
-              title="Profilom szerkesztése"
-              className="w-10 h-10 rounded-full bg-blue-900/40 hover:bg-blue-600/50 border border-blue-500/30 hover:border-blue-400 flex items-center justify-center text-sm transition-all shadow-lg hover:shadow-blue-500/20 cursor-pointer"
-            >
-              👤
-            </Link>
-          </div>
-        </header>
-
+      <main className="flex-1 min-w-0 lg:ml-64 flex flex-col bg-gradient-to-br from-[#000b1a] to-[#001529]">
         {/* PAGE CONTENT */}
         <div className="p-3 md:p-8">{children}</div>
       </main>

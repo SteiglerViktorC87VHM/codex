@@ -3,6 +3,7 @@ import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Suspense, useEffect, useState, useRef } from 'react';
 import { jwtDecode } from 'jwt-decode';
+import ManagementNavigation from '@/src/components/ManagementNavigation';
 import { fetchWithAuth } from '../../lib/api';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -128,8 +129,8 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
   if (!isAdmin) return <div className="min-h-screen bg-[#000b1a]"></div>;
 
   return (
-    <div className="flex min-h-screen bg-[#000b1a]">
-      <aside className="w-64 bg-[#001020] p-6 flex flex-col border-r border-indigo-900/30 fixed h-full z-50 justify-between shadow-2xl">
+    <div className="min-h-screen bg-[#000b1a]">
+      <ManagementNavigation label="Platformadminisztráció">
         <div>
           <div className="mb-2 font-black text-white text-2xl tracking-[0.3em] italic uppercase">
             MODULAR
@@ -140,12 +141,13 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
 
           {showStoreSelector && (
             <div className="mb-8 animate-in fade-in duration-300 relative" ref={dropdownRef}>
-              <label className="text-[10px] text-gray-400 font-black uppercase tracking-widest mb-2 block">
+              <p className="text-[10px] text-gray-400 font-black uppercase tracking-widest mb-2 block">
                 Aktív Szűrő (Bolt)
-              </label>
+              </p>
 
               <button
                 type="button"
+                aria-expanded={isDropdownOpen}
                 onClick={() => setIsDropdownOpen(!isDropdownOpen)}
                 className="w-full text-left bg-[#001529] border border-indigo-900/50 text-indigo-300 text-xs font-bold rounded-lg p-3 hover:border-indigo-500 transition-colors flex justify-between items-center"
               >
@@ -158,6 +160,7 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
                   <div className="p-2 border-b border-indigo-900/30 bg-[#001529]">
                     <input
                       type="text"
+                      aria-label="Bolt keresése"
                       placeholder="Keresés (név vagy slug)..."
                       value={storeSearchText}
                       onChange={(e) => setStoreSearchText(e.target.value)}
@@ -210,8 +213,8 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
             </div>
           )}
 
-          <nav className="space-y-1">
-            <p className="text-[10px] text-indigo-500/50 font-black uppercase px-3 mb-4 tracking-[0.2em]">
+          <nav aria-label="Platformadminisztráció" className="space-y-1">
+            <p className="text-[10px] text-indigo-300 font-black uppercase px-3 mb-4 tracking-[0.2em]">
               Platform Kezelése
             </p>
 
@@ -230,7 +233,7 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
             ].map((item) => (
               <Link
                 key={item.path}
-                href={getMenuLink(item.path)}
+                href={getMenuLink(item.path)} aria-current={isActive(item.path) ? 'page' : undefined}
                 className={`group flex items-center gap-3 p-3 rounded-xl transition-all mb-1 ${
                   isActive(item.path)
                     ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30'
@@ -255,14 +258,14 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={handleLogout}
-            className="w-full flex items-center gap-3 p-3 text-red-500/60 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-all font-black text-[10px] uppercase tracking-widest"
+            className="w-full flex items-center gap-3 p-3 text-red-300 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-all font-black text-[10px] uppercase tracking-widest"
           >
             🛑 Kijelentkezés
           </button>
         </div>
-      </aside>
+      </ManagementNavigation>
 
-      <main className="flex-1 ml-64 p-8 bg-gradient-to-br from-[#000b1a] to-[#001020]">
+      <main className="min-w-0 lg:ml-64 p-3 sm:p-6 xl:p-8 bg-gradient-to-br from-[#000b1a] to-[#001020]">
         {children}
       </main>
     </div>

@@ -28,6 +28,39 @@ interface SystemSettings {
   marketing_cooldown_days: number;
 }
 
+const ToggleRow = ({
+  label,
+  description,
+  isChecked,
+  onChange,
+}: {
+  label: string;
+  description: string;
+  isChecked: boolean;
+  onChange: () => void;
+}) => (
+  <div className="flex items-center justify-between p-4 bg-[#000b1a] rounded-2xl border border-blue-900/30 hover:border-blue-500/50 transition-colors">
+    <div className="pr-4">
+      <h4 className="text-white font-bold text-sm mb-1">{label}</h4>
+      <p className="text-slate-300 text-xs font-medium">{description}</p>
+    </div>
+    <button
+      type="button" role="switch" aria-checked={isChecked} aria-label={label}
+      onClick={onChange}
+      className={`w-12 h-6 shrink-0 rounded-full relative transition-colors duration-300 ${
+        isChecked ? 'bg-blue-500' : 'bg-gray-700'
+      }`}
+    >
+      <div
+        className={`w-4 h-4 bg-white rounded-full absolute top-1 transition-transform duration-300 ${
+          isChecked ? 'left-7' : 'left-1'
+        }`}
+      ></div>
+    </button>
+  </div>
+);
+
+
 export default function GlobalSettingsPage() {
   const router = useRouter();
   const [role, setRole] = useState<string>('USER');
@@ -240,47 +273,15 @@ export default function GlobalSettingsPage() {
     }
   };
 
-  const ToggleRow = ({
-    label,
-    description,
-    isChecked,
-    onChange,
-  }: {
-    label: string;
-    description: string;
-    isChecked: boolean;
-    onChange: () => void;
-  }) => (
-    <div className="flex items-center justify-between p-4 bg-[#000b1a] rounded-2xl border border-blue-900/30 hover:border-blue-500/50 transition-colors">
-      <div className="pr-4">
-        <h4 className="text-white font-bold text-sm mb-1">{label}</h4>
-        <p className="text-gray-500 text-xs font-medium">{description}</p>
-      </div>
-      <button
-        type="button"
-        onClick={onChange}
-        className={`w-12 h-6 shrink-0 rounded-full relative transition-colors duration-300 focus:outline-none ${
-          isChecked ? 'bg-blue-500' : 'bg-gray-700'
-        }`}
-      >
-        <div
-          className={`w-4 h-4 bg-white rounded-full absolute top-1 transition-transform duration-300 ${
-            isChecked ? 'left-7' : 'left-1'
-          }`}
-        ></div>
-      </button>
-    </div>
-  );
-
   const optedOutCount = purchasedStores.filter(store => preferences.store_opt_outs?.[store.id]).length;
   const activeSubscribedCount = purchasedStores.length - optedOutCount;
 
   return (
-    <div className="min-h-screen bg-[#000b1a] text-white p-6 md:p-12">
+    <div className="min-h-screen bg-[#000b1a] text-white p-3 sm:p-6 lg:p-12">
       <div className="max-w-3xl mx-auto">
-        <header className="mb-10 border-b border-white/10 pb-6 flex justify-between items-end">
+        <header className="mb-10 border-b border-white/10 pb-6 flex flex-wrap gap-4 justify-between items-start">
           <div>
-            <h1 className="text-3xl font-black uppercase tracking-widest text-blue-400">Rendszer Beállítások ⚙️</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold text-blue-400">Rendszer Beállítások ⚙️</h1>
             <p className="text-gray-400 text-sm mt-2 font-medium">
               Kezeld a fiókod preferenciáit, biztonságát és értesítéseit egy helyen.
             </p>
@@ -379,7 +380,7 @@ export default function GlobalSettingsPage() {
                   </p>
 
                   {purchasedStores.length === 0 ? (
-                    <div className="p-4 bg-black/40 rounded-xl text-xs text-gray-500 italic text-center">
+                    <div className="p-4 bg-black/40 rounded-xl text-xs text-slate-300 italic text-center">
                       Nincsenek külső bolti kapcsolataid (vásárlásaid), ahol hírlevelet kaphatnál.
                     </div>
                   ) : (
@@ -393,7 +394,7 @@ export default function GlobalSettingsPage() {
                           >
                             <div>
                               <span className="text-white font-bold text-sm">{store.name}</span>
-                              <span className="text-gray-500 text-xs ml-2 font-mono">/{store.slug}</span>
+                              <span className="text-slate-300 text-xs ml-2 font-mono">/{store.slug}</span>
                             </div>
                             <label className="flex items-center gap-2 cursor-pointer text-xs text-gray-300 select-none">
                               <input
@@ -423,8 +424,8 @@ export default function GlobalSettingsPage() {
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-2">Nyelv</label>
-                <select
+                <label htmlFor="settings-language" className="block text-xs font-bold text-gray-400 mb-2">Nyelv</label>
+                <select id="settings-language"
                   value={preferences.language || 'hu'}
                   onChange={e => handleSelectChange('language', e.target.value)}
                   className="w-full bg-[#000b1a] border border-blue-900/40 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-blue-500"
@@ -436,8 +437,8 @@ export default function GlobalSettingsPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-2">Alapértelmezett Pénznem</label>
-                <select
+                <label htmlFor="settings-currency" className="block text-xs font-bold text-gray-400 mb-2">Alapértelmezett Pénznem</label>
+                <select id="settings-currency"
                   value={preferences.currency || 'HUF'}
                   onChange={e => handleSelectChange('currency', e.target.value)}
                   className="w-full bg-[#000b1a] border border-blue-900/40 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-blue-500"
@@ -449,8 +450,8 @@ export default function GlobalSettingsPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-2">Időzóna</label>
-                <select
+                <label htmlFor="settings-timezone" className="block text-xs font-bold text-gray-400 mb-2">Időzóna</label>
+                <select id="settings-timezone"
                   value={preferences.timezone || 'Europe/Budapest'}
                   onChange={e => handleSelectChange('timezone', e.target.value)}
                   className="w-full bg-[#000b1a] border border-blue-900/40 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-blue-500"
@@ -469,8 +470,8 @@ export default function GlobalSettingsPage() {
             </h3>
             <form onSubmit={handlePasswordChange} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">Jelenlegi Jelszó</label>
-                <input
+                <label htmlFor="settings-current-password" className="block text-xs font-bold text-gray-400 mb-1">Jelenlegi Jelszó</label>
+                <input id="settings-current-password"
                   type="password"
                   value={passwords.currentPassword}
                   onChange={e => setPasswords({ ...passwords, currentPassword: e.target.value })}
@@ -481,8 +482,8 @@ export default function GlobalSettingsPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 mb-1">Új Jelszó</label>
-                  <input
+                  <label htmlFor="settings-new-password" className="block text-xs font-bold text-gray-400 mb-1">Új Jelszó</label>
+                  <input id="settings-new-password"
                     type="password"
                     value={passwords.newPassword}
                     onChange={e => setPasswords({ ...passwords, newPassword: e.target.value })}
@@ -491,8 +492,8 @@ export default function GlobalSettingsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 mb-1">Új Jelszó Még egyszer</label>
-                  <input
+                  <label htmlFor="settings-repeat-password" className="block text-xs font-bold text-gray-400 mb-1">Új Jelszó Még egyszer</label>
+                  <input id="settings-repeat-password"
                     type="password"
                     value={passwords.confirmPassword}
                     onChange={e => setPasswords({ ...passwords, confirmPassword: e.target.value })}
@@ -556,10 +557,10 @@ export default function GlobalSettingsPage() {
 
                 {systemSettings.maintenance_mode && (
                   <div className="p-4 bg-[#000b1a] rounded-2xl border border-amber-500/30 space-y-2">
-                    <label className="block text-xs font-bold text-amber-400">
+                    <label htmlFor="settings-maintenance-message" className="block text-xs font-bold text-amber-400">
                       Karbantartási üzenet (vásárlóknak megjelenő hibaüzenet)
                     </label>
-                    <input
+                    <input id="settings-maintenance-message"
                       type="text"
                       value={systemSettings.maintenance_message}
                       onChange={e =>
@@ -586,7 +587,7 @@ export default function GlobalSettingsPage() {
                   <label className="block text-xs font-bold text-purple-300 mb-1">
                     Kosárfoglalás lejárata (perc)
                   </label>
-                  <p className="text-[11px] text-gray-500 mb-2">
+                  <p className="text-[11px] text-slate-300 mb-2">
                     Ennyi percig tartja fenn a rendszer a készletet online fizetés közben (1–1440).
                   </p>
                   <input
@@ -608,7 +609,7 @@ export default function GlobalSettingsPage() {
                   <label className="block text-xs font-bold text-purple-300 mb-1">
                     Bolti marketing cooldown (nap)
                   </label>
-                  <p className="text-[11px] text-gray-500 mb-2">
+                  <p className="text-[11px] text-slate-300 mb-2">
                     Ennyi naponta küldhet egy bolt hírlevelet a vásárlóinak (0 = nincs korlát).
                   </p>
                   <input

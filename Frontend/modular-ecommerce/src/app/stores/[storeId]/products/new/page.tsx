@@ -130,10 +130,10 @@ function CreateProductPageContent({ storeId }: { storeId: string }) {
   if (access !== 'allowed') return <div className="p-10 text-blue-400 font-bold">Jogosultság ellenőrzése...</div>;
 
   return (
-    <div className="min-h-screen bg-[#000b1a] flex items-center justify-center p-4 md:p-10 text-white">
+    <div className="min-h-screen bg-[#000b1a] flex items-center justify-center p-2 sm:p-5 text-white">
       <form
         onSubmit={handleSubmit}
-        className="bg-[#001529] p-6 md:p-10 rounded-3xl border border-blue-900/30 w-full max-w-2xl shadow-2xl space-y-6"
+        className="bg-[#001529] min-w-0 p-4 md:p-8 rounded-2xl border border-blue-900/30 w-full max-w-2xl shadow-2xl space-y-6"
       >
         <h1 className="text-2xl font-black italic text-blue-400 uppercase text-center tracking-tighter">
           ÚJ TERMÉK LÉTREHOZÁSA
@@ -144,6 +144,7 @@ function CreateProductPageContent({ storeId }: { storeId: string }) {
           <input
             required
             className="w-full bg-[#000b1a] border border-blue-900/40 rounded-xl p-4 outline-none focus:border-blue-500 font-semibold"
+            aria-label="Termék neve"
             placeholder="Termék neve *"
             value={formData.name}
             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -155,6 +156,7 @@ function CreateProductPageContent({ storeId }: { storeId: string }) {
               type="number"
               min="0"
               className="w-full bg-[#000b1a] border border-blue-900/40 rounded-xl p-4 outline-none focus:border-blue-500 font-semibold"
+              aria-label="Ár (Ft)"
               placeholder="Ár (Ft) *"
               value={formData.price}
               onChange={(e) => setFormData({ ...formData, price: e.target.value })}
@@ -163,6 +165,7 @@ function CreateProductPageContent({ storeId }: { storeId: string }) {
               type="number"
               min="0"
               className="w-full bg-[#000b1a] border border-blue-900/40 rounded-xl p-4 outline-none focus:border-blue-500 font-semibold"
+              aria-label="Akció előtti ár (Ft)"
               placeholder="Akció előtti ár (Ft)"
               value={formData.compareAtPrice}
               onChange={(e) => setFormData({ ...formData, compareAtPrice: e.target.value })}
@@ -172,6 +175,7 @@ function CreateProductPageContent({ storeId }: { storeId: string }) {
               type="number"
               min="0"
               className="w-full bg-[#000b1a] border border-blue-900/40 rounded-xl p-4 outline-none focus:border-blue-500 font-semibold"
+              aria-label="Készlet (db)"
               placeholder="Készlet (db) *"
               value={formData.stock}
               onChange={(e) => setFormData({ ...formData, stock: e.target.value })}
@@ -182,18 +186,21 @@ function CreateProductPageContent({ storeId }: { storeId: string }) {
             <input
               required
               className="w-full bg-[#000b1a] border border-blue-900/40 rounded-xl p-4 outline-none focus:border-blue-500 font-semibold"
+              aria-label="Kategória"
               placeholder="Kategória *"
               value={formData.categoryName}
               onChange={(e) => setFormData({ ...formData, categoryName: e.target.value })}
             />
             <input
               className="w-full bg-[#000b1a] border border-blue-900/40 rounded-xl p-4 outline-none focus:border-blue-500 font-semibold"
+              aria-label="Márka (pl. Nike)"
               placeholder="Márka (pl. Nike)"
               value={formData.brand}
               onChange={(e) => setFormData({ ...formData, brand: e.target.value })}
             />
             <input
               className="w-full bg-[#000b1a] border border-blue-900/40 rounded-xl p-4 outline-none focus:border-blue-500 font-semibold"
+              aria-label="Cikkszám / SKU"
               placeholder="Cikkszám / SKU"
               value={formData.sku}
               onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
@@ -206,6 +213,7 @@ function CreateProductPageContent({ storeId }: { storeId: string }) {
               step="0.01"
               min="0"
               className="w-full bg-[#000b1a] border border-blue-900/40 rounded-xl p-4 outline-none focus:border-blue-500 font-semibold"
+              aria-label="Súly (kg, pl. 0.45)"
               placeholder="Súly (kg, pl. 0.45)"
               value={formData.weight}
               onChange={(e) => setFormData({ ...formData, weight: e.target.value })}
@@ -218,6 +226,7 @@ function CreateProductPageContent({ storeId }: { storeId: string }) {
           <input
             type="url"
             className="w-full bg-[#000b1a] border border-blue-900/40 rounded-xl p-4 outline-none focus:border-blue-500 text-sm"
+            aria-label="Főkép URL (https://...)"
             placeholder="Főkép URL (https://...)"
             value={formData.imageUrl}
             onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
@@ -233,7 +242,8 @@ function CreateProductPageContent({ storeId }: { storeId: string }) {
           <div className="flex gap-2">
             <input
               type="url"
-              className="flex-1 bg-[#000b1a] border border-blue-900/40 rounded-xl p-3 outline-none focus:border-blue-500 text-sm"
+              className="min-w-0 flex-1 bg-[#000b1a] border border-blue-900/40 rounded-xl p-3 outline-none focus:border-blue-500 text-sm"
+              aria-label="További galéria kép URL..."
               placeholder="További galéria kép URL..."
               value={galleryInput}
               onChange={(e) => setGalleryInput(e.target.value)}
@@ -274,6 +284,7 @@ function CreateProductPageContent({ storeId }: { storeId: string }) {
           <input
             maxLength={300}
             className="w-full bg-[#000b1a] border border-blue-900/40 rounded-xl p-4 outline-none focus:border-blue-500 text-sm"
+            aria-label="Rövid leírás (max 300 karakter)"
             placeholder="Rövid leírás (max 300 karakter)"
             value={formData.shortDescription}
             onChange={(e) => setFormData({ ...formData, shortDescription: e.target.value })}
@@ -281,6 +292,7 @@ function CreateProductPageContent({ storeId }: { storeId: string }) {
           <textarea
             rows={5}
             className="w-full bg-[#000b1a] border border-blue-900/40 rounded-xl p-4 outline-none focus:border-blue-500 text-sm resize-y"
+            aria-label="Részletes termékleírás..."
             placeholder="Részletes termékleírás..."
             value={formData.description}
             onChange={(e) => setFormData({ ...formData, description: e.target.value })}
@@ -288,7 +300,7 @@ function CreateProductPageContent({ storeId }: { storeId: string }) {
         </div>
 
         <div className="space-y-3 pt-4 border-t border-blue-900/30">
-          <div className="flex justify-between items-center">
+          <div className="flex flex-wrap justify-between items-center gap-2">
             <h2 className="text-xs font-black uppercase tracking-widest text-blue-500">
               Specifikációk / Tulajdonságok
             </h2>
@@ -303,13 +315,15 @@ function CreateProductPageContent({ storeId }: { storeId: string }) {
           {specs.map((row, idx) => (
             <div key={idx} className="flex gap-2">
               <input
-                className="flex-1 bg-[#000b1a] border border-blue-900/40 rounded-xl p-3 text-sm outline-none focus:border-blue-500"
+                className="min-w-0 flex-1 bg-[#000b1a] border border-blue-900/40 rounded-xl p-3 text-sm outline-none focus:border-blue-500"
+                aria-label="Pl. Szín"
                 placeholder="Pl. Szín"
                 value={row.key}
                 onChange={(e) => updateSpec(idx, 'key', e.target.value)}
               />
               <input
-                className="flex-1 bg-[#000b1a] border border-blue-900/40 rounded-xl p-3 text-sm outline-none focus:border-blue-500"
+                className="min-w-0 flex-1 bg-[#000b1a] border border-blue-900/40 rounded-xl p-3 text-sm outline-none focus:border-blue-500"
+                aria-label="Pl. Fekete"
                 placeholder="Pl. Fekete"
                 value={row.value}
                 onChange={(e) => updateSpec(idx, 'value', e.target.value)}
@@ -331,7 +345,7 @@ function CreateProductPageContent({ storeId }: { storeId: string }) {
           <button
             type="button"
             onClick={() => (window.location.href = `/stores/${storeId}`)}
-            className="flex-1 py-4 text-gray-500 border border-gray-800 rounded-xl font-bold uppercase text-[10px] tracking-widest hover:bg-gray-800 transition-all"
+            className="flex-1 py-4 text-slate-300 border border-gray-700 rounded-xl font-bold uppercase text-[10px] tracking-widest hover:bg-gray-800 transition-all"
           >
             Mégse
           </button>

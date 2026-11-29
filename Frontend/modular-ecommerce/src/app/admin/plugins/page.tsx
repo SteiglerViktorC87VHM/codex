@@ -1,4 +1,5 @@
 'use client';
+import EditorDialog from '@/src/components/EditorDialog';
 import { API_URL } from "../../../lib/api-base";
 import { useEffect, useState, useCallback } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
@@ -260,10 +261,10 @@ export default function AdminPluginsPage() {
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 text-white relative">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap justify-between items-center gap-3">
         <div>
-          <h1 className="text-3xl font-black uppercase tracking-widest italic mb-2">Plugin Katalógus</h1>
-          <p className="text-gray-500 text-sm">Az összes elérhető bővítmény és modul központi nyilvántartása.</p>
+          <h1 className="text-2xl sm:text-3xl font-bold mb-2">Plugin Katalógus</h1>
+          <p className="text-slate-300 text-sm">Az összes elérhető bővítmény és modul központi nyilvántartása.</p>
         </div>
         <button 
           onClick={() => openModal()}
@@ -274,14 +275,14 @@ export default function AdminPluginsPage() {
       </div>
 
       {/* --- KERESŐ SÁV ÉS FÜLEK --- */}
-      <div className="bg-[#001529]/60 border border-indigo-900/30 rounded-[2rem] p-6 shadow-2xl flex flex-col md:flex-row gap-4 justify-between items-center">
-        <form onSubmit={handleSearchSubmit} className="flex w-full md:w-1/2 gap-3">
+      <div className="bg-[#001529]/60 border border-indigo-900/30 rounded-2xl p-3 sm:p-6 shadow-2xl flex flex-col md:flex-row gap-4 justify-between items-center">
+        <form onSubmit={handleSearchSubmit} className="flex flex-wrap w-full md:w-1/2 gap-3">
           <input 
             type="text" 
             placeholder="Keresés név, kategória, verzió vagy leírás alapján..." 
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="flex-1 bg-[#000b1a] border border-indigo-900/50 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-indigo-500 transition-colors"
+            className="min-w-0 flex-1 bg-[#000b1a] border border-indigo-900/50 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-indigo-500 transition-colors"
           />
           <button 
             type="submit"
@@ -309,13 +310,13 @@ export default function AdminPluginsPage() {
         <div className="flex gap-4">
           <button 
             onClick={() => setViewTab('main')} 
-            className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${viewTab === 'main' ? 'bg-indigo-600 text-white shadow-lg' : 'text-gray-500 hover:text-white border border-white/5'}`}
+            className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${viewTab === 'main' ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-300 hover:text-white border border-white/5'}`}
           >
             Aktív & Deaktivált
           </button>
           <button 
             onClick={() => setViewTab('archived')} 
-            className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${viewTab === 'archived' ? 'bg-gray-700 text-white shadow-lg' : 'text-gray-500 hover:text-white border border-white/5'}`}
+            className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${viewTab === 'archived' ? 'bg-gray-700 text-white shadow-lg' : 'text-slate-300 hover:text-white border border-white/5'}`}
           >
             Archivált
           </button>
@@ -323,7 +324,7 @@ export default function AdminPluginsPage() {
       </div>
 
       <div className="bg-[#001529]/60 border border-indigo-900/30 rounded-[2rem] overflow-hidden shadow-2xl">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Pluginok táblázata">
           {loading ? (
              <div className="p-12 text-center text-indigo-400 font-bold animate-pulse text-lg">Adatok frissítése...</div>
           ) : (
@@ -347,7 +348,7 @@ export default function AdminPluginsPage() {
                           </span>
                         )}
                       </div>
-                      <p className="text-[10px] text-gray-500 font-mono mt-1">ID: {plugin.identifier}</p>
+                      <p className="text-[10px] text-slate-300 font-mono mt-1">ID: {plugin.identifier}</p>
                       {plugin.description && <p className="text-xs text-gray-400 mt-2">{plugin.description}</p>}
                     </td>
                     <td className="p-6">
@@ -392,7 +393,7 @@ export default function AdminPluginsPage() {
                 ))}
                 {displayedPlugins.length === 0 && (
                   <tr>
-                    <td colSpan={3} className="p-12 text-center text-gray-500 italic">Nincsenek megjeleníthető pluginok a megadott szűrésekkel.</td>
+                    <td colSpan={3} className="p-12 text-center text-slate-300 italic">Nincsenek megjeleníthető pluginok a megadott szűrésekkel.</td>
                   </tr>
                 )}
               </tbody>
@@ -401,21 +402,18 @@ export default function AdminPluginsPage() {
         </div>
       </div>
 
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="bg-[#000b1a] border border-indigo-500/30 p-8 rounded-2xl shadow-2xl w-full max-w-2xl animate-in zoom-in-95 duration-200 my-8">
-             <h2 className="text-2xl font-black uppercase italic mb-6 text-indigo-400">Plugin rögzítése</h2>
-             <form onSubmit={handleSubmit} className="space-y-6">
+      <EditorDialog title="Plugin rögzítése" open={isModalOpen} onClose={() => setIsModalOpen(false)}>
+        <form onSubmit={handleSubmit} className="space-y-6">
                 
-                <div className="grid grid-cols-2 gap-4">
-                  <input value={form.name} onChange={e => setForm({...form, name: e.target.value})} placeholder="Plugin neve (pl. Billingo)" required className="bg-[#001529] border border-indigo-900/50 rounded-xl p-3 text-white focus:border-indigo-500 outline-none" />
-                  <input value={form.identifier} onChange={e => setForm({...form, identifier: e.target.value})} placeholder="Identifier (pl. billingo-invoice)" required className="bg-[#001529] border border-indigo-900/50 rounded-xl p-3 text-white focus:border-indigo-500 outline-none" />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <input value={form.name} onChange={e => setForm({...form, name: e.target.value})} aria-label="Plugin neve (pl. Billingo)" placeholder="Plugin neve (pl. Billingo)" required className="bg-[#001529] border border-indigo-900/50 rounded-xl p-3 text-white focus:border-indigo-500 outline-none" />
+                  <input value={form.identifier} onChange={e => setForm({...form, identifier: e.target.value})} aria-label="Identifier (pl. billingo-invoice)" placeholder="Identifier (pl. billingo-invoice)" required className="bg-[#001529] border border-indigo-900/50 rounded-xl p-3 text-white focus:border-indigo-500 outline-none" />
                 </div>
                 
-                <div className="grid grid-cols-2 gap-4">
-                  <input value={form.version} onChange={e => setForm({...form, version: e.target.value})} placeholder="Verzió (pl. 1.0.0)" required className="bg-[#001529] border border-indigo-900/50 rounded-xl p-3 text-white focus:border-indigo-500 outline-none" />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <input value={form.version} onChange={e => setForm({...form, version: e.target.value})} aria-label="Verzió (pl. 1.0.0)" placeholder="Verzió (pl. 1.0.0)" required className="bg-[#001529] border border-indigo-900/50 rounded-xl p-3 text-white focus:border-indigo-500 outline-none" />
                   
-                  <select 
+                  <select aria-label="Plugin kategóriája"
                     value={form.category} 
                     onChange={e => setForm({...form, category: e.target.value})} 
                     className="bg-[#001529] border border-indigo-900/50 rounded-xl p-3 text-white focus:border-indigo-500 outline-none"
@@ -428,18 +426,18 @@ export default function AdminPluginsPage() {
                   </select>
                 </div>
 
-                <input value={form.description} onChange={e => setForm({...form, description: e.target.value})} placeholder="Rövid leírás" className="w-full bg-[#001529] border border-indigo-900/50 rounded-xl p-3 text-white focus:border-indigo-500 outline-none" />
+                <input value={form.description} onChange={e => setForm({...form, description: e.target.value})} aria-label="Rövid leírás" placeholder="Rövid leírás" className="w-full bg-[#001529] border border-indigo-900/50 rounded-xl p-3 text-white focus:border-indigo-500 outline-none" />
 
                 <div className="p-4 border border-indigo-500/30 rounded-xl bg-indigo-950/20">
                   <h3 className="text-sm font-bold text-indigo-300 uppercase tracking-wider mb-4">Telepítési Felület (UI Manifest)</h3>
                   
-                  <div className="flex gap-4 mb-4">
+                  <div className="flex flex-wrap gap-4 mb-4">
                     <label className="flex items-center gap-2 cursor-pointer">
-                      <input type="radio" checked={authType === 'API_KEY'} onChange={() => setAuthType('API_KEY')} className="text-indigo-600 bg-[#001529]" />
+                      <input type="radio" name="plugin-auth-type" checked={authType === 'API_KEY'} onChange={() => setAuthType('API_KEY')} className="text-indigo-600 bg-[#001529]" />
                       <span className="text-sm">API Kulcs (Űrlap)</span>
                     </label>
                     <label className="flex items-center gap-2 cursor-pointer">
-                      <input type="radio" checked={authType === 'OAUTH'} onChange={() => setAuthType('OAUTH')} className="text-indigo-600 bg-[#001529]" />
+                      <input type="radio" name="plugin-auth-type" checked={authType === 'OAUTH'} onChange={() => setAuthType('OAUTH')} className="text-indigo-600 bg-[#001529]" />
                       <span className="text-sm">OAuth (Átirányítás)</span>
                     </label>
                   </div>
@@ -450,7 +448,7 @@ export default function AdminPluginsPage() {
                       <input 
                         value={actionUrl} 
                         onChange={e => setActionUrl(e.target.value)} 
-                        placeholder="pl. /stripe/connect" 
+                        aria-label="pl. /stripe/connect" placeholder="pl. /stripe/connect"
                         className="w-full bg-[#001529] border border-indigo-900/50 rounded-xl p-3 text-white text-sm" 
                       />
                     </div>
@@ -460,12 +458,12 @@ export default function AdminPluginsPage() {
                     <div className="space-y-4">
                       {dynamicFields.map((field, index) => (
                         <div key={index} className="flex gap-2 items-start bg-[#001529] p-3 rounded-xl border border-white/5 relative group">
-                          <div className="grid grid-cols-2 gap-2 flex-grow">
-                            <input value={field.name} onChange={e => updateField(index, 'name', e.target.value)} placeholder="Mező belső neve (pl. apiKey)" className="bg-transparent border-b border-indigo-900/50 p-1 text-sm outline-none" />
-                            <input value={field.label} onChange={e => updateField(index, 'label', e.target.value)} placeholder="Megjelenő címke (pl. API Kulcs)" className="bg-transparent border-b border-indigo-900/50 p-1 text-sm outline-none" />
-                            <input value={field.tooltip || ''} onChange={e => updateField(index, 'tooltip', e.target.value)} placeholder="Súgó szöveg (Tooltip) - Opcionális" className="bg-transparent border-b border-indigo-900/50 p-1 text-xs text-gray-400 outline-none col-span-2" />
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0 flex-grow">
+                            <input value={field.name} onChange={e => updateField(index, 'name', e.target.value)} aria-label="Mező belső neve (pl. apiKey)" placeholder="Mező belső neve (pl. apiKey)" className="bg-transparent border-b border-indigo-900/50 p-1 text-sm outline-none" />
+                            <input value={field.label} onChange={e => updateField(index, 'label', e.target.value)} aria-label="Megjelenő címke (pl. API Kulcs)" placeholder="Megjelenő címke (pl. API Kulcs)" className="bg-transparent border-b border-indigo-900/50 p-1 text-sm outline-none" />
+                            <input value={field.tooltip || ''} onChange={e => updateField(index, 'tooltip', e.target.value)} aria-label="Súgó szöveg (Tooltip) - Opcionális" placeholder="Súgó szöveg (Tooltip) - Opcionális" className="bg-transparent border-b border-indigo-900/50 p-1 text-xs text-gray-400 outline-none sm:col-span-2" />
                           </div>
-                          <button type="button" onClick={() => removeField(index)} className="text-red-500 hover:text-red-400 p-2 text-xl">&times;</button>
+                          <button type="button" aria-label={`Mező törlése: ${field.label || index + 1}`} onClick={() => removeField(index)} className="text-red-500 hover:text-red-400 p-2 text-xl">&times;</button>
                         </div>
                       ))}
                       <button type="button" onClick={addField} className="text-xs text-indigo-400 border border-indigo-500/30 px-3 py-1 rounded hover:bg-indigo-600 hover:text-white transition-all">
@@ -480,9 +478,7 @@ export default function AdminPluginsPage() {
                   <button type="submit" className="bg-indigo-600 text-white px-6 py-2 rounded-xl font-bold hover:bg-indigo-500 transition-all shadow-[0_0_10px_rgba(79,70,229,0.4)]">Mentés</button>
                 </div>
              </form>
-          </div>
-        </div>
-      )}
+      </EditorDialog>
     </div>
   );
 }

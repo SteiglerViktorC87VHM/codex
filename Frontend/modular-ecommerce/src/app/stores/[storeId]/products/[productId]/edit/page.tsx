@@ -146,13 +146,13 @@ function EditProductPageContent({ storeId, productId }: { storeId: string; produ
   if (loading) return <div className="p-10 text-white font-bold">Betöltés...</div>;
 
   return (
-    <div className="max-w-2xl mx-auto my-10 p-8 bg-slate-900 rounded-3xl border border-blue-900/30 text-white">
+    <div className="max-w-2xl mx-auto my-3 p-4 sm:my-8 sm:p-8 bg-slate-900 rounded-3xl border border-blue-900/30 text-white">
       <h1 className="text-2xl font-bold mb-6">Termék módosítása</h1>
 
       <form onSubmit={handleSubmit} className="space-y-5">
         <div>
-          <label className="text-gray-400 text-xs font-bold uppercase">Termék neve</label>
-          <input
+          <label htmlFor="product-name" className="text-gray-400 text-xs font-bold uppercase">Termék neve</label>
+            <input id="product-name"
             type="text"
             value={formData.name}
             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -163,8 +163,8 @@ function EditProductPageContent({ storeId, productId }: { storeId: string; produ
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
-            <label className="text-gray-400 text-xs font-bold uppercase">Ár (Ft)</label>
-            <input
+            <label htmlFor="product-price" className="text-gray-400 text-xs font-bold uppercase">Ár (Ft)</label>
+            <input id="product-price"
               type="number"
               min="0"
               value={formData.price}
@@ -174,8 +174,8 @@ function EditProductPageContent({ storeId, productId }: { storeId: string; produ
             />
           </div>
           <div>
-            <label className="text-gray-400 text-xs font-bold uppercase">Akció előtti ár</label>
-            <input
+            <label htmlFor="product-compareAtPrice" className="text-gray-400 text-xs font-bold uppercase">Akció előtti ár</label>
+            <input id="product-compareAtPrice"
               type="number"
               min="0"
               value={formData.compareAtPrice}
@@ -184,8 +184,8 @@ function EditProductPageContent({ storeId, productId }: { storeId: string; produ
             />
           </div>
           <div>
-            <label className="text-gray-400 text-xs font-bold uppercase">Készlet (db)</label>
-            <input
+            <label htmlFor="product-stock" className="text-gray-400 text-xs font-bold uppercase">Készlet (db)</label>
+            <input id="product-stock"
               type="number"
               min="0"
               value={formData.stock}
@@ -198,8 +198,8 @@ function EditProductPageContent({ storeId, productId }: { storeId: string; produ
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
-            <label className="text-gray-400 text-xs font-bold uppercase">Kategória</label>
-            <input
+            <label htmlFor="product-categoryName" className="text-gray-400 text-xs font-bold uppercase">Kategória</label>
+            <input id="product-categoryName"
               type="text"
               value={formData.categoryName}
               onChange={(e) => setFormData({ ...formData, categoryName: e.target.value })}
@@ -207,8 +207,8 @@ function EditProductPageContent({ storeId, productId }: { storeId: string; produ
             />
           </div>
           <div>
-            <label className="text-gray-400 text-xs font-bold uppercase">Márka</label>
-            <input
+            <label htmlFor="product-brand" className="text-gray-400 text-xs font-bold uppercase">Márka</label>
+            <input id="product-brand"
               type="text"
               value={formData.brand}
               onChange={(e) => setFormData({ ...formData, brand: e.target.value })}
@@ -216,8 +216,8 @@ function EditProductPageContent({ storeId, productId }: { storeId: string; produ
             />
           </div>
           <div>
-            <label className="text-gray-400 text-xs font-bold uppercase">Cikkszám (SKU)</label>
-            <input
+            <label htmlFor="product-sku" className="text-gray-400 text-xs font-bold uppercase">Cikkszám (SKU)</label>
+            <input id="product-sku"
               type="text"
               value={formData.sku}
               onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
@@ -227,8 +227,8 @@ function EditProductPageContent({ storeId, productId }: { storeId: string; produ
         </div>
 
         <div>
-          <label className="text-gray-400 text-xs font-bold uppercase">Súly (kg)</label>
-          <input
+          <label htmlFor="product-weight" className="text-gray-400 text-xs font-bold uppercase">Súly (kg)</label>
+            <input id="product-weight"
             type="number"
             step="0.01"
             min="0"
@@ -239,12 +239,13 @@ function EditProductPageContent({ storeId, productId }: { storeId: string; produ
         </div>
 
         <div className="space-y-3 pt-4 border-t border-white/10">
-          <label className="text-gray-400 text-xs font-bold uppercase">Főkép URL</label>
-          <input
+          <label htmlFor="product-imageUrl" className="text-gray-400 text-xs font-bold uppercase">Főkép URL</label>
+            <input id="product-imageUrl"
             type="url"
             value={formData.imageUrl}
             onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
             className="w-full bg-slate-800 p-3.5 rounded-xl outline-none text-sm"
+            aria-label="https://..."
             placeholder="https://..."
           />
           {formData.imageUrl && (
@@ -256,7 +257,8 @@ function EditProductPageContent({ storeId, productId }: { storeId: string; produ
               type="url"
               value={galleryInput}
               onChange={(e) => setGalleryInput(e.target.value)}
-              className="flex-1 bg-slate-800 p-3 rounded-xl outline-none text-sm"
+              className="min-w-0 flex-1 bg-slate-800 p-3 rounded-xl outline-none text-sm"
+              aria-label="Galéria kép URL hozzáadása..."
               placeholder="Galéria kép URL hozzáadása..."
             />
             <button
@@ -287,8 +289,8 @@ function EditProductPageContent({ storeId, productId }: { storeId: string; produ
 
         <div className="space-y-3 pt-4 border-t border-white/10">
           <div>
-            <label className="text-gray-400 text-xs font-bold uppercase">Rövid leírás</label>
-            <input
+            <label htmlFor="product-shortDescription" className="text-gray-400 text-xs font-bold uppercase">Rövid leírás</label>
+            <input id="product-shortDescription"
               maxLength={300}
               value={formData.shortDescription}
               onChange={(e) => setFormData({ ...formData, shortDescription: e.target.value })}
@@ -296,8 +298,8 @@ function EditProductPageContent({ storeId, productId }: { storeId: string; produ
             />
           </div>
           <div>
-            <label className="text-gray-400 text-xs font-bold uppercase">Részletes leírás</label>
-            <textarea
+            <label htmlFor="product-description" className="text-gray-400 text-xs font-bold uppercase">Részletes leírás</label>
+            <textarea id="product-description"
               rows={5}
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
@@ -307,7 +309,7 @@ function EditProductPageContent({ storeId, productId }: { storeId: string; produ
         </div>
 
         <div className="space-y-2 pt-4 border-t border-white/10">
-          <div className="flex justify-between items-center">
+          <div className="flex flex-wrap justify-between items-center gap-2">
             <label className="text-gray-400 text-xs font-bold uppercase">Specifikációk</label>
             <button
               type="button"
@@ -322,14 +324,16 @@ function EditProductPageContent({ storeId, productId }: { storeId: string; produ
               <input
                 value={row.key}
                 onChange={(e) => updateSpec(idx, 'key', e.target.value)}
+                aria-label="Tulajdonság"
                 placeholder="Tulajdonság"
-                className="flex-1 bg-slate-800 p-3 rounded-xl text-sm outline-none"
+                className="min-w-0 flex-1 bg-slate-800 p-3 rounded-xl text-sm outline-none"
               />
               <input
                 value={row.value}
                 onChange={(e) => updateSpec(idx, 'value', e.target.value)}
+                aria-label="Érték"
                 placeholder="Érték"
-                className="flex-1 bg-slate-800 p-3 rounded-xl text-sm outline-none"
+                className="min-w-0 flex-1 bg-slate-800 p-3 rounded-xl text-sm outline-none"
               />
               {specs.length > 1 && (
                 <button

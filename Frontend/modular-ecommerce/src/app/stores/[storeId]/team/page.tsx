@@ -69,7 +69,7 @@ export default function TeamManagementPage({ params }: { params: Promise<{ store
     <div className="space-y-8 animate-in fade-in duration-500 text-white">
       <div>
         <h1 className="text-3xl font-black uppercase tracking-widest italic mb-2">Csapatkezelés</h1>
-        <p className="text-gray-500 text-sm">Meghívások, csapattagok és jogosultságok (szerepkörök) kezelése a boltban.</p>
+        <p className="text-slate-300 text-sm">Meghívások, csapattagok és jogosultságok (szerepkörök) kezelése a boltban.</p>
       </div>
 
       <div className="flex gap-4 border-b border-blue-900/30 pb-4">
@@ -78,7 +78,7 @@ export default function TeamManagementPage({ params }: { params: Promise<{ store
           className={`px-6 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
             activeTab === 'members' 
               ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30' 
-              : 'bg-[#001529] text-gray-500 hover:text-white border border-blue-900/50'
+              : 'bg-[#001529] text-slate-300 hover:text-white border border-blue-900/50'
           }`}
         >
           Csapattagok
@@ -88,7 +88,7 @@ export default function TeamManagementPage({ params }: { params: Promise<{ store
           className={`px-6 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
             activeTab === 'roles' 
               ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30' 
-              : 'bg-[#001529] text-gray-500 hover:text-white border border-blue-900/50'
+              : 'bg-[#001529] text-slate-300 hover:text-white border border-blue-900/50'
           }`}
         >
           Szerepkörök (Rangok)

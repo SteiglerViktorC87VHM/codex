@@ -100,7 +100,7 @@ export default function CreateStorePage() {
               <button
                 type="button"
                 onClick={() => window.location.href = '/stores'}
-                className="flex-1 py-4 text-gray-500 border border-gray-800 rounded-xl font-bold hover:bg-gray-800 transition-all uppercase text-xs"
+                className="flex-1 py-4 text-slate-300 border border-gray-800 rounded-xl font-bold hover:bg-gray-800 transition-all uppercase text-xs"
               >
                 Mégse
               </button> 

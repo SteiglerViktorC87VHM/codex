@@ -70,14 +70,14 @@ function ProductListContent({ storeId }: { storeId?: string }) {
   }
 
   return (
-    <div className="p-8">
-      <div className="flex justify-between items-center mb-8 pb-4 border-b border-blue-900/20">
+    <div className="min-w-0 p-2 sm:p-5 xl:p-8">
+      <div className="flex flex-wrap justify-between items-start gap-4 mb-6 pb-4 border-b border-blue-900/20">
         <div>
           <h1 className="text-3xl font-bold text-white">Termékek</h1>
           <p className="text-gray-400 text-sm mt-1">A boltod kínálatának kezelése</p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => router.push(`/stores/${storeId}/coupons`)}
             className="bg-slate-800 hover:bg-slate-700 text-blue-300 border border-blue-500/30 px-5 py-3 rounded-xl font-bold transition-all flex items-center gap-2"
@@ -111,17 +111,17 @@ function ProductListContent({ storeId }: { storeId?: string }) {
                 key={p.id}
                 className="group bg-slate-800/50 p-6 rounded-2xl border border-blue-900/20 flex flex-col justify-between hover:border-blue-500/30 transition-all relative"
               >
-                <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity z-20">
+                <div className="absolute top-4 right-4 flex gap-2 z-20">
                   <button
                     onClick={() => router.push(`/stores/${storeId}/products/${p.id}/edit`)}
-                    className="w-9 h-9 flex items-center justify-center rounded-xl bg-blue-600/20 text-blue-400 hover:bg-blue-600 hover:text-white transition-all shadow-lg"
+                    className="min-w-11 min-h-11 flex items-center justify-center rounded-xl bg-blue-600/20 text-blue-400 hover:bg-blue-600 hover:text-white transition-all shadow-lg"
                     title="Termék szerkesztése"
                   >
                     ✎
                   </button>
                   <button
                     onClick={(e) => handleDelete(e, p.id, p.name)}
-                    className="w-9 h-9 flex items-center justify-center rounded-xl bg-red-600/20 text-red-500 hover:bg-red-600 hover:text-white transition-all shadow-lg"
+                    className="min-w-11 min-h-11 flex items-center justify-center rounded-xl bg-red-600/20 text-red-500 hover:bg-red-600 hover:text-white transition-all shadow-lg"
                     title="Termék törlése"
                   >
                     ✕
@@ -154,7 +154,7 @@ function ProductListContent({ storeId }: { storeId?: string }) {
                         {categoryLabel}
                       </span>
                     ) : (
-                      <span className="text-xs text-gray-500 italic">Nincs kategória</span>
+                      <span className="text-xs text-slate-300 italic">Nincs kategória</span>
                     )}
                     {p.brand && (
                       <span className="text-[10px] text-gray-400 uppercase font-bold px-2 py-0.5 bg-white/5 rounded-full">
@@ -180,7 +180,7 @@ function ProductListContent({ storeId }: { storeId?: string }) {
                         {priceNum.toLocaleString('hu-HU')} Ft
                       </span>
                       {hasDiscount && (
-                        <span className="text-gray-500 line-through font-mono text-xs">
+                        <span className="text-slate-300 line-through font-mono text-xs">
                           {compareNum!.toLocaleString('hu-HU')} Ft
                         </span>
                       )}
@@ -195,12 +195,12 @@ function ProductListContent({ storeId }: { storeId?: string }) {
                   </div>
 
                   {p.sku && (
-                    <p className="text-[11px] text-gray-500 font-mono mt-2">SKU: {p.sku}</p>
+                    <p className="text-[11px] text-slate-300 font-mono mt-2">SKU: {p.sku}</p>
                   )}
                 </div>
 
                 <div className="mt-5 pt-4 border-t border-slate-700/30 flex justify-between items-center">
-                  <span className="text-[10px] text-gray-600 font-mono">#{p.id.substring(0, 8)}</span>
+                  <span className="text-[10px] text-slate-400 font-mono">#{p.id.substring(0, 8)}</span>
                   <button
                     onClick={() => router.push(`/stores/${storeId}/products/${p.id}/edit`)}
                     className="text-[10px] text-gray-400 hover:text-white transition-colors uppercase tracking-widest font-bold"
@@ -213,7 +213,7 @@ function ProductListContent({ storeId }: { storeId?: string }) {
           })
         ) : (
           <div className="col-span-full text-center py-20 border-2 border-dashed border-slate-800 rounded-3xl bg-slate-900/20">
-            <p className="text-gray-500 italic">Még nincsenek termékek ebben a boltban.</p>
+            <p className="text-slate-300 italic">Még nincsenek termékek ebben a boltban.</p>
             <button
               onClick={() => router.push(`/stores/${storeId}/products/new`)}
               className="mt-4 text-blue-500 hover:underline font-bold"

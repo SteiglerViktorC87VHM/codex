@@ -1,4 +1,5 @@
 'use client';
+import EditorDialog from '@/src/components/EditorDialog';
 import { useEffect, useState, useCallback } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { fetchWithAuth } from '../../../lib/api';
@@ -102,10 +103,10 @@ export default function AdminCategoriesPage() {
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 text-white relative">
-      <div className="flex justify-between items-end">
+      <div className="flex flex-wrap justify-between items-start gap-3">
         <div>
-          <h1 className="text-3xl font-black uppercase tracking-widest italic mb-2">Összes Kategória</h1>
-          <p className="text-gray-500 text-sm">A platformon lévő összes termékkategória áttekintése és moderálása.</p>
+          <h1 className="text-2xl sm:text-3xl font-bold mb-2">Összes Kategória</h1>
+          <p className="text-slate-300 text-sm">A platformon lévő összes termékkategória áttekintése és moderálása.</p>
         </div>
         <div className="px-4 py-2 bg-indigo-900/30 border border-indigo-500/30 rounded-xl text-indigo-300 text-xs font-black uppercase tracking-widest">
           {categories.length} kategória
@@ -113,14 +114,14 @@ export default function AdminCategoriesPage() {
       </div>
 
       {/* --- KERESŐ SÁV ÉS SZŰRŐK VIZUÁLIS VISSZAJELZÉSE --- */}
-      <div className="bg-[#001529]/60 border border-indigo-900/30 rounded-[2rem] p-6 shadow-2xl flex flex-col md:flex-row gap-4 justify-between items-center">
-        <form onSubmit={handleSearchSubmit} className="flex w-full md:w-1/2 gap-3">
+      <div className="bg-[#001529]/60 border border-indigo-900/30 rounded-2xl p-3 sm:p-6 shadow-2xl flex flex-col md:flex-row gap-4 justify-between items-center">
+        <form onSubmit={handleSearchSubmit} className="flex flex-wrap w-full md:w-1/2 gap-3">
           <input 
             type="text" 
             placeholder="Keresés kategória neve vagy URL (slug) alapján..." 
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="flex-1 bg-[#000b1a] border border-indigo-900/50 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-indigo-500 transition-colors"
+            className="min-w-0 flex-1 bg-[#000b1a] border border-indigo-900/50 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-indigo-500 transition-colors"
           />
           <button 
             type="submit"
@@ -155,7 +156,7 @@ export default function AdminCategoriesPage() {
       </div>
 
       <div className="bg-[#001529]/60 border border-indigo-900/30 rounded-[2rem] overflow-hidden shadow-2xl">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Kategóriák táblázata">
           {loading ? (
              <div className="p-12 text-center text-indigo-400 font-bold animate-pulse text-lg">Adatok frissítése...</div>
           ) : (
@@ -172,7 +173,7 @@ export default function AdminCategoriesPage() {
                   <tr key={cat.id} className="border-b border-white/5 hover:bg-white/5 transition-colors">
                     <td className="p-6">
                       <p className="font-bold text-white text-lg">{cat.name}</p>
-                      <p className="text-[10px] text-gray-500 font-mono mt-1">/{cat.slug}</p>
+                      <p className="text-[10px] text-slate-300 font-mono mt-1">/{cat.slug}</p>
                     </td>
                     <td className="p-6">
                       {cat.store ? (
@@ -199,7 +200,7 @@ export default function AdminCategoriesPage() {
                 ))}
                 {categories.length === 0 && (
                   <tr>
-                    <td colSpan={3} className="p-12 text-center text-gray-500 italic">Nincs kategória a megadott szűrésekkel.</td>
+                    <td colSpan={3} className="p-12 text-center text-slate-300 italic">Nincs kategória a megadott szűrésekkel.</td>
                   </tr>
                 )}
               </tbody>
@@ -209,14 +210,11 @@ export default function AdminCategoriesPage() {
       </div>
 
       {/* Sötét Glassmorphic Modál a Szerkesztéshez */}
-      {editingCategory && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="bg-[#000b1a] border border-indigo-500/30 p-8 rounded-2xl shadow-2xl w-full max-w-md animate-in zoom-in-95 duration-200">
-            <h2 className="text-2xl font-black uppercase italic mb-6 text-indigo-400">Kategória Szerkesztése</h2>
-            <form onSubmit={handleUpdate} className="space-y-4">
+      <EditorDialog title="Kategória szerkesztése" open={!!editingCategory} onClose={() => setEditingCategory(null)}>
+        <form onSubmit={handleUpdate} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Kategória Neve</label>
-                <input 
+                <label htmlFor="category-edit-name" className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Kategória Neve</label>
+                <input id="category-edit-name"
                   type="text" 
                   value={editForm.name}
                   onChange={(e) => setEditForm({...editForm, name: e.target.value})}
@@ -225,8 +223,8 @@ export default function AdminCategoriesPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">URL Azonosító (Slug)</label>
-                <input 
+                <label htmlFor="category-edit-slug" className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">URL Azonosító (Slug)</label>
+                <input id="category-edit-slug"
                   type="text" 
                   value={editForm.slug}
                   onChange={(e) => setEditForm({...editForm, slug: e.target.value})}
@@ -250,9 +248,7 @@ export default function AdminCategoriesPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </EditorDialog>
     </div>
   );
 }

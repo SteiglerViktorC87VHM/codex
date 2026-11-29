@@ -1,5 +1,6 @@
 'use client';
 import { API_URL } from "../../../../lib/api-base";
+import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import ForbiddenAccess from '../../../../components/ForbiddenAccess';
@@ -20,50 +21,43 @@ export default function StoreMarketplacesPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [hasAccess, setHasAccess] = useState<boolean | null>(null);
   const [channels, setChannels] = useState<MarketplaceChannel[]>([]);
+  const [failure, setFailure] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    setIsLoading(true);
+    setFailure(false);
     const loadData = async () => {
       const token = localStorage.getItem('token');
-      if (!token) {
-        router.push('/login');
-        return;
-      }
-      if (!currentStoreId) return;
+      if (!token) { router.replace('/login'); return; }
+      if (!currentStoreId) { setFailure(true); setIsLoading(false); return; }
+      const headers = { Authorization: `Bearer ${token}` };
 
       try {
-        // Jogosultság ellenőrzése ugyanazzal a végponttal, mint az Integrációk oldalon
-        const accessCheckRes = await fetch(
-          `${API_URL}/installed-plugins/store/${currentStoreId}`,
-          {
-            headers: { Authorization: `Bearer ${token}` },
-          },
-        );
-
-        if (accessCheckRes.status === 403) {
-          setHasAccess(false);
-          setIsLoading(false);
-          return;
+        const access = await fetch(`${API_URL}/installed-plugins/store/${currentStoreId}`, { headers, signal });
+        if (access.status === 401) { router.replace('/login'); return; }
+        if (access.status === 403) { setHasAccess(false); return; }
+        if (!access.ok) throw new Error('A hozzáférés ellenőrzése sikertelen.');
+        const response = await fetch(`${API_URL}/marketplace/channels`, { headers, signal });
+        if (!response.ok) throw new Error('A piacterek átmenetileg nem érhetők el.');
+        const channels = await response.json();
+        if (!signal.aborted) {
+          setHasAccess(true);
+          setChannels(Array.isArray(channels) ? channels : []);
         }
-
-        setHasAccess(true);
-
-        const channelsRes = await fetch(`${API_URL}/marketplace/channels`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (channelsRes.ok) {
-          const data = await channelsRes.json();
-          setChannels(data);
-        }
-      } catch (error) {
-        console.error('Hiba a piacterek betöltésekor:', error);
+      } catch {
+        if (!signal.aborted) setFailure(true);
       } finally {
-        setIsLoading(false);
+        if (!signal.aborted) setIsLoading(false);
       }
     };
 
-    loadData();
-  }, [currentStoreId, router]);
+    void loadData();
+    return () => controller.abort();
+  }, [currentStoreId, router, attempt]);
 
   const copyFeedUrl = (key: string, url: string) => {
     navigator.clipboard.writeText(url);
@@ -71,6 +65,10 @@ export default function StoreMarketplacesPage() {
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
+  if (failure) return <div role="alert" className="rounded-xl bg-slate-900 p-5 text-white">
+    A piacterek átmenetileg nem érhetők el. <button type="button" className="min-h-11 underline"
+      onClick={() => setAttempt(value => value + 1)}>Újrapróbálás</button>
+  </div>;
   if (isLoading) {
     return (
       <div className="min-h-screen bg-[#000b1a] flex items-center justify-center text-blue-500 font-black italic">
@@ -92,11 +90,11 @@ export default function StoreMarketplacesPage() {
 
   return (
     <div className="min-h-screen bg-[#000b1a] text-white">
-      <nav className="bg-[#001529]/80 backdrop-blur-md border-b border-blue-900/30 px-8 py-4 flex justify-between items-center sticky top-0 z-50">
+      <nav className="bg-[#001529]/80 backdrop-blur-md border-b border-blue-900/30 px-3 sm:px-6 py-3 flex flex-wrap gap-3 justify-between items-center">
         <div className="flex items-center gap-4">
           <button
-            onClick={() => router.push('/stores')}
-            className="text-gray-500 hover:text-white transition"
+            aria-label="Vissza a boltokhoz" onClick={() => router.push('/stores')}
+            className="text-slate-300 hover:text-white transition"
           >
             ←
           </button>
@@ -106,20 +104,16 @@ export default function StoreMarketplacesPage() {
         </div>
 
         <div className="flex bg-slate-900 p-1 rounded-xl border border-white/5">
-          <button
-            onClick={() => router.back()}
-            className="px-6 py-2 rounded-lg text-[10px] font-black uppercase transition-all text-gray-500 hover:text-gray-300"
-          >
+          <Link href={`/stores/${currentStoreId}/plugins`}
+            className="flex min-h-11 items-center rounded-lg px-3 text-xs font-semibold text-slate-300 hover:text-white">
             Pluginok
-          </button>
-          <button className="px-6 py-2 rounded-lg text-[10px] font-black uppercase transition-all bg-blue-600 text-white shadow-lg">
-            Piacterek
-          </button>
+          </Link>
+          <span aria-current="page" className="flex min-h-11 items-center rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white">Piacterek</span>
         </div>
       </nav>
 
-      <main className="p-8 max-w-6xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-        <div className="bg-[#001529] border border-blue-900/20 rounded-[2.5rem] p-8">
+      <section aria-label="Piactéri csatornák" className="p-2 sm:p-6 max-w-6xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <div className="bg-[#001529] border border-blue-900/20 rounded-2xl p-4 sm:p-6">
           <span className="text-[9px] font-black uppercase tracking-widest text-blue-400 bg-blue-950 px-2.5 py-1 rounded border border-blue-900/40">
             Külső csatornák & Árukereső XML
           </span>
@@ -153,7 +147,7 @@ export default function StoreMarketplacesPage() {
                   <h3 className="font-black uppercase tracking-tight text-lg mb-2">
                     {channel.name}
                   </h3>
-                  <p className="text-gray-500 text-xs leading-relaxed mb-4">
+                  <p className="text-slate-300 text-xs leading-relaxed mb-4">
                     {channel.description}
                   </p>
 
@@ -187,7 +181,7 @@ export default function StoreMarketplacesPage() {
             );
           })}
         </div>
-      </main>
+      </section>
     </div>
   );
 }

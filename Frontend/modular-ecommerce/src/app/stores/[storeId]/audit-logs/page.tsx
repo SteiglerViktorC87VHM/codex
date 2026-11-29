@@ -316,7 +316,7 @@ function StoreAuditLogsPageContent({ storeId }: { storeId: string }) {
       {/* FEJLÉC */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-black uppercase tracking-wider flex items-center gap-3">
+          <h1 className="text-2xl sm:text-3xl break-words font-bold flex items-center gap-3">
             <span>🛡️</span> Bolt Tevékenységnapló
           </h1>
           <p className="text-gray-400 text-sm mt-1">
@@ -333,10 +333,10 @@ function StoreAuditLogsPageContent({ storeId }: { storeId: string }) {
       <div className="bg-[#001529] border border-blue-900/30 p-4 rounded-2xl grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* Felhasználó szűrő */}
         <div>
-          <label className="block text-[11px] font-black uppercase tracking-wider text-gray-400 mb-1.5">
+          <label htmlFor="audit-filter-felhaszn-l-ki-v-gezte" className="block text-[11px] font-black uppercase tracking-wider text-gray-400 mb-1.5">
             Felhasználó (ki végezte)
           </label>
-          <select
+          <select id="audit-filter-felhaszn-l-ki-v-gezte"
             value={selectedUserId}
             onChange={(e) => setSelectedUserId(e.target.value)}
             className="w-full bg-[#000b1a] border border-blue-900/40 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-blue-500"
@@ -352,10 +352,10 @@ function StoreAuditLogsPageContent({ storeId }: { storeId: string }) {
 
         {/* Terület szűrő */}
         <div>
-          <label className="block text-[11px] font-black uppercase tracking-wider text-gray-400 mb-1.5">
+          <label htmlFor="audit-filter-ter-let" className="block text-[11px] font-black uppercase tracking-wider text-gray-400 mb-1.5">
             Terület
           </label>
-          <select
+          <select id="audit-filter-ter-let"
             value={selectedEntityType}
             onChange={(e) => setSelectedEntityType(e.target.value)}
             className="w-full bg-[#000b1a] border border-blue-900/40 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-blue-500"
@@ -370,10 +370,10 @@ function StoreAuditLogsPageContent({ storeId }: { storeId: string }) {
 
         {/* Keresés userre / műveletre / részletekre */}
         <div>
-          <label className="block text-[11px] font-black uppercase tracking-wider text-gray-400 mb-1.5">
+          <label htmlFor="audit-filter-keres-s-felhaszn-l-ra-vagy-m-veletre" className="block text-[11px] font-black uppercase tracking-wider text-gray-400 mb-1.5">
             Keresés felhasználóra vagy műveletre
           </label>
-          <input
+          <input id="audit-filter-keres-s-felhaszn-l-ra-vagy-m-veletre"
             type="text"
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}

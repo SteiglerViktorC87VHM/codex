@@ -267,11 +267,11 @@ export default function PluginsAndApiPage() {
 
   return (
     <div className="min-h-screen bg-[#000b1a] text-white">
-      <nav className="bg-[#001529]/80 backdrop-blur-md border-b border-blue-900/30 px-8 py-4 flex justify-between items-center sticky top-0 z-50">
+      <nav className="bg-[#001529]/80 backdrop-blur-md border-b border-blue-900/30 px-3 sm:px-6 py-3 flex flex-wrap gap-3 justify-between items-center">
         <div className="flex items-center gap-4">
           <button
-            onClick={() => router.push('/stores')}
-            className="text-gray-500 hover:text-white transition"
+            aria-label="Vissza a boltokhoz" onClick={() => router.push('/stores')}
+            className="text-slate-300 hover:text-white transition"
           >
             ←
           </button>
@@ -281,27 +281,27 @@ export default function PluginsAndApiPage() {
         </div>
         <div className="flex bg-slate-900 p-1 rounded-xl border border-white/5">
           <button
-            onClick={() => setActiveTab('plugins')}
-            className={`px-6 py-2 rounded-lg text-[10px] font-black uppercase transition-all ${
+            aria-pressed={activeTab === 'plugins'} onClick={() => setActiveTab('plugins')}
+            className={`min-h-11 px-2 sm:px-4 rounded-lg text-xs font-black uppercase transition-all ${
               activeTab === 'plugins'
                 ? 'bg-blue-600 text-white shadow-lg'
-                : 'text-gray-500 hover:text-gray-300'
+                : 'text-slate-300 hover:text-gray-300'
             }`}
           >
             Pluginok
           </button>
           <button
             onClick={() => router.push(`/stores/${currentStoreId}/marketplaces`)}
-            className="px-6 py-2 rounded-lg text-[10px] font-black uppercase transition-all text-gray-500 hover:text-gray-300"
+            className="min-h-11 px-2 sm:px-4 rounded-lg text-xs font-black uppercase transition-all text-slate-300 hover:text-gray-300"
           >
             Piacterek
           </button>
           <button
-            onClick={() => setActiveTab('api')}
-            className={`px-6 py-2 rounded-lg text-[10px] font-black uppercase transition-all ${
+            aria-pressed={activeTab === 'api'} onClick={() => setActiveTab('api')}
+            className={`min-h-11 px-2 sm:px-4 rounded-lg text-xs font-black uppercase transition-all ${
               activeTab === 'api'
                 ? 'bg-blue-600 text-white shadow-lg'
-                : 'text-gray-500 hover:text-gray-300'
+                : 'text-slate-300 hover:text-gray-300'
             }`}
           >
             API Access
@@ -309,14 +309,14 @@ export default function PluginsAndApiPage() {
         </div>
       </nav>
 
-      <main className="p-8">
+      <section aria-label="Integrációk" className="p-2 sm:p-6">
         {/* Stripe returns only a display hint; configuration is loaded from the API. */}
         <StripeReturnNotice />
         {activeTab === 'plugins' ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
             {/* ELŐSZÖR A MEGLÉVŐ PLUGINOK JÖNNEK */}
             {plugins.map((plugin) => (
-              <div
+              <article aria-labelledby={`plugin-title-${plugin.id}`}
                 key={plugin.id}
                 className={`bg-[#001529] border ${
                   plugin.enabled ? 'border-blue-500/50' : 'border-blue-900/20'
@@ -326,7 +326,7 @@ export default function PluginsAndApiPage() {
                   <div className="w-12 h-12 bg-slate-800 rounded-2xl flex items-center justify-center text-2xl shadow-inner">
                     {plugin.icon}
                   </div>
-                  <div
+                  <button type="button" role="switch" aria-checked={plugin.enabled} aria-label={`${plugin.name} engedélyezése`}
                     onClick={() => togglePlugin(plugin)}
                     className={`w-12 h-6 rounded-full relative cursor-pointer transition-colors duration-300 ${
                       plugin.enabled ? 'bg-blue-600' : 'bg-slate-800'
@@ -337,7 +337,7 @@ export default function PluginsAndApiPage() {
                         plugin.enabled ? 'translate-x-6' : 'translate-x-0'
                       }`}
                     />
-                  </div>
+                  </button>
                 </div>
 
                 <div className="flex items-center gap-2 mb-1">
@@ -346,10 +346,10 @@ export default function PluginsAndApiPage() {
                   </span>
                 </div>
 
-                <h3 className="font-black uppercase tracking-tight text-lg mb-1">
+                <h3 id={`plugin-title-${plugin.id}`} className="font-black uppercase tracking-tight text-lg mb-1">
                   {plugin.name}
                 </h3>
-                <p className="text-gray-500 text-xs leading-relaxed mb-4 flex-grow">
+                <p className="text-slate-300 text-xs leading-relaxed mb-4 flex-grow">
                   {plugin.description}
                 </p>
 
@@ -385,11 +385,11 @@ export default function PluginsAndApiPage() {
                           </h4>
                           {plugin.ui_manifest.fields.map((field) => (
                             <div key={field.name}>
-                              <label className="text-[10px] uppercase font-black text-blue-400 mb-1 block">
+                              <label htmlFor={`plugin-${plugin.installedId}-${field.name}`} className="text-xs font-semibold text-blue-300 mb-1 block">
                                 {field.label}{' '}
                                 {field.tooltip && (
                                   <span
-                                    className="text-gray-500 ml-1 cursor-help"
+                                    className="text-slate-300 ml-1 cursor-help"
                                     title={field.tooltip}
                                   >
                                     ℹ️
@@ -397,6 +397,7 @@ export default function PluginsAndApiPage() {
                                 )}
                               </label>
                               <input
+                                id={`plugin-${plugin.installedId}-${field.name}`}
                                 type={field.type}
                                 placeholder={field.label}
                                 className="w-full bg-[#001529] border border-blue-900/50 rounded-lg p-2 text-xs text-white outline-none focus:border-blue-500"
@@ -432,7 +433,7 @@ export default function PluginsAndApiPage() {
                     Telepítés
                   </button>
                 )}
-              </div>
+              </article>
             ))}
 
             {/* A "TOVÁBBI BŐVÍTMÉNYEK" KÁRTYA A VÉGÉRE KERÜLT */}
@@ -449,7 +450,7 @@ export default function PluginsAndApiPage() {
               <div className="p-8 border-b border-white/5 flex justify-between items-center">
                 <div>
                   <h3 className="font-black uppercase italic text-xl">Saját API kulcsok</h3>
-                  <p className="text-gray-500 text-[10px] uppercase font-bold mt-1">
+                  <p className="text-slate-300 text-[10px] uppercase font-bold mt-1">
                     Használd ezeket a külső alkalmazások összekötéséhez
                   </p>
                 </div>
@@ -486,7 +487,7 @@ export default function PluginsAndApiPage() {
             </section>
           </div>
         )}
-      </main>
+      </section>
     </div>
   );
 }

@@ -42,11 +42,11 @@ export default function PlatformDashboard() {
     <div className="space-y-8 animate-in fade-in duration-500 text-white">
       <div>
         <h1 className="text-3xl font-black uppercase tracking-widest italic mb-2">Platform Áttekintés</h1>
-        <p className="text-gray-500 text-sm">A teljes rendszer globális metrikái és növekedése.</p>
+        <p className="text-slate-300 text-sm">A teljes rendszer globális metrikái és növekedése.</p>
       </div>
 
       {/* GLOBÁLIS STATISZTIKAI KÁRTYÁK */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
         {globalStats.map((stat, index) => (
           <div key={index} className="bg-[#001529]/60 border border-indigo-900/30 p-6 rounded-2xl shadow-xl hover:border-indigo-500/30 transition-all">
             <p className="text-gray-400 text-[10px] font-black uppercase tracking-widest">{stat.label}</p>

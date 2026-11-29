@@ -356,7 +356,7 @@ export default function AdminWebhooksPage() {
         </div>
       );
     }
-    return <span className="text-xs text-gray-500 italic border border-gray-700/50 bg-gray-800/30 px-2 py-1 rounded-full">Rendszer szintű</span>;
+    return <span className="text-xs text-slate-300 italic border border-gray-700/50 bg-gray-800/30 px-2 py-1 rounded-full">Rendszer szintű</span>;
   };
 
   const formatLocation = (entry: LoginAuditEntry) => {
@@ -369,8 +369,8 @@ export default function AdminWebhooksPage() {
       {/* FEJLÉC + FÜLEK */}
       <div className="flex flex-col lg:flex-row lg:justify-between lg:items-end gap-4">
         <div>
-          <h1 className="text-3xl font-black uppercase tracking-widest italic mb-2">Rendszernaplók</h1>
-          <p className="text-gray-500 text-sm">
+          <h1 className="text-2xl sm:text-3xl font-bold mb-2">Rendszernaplók</h1>
+          <p className="text-slate-300 text-sm">
             {activeTab === 'webhooks'
               ? 'Stripe webhookok, háttérfolyamatok és platformszintű események monitorozása.'
               : activeTab === 'store-logs'
@@ -438,14 +438,14 @@ export default function AdminWebhooksPage() {
       {activeTab === 'webhooks' && (
         <>
           {/* --- KERESŐ SÁV --- */}
-          <div className="bg-[#001529]/60 border border-indigo-900/30 rounded-[2rem] p-6 shadow-2xl flex flex-col md:flex-row gap-4 justify-between items-center">
-            <form onSubmit={handleSearchSubmit} className="flex w-full md:w-2/3 gap-3">
+          <div className="bg-[#001529]/60 border border-indigo-900/30 rounded-2xl p-3 sm:p-6 shadow-2xl flex flex-col md:flex-row gap-4 justify-between items-center">
+            <form onSubmit={handleSearchSubmit} className="flex flex-wrap w-full md:w-2/3 gap-3">
               <input
                 type="text"
                 placeholder="Keresés esemény típusa, státusz, ID vagy Plugin neve alapján..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="flex-1 bg-[#000b1a] border border-indigo-900/50 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-indigo-500 transition-colors"
+                className="min-w-0 flex-1 bg-[#000b1a] border border-indigo-900/50 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-indigo-500 transition-colors"
               />
               <button
                 type="submit"
@@ -472,7 +472,7 @@ export default function AdminWebhooksPage() {
           </div>
 
           <div className="bg-[#001529]/60 border border-indigo-900/30 rounded-[2rem] overflow-hidden shadow-2xl">
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Webhook események táblázata">
               {loading ? (
                 <div className="p-12 text-center text-indigo-400 font-bold animate-pulse text-lg">Naplók frissítése...</div>
               ) : (
@@ -491,7 +491,7 @@ export default function AdminWebhooksPage() {
                       <tr key={log.id} className="border-b border-white/5 hover:bg-white/5 transition-colors group">
                         <td className="p-6">
                           <p className="font-bold text-white text-md">{log.eventType || 'Ismeretlen Esemény'}</p>
-                          <p className="text-[10px] text-gray-500 font-mono mt-1">ID: {log.id}</p>
+                          <p className="text-[10px] text-slate-300 font-mono mt-1">ID: {log.id}</p>
                         </td>
                         <td className="p-6">
                           {getStatusBadge(log.status)}
@@ -514,7 +514,7 @@ export default function AdminWebhooksPage() {
                     ))}
                     {logs.length === 0 && (
                       <tr>
-                        <td colSpan={5} className="p-12 text-center text-gray-500 italic">Nincsenek rögzített események a megadott szűrésekkel.</td>
+                        <td colSpan={5} className="p-12 text-center text-slate-300 italic">Nincsenek rögzített események a megadott szűrésekkel.</td>
                       </tr>
                     )}
                   </tbody>
@@ -611,7 +611,7 @@ export default function AdminWebhooksPage() {
                 Bolti auditnaplók betöltése...
               </div>
             ) : filteredStoreLogs.length === 0 ? (
-              <div className="p-12 text-center text-gray-500 italic">
+              <div className="p-12 text-center text-slate-300 italic">
                 Nincs a szűrésnek megfelelő bolti tevékenységbejegyzés.
               </div>
             ) : (
@@ -783,7 +783,7 @@ export default function AdminWebhooksPage() {
                 Belépési naplók betöltése...
               </div>
             ) : loginLogs.length === 0 ? (
-              <div className="p-12 text-center text-gray-500 italic">
+              <div className="p-12 text-center text-slate-300 italic">
                 Nincs a szűrésnek megfelelő belépési bejegyzés.
               </div>
             ) : (

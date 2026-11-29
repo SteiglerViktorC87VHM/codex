@@ -1,0 +1,264 @@
+const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
+const { chromium, request } = require(process.env.PLAYWRIGHT_PACKAGE || 'playwright');
+
+const apiURL = new URL(process.env.SMOKE_API_URL || 'http://localhost:3600');
+const webURL = new URL(process.env.SMOKE_WEB_URL || 'http://localhost:3601');
+const localHosts = ['localhost', '127.0.0.1'];
+for (const url of [apiURL, webURL]) assert.ok(localHosts.includes(url.hostname));
+assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic database.');
+
+async function run() {
+  const api = await request.newContext({ baseURL: apiURL.href });
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  const suffix = randomUUID().slice(0, 8);
+  const password = `Synthetic-browser-${randomUUID()}`;
+  const ownerEmail = `owner-${suffix}@example.test`;
+  const memberEmail = `member-${suffix}@example.test`;
+  const headers = token => ({ Authorization: `Bearer ${token}` });
+  const pageErrors = [];
+  const authenticate = async (email, password) => {
+    const response = await api.post('/auth/login', { data: { email, password } });
+    assert.equal(response.status(), 201);
+    return (await response.json()).access_token;
+  };
+  async function fixture(path, data, bearer) {
+    const result = await api.post(path, { data, headers: bearer ? headers(bearer) : {} });
+    assert.equal(result.status(), 201, `${path} fixture failed`);
+    return result.json();
+  }
+  async function browserPage(token, width = 390) {
+    const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
+    await page.route('**/*', route => localHosts.includes(new URL(route.request().url()).hostname)
+      ? route.fallback() : route.abort());
+    if (token) {
+      await page.addInitScript(value => {
+        if (!localStorage.getItem('token')) localStorage.setItem('token', value);
+      }, token);
+    }
+    page.on('pageerror', error => pageErrors.push(error.message));
+    return page;
+  }
+  const goto = (page, path) => page.goto(new URL(path, webURL).href);
+
+  try {
+    await fixture('/user', { email: ownerEmail, password, role: 'store_owner' });
+    await fixture('/user', { email: memberEmail, password, role: 'user' });
+    const owner = await authenticate(ownerEmail, password);
+    const member = await authenticate(memberEmail, password);
+    const store = await fixture('/store', { name: `UI műhely ${suffix}` }, owner);
+    const foreign = await fixture('/store', { name: `Másik műhely ${suffix}` }, owner);
+    const product = await fixture(`/product/store/${store.id}`, {
+      name: 'UI próbatáska', price: 1500, stock: 6, categoryName: `Próba ${suffix}`,
+    }, owner);
+    const storePath = `/stores/${store.id}`;
+    const builderPath = `${storePath}/builder`;
+    const shopPath = `/shop/${store.slug}`;
+    const role = await fixture(`/store-team/store/${store.id}/roles`, {
+      name: 'Delegált szerkesztő', canEditBuilder: true, canManageProducts: true,
+    }, owner);
+    await fixture(`/store-team/store/${store.id}/members`, { email: memberEmail, roleId: role.id }, owner);
+
+    const page = await browserPage(owner);
+    await goto(page, builderPath);
+    const menu = page.getByRole('button', { name: 'Menü', exact: true });
+    await menu.focus();
+    await page.keyboard.press('Enter');
+    const menuDialog = page.getByRole('dialog', { name: 'Boltkezelés' });
+    await menuDialog.waitFor();
+    assert.ok(await menuDialog.getByRole('button', { name: 'Menü bezárása' }).evaluate(node => document.activeElement === node));
+    await page.keyboard.press('Escape');
+    await menuDialog.waitFor({ state: 'hidden' });
+    assert.ok(await menu.evaluate(node => document.activeElement === node));
+    for (const width of [360, 390, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `Builder overflow at ${width}`);
+    }
+    await page.setViewportSize({ width: 390, height: 900 });
+
+    const palette = page.getByRole('button', { name: /Blokkok/ });
+    const inspector = page.getByRole('region', { name: 'Szerkesztési beállítások' });
+    const canvas = page.getByRole('region', { name: 'Szerkesztővászon' });
+    for (const [name, type] of [
+      [/Üres Doboz/, 'EMPTY_BOX'], [/Logó/, 'LOGO'], [/Menü Linkek/, 'NAV'], [/Főcím/, 'HERO'],
+      [/Szöveg/, 'TEXT'], [/^🔘 Gomb$/, 'BUTTON'], [/Kép/, 'IMAGE'], [/Termék Rács/, 'PRODUCT_GRID'],
+    ]) {
+      await palette.click();
+      const item = page.getByRole('button', { name });
+      await item.focus();
+      await page.keyboard.press('Enter');
+      await canvas.locator(`[data-block-type="${type}"][id^="block-"]`).waitFor();
+      assert.ok(await inspector.evaluate(node => document.activeElement === node));
+      if (type === 'IMAGE') {
+        const picture = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/x1sAAAAASUVORK5CYII=', 'base64');
+        await inspector.getByLabel('Kép feltöltése').setInputFiles({ name: 'fixture.png', mimeType: 'image/png', buffer: picture });
+        await inspector.getByLabel('KÉP ALÁÍRÁS').fill('Helyi próbakép');
+        await canvas.getByRole('img', { name: 'Helyi próbakép' }).waitFor();
+      }
+    }
+    await inspector.getByRole('checkbox', { name: /UI próbatáska/ }).check();
+    await canvas.getByText('UI próbatáska').waitFor();
+
+    const box = canvas.getByRole('group', { name: 'Blokk: Doboz' });
+    await box.focus();
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.blockType), 'LOGO');
+    await box.focus();
+    await page.keyboard.press('Enter');
+    await inspector.getByRole('button', { name: 'Blokk hozzáadása a dobozhoz' }).click();
+    await page.getByRole('button', { name: /Szöveg/ }).click();
+    await inspector.getByLabel('SZÖVEG TARTALMA').fill('Beágyazott tesztszöveg');
+    await inspector.getByRole('button', { name: 'Jobbra' }).press('Enter');
+    assert.equal(await box.locator('[data-nested=true]').evaluate(node => node.style.left), '20px');
+    await inspector.getByRole('button', { name: 'Duplikálás' }).press('Enter');
+    assert.equal(await box.getByText('Beágyazott tesztszöveg').count(), 2);
+    await inspector.getByRole('button', { name: 'Törlés', exact: true }).press('Enter');
+    assert.equal(await box.getByText('Beágyazott tesztszöveg').count(), 1);
+    const firstHero = canvas.locator('[data-block-type="HERO"][id^="block-"]');
+    const heroId = await firstHero.getAttribute('id');
+    await firstHero.focus();
+    await page.keyboard.press('Enter');
+    await inspector.getByRole('button', { name: 'Feljebb' }).press('Enter');
+    assert.equal(await canvas.locator('[data-block-type]').evaluateAll((nodes, id) =>
+      nodes.findIndex(node => node.id === id) < nodes.findIndex(node => node.dataset.blockType === 'NAV'), heroId), true);
+
+    await page.getByText('Mentetlen módosítások', { exact: true }).waitFor();
+    await palette.click();
+    const dragData = await page.evaluateHandle(() => new DataTransfer());
+    await page.getByRole('button', { name: /Szöveg/ }).dispatchEvent('dragstart', { dataTransfer: dragData });
+    await canvas.getByLabel('Oldal tartalma').dispatchEvent('drop', { dataTransfer: dragData });
+    assert.equal(await canvas.locator('[data-block-type="TEXT"][data-nested=false]').count(), 2);
+    await dragData.dispose();
+
+    await menu.click();
+    page.once('dialog', warning => warning.dismiss());
+    await menuDialog.getByRole('link', { name: /Termékek/ }).click();
+    assert.ok(page.url().endsWith(builderPath));
+    await page.keyboard.press('Escape');
+    const save = page.getByRole('button', { name: 'MENTÉS ADATBÁZISBA' });
+    await save.click();
+    await page.getByRole('status').filter({ hasText: 'sikeresen mentve' }).waitFor();
+    await page.getByText('Nincs mentetlen módosítás', { exact: true }).waitFor();
+    await goto(page, shopPath);
+    await page.getByText('Beágyazott tesztszöveg').waitFor();
+    await page.getByText('UI próbatáska').waitFor();
+    await page.getByRole('img', { name: 'Helyi próbakép' }).waitFor();
+    console.log('Builder palette (eight types), focus, keyboard movement, nested editing and persistence verified.');
+
+    const delegate = await browserPage(member);
+    await goto(delegate, builderPath);
+    await delegate.getByText('Boltszerkesztő zárolva').waitFor();
+    await goto(delegate, `${storePath}/products`);
+    await delegate.getByRole('heading', { name: 'Termékek' }).waitFor();
+    await goto(delegate, `/stores/${foreign.id}/builder`);
+    await delegate.getByText('Boltszerkesztő zárolva').waitFor();
+    await goto(delegate, `${storePath}/team`);
+    await delegate.getByText('Csapatkezelés tiltva').waitFor();
+    await goto(delegate, `/stores/${foreign.id}/products`);
+    await delegate.getByText('Termékkezelés zárolva').waitFor();
+    console.log('Delegated product access is scoped to the assigned tenant; owner/admin builder and team restrictions hold.');
+
+    await goto(page, `${storePath}/products/new`);
+    const itemName = `Nyilvános termék ${suffix}`;
+    await page.getByLabel('Termék neve', { exact: true }).fill(itemName);
+    await page.getByLabel('Ár (Ft)', { exact: true }).fill('2400');
+    await page.getByLabel('Készlet (db)', { exact: true }).fill('5');
+    await page.getByLabel('Kategória', { exact: true }).fill(`Kategória ${suffix}`);
+    await page.getByRole('button', { name: 'MENTÉS', exact: true }).click();
+    await page.waitForURL(`**${storePath}`);
+    await goto(page, `${storePath}/products`);
+    let row = page.locator('div.group').filter({ has: page.getByRole('heading', { name: itemName }) });
+    await row.getByTitle('Termék szerkesztése').click();
+    await page.getByLabel('Termék neve', { exact: true }).fill(`${itemName} frissítve`);
+    await page.getByRole('button', { name: 'Módosítások mentése' }).click();
+    await page.waitForURL(`**${storePath}/products`);
+    row = page.locator('div.group').filter({ has: page.getByRole('heading', { name: `${itemName} frissítve` }) });
+    page.once('dialog', dialog => dialog.accept());
+    await row.getByTitle('Termék törlése').click();
+    await row.waitFor({ state: 'hidden' });
+    console.log('Product creation, category assignment, editing and deletion verified.');
+
+    if (process.env.SMOKE_ADMIN_PASSWORD) {
+      const administrator = await authenticate(process.env.SMOKE_ADMIN_EMAIL || 'admin@platform.hu', process.env.SMOKE_ADMIN_PASSWORD);
+      const admin = await browserPage(administrator);
+      await goto(admin, builderPath);
+      await admin.getByRole('button', { name: 'MENTÉS ADATBÁZISBA' }).waitFor();
+      await fixture('/categories', { name: `Kategória ${suffix}`, storeId: store.id }, owner);
+      await goto(admin, '/admin/categories?storeId=' + store.id);
+      const category = admin.getByRole('row').filter({ hasText: `Kategória ${suffix}` });
+      const editCategory = category.getByRole('button', { name: 'Szerkesztés' });
+      await editCategory.click();
+      const dialog = admin.getByRole('dialog', { name: 'Kategória szerkesztése' });
+      await dialog.waitFor();
+      await admin.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'hidden' });
+      assert.ok(await editCategory.evaluate(node => document.activeElement === node));
+      await editCategory.click();
+      await dialog.getByLabel('Kategória Neve', { exact: true }).fill(`Átnevezett ${suffix}`);
+      await dialog.getByRole('button', { name: 'Mentés' }).click();
+      await dialog.waitFor({ state: 'hidden' });
+      const renamed = admin.getByRole('row').filter({ hasText: `Átnevezett ${suffix}` });
+      admin.once('dialog', confirmation => confirmation.accept());
+      await renamed.getByRole('button', { name: 'Törlés' }).click();
+      await renamed.waitFor({ state: 'hidden' });
+      console.log('Category edit dialog restores focus and category edit and delete persist.');
+
+      const plugin = await fixture('/plugins', {
+        name: `Helyi próba ${suffix}`, identifier: `local-fixture-${suffix}`, version: '1.0.0',
+        sdk_version: '1.0', category: 'other', ui_manifest: { authType: 'API_KEY',
+          fields: [{ name: 'apiKey', label: 'Helyi tesztkulcs', type: 'text' }] },
+      }, administrator);
+      await goto(page, `${storePath}/plugins`);
+      const pluginCard = page.getByRole('article', { name: plugin.name, exact: true });
+      const installation = page.waitForResponse(response =>
+        new URL(response.url()).pathname === '/installed-plugins' && response.request().method() === 'POST');
+      await pluginCard.getByRole('button', { name: 'Telepítés' }).click();
+      const installed = await installation;
+      assert.equal(installed.status(), 201);
+      const installedId = (await installed.json()).id;
+      await page.getByLabel('Helyi tesztkulcs').fill('local-synthetic-value');
+      page.once('dialog', confirmation => confirmation.accept());
+      const updatedPlugin = page.waitForResponse(response =>
+        new URL(response.url()).pathname === `/installed-plugins/${installedId}` && response.request().method() === 'PATCH');
+      await page.getByRole('button', { name: 'Beállítások Mentése' }).click();
+      assert.ok((await updatedPlugin).ok());
+      await page.reload();
+      assert.equal(await page.getByLabel('Helyi tesztkulcs').inputValue(), 'local-synthetic-value');
+      console.log('Synthetic plugin installation, a labeled field, save and reload verified.');
+    }
+
+    await goto(delegate, `${shopPath}/product/${product.id}`);
+    const add = delegate.getByRole('button', { name: /Kosárba rakom/ });
+    await add.focus();
+    await add.press('Enter');
+    const cart = delegate.getByRole('dialog', { name: 'Kosarad' });
+    await cart.waitFor();
+    assert.ok(await cart.getByRole('button', { name: 'Kosár bezárása' }).evaluate(node => document.activeElement === node));
+    await delegate.keyboard.press('Escape');
+    await cart.waitFor({ state: 'hidden' });
+    assert.ok(await add.evaluate(node => document.activeElement === node));
+    await add.click();
+    await cart.getByRole('link', { name: /Tovább a pénztárhoz/ }).click();
+    for (const [name, value] of Object.entries({
+      Név: 'Teszt vásárló', Email: memberEmail, Telefon: '0612345678',
+      Irányítószám: '1234', Város: 'Budapest', Cím: 'Teszt utca 7.',
+    })) await delegate.getByLabel(name, { exact: true }).fill(value);
+    await delegate.getByRole('button', { name: 'Utánvét' }).click();
+    const orderResponse = delegate.waitForResponse(response =>
+      new URL(response.url()).pathname === '/order' && response.request().method() === 'POST');
+    delegate.on('dialog', dialog => dialog.accept());
+    await delegate.getByRole('button', { name: /Fizetés •/ }).click();
+    const order = await orderResponse;
+    assert.equal(order.status(), 201);
+    const mine = await api.get('/order/my-orders', { headers: headers(member) });
+    const orderId = (await order.json()).id;
+    assert.ok((await mine.json()).some(item => item.id === orderId));
+    assert.deepEqual(pageErrors, []);
+    console.log('Cart focus and signed-in cash checkout verified against the real order API.');
+  } finally {
+    await browser.close();
+    await api.dispose();
+  }
+}
+
+run().catch(error => { console.error(error); process.exitCode = 1; });
