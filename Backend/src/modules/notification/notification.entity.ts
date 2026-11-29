@@ -1,6 +1,7 @@
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, Index } from 'typeorm';
 
 @Entity('notifications')
+@Index('IDX_notifications_user_created_at', ['user_id', 'created_at'])
 export class Notification {
   @PrimaryGeneratedColumn('uuid')
   id?: string;

@@ -1,8 +1,9 @@
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, ManyToOne, JoinColumn } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, ManyToOne, JoinColumn, Index } from 'typeorm';
 import { Order } from 'src/modules/order/entities/order.entity'; 
 import { Plugin } from 'src/modules/plugin/entities/plugin.entity'; // Figyelj az elérési útra!
 
 @Entity('webhook_events')
+@Index('IDX_webhook_events_created_at_id', ['created_at', 'id'])
 export class WebhookEvent {
   @PrimaryGeneratedColumn('uuid')
   id: string;

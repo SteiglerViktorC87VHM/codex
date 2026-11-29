@@ -4,6 +4,7 @@ import { InitialSchema1764100000000 } from './migrations/1764100000000-initial-s
 import { passwordResetQueries } from './migrations/1764100000001-password-reset';
 
 import { analyticsIndexes } from './migrations/1764100000002-store-analytics-indexes';
+import { notificationAndWebhookIndexes } from './migrations/1764100000003-notification-and-webhook-indexes';
 
 async function adoptBaseline() {
   const baseline = new DataSource({ ...source.options, migrations: [InitialSchema1764100000000] });
@@ -16,7 +17,7 @@ async function adoptBaseline() {
 
     const pending = (await baseline.driver.createSchemaBuilder().log()).upQueries
       .map(({ query }) => query.trim()).sort();
-    const expected = [...passwordResetQueries, ...analyticsIndexes].sort();
+    const expected = [...passwordResetQueries, ...analyticsIndexes, ...notificationAndWebhookIndexes].sort();
     if (pending.length !== expected.length || pending.some((query, index) => query !== expected[index])) {
       throw new Error('The database differs from the supported baseline. Review the schema before adopting it.');
     }
