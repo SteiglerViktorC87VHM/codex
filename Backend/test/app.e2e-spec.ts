@@ -513,6 +513,9 @@ describe('Store and authentication HTTP contracts', () => {
     try {
       const { body } = await request(app.getHttpServer()).post('/auth/login').send({ email: administrator.email, password }).expect(201);
       const admin = body.access_token;
+      await request(app.getHttpServer()).post('/system-settings/cache/clear').expect(401);
+      await request(app.getHttpServer()).post('/system-settings/cache/clear').auth(token, { type: 'bearer' }).expect(403);
+      await request(app.getHttpServer()).post('/system-settings/cache/clear').auth(admin, { type: 'bearer' }).expect(201);
       await request(app.getHttpServer()).get(`/webhook-events/${trace.id}`).auth(token, { type: 'bearer' }).expect(403);
       const detail = await request(app.getHttpServer()).get(`/webhook-events/${trace.id}`).auth(admin, { type: 'bearer' }).expect(200);
       expect(detail.body.payload.data.object).toEqual({ id: 'pi_synthetic', amount: 100, metadata: {} });
@@ -539,6 +542,32 @@ describe('Store and authentication HTTP contracts', () => {
       await events.delete(trace.id);
       await dataSource.getRepository(LoginAuditLog).delete({ attemptedEmail: administrator.email });
       await users.delete(administrator.id);
+    }
+  });
+
+  it('persists profile preferences and scopes notification mutations to the actor', async () => {
+    const http = request(app.getHttpServer());
+    await http.patch('/user/preferences').send({ preferences: { language: 'hu' } }).expect(401);
+    await http.patch('/user/preferences').auth(token, { type: 'bearer' })
+      .send({ preferences: { language: 'hu' } }).expect(200);
+    expect((await dataSource.getRepository(User).findOneByOrFail({ id: owner.id })).preferences?.language).toBe('hu');
+    const notifications = dataSource.getRepository(Notification);
+    const [mine, theirs] = await notifications.save([
+      { user_id: owner.id, store_id: store.id, message: 'Own fixture' },
+      { user_id: foreignOwner.id, store_id: foreignStore.id, message: 'Foreign fixture' },
+    ]);
+    try {
+      const personal = await http.get('/notifications/my-notifications').auth(token, { type: 'bearer' }).expect(200);
+      expect(personal.body.map((row: Notification) => row.id)).toContain(mine.id);
+      expect(personal.body.map((row: Notification) => row.id)).not.toContain(theirs.id);
+      await http.patch('/notifications/read-all').auth(token, { type: 'bearer' }).expect(200);
+      expect((await notifications.findOneByOrFail({ id: mine.id })).is_read).toBe(true);
+      expect((await notifications.findOneByOrFail({ id: theirs.id })).is_read).toBe(false);
+      await http.delete(`/notifications/${mine.id}`).auth(token, { type: 'bearer' }).expect(200);
+      expect(await notifications.existsBy({ id: mine.id })).toBe(false);
+      expect(await notifications.existsBy({ id: theirs.id })).toBe(true);
+    } finally {
+      await notifications.delete([mine.id!, theirs.id!]);
     }
   });
 

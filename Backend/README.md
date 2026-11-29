@@ -180,3 +180,19 @@ creation timestamp and ID descending. Invalid numeric parameters return 400.
 Without a page parameter the response retains its array shape and returns
 the first bounded result set. Search, tenant access and payload projection
 apply to both modes.
+
+### Functional Chromium smoke test
+
+Start the API against a migrated, dedicated synthetic database, with local
+Redis and a loopback SMTP sink or an unused loopback SMTP port. Start the
+production frontend with its API origin configured. The defaults in the
+smoke script are API port 3500 and frontend port 3501.
+
+From `Frontend/modular-ecommerce`, run
+`SMOKE_SYNTHETIC_DB=yes node test/browser-functional.cjs` with Playwright
+available. `PLAYWRIGHT_PACKAGE` can point to an existing Playwright package,
+and `CHROMIUM_PATH` can select an installed Chromium binary. Set
+`SMOKE_ADMIN_PASSWORD` in the test process for the synthetic administrator
+case. The default synthetic admin address is `admin@platform.hu`, which can
+be overridden with `SMOKE_ADMIN_EMAIL`. The suite writes fixtures and leaves
+them in the dedicated test database for inspection.

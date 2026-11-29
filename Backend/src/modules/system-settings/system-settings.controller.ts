@@ -34,8 +34,8 @@ export class SystemSettingsController {
 
 
   @Post('cache/clear')
-  // @UseGuards(JwtAuthGuard, RolesGuard)
-  // @Roles(Role.ADMIN)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
   async clearCache() {
     return await this.systemSettingsService.clearCache();
   }

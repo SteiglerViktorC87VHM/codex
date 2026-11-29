@@ -132,13 +132,13 @@ A mátrix 127 végpont controllerben deklarált belépési feltételeit mutatja,
 | `DELETE /installed-plugins/:id` | Minden JWT-szerepkör | — | [InstalledPluginController](Backend/src/modules/installed-plugin/installed-plugin.controller.ts#L54) | Forrás |
 | `GET /marketplace/channels` | Nyilvános belépési pont | — | [MarketplaceController](Backend/src/modules/marketplace/marketplace.controller.ts#L9) | PostgreSQL HTTP |
 | `GET /marketplace/feeds/:storeIdentifier/:channelKey` | Nyilvános belépési pont | — | [MarketplaceController](Backend/src/modules/marketplace/marketplace.controller.ts#L14) | PostgreSQL HTTP |
-| `GET /notifications/my-notifications` | Minden JWT-szerepkör | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L34) | Forrás |
-| `PATCH /notifications/read-all` | Minden JWT-szerepkör | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L39) | Forrás |
+| `GET /notifications/my-notifications` | Minden JWT-szerepkör | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L34) | PostgreSQL HTTP |
+| `PATCH /notifications/read-all` | Minden JWT-szerepkör | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L39) | PostgreSQL HTTP |
 | `DELETE /notifications/delete-all` | Minden JWT-szerepkör | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L44) | Forrás |
 | `GET /notifications/store/:storeId` | Minden JWT-szerepkör | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L53) | Forrás |
 | `PATCH /notifications/store/:storeId/read-all` | Minden JWT-szerepkör | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L58) | Forrás |
 | `DELETE /notifications/store/:storeId/delete-all` | Minden JWT-szerepkör | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L63) | Forrás |
-| `DELETE /notifications/:id` | Minden JWT-szerepkör | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L72) | Forrás |
+| `DELETE /notifications/:id` | Minden JWT-szerepkör | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L72) | PostgreSQL HTTP |
 | `POST /notifications/send` | admin | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L78) | Forrás |
 | `POST /notifications/send-user` | admin | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L85) | Forrás |
 | `POST /notifications/broadcast` | admin | — | [NotificationController](Backend/src/modules/notification/notification.controller.ts#L94) | Forrás |
@@ -202,7 +202,7 @@ A mátrix 127 végpont controllerben deklarált belépési feltételeit mutatja,
 | `DELETE /store/:id` | store_owner, admin | — | [StoreController](Backend/src/modules/store/store.controller.ts#L69) | Forrás |
 | `GET /system-settings` | Nyilvános belépési pont | — | [SystemSettingsController](Backend/src/modules/system-settings/system-settings.controller.ts#L12) | Forrás |
 | `PATCH /system-settings` | admin | — | [SystemSettingsController](Backend/src/modules/system-settings/system-settings.controller.ts#L19) | Forrás |
-| `POST /system-settings/cache/clear` | Nyilvános belépési pont | — | [SystemSettingsController](Backend/src/modules/system-settings/system-settings.controller.ts#L36) | Forrás |
+| `POST /system-settings/cache/clear` | admin | — | [SystemSettingsController](Backend/src/modules/system-settings/system-settings.controller.ts#L36) | PostgreSQL HTTP |
 | `POST /user` | Nyilvános belépési pont | — | [UserController](Backend/src/modules/user/user.controller.ts#L16) | Forrás |
 | `GET /user/purchased-stores` | Minden JWT-szerepkör | — | [UserController](Backend/src/modules/user/user.controller.ts#L23) | Forrás |
 | `PATCH /user/change-password` | Minden JWT-szerepkör | — | [UserController](Backend/src/modules/user/user.controller.ts#L32) | Forrás |
@@ -210,7 +210,7 @@ A mátrix 127 végpont controllerben deklarált belépési feltételeit mutatja,
 | `GET /user/:id` | Minden JWT-szerepkör | — | [UserController](Backend/src/modules/user/user.controller.ts#L53) | PostgreSQL HTTP |
 | `PATCH /user/:id/admin-update` | admin | — | [UserController](Backend/src/modules/user/user.controller.ts#L64) | Forrás |
 | `DELETE /user/:id/admin-delete` | admin | — | [UserController](Backend/src/modules/user/user.controller.ts#L72) | Forrás |
-| `PATCH /user/preferences` | Minden JWT-szerepkör | — | [UserController](Backend/src/modules/user/user.controller.ts#L84) | Forrás |
+| `PATCH /user/preferences` | Minden JWT-szerepkör | — | [UserController](Backend/src/modules/user/user.controller.ts#L84) | PostgreSQL HTTP |
 | `PATCH /user/:id` | Minden JWT-szerepkör | — | [UserController](Backend/src/modules/user/user.controller.ts#L92) | Forrás |
 | `DELETE /user/:id` | Minden JWT-szerepkör | — | [UserController](Backend/src/modules/user/user.controller.ts#L99) | Forrás |
 | `POST /webhook-events/payment/:provider` | Szolgáltatói hitelesítés | `PaymentWebhookGuard` | [WebhookEventController](Backend/src/modules/webhook-event/webhook-event.controller.ts#L20) | PostgreSQL HTTP |
@@ -294,3 +294,11 @@ Egy külön, visszagörgetett tervvizsgálat 100 bolt, 10 000 rendelés és 30 0
 ## Ötödik fázis – funkcionális ellenőrzés
 
 - **AUD-021, javítva.** A webhooklista alapértelmezett oldalmérete 50, a maximum 100, az oldalszám legfeljebb 1000. Az időbélyeg és az azonosító együtt ad stabil sorrendet. A PostgreSQL HTTP-teszt igazolta az azonos időbélyegű rekordok sorrendjét, a határértékeket, a keresést és a bolti elkülönítést. A korábbi tömbválasz az első korlátozott találati halmazt adja, az adminfelület az explicit lapozott válaszformátumot használja. [API-szerződés](Backend/README.md)
+- **AUD-022, közepes, javítva.** A közös frontend API-segéd üres hibaválasz esetén sikeresen térhetett vissza. Az olvasó most minden nem sikeres státuszt elutasít, és megőrzi a strukturált validációs üzenetet. A 401 továbbra is törli a helyi tokent és a belépésre irányít. Node-regresszió ellenőrzi az üres 401, 403 és 500 választ, a 400-as üzenetet és a sikeres 204-et. [Válaszkezelő](Frontend/modular-ecommerce/src/lib/api-response.ts)
+- **AUD-023, közepes, javítva.** A hiányzó vagy nem elérhető bolt checkoutja korábban betöltési állapotban maradt. A felület hibát, kosármegőrzést és újrapróbálási lehetőséget jelez. A Chromium-próba a hiányzó boltot és a sikeres vendég checkoutot is ellenőrzi. [Checkout](Frontend/modular-ecommerce/src/app/shop/%5BstoreId%5D/checkout/page.tsx)
+- **AUD-024, magas, javítva.** A gyorsítótár ürítő végpont adminisztrátori felülethez tartozott, a backend guardjai ki voltak kommentezve. Az E2E látogatónak 401-et, tulajdonosnak 403-at, adminnak sikeres 201-et vár. [SystemSettingsController](Backend/src/modules/system-settings/system-settings.controller.ts)
+- **AUD-025, közepes, nyitott funkcionális eltérés.** Kupon nélkül a checkout a mentett kosárárat mutathatja, és nem küld összeg-előfeltételt. A backend a helyes szerverárat alkalmazza. A még szükséges javítás a kupon nélküli árváltozás visszajelzése és újbóli megerősítése, a meglévő idempotencia és folytatási feltételek megtartásával. [Checkout](Frontend/modular-ecommerce/src/app/shop/%5BstoreId%5D/checkout/page.tsx), [rendelési szolgáltatás](Backend/src/modules/order/order.service.ts)
+
+A [funkcionális mátrix](CODEX_FUNCTIONAL_AUDIT.md) 32 műveletcsoportot leltároz. A 127 végpontból 33 rendelkezik a PostgreSQL E2E csomagban konkrét HTTP-bizonyítékkal, korábban 28. Az öt újonnan megjelölt útvonal a cache ürítése, preferenciák módosítása, személyes értesítések lekérése, olvasottnak jelölése és egy értesítés törlése. A delegált jogosultság HTTP-n ellenőrzött. A delegált munkatárs önálló Chromium-forgatókönyve, a teljes szerepkörmátrix és a builder típusonkénti paritása hátravan.
+
+Mindkét build, a TypeScript-ellenőrzés, 1709 backend unit, 20 PostgreSQL E2E és 4 frontend regressziós teszt sikeres. A verziókövetett Chromium-smoke admin, bolttulajdonos, vásárló és vendég szerepben futott. A megszakított checkout ugyanazt a kulcsot használta, az egyszeri rendelés az API-n visszaolvasható volt. Az SMTP-, Stripe- és Billingo-szolgáltatói próba, a Stripe-kulcs rotációja, a historikus naplóretenció, a CSP és a négy korábban dokumentált magas backend függőségi jelzés további vizsgálatot igényel. Új migráció nem kellett.

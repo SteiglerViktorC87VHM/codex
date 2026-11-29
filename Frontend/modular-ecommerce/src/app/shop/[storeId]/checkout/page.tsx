@@ -494,6 +494,7 @@ export default function CheckoutPage() {
 
   const [cart, setCart] = useState<any[]>([]);
   const [storeData, setStoreData] = useState<any>(null);
+  const [storeError, setStoreError] = useState(false);
   const [cartTotal, setCartTotal] = useState(0);
   const [userId, setUserId] = useState<string | null>(null);
 
@@ -501,6 +502,8 @@ export default function CheckoutPage() {
     if (!storeParam) return;
     let cancelled = false;
     setStoreData(null);
+    setStoreError(false);
+    setUserId(null);
 
     const loadStore = async () => {
       try {
@@ -514,9 +517,9 @@ export default function CheckoutPage() {
         if (byIdRes.ok) {
           const data = await byIdRes.json();
           if (!cancelled) setStoreData(data);
-        }
-      } catch (e) {
-        console.error('Hiba a bolt betöltésekor:', e);
+        } else if (!cancelled) setStoreError(true);
+      } catch {
+        if (!cancelled) setStoreError(true);
       }
     };
 
@@ -548,6 +551,15 @@ export default function CheckoutPage() {
     }
     return () => { cancelled = true; window.removeEventListener('storage', onStorage); };
   }, [storeParam]);
+
+  if (storeError) {
+    return (
+      <div className="min-h-screen bg-[#000b1a] flex flex-col gap-4 items-center justify-center text-blue-300">
+        <p role="alert">A bolt nem érhető el. A kosarad megmaradt.</p>
+        <button type="button" className="underline" onClick={() => window.location.reload()}>Újrapróbálás</button>
+      </div>
+    );
+  }
 
   if (!storeData) {
     return (

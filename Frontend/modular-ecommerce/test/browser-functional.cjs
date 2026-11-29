@@ -1,0 +1,131 @@
+const assert = require('node:assert/strict');
+const { chromium, request } = require(process.env.PLAYWRIGHT_PACKAGE || 'playwright');
+const { randomUUID } = require('node:crypto');
+
+const apiURL = process.env.SMOKE_API_URL || 'http://localhost:3500';
+const webURL = process.env.SMOKE_WEB_URL || 'http://localhost:3501';
+for (const url of [apiURL, webURL]) {
+  assert.ok(['localhost', '127.0.0.1'].includes(new URL(url).hostname), 'Use isolated loopback services');
+}
+assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic database. This suite writes fixtures.');
+
+(async () => {
+  const api = await request.newContext({ baseURL: apiURL });
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  const email = `browser-${randomUUID()}@example.test`;
+  const password = 'Local-browser-password';
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    await page.goto(webURL);
+    await page.getByRole('link', { name: 'Regisztráció' }).click();
+    await page.getByRole('button', { name: 'Fiók létrehozása' }).waitFor();
+    console.log('Registration entry opens the existing form');
+    const registered = await api.post('/user', { data: { email, password, role: 'store_owner' } });
+    assert.equal(registered.status(), 201);
+    await page.goto(`${webURL}/login`);
+    await page.getByLabel('Email').fill(email);
+    await page.getByLabel('Jelszó', { exact: true }).fill(password);
+    await page.getByRole('button', { name: 'Bejelentkezés', exact: true }).click();
+    await page.waitForURL('**/stores');
+    const token = await page.evaluate(() => localStorage.getItem('token'));
+    const headers = { Authorization: `Bearer ${token}` };
+    const created = await api.post('/store', { headers, data: { name: `Browser shop ${randomUUID()}` } });
+    assert.equal(created.status(), 201);
+    const store = await created.json();
+    const product = await api.post(`/product/store/${store.id}`, { headers, data: { name: 'Browser Product', categoryName: 'Browser category', stock: 2, price: 1500 } });
+    assert.equal(product.status(), 201);
+    const item = await product.json();
+    await page.goto(`${webURL}/stores/${store.id}/builder`);
+    await page.getByRole('link', {name: 'Store Builder'}).waitFor();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole('button', { name: 'Menü', exact: true }).click();
+    await page.getByRole('button', { name: 'Menü bezárása' }).click();
+    const addTitle = page.getByRole('button', { name: /Főcím \(Hero\)/ });
+    await addTitle.focus();
+    await addTitle.press('Enter');
+    assert.equal(await page.getByRole('region', { name: 'Szerkesztési beállítások' }).evaluate(el => document.activeElement === el), true);
+    await page.getByRole('heading', { name: 'Új Főcím' }).waitFor();
+    const save = page.getByRole('button', { name: 'MENTÉS ADATBÁZISBA' });
+    await page.route('**/component/store/*/builder', route => route.abort());
+    await save.click();
+    await page.getByRole('alert').filter({ hasText: 'Megszakadt a kapcsolat' }).waitFor();
+    await page.getByRole('heading', { name: 'Új Főcím' }).waitFor();
+    await page.unroute('**/component/store/*/builder');
+    await save.click();
+    await page.getByRole('status').filter({ hasText: 'sikeresen mentve' }).waitFor();
+    await page.goto(`${webURL}/shop/${store.slug}`);
+    await page.getByRole('heading', { name: 'Új Főcím' }).waitFor();
+    console.log('Mobile builder opened, added and saved a block by keyboard; storefront rendered it');
+    const guest = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await guest.goto(`${webURL}/shop/${store.slug}/product/${item.id}`);
+    await guest.getByRole('button', { name: /Kosárba rakom/ }).click();
+    await guest.getByRole('button', { name: /Tovább a pénztárhoz/ }).click();
+    await guest.getByRole('heading', { name: 'Pénztár' }).waitFor();
+    for (const [label, value] of Object.entries({
+      Név: 'Sample guest', Email: 'guest@example.test', Telefon: '0612345678',
+      Irányítószám: '1234', Város: 'Budapest', Cím: 'Teszt utca 1.',
+    })) await guest.getByLabel(label, { exact: true }).fill(value);
+    let interruptedKey;
+    await guest.route(`${apiURL}/order`, route => {
+      interruptedKey = route.request().headers()['idempotency-key'];
+      return route.abort();
+    });
+    await guest.getByRole('button', { name: /^Fizetés/ }).click();
+    await guest.getByRole('alert').filter({hasText:'Megszakadt a kapcsolat'}).waitFor();
+    assert.ok(interruptedKey);
+    await guest.unroute(`${apiURL}/order`);
+    const order = guest.waitForResponse(response =>
+      response.url() === `${apiURL}/order` && response.request().method() === 'POST');
+    let orderRequests = 0;
+    guest.on('request', request => {
+      if (request.url() === `${apiURL}/order` && request.method() === 'POST') {
+        orderRequests++;
+        assert.equal(request.headers()['idempotency-key'], interruptedKey);
+      }
+    });
+    await guest.getByRole('button', { name: /^Fizetés/ }).evaluate(button => {
+      button.click();
+      button.click();
+    });
+    const createdOrder = await order;
+    assert.equal(createdOrder.status(), 201);
+    const { id: orderId } = await createdOrder.json();
+    const storedOrder = await api.get(`/order/${orderId}`, { headers });
+    assert.equal(storedOrder.status(), 200);
+    assert.equal(Number((await storedOrder.json()).total), 1500);
+    assert.equal(orderRequests, 1);
+    await guest.goto(`${webURL}/shop/missing-synthetic-shop/checkout`);
+    await guest.getByRole('alert').filter({ hasText: 'A bolt nem érhető el' }).waitFor();
+    console.log('Mobile guest checkout persisted the cash order and presented a missing-store recovery.');
+
+    const buyer = await browser.newPage();
+    const buyerEmail = `buyer-${randomUUID()}@example.test`;
+    assert.equal((await api.post('/user', { data: { email: buyerEmail, password, role: 'user' } })).status(), 201);
+    await buyer.goto(`${webURL}/login`);
+    await buyer.getByLabel('Email').fill(buyerEmail);
+    await buyer.getByLabel('Jelszó', { exact: true }).fill(password);
+    await buyer.getByRole('button', { name: 'Bejelentkezés', exact: true }).click();
+    await buyer.waitForURL('**/customer/dashboard');
+    await buyer.goto(`${webURL}/customer/profile`);
+    await buyer.getByText('Profil', { exact: false }).first().waitFor();
+    console.log('A buyer can sign in and open the profile.');
+
+    if (process.env.SMOKE_ADMIN_PASSWORD) {
+      const admin = await browser.newPage();
+      await admin.goto(`${webURL}/login`);
+      await admin.getByLabel('Email').fill(process.env.SMOKE_ADMIN_EMAIL || 'admin@platform.hu');
+      await admin.getByLabel('Jelszó', { exact: true }).fill(process.env.SMOKE_ADMIN_PASSWORD);
+      await admin.getByRole('button', { name: 'Bejelentkezés', exact: true }).click();
+      await admin.waitForURL('**/admin');
+      await admin.goto(`${webURL}/admin/webhooks?page=2`);
+      const pagination = admin.getByRole('navigation', { name: 'Webhooknapló lapozása' });
+      await pagination.getByText('2. oldal').waitFor();
+      await pagination.getByRole('button', { name: 'Előző' }).click();
+      await pagination.getByText('1. oldal').waitFor();
+      console.log('The administrator can navigate webhook audit pages.');
+    }
+  } finally {
+    await browser.close();
+    await api.dispose();
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });
