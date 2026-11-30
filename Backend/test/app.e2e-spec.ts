@@ -1011,6 +1011,7 @@ describe('Store and authentication HTTP contracts', () => {
     const multi = `Multi-${key}`;
     const direct = `Direct-${key}`;
     const alert = `Alert-${key}`;
+    const broadcast = `Broadcast-${key}`;
     try {
       const purchased = await http.get('/user/purchased-stores').auth(actor(member), { type: 'bearer' }).expect(200);
       expect(purchased.body).toEqual([{ id: a.id, name: a.name, slug: a.slug }]);
@@ -1026,12 +1027,19 @@ describe('Store and authentication HTTP contracts', () => {
         .send({ user_ids: [member.id, member.id], message: direct }).expect(201).expect({ success: true, count: 1 });
       await http.post('/notifications/broadcast').auth(actor(admin), { type: 'bearer' })
         .send({ target: 'UNKNOWN', message: direct }).expect(400);
+      await http.post('/notifications/broadcast').auth(actor(admin), { type: 'bearer' })
+        .send({ target: ['ALL'], message: direct }).expect(400);
       expect(await notices.countBy({ message: direct })).toBe(1);
+      const audience = await users.findBy({ role: Role.USER });
+      await http.post('/notifications/broadcast').auth(actor(admin), { type: 'bearer' })
+        .send({ target: 'CUSTOMERS', message: broadcast }).expect(201).expect({ success: true, count: audience.length });
+      expect((await notices.findBy({ message: broadcast })).map(row => row.user_id).sort())
+        .toEqual(audience.map(user => user.id).sort());
       const service = app.get(NotificationService);
       expect(await service.sendStoreAlert([a.id, a.id, b.id], alert)).toBe(1);
       expect((await notices.findBy({ message: alert })).map(row => row.user_id)).toEqual([owner.id]);
     } finally {
-      await notices.delete({ message: In([multi, direct, alert]) });
+      await notices.delete({ message: In([multi, direct, alert, broadcast]) });
       await stores.delete([a.id, b.id]);
       await users.delete([admin.id, member.id, muted.id]);
     }

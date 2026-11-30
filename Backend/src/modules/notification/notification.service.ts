@@ -163,7 +163,9 @@ export class NotificationService {
     message: string,
   ): Promise<{ success: boolean; count: number }> {
     const audiences = { ALL: null, OWNERS: Role.STORE_OWNER, CUSTOMERS: Role.USER };
-    if (!Object.hasOwn(audiences, target)) throw new BadRequestException('Ismeretlen címzettcsoport.');
+    if (typeof target !== 'string' || !Object.hasOwn(audiences, target)) {
+      throw new BadRequestException('Ismeretlen címzettcsoport.');
+    }
     const count = await this.enqueue(`
       SELECT id::text, NULL::text, $2::text
       FROM users
