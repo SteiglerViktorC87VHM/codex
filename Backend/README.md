@@ -1,128 +1,90 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Modular E-commerce API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+NestJS API a Next.js adminisztrációs felület, a bolti Builder, a storefront és a checkout számára. Az üzleti adatokat PostgreSQL tárolja. A belépési és jelszó-visszaállítási limithez Redis szükséges.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Helyi fejlesztés
 
-## Description
+A repository gyökerében kapcsold be a `.nvmrc` szerinti Node.js-verziót, majd indítsd a PostgreSQL-t, a Redist és a helyi SMTP-nyelőt.
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
-
-## Project setup
-
-```bash
-$ npm install
+```sh
+nvm install
+nvm use
+docker compose up -d --wait
+docker run --rm -d --name modular-mailpit -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 axllent/mailpit:v1.27
+cd Backend
+cp .env.example .env
+npm ci
 ```
 
-## Compile and run the project
+Add meg a saját helyi `JWT_SECRET` értéket a backend `.env` fájlban. Új helyi adminhoz add meg az opcionális `INITIAL_ADMIN_PASSWORD` változót.
 
-```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+```sh
+openssl rand -hex 32
+npm run build
+npm run db:migrate
+npm run db:check-schema
+npm run start:dev
 ```
 
-## Run tests
+Egy másik terminálban a repository gyökeréből indítsd a frontendet.
 
-```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+```sh
+cd Frontend/modular-ecommerce
+cp .env.example .env.local
+npm ci
+npm run dev -- --port 3001
 ```
 
-## Deployment
+Frontend: `http://localhost:3001`. API: `http://localhost:3000`. Swagger: `http://localhost:3000/api/docs`. Mailpit: `http://localhost:8025`. Használj szintetikus címeket.
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+## Környezeti változók
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+| Változó | Alapérték és követelmény |
+| --- | --- |
+| `NODE_ENV`, `PORT` | Konténerben `production`. Alapértelmezett port 3000, Railwayen a szolgáltató adhatja. |
+| `FRONTEND_URL`, `BACKEND_URL` | HTTPS origin kötelező productionben. A frontend origin adja a CORS-t és a visszaállítási linket. A Stripe Connect a két origint használja visszatéréshez. Helyi frontend alapérték `http://localhost:3001`. |
+| `TRUST_PROXY_HOPS` | 0. A tényleges hálózati útvonal alapján állítsd be. |
+| `DATABASE_URL` | Titkos PostgreSQL URI. Ha nincs, `DATABASE_HOST`, `DATABASE_USER`, `DATABASE_PASS`, `DATABASE_NAME` kötelező, `DATABASE_PORT` alapértéke 5432. A jelszó titok. |
+| `DATABASE_MIGRATION_URL` | Opcionális, titkos, közvetlen PostgreSQL URI migrációhoz, sémaellenőrzéshez és baseline átvételhez. |
+| `DATABASE_SSL_MODE`, `DATABASE_SSL_CA` | Productionben ellenőrzött TLS. `require`, `verify-ca` és `verify-full` egyaránt ellenőrzi a tanúsítványt és a szervernevet. `disable` helyi fejlesztéshez. Egyedi CA PEM opcionális. |
+| `DATABASE_SYNCHRONIZE` | Alapérték `false`. `true` kizárólag eldobható fejlesztői adatbázishoz. Hagyományos migráció kell a perzisztens környezetekben. A szinkronizáláshoz szükséges `uuid-ossp` bővítményt előre hozd létre. |
+| `REDIS_URL` | Titkos, hitelesített `rediss://` URI productionben. Helyi alternatíva `REDIS_HOST` (localhost), `REDIS_PORT` (6379). |
+| `CATALOG_CACHE_ENABLED` | Production alapérték `false`, helyben `true`. Productionben maradjon `false`, amíg a cache visszakapcsolási feltételei nyitottak. |
+| `JWT_SECRET` | Kötelező titok, legalább 32 karakter. Környezetenként külön véletlen érték. |
+| `INITIAL_ADMIN_PASSWORD` | Opcionális titok az első adminhoz. Legalább 16 karakter, legfeljebb 72 UTF-8 bájt. A létrehozás után távolítsd el a konfigurációból. |
+| `STRIPE_SECRET_KEY` | Kötelező titok, a környezethez tartozó Stripe szerverkulcs. Helyi mockhoz elegendő a mintaérték. |
+| `STRIPE_WEBHOOK_SECRET` | Productionben kötelező titok. A webhook végpont saját aláíró kulcsa. |
+| `LOGISTICS_WEBHOOK_SECRETS` | Opcionális titkos JSON-térkép. Egyedi, 32 bájtos hexadecimális kulcs rendelhető minden callbacket használó bolt UUID-jéhez. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` | Productionben kötelező. Helyi host/port `127.0.0.1:1025`. |
+| `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` | `false` mellett productionben kötelező a STARTTLS. `true` implicit TLS. Az opcionális SMTP azonosítót és jelszót párban add meg titokként. |
+| `SWAGGER_ENABLED`, `REQUEST_LOG` | Swagger productionben alapból kikapcsolva. A teljes HTTP összegzés alapból kikapcsolva, 5xx válaszoknál mindig készül kérésnapló. |
+| `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `CSP_REPORT_ONLY`, `VERCEL` | Frontend buildváltozók és Vercel által adott jelző. Az első kettő publikus. [Frontend konfiguráció](../Frontend/modular-ecommerce/README.md) |
 
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
+A Billingo API-kulcs és a dokumentumtömb azonosítója bolti pluginbeállítás. A Stripe Connect számlaazonosítója bolthoz kötött. Ezeket a megfelelő kezelőfelületen állítsd be. A hozzáférési és retenciós követelményeket lásd a [kiadási ellenőrzőlistán](../CODEX_RELEASE_CHECKLIST.md).
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+## PostgreSQL migráció és helyreállítás
 
-## Resources
+1. Ellenőrizd a céladatbázist, készíts titkosított pillanatképet vagy `pg_dump -Fc` mentést, és próbáld visszaállítani elkülönített célba. Állítsd le az írásokat, ha régi, szinkronizálással létrehozott adatbázist veszel át vagy a migráció hosszú táblazárral járhat.
+2. Üres adatbázison a lefordított API-ból futtasd a `npm run db:migrate` parancsot. A migrációs szerepnek létre kell tudnia hozni a `uuid-ossp` bővítményt, vagy az adatbázis adminisztrátora készítse elő.
+3. Korábbi, migrációs előzmény nélküli adatbázison először a visszaállított másolaton futtasd a `npm run db:adopt-baseline` parancsot. A program ismert sémát fogad el. Utána futtasd a `npm run db:migrate` parancsot. Eltérésnél az adott sémát kell kivizsgálni.
+4. Futtasd a `npm run db:status` és `npm run db:check-schema` parancsokat. A migráció ismételt futásánál nulla új migráció az elvárt eredmény.
+5. Sikertelen migrációnál ellenőrizd az okot és a sémát. A futtató egy tranzakcióban alkalmazza a migrációs csomagot. Az advisory lock miatt a második futtató leáll, és az első futás után ismételhető. Adatvesztés vagy hibás állapot esetén írható elkülönített példányra állítsd vissza a mentést, ellenőrizd az adatokat és a futtatott verziót, majd kontrolláltan válts kapcsolatot.
 
-Check out a few resources that may come in handy when working with NestJS:
+A mentés és visszaállítás szintetikus reprodukciója a [telepítési auditban](../CODEX_DEPLOYMENT_AUDIT.md) található.
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+## Railway, Neon, Upstash és Vercel
 
-## Support
+- Railwayen a projekt gyökere `Backend`, a konténerleírás `Dockerfile`. Helyi ellenőrzéshez a repository gyökerében futtasd a `docker build -t modular-api Backend` parancsot. Vállalati registry-proxy esetén a Docker build az operátor által átadott `--secret id=npm_ca,src=/path/to/ca.pem` paramétert tudja használni.
+- Add meg a Neon runtime URI-t. A migrációs feladat közvetlen PostgreSQL URI-t használjon. Az Upstash TLS Redis URI-t add meg `REDIS_URL` néven. Minden backendpéldány ugyanahhoz az adott környezethez elkülönített Redishez kapcsolódjon.
+- Az API indítása előtt az adott image-ből külön futtasd a migrációt és a sémaellenőrzést. Docker esetén az image alapértelmezett parancsa `node dist/main.js`. Az image a build után csak futásidejű csomagokat tartalmaz, és a `node` felhasználó futtatja. A Railway állapotvégpontja legyen `/health/ready`.
+- Vercelen a projekt gyökere `Frontend/modular-ecommerce`, a keretrendszer Next.js, a Node főverziója 24. A böngészős API origin és a Stripe publikus kulcs buildidőben szükséges. A preview és az éles origint külön API-konfigurációhoz kösd. Ellenőrizd a CORS-t a jóváhagyott originről, majd egy attól eltérő originről.
+- Az elérési útvonalon mérd fel a proxyhopokat. Csak a proxy által tisztított továbbított IP-fejlécekre alapozz a `TRUST_PROXY_HOPS` beállításakor. Ellenőrizd a TLS-átirányítást, a CORS-t, a builder kérések platformlimitjét és a dinamikus útvonalakat a teszttelepítésben.
+- `/health/live` a futó HTTP folyamatot jelzi. `/health/ready` PostgreSQL és Redis hiba esetén 503-at ad. Redis-kieséskor a belépés és a jelszó-visszaállítás 503-at ad, miközben a PostgreSQL-alapú olvasás és az érvényes JWT-vel végzett művelet tovább működhet közvetlenül elérhető API-n. A readinessre kötött proxy ilyenkor kiveheti a példányt a forgalomból. PostgreSQL-kieséskor az üzleti műveletek az adatbázis helyreállását igénylik.
+- A szerver `X-Request-ID` értéket ad minden kéréshez. Hibakereséskor az időpontot és a kérésazonosítót keresd a platformnaplóban, fizetésnél az üzemeltetői rendelés- és webhooknézetet is vizsgáld. Az adott környezethez a kiadási ellenőrzőlista alapján rögzítsd a riasztásokat és a naplóretenciót.
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+## Tesztek
 
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
-
-## PostgreSQL migrations
-
-Run commands from `Backend` after providing `DATABASE_HOST`, `DATABASE_PORT`,
-`DATABASE_USER`, `DATABASE_PASS` and `DATABASE_NAME` in the process or local
-`.env`. Use a separate development or test database for validation.
-
-- Empty database: run `npm run build`, then `npm run db:migrate` and
-  `npm run db:status` before starting the API.
-- Existing database previously managed by synchronization: back it up and
-  stop application writes. On a restored test copy, run `npm run build`,
-  `npm run db:adopt-baseline`, `npm run db:migrate` and `npm run db:status`.
-  Adoption records the initial migration only when the schema matches the
-  checked-in baseline. If adoption rejects a schema, review and reconcile
-  the differences before continuing. Use the same sequence on the target
-  after verifying the copy and schedule.
-- Disposable local databases may opt in to TypeORM synchronization with
-  `NODE_ENV=development DATABASE_SYNCHRONIZE=true`. Use migrations for
-  persistent databases and initialize PostgreSQL's required `uuid-ossp`
-  extension through a database administrator if the migration user cannot
-  create it.
-
-Authentication uses Redis for shared attempt limits. Set `FRONTEND_URL` to
-the browser-facing frontend URL for CORS and password reset links. Configure
-`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` and
-`SMTP_FROM` for email delivery. Set `STRIPE_WEBHOOK_SECRET` for Stripe
-webhook verification using the secret from the matching webhook endpoint.
+A backend `npm test -- --maxWorkers=2` parancsa futtatja az egységteszteket. Az `npm run test:e2e -- --runInBand` parancs migrált, külön PostgreSQL adatbázist és Redis példányt használjon. A frontend `node --test test/*.test.mjs` parancsa futtatja a Node regressziókat. Mindkét csomagban `npm run build` és `npx tsc --noEmit` ellenőrzi a buildet és a típusokat. A Next.js típusellenőrzése előtt futtasd a buildet.
 
 ### Phase 3 deployment
 

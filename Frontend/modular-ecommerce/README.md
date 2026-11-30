@@ -1,36 +1,16 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Modular E-commerce frontend
 
-## Getting Started
+Next.js alkalmazás a boltok kezeléséhez, a Builderhez, a storefront megjelenítéséhez és az online rendeléshez.
 
-First, run the development server:
+Node.js 24 alatt futtasd az `npm ci` parancsot, majd másold a `.env.example` fájlt `.env.local` néven. Az `npm run dev -- --port 3001` indítja a felületet a helyi API mellett. A teljes helyi környezet indítása a [backend útmutatóban](../../Backend/README.md) található.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+| Buildváltozó | Használat |
+| --- | --- |
+| `NEXT_PUBLIC_API_URL` | Publikus API origin. Helyi alapérték `http://localhost:3000`, Vercelen HTTPS origin kötelező. |
+| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | A Stripe publikus, `pk_` előtagú kulcsa. Vercelen kötelező. Helyben kulcs nélkül az utánvét használható. |
+| `CSP_REPORT_ONLY` | Opcionális `true` a böngészős CSP-próbához. A konzol jelzéseit a Stripe tesztfizetés, a Builder és különböző storefront témák során ellenőrizd. |
+| `VERCEL` | A Vercel által biztosított `1` érték kapcsolja be a hosztolt build ellenőrzéseit és a HSTS fejlécet. |
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+A Vercel-projekt gyökere `Frontend/modular-ecommerce`. Használj 24-es Node.js főverziót és a lockfile alapján telepíts `npm ci` paranccsal. A `NEXT_PUBLIC_` változók bekerülnek a böngészős buildbe. Értékváltoztatás után új build szükséges. A Stripe szerverkulcs, webhooktitok, adatbázis- és Redis-hozzáférés a backend futásidejű konfigurációjába tartozik.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Helyi kiadásellenőrzéshez futtasd az `npm run build`, `npx tsc --noEmit` és `node --test test/*.test.mjs` parancsokat. A Chromium-forgatókönyveket a [backend útmutató](../../Backend/README.md#functional-chromium-smoke-test) ismerteti.

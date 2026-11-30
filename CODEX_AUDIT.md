@@ -329,3 +329,10 @@ A böngészős hatókör, a mérések és a regressziók a fázis jelentésében
 - **AUD-039 mért kontrasztesetei lezárva.** A képernyőolvasós és egyedi témás ellenőrzés nyitott.
 
 A regresszió, az architekturális adósság és a mérési hatókör a fázis jelentésében szerepel. [Kódminőségi audit](CODEX_CODE_QUALITY_AUDIT.md)
+
+## Kilencedik fázis – telepítés és üzemeltetés
+
+- **AUD-047–049.** Lockfile-alapú backend konténer, Node-verzió, ellenőrzött szolgáltatói TLS, Vercel buildbeállítás, tranzakciós migrációs zár, sémaellenőrzés, readiness és liveness. A migrációs láncot üres és legacy adatokkal, hibával és elkülönített visszaállítással próbáltam ki. A hosztolt proxy és platformpróba nyitott.
+- **AUD-050 / AUD-031.** Két API processz igazolta a production cache-alapbeállítás mellett az aktuális adatot és a zárva maradó belépést Redis-kiesésben. Az opcionális cache többpéldányos konzisztenciája nyitott.
+- **AUD-051–054.** Production függőségi javítások, biztonságos naplómezők, CSP Report-Only és CI. A magas fejlesztői csomagjelzések, a történeti titkok, az éles CSP, a teljes listaátállás és a szolgáltatói sandboxok nyitottak.
+- [Telepítési audit és mérések](CODEX_DEPLOYMENT_AUDIT.md), [kiadási ellenőrzőlista](CODEX_RELEASE_CHECKLIST.md), [telepítési és fejlesztői útmutató](Backend/README.md).
