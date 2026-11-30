@@ -2,20 +2,14 @@ import {
   CanActivate, ExecutionContext, HttpException, HttpStatus, Injectable,
   OnModuleDestroy, ServiceUnavailableException,
 } from '@nestjs/common';
+import { redisConnection, withRedisCommandDeadline } from '../../../config/runtime-config';
 import { createClient } from '@keyv/redis';
 import type { Request, Response } from 'express';
 import { createHash } from 'node:crypto';
 
 @Injectable()
 export class AuthRateLimitGuard implements CanActivate, OnModuleDestroy {
-  private readonly redis = createClient({
-    socket: {
-      host: process.env.REDIS_HOST ?? 'localhost',
-      port: Number(process.env.REDIS_PORT ?? 6379),
-      connectTimeout: 1500,
-      reconnectStrategy: false,
-    },
-  }).on('error', () => undefined);
+  private readonly redis = createClient(redisConnection()).on('error', () => undefined);
   private connecting?: Promise<unknown>;
 
   async canActivate(context: ExecutionContext) {
@@ -33,11 +27,12 @@ export class AuthRateLimitGuard implements CanActivate, OnModuleDestroy {
         this.connecting = this.redis.connect().finally(() => { this.connecting = undefined; });
         await this.connecting;
       }
-      count = Number(await this.redis.eval(
+      count = Number(await withRedisCommandDeadline(this.redis.eval(
         "local n = redis.call('INCR', KEYS[1]); if n == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]); end; return n",
         { keys: [key], arguments: [String(window)] },
-      ));
+      )));
     } catch {
+      if (this.redis.isOpen) this.redis.destroy();
       throw new ServiceUnavailableException('A hitelesítés átmenetileg nem érhető el.');
     }
     if (count > limit) {

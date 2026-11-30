@@ -5,6 +5,8 @@ const redis = {
   isReady: true,
   on: jest.fn().mockReturnThis(),
   eval: jest.fn(),
+  isOpen: true,
+  destroy: jest.fn(),
 };
 
 jest.mock('@keyv/redis', () => ({ createClient: () => redis }));
@@ -32,5 +34,6 @@ describe('AuthRateLimitGuard', () => {
   it('returns service unavailable if the shared limiter cannot be reached', async () => {
     redis.eval.mockRejectedValueOnce(new Error('Synthetic Redis failure'));
     await expect(new AuthRateLimitGuard().canActivate(context)).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(redis.destroy).toHaveBeenCalledTimes(1);
   });
 });

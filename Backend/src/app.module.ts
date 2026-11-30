@@ -1,3 +1,5 @@
+import { catalogRedisEnabled, redisConnection } from './config/runtime-config';
+import { HealthModule } from './modules/health/health.module';
 import { databaseOptions } from './database/database-options';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -28,41 +30,26 @@ import { ReviewModule } from './modules/review/review.module';
 
 @Module({
   imports: [
-   ConfigModule.forRoot({ isGlobal: true,
-    envFilePath: '.env',
+    ConfigModule.forRoot({ isGlobal: true, envFilePath: '.env' }),
+    CacheModule.registerAsync({
+      isGlobal: true,
+      useFactory: () => ({
+        ...(catalogRedisEnabled() ? { stores: [createKeyv(redisConnection(), { namespace: 'catalog' })] } : {}),
+        ttl: 60_000,
+      }),
     }),
-
-
-
-// ... az imports tömbben:
-CacheModule.registerAsync({
-  isGlobal: true,
-  imports: [ConfigModule], // <-- Biztos ami biztos, hogy lássa a környezetet
-  useFactory: async () => {
-    const redisHost = process.env.REDIS_HOST || 'localhost';
-    const redisPort = process.env.REDIS_PORT || 6379;
-
-    return {
-      stores: [
-        createKeyv(`redis://${redisHost}:${redisPort}`),
-      ],
-      ttl: 60000,
-    };
-  },
-}),
-
-
-
-TypeOrmModule.forRootAsync({
-  imports: [ConfigModule],
-  inject: [ConfigService],
-  useFactory: (config: ConfigService) => ({
-    ...databaseOptions(key => config.getOrThrow<string>(key)),
-    autoLoadEntities: true,
-    synchronize: config.get('NODE_ENV') === 'development' && config.get('DATABASE_SYNCHRONIZE') === 'true',
-  }),
-}),
-
+    TypeOrmModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        ...databaseOptions(key => config.get<string>(key)),
+        autoLoadEntities: true,
+        retryAttempts: 3,
+        retryDelay: 1000,
+        synchronize: config.get('NODE_ENV') === 'development' && config.get('DATABASE_SYNCHRONIZE') === 'true',
+      }),
+    }),
+    HealthModule,
     StoreModule,
     CategoryModule,
     ProductModule,

@@ -1,3 +1,4 @@
+import { catalogRedisEnabled } from '../config/runtime-config';
 import { CacheInterceptor } from '@nestjs/cache-manager';
 import {
   CallHandler,
@@ -30,6 +31,7 @@ export class CatalogCacheInterceptor extends CacheInterceptor {
   }
 
   async intercept(context: ExecutionContext, next: CallHandler) {
+    if (!catalogRedisEnabled()) return next.handle();
     const key = await this.trackBy(context);
     if (!key || this.stalledRead) return next.handle();
 

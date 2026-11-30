@@ -1,35 +1,48 @@
 import { NestFactory } from '@nestjs/core';
 import type { IncomingMessage } from 'node:http';
+import { randomUUID } from 'node:crypto';
 import type { Request, Response, NextFunction } from 'express';
 import { NestExpressApplication } from '@nestjs/platform-express';
+import { validateRuntimeEnvironment } from './config/runtime-config';
 import { AppModule } from './app.module';
-import { ValidationPipe } from '@nestjs/common';
+import { Logger, ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
 async function bootstrap() {
+  const { port, trustedProxyHops, frontendOrigin } = validateRuntimeEnvironment();
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
-    rawBody: true, // <-- EZ AZ ÚJ KULCSFONTOSSÁGÚ SOR A STRIPE MIATT!
+    rawBody: true, // Stripe verifies the original webhook body.
   });
 
-  const trustedProxyHops = Number(process.env.TRUST_PROXY_HOPS ?? 0);
-  if (!Number.isSafeInteger(trustedProxyHops) || trustedProxyHops < 0) {
-    throw new Error('TRUST_PROXY_HOPS must be a non-negative integer.');
-  }
+  app.enableShutdownHooks(['SIGINT', 'SIGTERM']);
   if (trustedProxyHops > 0) app.set('trust proxy', trustedProxyHops);
-  const frontendOrigin = new URL(process.env.FRONTEND_URL ?? 'http://localhost:3001').origin;
-  app.enableCors({
-    origin: (origin, callback) => callback(null, origin === frontendOrigin),
-    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
-    credentials: true,
-  });
-
-
   app.disable('x-powered-by');
-  app.use((_request: Request, response: Response, next: NextFunction) => {
+  const requestLogger = new Logger('HTTP');
+  app.use((request: Request, response: Response, next: NextFunction) => {
+    const requestId = randomUUID();
+    const start = performance.now();
+    response.setHeader('X-Request-ID', requestId);
+    response.once('finish', () => {
+      if (response.statusCode < 500 && process.env.REQUEST_LOG !== 'true') return;
+      requestLogger.log(JSON.stringify({
+        requestId, method: request.method, status: response.statusCode,
+        durationMs: Math.round(performance.now() - start),
+      }));
+    });
+    if (process.env.NODE_ENV === 'production') {
+      response.setHeader('Strict-Transport-Security', 'max-age=31536000');
+    }
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('Referrer-Policy', 'no-referrer');
     response.setHeader('X-Frame-Options', 'SAMEORIGIN');
     next();
+  });
+
+  app.enableCors({
+    origin: (origin, callback) => callback(null, origin === frontendOrigin),
+    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
+    credentials: true,
+    exposedHeaders: ['X-Request-ID'],
   });
 
   const swaggerEnabled = process.env.SWAGGER_ENABLED === 'true' ||
@@ -65,7 +78,10 @@ async function bootstrap() {
   app.useBodyParser('json', { limit: '1mb', type: req => isJson(req) && !isBuilderWrite(req) });
   app.useBodyParser('urlencoded', { extended: true, limit: '100kb' });
 
-  await app.listen(process.env.PORT ?? 3000);
-  console.log('--- A BACKEND ELINDULT ÉS AZ ADATBÁZIS FELÉPÜLT! ---');
+  await app.listen(port, '0.0.0.0');
+  new Logger('Bootstrap').log('API is listening.');
 }
-bootstrap();
+void bootstrap().catch((error: unknown) => {
+  new Logger('Bootstrap').error(error instanceof Error ? error.message : 'Application startup failed.');
+  process.exitCode = 1;
+});

@@ -19,7 +19,6 @@ export class ComponentController {
   @UseInterceptors(CatalogCacheInterceptor)
   @Get('page/:pageId')
   findAllByPage(@Param('pageId') pageId: string) {
-    console.log(`[REDIS TESZT] Oldal komponenseinek lekérése DB-ből: ${pageId}`);
     return this.componentService.findAllByPage(pageId);
   }
 

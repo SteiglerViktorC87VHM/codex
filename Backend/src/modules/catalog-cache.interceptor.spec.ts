@@ -10,6 +10,7 @@ class TestCatalogCache extends CatalogCacheInterceptor {
 }
 
 it('bypasses a stalled Redis read, skips filling it and resumes after recovery', async () => {
+  const env = jest.replaceProperty(process, 'env', { ...process.env, CATALOG_CACHE_ENABLED: 'true' });
   jest.useFakeTimers();
   try {
     let recover!: (value: unknown) => void;
@@ -40,5 +41,20 @@ it('bypasses a stalled Redis read, skips filling it and resumes after recovery',
     expect(handle).toHaveBeenCalledTimes(2);
   } finally {
     jest.useRealTimers();
+    env.restore();
+  }
+});
+
+it('reads from PostgreSQL without consulting Redis by default in production', async () => {
+  const env = jest.replaceProperty(process, 'env', { NODE_ENV: 'production' });
+  try {
+    const cache = { get: jest.fn(), set: jest.fn() };
+    const interceptor = new TestCatalogCache(cache, new Reflector());
+    const result = await interceptor.intercept({} as ExecutionContext, { handle: () => of(['database']) });
+    expect(await lastValueFrom(result)).toEqual(['database']);
+    expect(cache.get).not.toHaveBeenCalled();
+    expect(cache.set).not.toHaveBeenCalled();
+  } finally {
+    env.restore();
   }
 });

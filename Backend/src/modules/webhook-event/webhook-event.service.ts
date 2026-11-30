@@ -221,8 +221,8 @@ async processPaymentWebhook(providerName: string, createDto: CreateWebhookEventD
         : `⚠️ Alacsony készlet! A(z) "${product.name}" termékből már csak ${product.stock} db maradt.`;
       try {
         await this.notificationService.sendStoreAlert([storeId], msg, undefined, 'LOW_STOCK');
-      } catch (error) {
-        console.error('Hiba a készlethiány értesítéskor:', error);
+      } catch {
+        console.error('Hiba a készlethiány értesítéskor.');
       }
     }
     if (succeeded && !order.invoiceNumber) {
@@ -239,8 +239,8 @@ async processPaymentWebhook(providerName: string, createDto: CreateWebhookEventD
         if (!(error instanceof InvoiceAttemptError)) try {
           await this.notificationService.sendToStores([storeId],
             `⚠️ Számlázási hiba! Nem sikerült automatikus számlát kiállítani a(z) ${orderId} rendeléshez.`);
-        } catch (notifyErr) {
-          console.error('Hiba az értesítés küldésekor:', notifyErr);
+        } catch {
+          console.error('Hiba az értesítés küldésekor.');
         }
       }
     }
@@ -248,8 +248,8 @@ async processPaymentWebhook(providerName: string, createDto: CreateWebhookEventD
       try {
         await this.notificationService.sendToStores([storeId],
           `⚠️ Sikertelen fizetési tranzakció! A(z) ${orderId} rendelés fizetése meghiúsult.`);
-      } catch (error) {
-        console.error('Hiba a fizetési hiba értesítéskor:', error);
+      } catch {
+        console.error('Hiba a fizetési hiba értesítéskor.');
       }
     }
     if (order.user_id) {
@@ -258,8 +258,8 @@ async processPaymentWebhook(providerName: string, createDto: CreateWebhookEventD
           ? `⚙️ A(z) ${orderId.substring(0, 8)}... rendelésed feldolgozása megkezdődött!`
           : `❌ A(z) ${orderId.substring(0, 8)}... rendelésed fizetése sikertelen, a rendelés visszavonásra került.`;
         await this.notificationService.sendToUser(order.user_id, message, storeId, 'ORDER_STATUS');
-      } catch (error) {
-        console.error('Hiba a vásárlói értesítés küldésekor:', error);
+      } catch {
+        console.error('Hiba a vásárlói értesítés küldésekor.');
       }
     }
     return savedEvent;

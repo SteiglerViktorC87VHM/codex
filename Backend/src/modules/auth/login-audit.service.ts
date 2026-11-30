@@ -153,8 +153,8 @@ export class LoginAuditService {
       });
 
       await this.loginAuditRepo.save(entry);
-    } catch (err) {
-      console.error('❌ LoginAuditLog mentési hiba:', err);
+    } catch {
+      console.error('A bejelentkezési auditnapló mentése sikertelen.');
     }
   }
 

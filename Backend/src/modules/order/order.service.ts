@@ -488,8 +488,8 @@ export class OrderService {
     if (customerEmail && customerName) {
       try {
         this.mailService.sendOrderConfirmation(customerEmail, customerName, savedOrder)
-          .catch((err) => console.error('❌ E-mail hiba:', err));
-      } catch (err) { console.error('❌ E-mail hiba:', err); }
+          .catch(() => console.error('A rendelési e-mail küldése sikertelen.'));
+      } catch { console.error('A rendelési e-mail küldése sikertelen.'); }
     }
     if (savedOrder.user_id) {
       try {
@@ -498,7 +498,7 @@ export class OrderService {
           `✅ Sikeres rendelés! A(z) ${savedOrder.id.substring(0, 8)}... azonosítójú rendelésedet rögzítettük.`,
           storeId,
         );
-      } catch (err) { console.error('❌ Hiba a vásárlói értesítés küldésekor:', err); }
+      } catch { console.error('A vásárlói értesítés küldése sikertelen.'); }
     }
     try {
       await this.notificationService.sendStoreAlert(
@@ -506,7 +506,7 @@ export class OrderService {
         `🔔 Új rendelés érkezett! Rendelés azonosító: #${savedOrder.id.substring(0, 8)}`,
         savedOrder.user_id,
       );
-    } catch (err) { console.error('❌ Hiba a boltvezetői értesítés küldésekor:', err); }
+    } catch { console.error('A boltvezetői értesítés küldése sikertelen.'); }
     return savedOrder;
   }
 
@@ -691,7 +691,7 @@ export class OrderService {
 
       await this.notificationService
         .sendToUser(updatedOrder.user_id, message, storeIdForNotif, 'ORDER_STATUS')
-        .catch((err) => console.error('❌ Hiba a vásárlói értesítés küldésekor:', err));
+        .catch(() => console.error('A vásárlói értesítés küldése sikertelen.'));
     }
 
     return updatedOrder;

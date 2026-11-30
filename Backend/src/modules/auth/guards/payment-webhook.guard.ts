@@ -25,8 +25,9 @@ export class PaymentWebhookGuard implements CanActivate {
         default:
           throw new BadRequestException(`Nincs biztonsági protokoll ehhez a szolgáltatóhoz: ${provider}`);
       }
-    } catch (error: any) {
-      console.error(`❌ [WEBHOOK GUARD] Hamisított vagy érvénytelen hívás (${provider}):`, error.message);
+    } catch {
+      // Signature errors may contain the request payload and signature header.
+      console.warn('A fizetési webhook hitelesítése sikertelen.');
       throw new UnauthorizedException(`Érvénytelen webhook aláírás! Hozzáférés megtagadva.`);
     }
   }

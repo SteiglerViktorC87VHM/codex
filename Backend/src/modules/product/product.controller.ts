@@ -22,7 +22,6 @@ export class ProductController {
   @Get('store/:storeId')
   // A termékek listáját általában minden csapattag (pl. pénztáros) láthatja, így ide nem teszünk szigorú RequireStorePermission-t
   async getStoreProducts(@Param('storeId') storeId: string) {
-    console.log(`[REDIS TESZT] Adatbázis lekérdezés indult a bolthoz: ${storeId}`);
     return this.productService.findAllByStore(storeId);
   }
 

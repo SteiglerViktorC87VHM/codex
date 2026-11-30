@@ -13,9 +13,10 @@ import { join } from 'path';
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
       transport: {
-        host: config.get('SMTP_HOST', 'sandbox.smtp.mailtrap.io'),
-        port: Number(config.get('SMTP_PORT', '2525')),
+        host: config.get('SMTP_HOST', '127.0.0.1'),
+        port: Number(config.get('SMTP_PORT', '1025')),
         secure: config.get('SMTP_SECURE') === 'true',
+        requireTLS: config.get('NODE_ENV') === 'production' && config.get('SMTP_SECURE') !== 'true',
         connectionTimeout: 5000,
         socketTimeout: 10000,
         auth: config.get('SMTP_USER') && config.get('SMTP_PASS') ? {

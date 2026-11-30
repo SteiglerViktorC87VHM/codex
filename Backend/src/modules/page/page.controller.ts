@@ -19,7 +19,6 @@ export class PageController {
   @UseInterceptors(CatalogCacheInterceptor)
   @Get('store/:storeId')
   findAllByStore(@Param('storeId') storeId: string) {
-    console.log(`[REDIS TESZT] Bolt oldalainak lekérése DB-ből: ${storeId}`);
     return this.pageService.findAllByStore(storeId);
   }
 

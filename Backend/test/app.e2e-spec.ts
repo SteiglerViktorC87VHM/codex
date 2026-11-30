@@ -94,6 +94,13 @@ describe('Store and authentication HTTP contracts', () => {
     }
   }, 20_000);
 
+  it('exposes unprivileged liveness and readiness without connection details', async () => {
+    const http = request(app.getHttpServer());
+    await http.get('/health/live').expect('Cache-Control', 'no-store').expect(200, { status: 'ok' });
+    await http.get('/health/ready').expect('Cache-Control', 'no-store')
+      .expect(200, { status: 'ready', checks: { postgres: 'up', redis: 'up' } });
+  });
+
   it('returns public store data on both lookup routes', async () => {
     for (const path of [`/store/${store.id}`, `/store/by-slug/${store.slug}`]) {
       const { body } = await request(app.getHttpServer()).get(path).expect(200);
