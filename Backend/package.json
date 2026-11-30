@@ -11,6 +11,7 @@
     "db:migrate": "node --env-file-if-exists=.env dist/database/run-migrations.js",
     "db:check-schema": "node --env-file-if-exists=.env dist/database/check-schema.js",
     "db:adopt-baseline": "node --env-file-if-exists=.env ./dist/database/adopt-baseline.js",
+    "db:redact-audits": "node --env-file-if-exists=.env dist/database/redact-historical-audits.js",
     "db:status": "node --env-file-if-exists=.env ./node_modules/typeorm/cli.js migration:show -d ./dist/database/migration-data-source.js",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",

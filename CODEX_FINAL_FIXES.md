@@ -13,3 +13,7 @@ A vásárló saját rendelésének boltobjektuma a boltazonosítót, nevet és s
 | Csapat, értesítés, admin | Csapatlista, meghívás, idegen bolti szerepkör elutasítása, tagság visszavonása, személyes értesítés és boltra szűrt törlés, platformküldés, marketing hozzáférés, admin szerepváltás és törlés. | Összes küldési változat és pozitív promóciós tömegterhelés. |
 
 Az AUD-010 és AUD-012 célzottan bővült. A teljes korábbi végpontmátrix és a hosztolt proxyellenőrzés nyitott.
+
+## AUD-056 – Történeti auditadatok
+
+A `db:redact-audits` alapértelmezésben írásmentes előnézetet ad. Az alkalmazáshoz pontos céladatbázis és mindkét előnézeti darabszám szükséges. Eltérésnél a tranzakció visszagördül. A szintetikus mentésből visszaállított másolaton az előnézet 1 plugin- és 1 webhookrekordot jelzett. A téves darabszám után a másolat változatlan volt, a megerősített futás után a következő előnézet 0/0. A logisztikai duplikációvédelmi jelző és a független auditrekord megmaradt. Az eredeti szintetikus adatbázison nem történt maszkolás. A korábbi mentések és kulcsrotáció kezelése manuális. [Üzemeltetési eljárás](Backend/README.md#történeti-auditadatok-maszkolása)

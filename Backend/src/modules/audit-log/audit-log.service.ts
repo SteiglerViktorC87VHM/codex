@@ -5,6 +5,7 @@ import { AuditLog } from './entities/audit-log.entity';
 import { User } from '../user/entities/user.entity';
 import { Store } from '../store/entities/store.entity';
 import { StoreTeamService } from '../store-team/store-team.service';
+import { auditMetadata } from './audit-metadata';
 import { Role } from '../user/enum/role.enum';
 
 export interface RecordAuditLogInput {
@@ -34,18 +35,6 @@ export class AuditLogService {
     return typeof user?.role === 'string' && user.role.toLowerCase() === 'admin';
   }
 
-  private metadataForAudit(entityType: string, metadata: Record<string, any> = {}) {
-    if (entityType?.toUpperCase() !== 'INSTALLED_PLUGIN') return metadata;
-    const redactConfig = (value: unknown): unknown => {
-      if (Array.isArray(value)) return value.map(redactConfig);
-      if (value === null || typeof value !== 'object') return value;
-      return Object.fromEntries(Object.entries(value).map(([key, entry]) => [
-        key, key.toLowerCase() === 'config' ? { redacted: true } : redactConfig(entry),
-      ]));
-    };
-    return redactConfig(metadata) as Record<string, any>;
-  }
-
   async record(input: RecordAuditLogInput): Promise<void> {
     try {
       const actorUserId =
@@ -62,7 +51,7 @@ export class AuditLogService {
         action: input.action,
         entityType: input.entityType,
         entityId: input.entityId ?? null,
-        metadata: this.metadataForAudit(input.entityType, input.metadata ?? {}),
+        metadata: auditMetadata(input.entityType, input.metadata ?? {}),
         ipAddress: input.ipAddress ?? null,
       });
 
@@ -168,7 +157,7 @@ export class AuditLogService {
       const actor = log.actorUserId ? userMap.get(log.actorUserId) : null;
       return {
         ...log,
-        metadata: this.metadataForAudit(log.entityType, log.metadata ?? {}),
+        metadata: auditMetadata(log.entityType, log.metadata ?? {}),
         storeName: store?.name || null,
         actorName:
           actor?.username ||
@@ -249,7 +238,7 @@ export class AuditLogService {
       const actor = log.actorUserId ? userMap.get(log.actorUserId) : null;
       return {
         ...log,
-        metadata: this.metadataForAudit(log.entityType, log.metadata ?? {}),
+        metadata: auditMetadata(log.entityType, log.metadata ?? {}),
         storeName: store?.name || log.metadata?.storeName || null,
         actorName:
           actor?.username ||

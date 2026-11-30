@@ -175,3 +175,16 @@ SMTP delivery, including the order ID, product and price in the confirmation.
 The test interrupts the Stripe JavaScript request and verifies that cash-on-delivery
 still completes. It changes the fixture product price after the cart was populated
 to check the 409 response and explicit reconfirmation.
+
+## Történeti auditadatok maszkolása
+
+Állíts vissza egy ellenőrzött mentést elkülönített adatbázisba, és állítsd a migrációs kapcsolatot erre a másolatra. Az előnézet csak a két érintett rekordcsoport darabszámát jelzi. A script az alkalmazás által használt plugin-maszkolást és webhookmezőlistát követi. Megőrzi az eseményazonosítókat és a logisztikai duplikációvédelemhez használt jelzőt.
+
+```sh
+npm run build
+npm run db:redact-audits
+npm run db:redact-audits -- --apply "$CONFIRMED_DATABASE" "$PREVIEW_PLUGIN_AUDIT_COUNT" "$PREVIEW_WEBHOOK_COUNT"
+npm run db:redact-audits
+```
+
+A megerősített futtatás előtt ellenőrizd a céladatbázist és állítsd le a vizsgált naplók írását. A zárak és a tranzakció időtartamát nagy másolaton mérd meg. Váratlan darabszámnál a tranzakció visszagördül. Alkalmazás után ellenőrizd a 0/0-s előnézetet, a naplónézetet és az üzleti állapotjelzőket. A mentéseket, a korábbi logexportokat és a kulcsrotációt az üzemeltető kezeli külön. A fajlagos jogosultság- és retenciós teendők a [kiadási ellenőrzőlistán](../CODEX_RELEASE_CHECKLIST.md) szerepelnek.
