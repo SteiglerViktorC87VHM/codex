@@ -538,6 +538,7 @@ describe('Store and authentication HTTP contracts', () => {
     });
     const otherRole = await roles.save({ store: foreignStore, name: 'Other matrix manager' });
     const staffMembership = await members.save({ store, user: staff, role });
+    const otherMembership = await members.save({ store: foreignStore, user: foreignOwner, role: otherRole });
     const [ownOrder, otherOrder] = await orders.save([store, foreignStore].map(shop => ({
       store_id: shop.id, user_id: buyer.id, total: 500, status: 'PROCESSING',
       paymentMethod: 'cash', invoiceAttemptState: 'RECONCILIATION_REQUIRED' as const,
@@ -639,7 +640,14 @@ describe('Store and authentication HTTP contracts', () => {
       }
       await call('admin', 'post', '/notifications/send-user', { user_id: buyer.id, message: 'Matrix notice' }).expect(201);
       expect(await notifications.existsBy({ user_id: buyer.id, message: 'Matrix notice' })).toBe(true);
-      await members.delete(staffMembership.id);
+      const accessPath = `/store-team/store/${store.id}/access/audit-logs`;
+      const removalPath = `${membersPath}/${staffMembership.id}`;
+      await call('staff', 'get', accessPath).expect(204);
+      await call('otherOwner', 'delete', removalPath).expect(403);
+      await call('staff', 'delete', `${membersPath}/${otherMembership.id}`).expect(404);
+      await call('owner', 'delete', removalPath).expect(200);
+      expect(await members.existsBy({ id: staffMembership.id })).toBe(false);
+      await call('staff', 'get', accessPath).expect(403);
       for (const path of managementReads) await call('staff', 'get', path).expect(403);
       await call('admin', 'patch', `/user/${buyer.id}/admin-update`, { role: Role.STORE_OWNER }).expect(200);
       await call('buyer', 'get', `/user/${buyer.id}`).expect(401);
@@ -648,13 +656,51 @@ describe('Store and authentication HTTP contracts', () => {
     } finally {
       await notifications.delete({ user_id: In(accounts.map(account => account.id)) });
       await audits.delete(log.id);
+      await audits.delete({ entityId: staffMembership.id, action: 'STORE_MEMBER_REMOVED' });
       await audits.delete({ actorUserId: In([admin.id, staff.id]), storeId: store.id });
       await installations.delete([ownPlugin.id, otherPlugin.id]);
       await plugins.delete(plugin.id);
       await orders.delete([ownOrder.id, otherOrder.id]);
-      await members.delete(staffMembership.id);
+      await members.delete([staffMembership.id, otherMembership.id]);
       await roles.delete([role.id, otherRole.id]);
       await users.delete(accounts.map(account => account.id));
+    }
+  });
+
+  it('restricts plugin catalog lifecycle to admins and hides unavailable entries from merchants', async () => {
+    const http = request(app.getHttpServer());
+    const users = dataSource.getRepository(User);
+    const plugins = dataSource.getRepository(Plugin);
+    const key = `catalog-${randomUUID()}`;
+    const admin = await users.save({ email: `${key}@example.test`, password: 'unused', role: Role.ADMIN });
+    const adminToken = app.get(JwtService).sign({ sub: admin.id, role: admin.role, pv: 0 });
+    const dto = { name: key, identifier: key, version: '1.0.0', sdk_version: '1', category: 'other' };
+    const bearer = { type: 'bearer' as const };
+
+    try {
+      await http.post('/plugins').send(dto).expect(401);
+      await http.post('/plugins').auth(token, bearer).send(dto).expect(403);
+      const created = await http.post('/plugins').auth(adminToken, bearer).send(dto).expect(201);
+      const detail = `/plugins/${created.body.id}`;
+      await http.get('/plugins/all').auth(token, bearer).expect(403);
+      const active = await http.get('/plugins').auth(token, bearer).expect(200);
+      expect(active.body).toEqual(expect.arrayContaining([expect.objectContaining({ id: created.body.id })]));
+      await http.get(detail).auth(token, bearer).expect(200);
+      await http.patch(detail).auth(token, bearer).send({ description: 'fixture' }).expect(403);
+      await http.patch(detail).auth(adminToken, bearer).send({ description: 'fixture' }).expect(200);
+      await http.patch(`${detail}/toggle-active`).auth(token, bearer).send({ is_active: false }).expect(403);
+      await http.patch(`${detail}/toggle-active`).auth(adminToken, bearer).send({ is_active: false }).expect(200);
+      await http.get(detail).auth(token, bearer).expect(404);
+      await http.patch(`${detail}/toggle-archive`).auth(token, bearer).send({ is_archived: true }).expect(403);
+      await http.patch(`${detail}/toggle-archive`).auth(adminToken, bearer).send({ is_archived: true }).expect(200);
+      const archived = await http.get('/plugins/all').query({ isArchived: true, search: key }).auth(adminToken, bearer).expect(200);
+      expect(archived.body).toEqual([expect.objectContaining({ id: created.body.id, is_archived: true, is_active: false })]);
+      await http.delete(detail).auth(token, bearer).expect(403);
+      await http.delete(detail).auth(adminToken, bearer).expect(200);
+      expect(await plugins.existsBy({ identifier: key })).toBe(false);
+    } finally {
+      await plugins.delete({ identifier: key });
+      await users.delete(admin.id);
     }
   });
 
