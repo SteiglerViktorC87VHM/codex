@@ -153,7 +153,12 @@ describe('Plugin configuration and UI manifest validation (real services; mock p
     const result = await installed.create(installDto(config), owner); expect(result.config).toEqual(config);
   });
   it('PV-14 valid config patch keeps binding', async () => {
-    const result = await installed.update(installId, { config: { apiKey: 'test-only', blockId: '12' } }, owner); expect(result).toMatchObject({ store_id: storeId, plugin_id: pluginId, config: { apiKey: 'test-only', blockId: '12' } });
+    const config = { apiKey: 'test-only', blockId: '12' };
+    const result = await installed.update(installId, { config }, owner);
+    expect(repo.save).toHaveBeenCalledWith(expect.objectContaining({ store_id: storeId, plugin_id: pluginId, config }));
+    expect(result).toMatchObject({ store_id: storeId, plugin_id: pluginId, config: { blockId: '12' },
+      configuredSecrets: ['apiKey'] });
+    expect(result.config).not.toHaveProperty('apiKey');
   });
   it('PV-15 generic system upsert remains compatible', async () => {
     const result = await installed.upsertSystemPlugin(storeId, 'test-plugin', { mode: 'test' }); expect(result).toMatchObject({ store_id: storeId, plugin_id: pluginId, config: { mode: 'test' }, enabled: true });

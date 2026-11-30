@@ -32,7 +32,9 @@ describe('Product tenant isolation over HTTP (mock persistence)', () => {
   let jwt: JwtService;
   const storeA = 'a11a0000-0000-4000-8000-000000000001', storeB = 'a11a0000-0000-4000-8000-000000000002';
   const ownerA = 'owner-a', ownerB = 'owner-b';
-  const productA = 'product-a', productB = 'product-b';
+  const productA = 'a11a0000-0000-4000-8000-000000000003';
+  const productB = 'a11a0000-0000-4000-8000-000000000004';
+  const missingProduct = 'a11a0000-0000-4000-8000-000000000005';
   const member = 'member-a', denied = 'denied-a', admin = 'admin';
   const cfg = { get: (key: string) => key === 'JWT_SECRET' ? 'isolated-product-test-key-not-production' : undefined } as unknown as ConfigService;
   const stores = { findOne: jest.fn() };
@@ -183,8 +185,13 @@ describe('Product tenant isolation over HTTP (mock persistence)', () => {
     await patch(productB, storeB, bearer(), { price: 3000, storeId: storeA }).expect(403);
     noMutation();
   });
+  it('rejects a malformed product ID before persistence', async () => {
+    await patch('invalid-product-id', storeA).expect(400);
+    noMutation();
+  });
+
   it('TEN-12: missing product still returns 404', async () => {
-    await patch('missing', storeA).expect(404);
+    await patch(missingProduct, storeA).expect(404);
     noMutation();
   });
 });
