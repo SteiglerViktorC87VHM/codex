@@ -291,6 +291,7 @@ async function run() {
       Név: 'Teszt vásárló', Email: memberEmail, Telefon: '0612345678',
       Irányítószám: '1234', Város: 'Budapest', Cím: 'Teszt utca 7.',
     })) await delegate.getByLabel(name, { exact: true }).fill(value);
+    await delegate.getByRole('checkbox', { name: /Szeretnék értesülni/ }).check();
     await delegate.getByRole('button', { name: 'Utánvét' }).click();
     const orderResponse = delegate.waitForResponse(response =>
       new URL(response.url()).pathname === '/order' && response.request().method() === 'POST');
@@ -301,8 +302,28 @@ async function run() {
     const mine = await api.get('/order/my-orders', { headers: headers(member) });
     const orderId = (await order.json()).id;
     assert.ok((await mine.json()).some(item => item.id === orderId));
+    await goto(page, `${storePath}/orders`);
+    const orderRow = page.getByRole('row').filter({ hasText: orderId });
+    await orderRow.getByRole('link', { name: 'Részletek' }).click();
+    await page.waitForURL(`**/${orderId}`);
+    await page.getByText(orderId, { exact: true }).waitFor();
+    await goto(page, storePath);
+    await page.getByText('Összes rendelés', { exact: true }).waitFor();
+    await goto(page, `${storePath}/marketing`);
+    const campaign = `Acceptance campaign ${suffix}`;
+    await page.getByRole('textbox').fill(campaign);
+    const sent = page.waitForResponse(response =>
+      new URL(response.url()).pathname === `/notifications/store/${store.id}/marketing` && response.request().method() === 'POST');
+    await page.getByRole('button', { name: /Értesítés Kiküldése/ }).click();
+    assert.equal((await sent).status(), 201);
+    await page.getByText('Anti-Spam Védelem Aktív').waitFor();
+    const received = await api.get('/notifications/my-notifications', { headers: headers(member) });
+    assert.ok((await received.json()).some(entry => entry.message.includes(campaign)));
+    console.log('Owner could open the order, view analytics and send a campaign to its buyer.');
+
+    let foreignProduct;
     for (let count = 1; count <= 31; count++) {
-      await fixture(`/product/store/${foreign.id}`, {
+      foreignProduct = await fixture(`/product/store/${foreign.id}`, {
         name: `Lapozási próba ${count}`, price: 500, stock: 1, categoryName: 'Lapozási kategória',
       }, owner);
     }
@@ -316,6 +337,21 @@ async function run() {
     await pagination.getByRole('button', { name: 'Előző' }).click();
     await page.getByRole('heading', { name: 'Lapozási próba 31', exact: true }).waitFor();
     console.log('Product management fetched and navigated two server pages.');
+    for (const [path, item] of [[shopPath, product], [`/shop/${foreign.slug}`, foreignProduct]]) {
+      await goto(delegate, `${path}/product/${item.id}`);
+      await delegate.getByRole('button', { name: /Kosárba rakom/ }).click();
+      const currentCart = delegate.getByRole('dialog', { name: 'Kosarad' });
+      await currentCart.getByText(item.name, { exact: true }).waitFor();
+      const other = item.id === product.id ? foreignProduct.name : product.name;
+      assert.equal(await currentCart.getByText(other, { exact: true }).count(), 0);
+    }
+    await goto(delegate, `${shopPath}/product/${product.id}`);
+    await delegate.reload();
+    const baskets = await delegate.evaluate(([first, second]) => [first, second].map(
+      slug => JSON.parse(localStorage.getItem(`cart_${slug}`) || '[]').map(item => item.product.id),
+    ), [store.slug, foreign.slug]);
+    assert.deepEqual(baskets, [[product.id], [foreignProduct.id]]);
+    console.log('Two storefront baskets remain independent after navigation and reload.');
     assert.deepEqual(pageErrors, []);
     console.log('Cart focus and signed-in cash checkout verified against the real order API.');
   } finally {
