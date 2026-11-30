@@ -851,6 +851,131 @@ describe('Store and authentication HTTP contracts', () => {
     }
   });
 
+  it('sends one marketing campaign under concurrent requests and honors both opt-outs', async () => {
+    const users = dataSource.getRepository(User);
+    const orders = dataSource.getRepository(Order);
+    const notices = dataSource.getRepository(Notification);
+    const stores = dataSource.getRepository(Store);
+    const key = randomUUID();
+    const shop = await stores.save({ name: key, slug: key, owner });
+    const buyers = await users.save([{}, { marketing_opt_out: true }, { store_opt_outs: { [shop.id]: true } }].map((preferences, index) => ({
+      email: `marketing-${index}-${key}@example.test`, password: 'unused', role: Role.USER, preferences,
+    })));
+    await orders.save([buyers[0], ...buyers].map(user => ({ user_id: user.id, store_id: shop.id, total: 500 })));
+    await orders.save({ user_id: buyers[1].id, store_id: foreignStore.id, total: 500 });
+    const http = request(app.getHttpServer());
+    const path = `/notifications/store/${shop.id}/marketing`;
+    const status = () => http.get(path + '-status').auth(token, { type: 'bearer' }).expect(200);
+    const send = (message: unknown) => http.post(path).auth(token, { type: 'bearer' }).send({ message });
+    try {
+      const before = (await status()).body;
+      expect(before).toMatchObject({ canSend: true, totalCustomersCount: 3, eligibleCustomersCount: 1 });
+      expect(before.cooldownDays).toBeGreaterThan(0);
+      await send(44).expect(400);
+      const responses = await Promise.all([send('First fixture'), send('Second fixture')]);
+      expect(responses.map(response => response.status).sort()).toEqual([201, 400]);
+      expect(responses.find(response => response.status === 201)!.body.count).toBe(1);
+      expect((await status()).body).toMatchObject({ canSend: false, totalCustomersCount: 3, eligibleCustomersCount: 1 });
+      const received = await notices.findBy({ store_id: shop.id });
+      expect(received.map(row => row.user_id)).toEqual([buyers[0].id]);
+    } finally {
+      await dataSource.getRepository(AuditLog).delete({ storeId: shop.id });
+      await orders.delete({ store_id: foreignStore.id, user_id: buyers[1].id });
+      await notices.delete({ store_id: shop.id });
+      await stores.delete(shop.id);
+      await users.delete(buyers.map(user => user.id));
+    }
+  });
+
+  it('edits a customer profile, changes its password and invalidates authorization on account deletion', async () => {
+    const http = request(app.getHttpServer());
+    const users = dataSource.getRepository(User);
+    const account = await users.save({
+      email: `profile-${randomUUID()}@example.test`, role: Role.USER, password: await bcrypt.hash(password, 4),
+    });
+    const jwt = app.get(JwtService);
+    const oldToken = jwt.sign({ sub: account.id, role: account.role, pv: 0 });
+    const path = `/user/${account.id}`;
+    const change = (currentPassword: string, newPassword: string) => http.patch('/user/change-password')
+      .auth(oldToken, { type: 'bearer' }).send({ currentPassword, newPassword });
+    try {
+      await http.patch(path).auth(token, { type: 'bearer' }).send({ phone: '21500' }).expect(403);
+      const modified = await http.patch(path).auth(oldToken, { type: 'bearer' }).send({ phone: '21500' }).expect(200);
+      expect(modified.body.phone).toBe('21500');
+      expect(modified.body).not.toHaveProperty('password');
+      await change('incorrect', 'Local-new-profile-password').expect(400);
+      await change(password, 'Local-new-profile-password').expect(200);
+      await http.get(path).auth(oldToken, { type: 'bearer' }).expect(401);
+      const login = await http.post('/auth/login').send({ email: account.email, password: 'Local-new-profile-password' }).expect(201);
+      await http.get(path).auth(login.body.access_token, { type: 'bearer' }).expect(200);
+      await http.delete(path).auth(login.body.access_token, { type: 'bearer' }).expect(200);
+      await http.get(path).auth(login.body.access_token, { type: 'bearer' }).expect(401);
+    } finally {
+      await dataSource.getRepository(LoginAuditLog).delete({ attemptedEmail: account.email });
+      await users.delete(account.id);
+    }
+  });
+
+  it('persists order, coupon and review changes and deletes a fixture page and shop', async () => {
+    const stores = dataSource.getRepository(Store);
+    const users = dataSource.getRepository(User);
+    const categories = dataSource.getRepository(Category);
+    const products = dataSource.getRepository(Product);
+    const orders = dataSource.getRepository(Order);
+    const couponRepo = dataSource.getRepository(Coupon);
+    const key = randomUUID();
+    const shop = await stores.save({ name: key, slug: key, owner });
+    const buyer = await users.save({ email: `journey-${key}@example.test`, role: Role.USER, password: 'unused' });
+    const admin = await users.save({ email: `moderation-${key}@example.test`, role: Role.ADMIN, password: 'unused' });
+    const jwt = app.get(JwtService);
+    const staffToken = jwt.sign({ sub: buyer.id, role: buyer.role, pv: 0 });
+    const adminToken = jwt.sign({ sub: admin.id, role: admin.role, pv: 0 });
+    const category = await categories.save({ store: shop, name: key, slug: key });
+    const product = await products.save({ storeId: shop.id, categoryId: category.id, name: key, price: 500, stock: 2 });
+    const order = await orders.save({ store_id: shop.id, total: 500, status: 'PENDING', paymentMethod: 'cash' });
+    const http = request(app.getHttpServer());
+    try {
+      const coupon = await http.post(`/coupon/store/${shop.id}`).auth(token, { type: 'bearer' })
+        .send({ code: 'FIXTURE10', discountType: 'PERCENTAGE', discountValue: 5 }).expect(201);
+      const couponPath = `/coupon/${coupon.body.id}`;
+      await http.patch(couponPath).query({ storeId: shop.id }).auth(staffToken, { type: 'bearer' })
+        .send({ discountValue: 8 }).expect(403);
+      await http.patch(couponPath).query({ storeId: shop.id }).auth(token, { type: 'bearer' })
+        .send({ discountValue: 8 }).expect(200);
+      expect(Number((await couponRepo.findOneByOrFail({ id: coupon.body.id })).discountValue)).toBe(8);
+      await http.delete(couponPath).query({ storeId: shop.id }).auth(token, { type: 'bearer' }).expect(200);
+
+      await http.patch(`/order/${order.id}`).query({ storeId: shop.id }).auth(token, { type: 'bearer' })
+        .send({ status: 'PROCESSING' }).expect(200);
+      expect((await orders.findOneByOrFail({ id: order.id })).status).toBe('PROCESSING');
+
+      const review = await http.post(`/reviews/product/${product.id}`).auth(staffToken, { type: 'bearer' })
+        .send({ rating: 4, comment: 'Synthetic review' }).expect(201);
+      const reviewPath = `/reviews/${review.body.id}`;
+      await http.post(reviewPath + '/reply').auth(staffToken, { type: 'bearer' }).send({ reply: 'Fixture' }).expect(403);
+      await http.post(reviewPath + '/reply').auth(token, { type: 'bearer' }).send({ reply: 'Fixture' }).expect(201);
+      await http.post(reviewPath + '/flag').auth(token, { type: 'bearer' }).send({ reason: 'Synthetic review' }).expect(201);
+      await http.post(reviewPath + '/resolve-flag').auth(token, { type: 'bearer' }).send({ deleteReview: false }).expect(403);
+      await http.post(reviewPath + '/resolve-flag').auth(adminToken, { type: 'bearer' }).send({ deleteReview: false }).expect(201);
+      await http.delete(reviewPath).auth(staffToken, { type: 'bearer' }).expect(200);
+      await products.delete(product.id);
+
+      const page = await http.post('/page').auth(token, { type: 'bearer' })
+        .send({ storeId: shop.id, slug: key, title: 'Temporary page' }).expect(201);
+      await http.delete(`/page/${page.body.id}`).auth(staffToken, { type: 'bearer' }).expect(403);
+      await http.delete(`/page/${page.body.id}`).auth(token, { type: 'bearer' }).expect(200);
+      expect(await dataSource.getRepository(Page).existsBy({ id: page.body.id })).toBe(false);
+      await http.delete(`/store/${shop.id}`).auth(staffToken, { type: 'bearer' }).expect(403);
+      await http.delete(`/store/${shop.id}`).auth(token, { type: 'bearer' }).expect(200);
+      expect(await stores.existsBy({ id: shop.id })).toBe(false);
+    } finally {
+      await dataSource.getRepository(AuditLog).delete({ storeId: shop.id });
+      await products.delete(product.id);
+      await stores.delete(shop.id);
+      await users.delete([buyer.id, admin.id]);
+    }
+  });
+
   it('uses a single-use reset token and revokes older authentication', async () => {
     const routed = await request(app.getHttpServer()).post('/auth/password-reset/request')
       .send({ email: 'absent-account@example.test' }).expect(202);

@@ -30,3 +30,9 @@ A bolti rendelés- és terméklista, az admin felhasználó- és terméklista sz
 | 12 000 bolti értesítés | 4 128 001 → 10 381 | 122 → 17 | 147 000 → 3 544 |
 
 Loopback PostgreSQL 15 és Node 24.22.3, Redis katalóguscache kikapcsolva. Alapesetenként hét egymás utáni kérés, friss API folyamat és 10 ms-os RSS mintavétel. Az eredmény az első 30 elemre vonatkozik. A késői oldalak, a teljes katalógus és az exportok fogyasztói külön kapacitásmérést igényelnek. A reprodukció a [tesztscriptben](Backend/test/performance/management-pages.cjs) szerepel. Futtatás előtt a dedikált `codex_…perf` adatbázist migrálni kell, majd `PERF_SYNTHETIC=yes node test/performance/management-pages.cjs seed` és ugyanaz a parancs `seed` nélkül a Backend mappában.
+
+## AUD-058 – Marketing állapot és funkcionális regresszió
+
+A korábbi kampány küldés és a cooldown mentése két önálló művelet volt. Boltsorszintű PostgreSQL-zár alatt ellenőrződik a cooldown, és az értesítések beszúrása ugyanabban a tranzakcióban történik, mint a küldési idő rögzítése. Az adatbázis deduplikálja a korábbi vásárlókat, alkalmazza a globális és bolti leiratkozást, és darabszámot ad vissza. A Node folyamat nem tölti be a rendeléseket, felhasználókat és értesítéseket a kampányhoz. Az E2E két párhuzamos kérésből egy sikeres küldést és egy cooldown elutasítást igazolt, három célfiókból pontosan egy címzetthez. A tömeges admin értesítés, több bolt címzettjei és a hosszú távú kapacitás külön mérendő.
+
+A helyi funkcionális HTTP-próbák igazolják a profilszerkesztést, hibás és érvényes jelszóváltást, tokenvisszavonást, fióktörlést, a rendelésmódosítás perzisztenciáját, a kupon létrehozását, módosítását és törlését, a bolti értékelésválaszt és moderációt, a bolt- és oldaltörlést. A delegált csapatmeghívás, admin szerepkör és küldés az AUD-055-ben szerepel. Az ismétlődő fizetési és számlázási egyeztetést a meglévő szintetikus HTTP és egységcsomag fedi, szolgáltatói igazolás külön szükséges.

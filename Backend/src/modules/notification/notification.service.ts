@@ -1,14 +1,23 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In } from 'typeorm';
+import { Repository } from 'typeorm';
 import { Notification } from './notification.entity';
 import { StoreMember } from '../store-team/entities/store-member.entity';
 import { Store } from '../store/entities/store.entity';
 import { User } from '../user/entities/user.entity';
 import { Role } from '../user/enum/role.enum';
-import { Order } from '../order/entities/order.entity';
 import { SystemSettingsService } from '../system-settings/system-settings.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+
+const marketingCustomers = `
+  SELECT DISTINCT user_id
+  FROM orders
+  WHERE store_id = $1 AND user_id IS NOT NULL
+`;
+const marketingAllowed = `
+  u.preferences->'marketing_opt_out' IS DISTINCT FROM 'true'::jsonb
+  AND (u.preferences->'store_opt_outs'->$1::uuid::text) IS DISTINCT FROM 'true'::jsonb
+`;
 
 @Injectable()
 export class NotificationService {
@@ -20,7 +29,6 @@ export class NotificationService {
     @InjectRepository(Store)
     private storeRepository: Repository<Store>,
     @InjectRepository(User) private userRepository: Repository<User>,
-    @InjectRepository(Order) private orderRepository: Repository<Order>,
     private readonly systemSettingsService: SystemSettingsService,
     private readonly auditLogService: AuditLogService,
   ) {}
@@ -201,49 +209,31 @@ export class NotificationService {
     return { success: true, count: newNotifications.length };
   }
 
+  private remainingMarketingDays(store: Store, cooldownDays: number): number {
+    if (cooldownDays <= 0 || !store.last_marketing_sent_at) return 0;
+    const elapsedDays = (Date.now() - new Date(store.last_marketing_sent_at).getTime()) / 86_400_000;
+    return Math.max(0, Math.ceil(cooldownDays - elapsedDays));
+  }
+
   async getStoreMarketingStatus(storeId: string) {
     const settings = await this.systemSettingsService.getSettings();
     const cooldownDays = settings.marketing_cooldown_days ?? 7;
-
     const store = await this.storeRepository.findOne({ where: { id: storeId } });
     if (!store) throw new NotFoundException('A bolt nem található!');
-
-    let remainingDays = 0;
-    if (cooldownDays > 0 && store.last_marketing_sent_at) {
-      const diffMs = Date.now() - new Date(store.last_marketing_sent_at).getTime();
-      const diffDays = diffMs / (1000 * 60 * 60 * 24);
-      if (diffDays < cooldownDays) {
-        remainingDays = Math.ceil(cooldownDays - diffDays);
-      }
-    }
-
-    const orders = await this.orderRepository.find({
-      where: { store: { id: storeId } },
-      select: ['user_id'],
-    });
-    const uniqueUserIds = [...new Set(orders.map((o) => o.user_id).filter((id) => !!id))];
-
-    let eligibleCustomersCount = 0;
-    if (uniqueUserIds.length > 0) {
-      const users = await this.userRepository.find({
-        where: { id: In(uniqueUserIds) },
-      });
-      eligibleCustomersCount = users.filter((user) => {
-        const prefs = user.preferences || {};
-        if (prefs.marketing_opt_out === true) return false;
-        const storeOptOuts = prefs.store_opt_outs || {};
-        if (storeOptOuts[storeId] === true) return false;
-        return true;
-      }).length;
-    }
-
+    const remainingDays = this.remainingMarketingDays(store, cooldownDays);
+    const [audience]: { total: number; eligible: number }[] = await this.storeRepository.query(`
+      WITH customers AS (${marketingCustomers})
+      SELECT COUNT(*)::integer AS total,
+        COUNT(u.id) FILTER (WHERE ${marketingAllowed})::integer AS eligible
+      FROM customers c LEFT JOIN users u ON u.id = c.user_id
+    `, [storeId]);
     return {
       canSend: remainingDays === 0,
       cooldownDays,
       remainingDays,
       lastSentAt: store.last_marketing_sent_at || null,
-      totalCustomersCount: uniqueUserIds.length,
-      eligibleCustomersCount,
+      totalCustomersCount: audience.total,
+      eligibleCustomersCount: audience.eligible,
     };
   }
 
@@ -253,73 +243,39 @@ export class NotificationService {
     actor?: any,
   ): Promise<{ success: boolean; count: number }> {
     const settings = await this.systemSettingsService.getSettings();
-    const COOLDOWN_DAYS = settings.marketing_cooldown_days ?? 7;
-
-    const store = await this.storeRepository.findOne({ where: { id: storeId } });
-    if (!store) throw new NotFoundException('A bolt nem található!');
-
-    if (COOLDOWN_DAYS > 0 && store.last_marketing_sent_at) {
-      const diffMs = Date.now() - new Date(store.last_marketing_sent_at).getTime();
-      const diffDays = diffMs / (1000 * 60 * 60 * 24);
-
-      if (diffDays < COOLDOWN_DAYS) {
-        const remainingDays = Math.ceil(COOLDOWN_DAYS - diffDays);
+    const cooldownDays = settings.marketing_cooldown_days ?? 7;
+    const { storeName, count } = await this.storeRepository.manager.transaction(async manager => {
+      const store = await manager.findOne(Store, {
+        where: { id: storeId }, lock: { mode: 'for_no_key_update' },
+      });
+      if (!store) throw new NotFoundException('A bolt nem található!');
+      const remainingDays = this.remainingMarketingDays(store, cooldownDays);
+      if (remainingDays > 0) {
         throw new BadRequestException(
-          `Marketing üzenetet legfeljebb ${COOLDOWN_DAYS} naponta küldhetsz! Várj még kb. ${remainingDays} napot.`,
+          `Marketing üzenetet legfeljebb ${cooldownDays} naponta küldhetsz! Várj még kb. ${remainingDays} napot.`,
         );
       }
-    }
-
-    // 1. Megkeressük a bolt korábbi vásárlóit a rendelések alapján
-    const orders = await this.orderRepository.find({
-      where: { store: { id: storeId } },
-      select: ['user_id'],
-    });
-
-    const uniqueUserIds = [...new Set(orders.map((o) => o.user_id).filter((id) => !!id))];
-    if (uniqueUserIds.length === 0)
-      throw new BadRequestException('Még nincsenek regisztrált vásárlóid!');
-
-    // 2. Lekérjük a felhasználókat a preferenciáikkal együtt
-    const users = await this.userRepository.find({
-      where: { id: In(uniqueUserIds) },
-    });
-
-    // 3. Kétlépcsős szűrés (Globális opt-out ÉS egyedi bolt opt-out ellenőrzés)
-    const targetUsers = users.filter((user) => {
-      const prefs = user.preferences || {};
-
-      if (prefs.marketing_opt_out === true) {
-        return false;
+      const [audience]: { total: number; delivered: number }[] = await manager.query(`
+        WITH customers AS (${marketingCustomers}),
+        sent AS (
+          INSERT INTO notifications (user_id, store_id, message)
+          SELECT u.id::text, $1::uuid::text, $2
+          FROM customers c JOIN users u ON u.id = c.user_id
+          WHERE ${marketingAllowed}
+          RETURNING id
+        )
+        SELECT (SELECT COUNT(*) FROM customers)::integer AS total,
+               (SELECT COUNT(*) FROM sent)::integer AS delivered
+      `, [storeId, `📢 [${store.name} Bolt] ${message}`]);
+      if (audience.total === 0) throw new BadRequestException('Még nincsenek regisztrált vásárlóid!');
+      if (audience.delivered === 0) {
+        throw new BadRequestException(
+          'A célközönségből mindenki leiratkozott a marketing üzenetekről (globálisan vagy erről a boltról).',
+        );
       }
-
-      const storeOptOuts = prefs.store_opt_outs || {};
-      if (storeOptOuts[storeId] === true) {
-        return false;
-      }
-
-      return true;
+      await manager.update(Store, storeId, { last_marketing_sent_at: new Date() });
+      return { storeName: store.name, count: audience.delivered };
     });
-
-    if (targetUsers.length === 0) {
-      throw new BadRequestException(
-        'A célközönségből mindenki leiratkozott a marketing üzenetekről (globálisan vagy erről a boltról).',
-      );
-    }
-
-    // 4. Értesítések mentése a célszemélyeknek
-    const notifications = targetUsers.map((user) =>
-      this.notificationRepository.create({
-        user_id: user.id,
-        store_id: storeId,
-        message: `📢 [${store.name} Bolt] ${message}`,
-      }),
-    );
-
-    await this.notificationRepository.save(notifications, { chunk: 500 });
-
-    store.last_marketing_sent_at = new Date();
-    await this.storeRepository.save(store);
 
     await this.auditLogService.record({
       user: actor,
@@ -327,15 +283,9 @@ export class NotificationService {
       action: 'STORE_MARKETING_SENT',
       entityType: 'STORE_MARKETING',
       entityId: storeId,
-      metadata: {
-        actorEmail: actor?.email ?? null,
-        storeName: store.name,
-        message,
-        recipientCount: targetUsers.length,
-      },
+      metadata: { actorEmail: actor?.email ?? null, storeName, message, recipientCount: count },
     });
-
-    return { success: true, count: targetUsers.length };
+    return { success: true, count };
   }
 
   async sendStoreAlert(

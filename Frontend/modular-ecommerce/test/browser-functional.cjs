@@ -147,7 +147,13 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
     await buyer.waitForURL('**/customer/dashboard');
     await buyer.goto(`${webURL}/customer/profile`);
     await buyer.getByText('Profil', { exact: false }).first().waitFor();
-    console.log('A buyer can sign in and open the profile.');
+    await buyer.goto(`${webURL}/customer/dashboard`);
+    await buyer.getByRole('button', { name: 'Kijelentkezés' }).click();
+    await buyer.waitForURL('**/login');
+    assert.equal(await buyer.evaluate(() => localStorage.getItem('token')), null);
+    await buyer.goto(`${webURL}/customer/profile`);
+    await buyer.waitForURL('**/login');
+    console.log('Buyer login, profile navigation, logout and protected reload verified.');
 
     if (process.env.SMOKE_ADMIN_PASSWORD) {
       const admin = await openPage();

@@ -159,7 +159,7 @@ export class NotificationController {
     @Body() body: { message: string },
     @Request() req,
   ) {
-    if (!body?.message || !body.message.trim()) {
+    if (typeof body?.message !== 'string' || !body.message.trim()) {
       throw new BadRequestException('Az üzenet nem lehet üres!');
     }
     if (body.message.length > 200) {
