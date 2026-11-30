@@ -38,7 +38,9 @@ export default function ProductDetailsPage() {
         }
 
         const store = response.ok ? await response.json() : null;
-        const foundProduct = store?.products?.[0];
+        const foundProduct = Array.isArray(store?.products)
+          ? store.products.find((item: { id: string }) => item.id === prodParam.toLowerCase())
+          : undefined;
         if (!signal.aborted && store) setStoreData(store);
         if (!signal.aborted) {
           if (foundProduct) {
