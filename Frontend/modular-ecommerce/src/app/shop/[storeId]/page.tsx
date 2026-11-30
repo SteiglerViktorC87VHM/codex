@@ -1,5 +1,6 @@
 'use client';
 import { contrastingText } from '@/src/lib/contrast';
+import { addCartProduct, cartStorageKey, readCart, type CartItem, type CartProduct } from '@/src/lib/cart-storage';
 import CartDrawer from '@/src/components/CartDrawer';
 import { API_URL } from "../../../lib/api-base";
 import { StorefrontTitle } from "../../../components/StorefrontTitle";
@@ -23,7 +24,7 @@ interface Page {
 }
 
 export default function PublicShopPage() {
-  const { storeId } = useParams();
+  const { storeId } = useParams<{ storeId: string }>();
   const router = useRouter();
   
   const [storeData, setStoreData] = useState<any>(null);
@@ -36,7 +37,7 @@ export default function PublicShopPage() {
   const [pageRetry, setPageRetry] = useState(0);
 
   // --- KOSÁR ÁLLAPOTOK ---
-  const [cart, setCart] = useState<any[]>([]);
+  const [cart, setCart] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
 
 // --- 1. LÉPÉS: BOLT ÉS OLDALAK LISTÁJÁNAK BETÖLTÉSE ---
@@ -76,13 +77,7 @@ export default function PublicShopPage() {
 
     void fetchStoreAndPages();
     setIsLogged(!!localStorage.getItem('token'));
-    try {
-      const savedCart = localStorage.getItem(`cart_${storeId}`);
-      const items = savedCart ? JSON.parse(savedCart) : [];
-      setCart(Array.isArray(items) ? items : []);
-    } catch {
-      setCart([]);
-    }
+    setCart(readCart(localStorage, storeId));
     return () => controller.abort();
   }, [storeId]);
 
@@ -122,27 +117,17 @@ export default function PublicShopPage() {
   }, [activePageId, activePageLoaded, pageRetry]);
 
   // --- KOSÁR FUNKCIÓK ---
-  const addToCart = (product: any) => {
-    setCart(prevCart => {
-      const existing = prevCart.find(item => item.product.id === product.id);
-      let newCart;
-      if (existing) {
-        newCart = prevCart.map(item => item.product.id === product.id ? { ...item, quantity: item.quantity + 1 } : item);
-      } else {
-        newCart = [...prevCart, { product, quantity: 1 }];
-      }
-      localStorage.setItem(`cart_${storeId}`, JSON.stringify(newCart));
-      return newCart;
-    });
+  const addToCart = (product: CartProduct) => {
+    const next = addCartProduct(cart, product);
+    localStorage.setItem(cartStorageKey(storeId), JSON.stringify(next));
+    setCart(next);
     setIsCartOpen(true);
   };
 
   const removeFromCart = (productId: string) => {
-    setCart(prevCart => {
-      const newCart = prevCart.filter(item => item.product.id !== productId);
-      localStorage.setItem(`cart_${storeId}`, JSON.stringify(newCart));
-      return newCart;
-    });
+    const next = cart.filter(item => item.product.id !== productId);
+    localStorage.setItem(cartStorageKey(storeId), JSON.stringify(next));
+    setCart(next);
   };
 
   const cartItemsCount = cart.reduce((count, item) => count + item.quantity, 0);

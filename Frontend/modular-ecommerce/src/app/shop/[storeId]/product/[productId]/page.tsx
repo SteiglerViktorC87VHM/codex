@@ -1,4 +1,5 @@
 'use client';
+import { addCartProduct, cartStorageKey, readCart, type CartItem } from '@/src/lib/cart-storage';
 import CartDrawer from '@/src/components/CartDrawer';
 import { API_URL } from "../../../../../lib/api-base";
 import { useState, useEffect } from 'react';
@@ -6,53 +7,54 @@ import { useParams, useRouter } from 'next/navigation';
 
 
 export default function ProductDetailsPage() {
-  const { storeId, productId } = useParams();
+  const { storeId: storeParam, productId: prodParam } = useParams<{ storeId: string; productId: string }>();
   const router = useRouter();
-
-  const storeParam = Array.isArray(storeId) ? storeId[0] : storeId;
-  const prodParam = Array.isArray(productId) ? productId[0] : productId;
 
   const [storeData, setStoreData] = useState<any>(null);
   const [product, setProduct] = useState<any>(null);
   const [activeImage, setActiveImage] = useState<string>('');
   const [notFound, setNotFound] = useState(false);
 
-  const [cart, setCart] = useState<any[]>([]);
+  const [cart, setCart] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
 
   useEffect(() => {
     if (!storeParam || !prodParam) return;
 
-    let cancelled = false;
+    const controller = new AbortController();
+    const { signal } = controller;
+    setStoreData(null);
+    setProduct(null);
+    setNotFound(false);
 
     const loadData = async () => {
       try {
         // 1. Bolt adatainak betöltése slug alapján, fallbackként ID alapján
         let sData: any = null;
-        const bySlugRes = await fetch(`${API_URL}/store/by-slug/${storeParam}`);
+        const bySlugRes = await fetch(`${API_URL}/store/by-slug/${storeParam}`, { signal });
         if (bySlugRes.ok) {
           sData = await bySlugRes.json();
         } else {
-          const byIdRes = await fetch(`${API_URL}/store/${storeParam}`);
+          const byIdRes = await fetch(`${API_URL}/store/${storeParam}`, { signal });
           if (byIdRes.ok) {
             sData = await byIdRes.json();
           }
         }
 
-        if (!cancelled && sData) {
+        if (!signal.aborted && sData) {
           setStoreData(sData);
         }
 
         // 2. Termék betöltése közvetlenül /product/:id-ről, fallbackként a bolt termékei közül
         let foundProduct: any = null;
-        const prodRes = await fetch(`${API_URL}/product/${prodParam}`);
+        const prodRes = await fetch(`${API_URL}/product/${prodParam}`, { signal });
         if (prodRes.ok) {
           foundProduct = await prodRes.json();
         } else if (sData?.products && Array.isArray(sData.products)) {
           foundProduct = sData.products.find((p: any) => p.id === prodParam) || null;
         }
 
-        if (!cancelled) {
+        if (!signal.aborted) {
           if (foundProduct) {
             setProduct(foundProduct);
             setActiveImage(foundProduct.imageUrl || foundProduct.images?.[0] || '');
@@ -61,49 +63,31 @@ export default function ProductDetailsPage() {
           }
         }
       } catch (err) {
-        console.error('Hiba a termék részleteinek betöltésekor:', err);
-        if (!cancelled) setNotFound(true);
+        if (!signal.aborted) {
+          console.error('Hiba a termék részleteinek betöltésekor:', err);
+          setNotFound(true);
+        }
       }
     };
 
     loadData();
 
-    const savedCart = localStorage.getItem(`cart_${storeParam}`);
-    if (savedCart) {
-      try {
-        setCart(JSON.parse(savedCart));
-      } catch {}
-    }
-
-    return () => {
-      cancelled = true;
-    };
+    setCart(readCart(localStorage, storeParam));
+    return () => controller.abort();
   }, [storeParam, prodParam]);
 
   const addToCart = () => {
     if (!product || Number(product.stock) <= 0) return;
-    setCart((prevCart) => {
-      const existing = prevCart.find((item) => item.product.id === product.id);
-      let newCart;
-      if (existing) {
-        newCart = prevCart.map((item) =>
-          item.product.id === product.id ? { ...item, quantity: item.quantity + 1 } : item,
-        );
-      } else {
-        newCart = [...prevCart, { product, quantity: 1 }];
-      }
-      localStorage.setItem(`cart_${storeParam}`, JSON.stringify(newCart));
-      return newCart;
-    });
+    const next = addCartProduct(cart, product);
+    localStorage.setItem(cartStorageKey(storeParam), JSON.stringify(next));
+    setCart(next);
     setIsCartOpen(true);
   };
 
-  const removeFromCart = (pId: string) => {
-    setCart((prevCart) => {
-      const newCart = prevCart.filter((item) => item.product.id !== pId);
-      localStorage.setItem(`cart_${storeParam}`, JSON.stringify(newCart));
-      return newCart;
-    });
+  const removeFromCart = (productId: string) => {
+    const next = cart.filter(item => item.product.id !== productId);
+    localStorage.setItem(cartStorageKey(storeParam), JSON.stringify(next));
+    setCart(next);
   };
 
   if (notFound) {

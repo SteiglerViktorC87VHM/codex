@@ -1,13 +1,9 @@
 'use client';
 
+import type { CartItem } from '@/src/lib/cart-storage';
 import { contrastingText } from '@/src/lib/contrast';
 import Link from 'next/link';
 import { useEffect, useId, useRef } from 'react';
-
-type CartItem = {
-  product: { id: string; name: string; price: number | string; imageUrl?: string | null };
-  quantity: number;
-};
 
 export default function CartDrawer({
   open, onClose, cart, onRemove, checkoutHref, accent,

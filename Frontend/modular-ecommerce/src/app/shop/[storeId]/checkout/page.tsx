@@ -1,5 +1,7 @@
 'use client';
 import { API_URL } from "../../../../lib/api-base";
+import { cartStorageKey, readCart, type CartItem } from '@/src/lib/cart-storage';
+import { jwtDecode } from 'jwt-decode';
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { loadStripe } from '@stripe/stripe-js';
@@ -11,7 +13,16 @@ const stripePromise = loadStripe(
   'pk_test_51TSML0R3uPrenGxaOPBQfbX8N4dw0pnsQ5wAtM2vMs7z2BCvF2AQ6Pp5PwApqLqAL5KE96R3Cm8bbjroCox80lKM00bBtkEuVj',
 ).catch(() => null);
 
-function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: any) {
+type CheckoutStore = { id: string; name: string };
+type PriceUpdate = { productId: string; unitPrice: number };
+
+function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: {
+  storeData: CheckoutStore;
+  cart: CartItem[];
+  cartTotal: number;
+  userId: string | null;
+  updatePrices: (prices: PriceUpdate[]) => void;
+}) {
   const stripe = useStripe();
   const elements = useElements();
   const [stripeUnavailable, setStripeUnavailable] = useState(false);
@@ -23,9 +34,9 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: any)
     return () => { active = false; };
   }, []);
   const router = useRouter();
-  const { storeId } = useParams();
+  const { storeId } = useParams<{ storeId: string }>();
 
-  const resolvedStoreId = storeData?.id || (Array.isArray(storeId) ? storeId[0] : storeId);
+  const resolvedStoreId = storeData.id || storeId;
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
@@ -52,7 +63,7 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: any)
   // --- HÍRLEVÉL / BOLTI PROMÓCIÓ FELIRATKOZÁS CHECKBOX ---
   const [subscribeToNewsletter, setSubscribeToNewsletter] = useState(false);
 
-  const cartItems = (Array.isArray(cart) ? cart : []).map((item: any) => ({
+  const cartItems = cart.map(item => ({
     productId: item.product.id,
     quantity: Number(item.quantity),
   }));
@@ -158,7 +169,7 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: any)
           : { expectedTotal: payableTotal, ...(appliedCoupon ? { couponCode: appliedCoupon.code } : {}) }),
         status: paymentMethod === 'cash' ? 'FELDOLGOZAS_ALATT' : 'PENDING',
         subscribeToNewsletter,
-        items: cart.map((item: any) => ({
+        items: cart.map(item => ({
           product_id: item.product.id,
           product_name: item.product.name,
           unit_price: Number(item.product.price),
@@ -210,7 +221,7 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: any)
         if (!token && !createdOrder.guestCheckoutToken) throw new Error('A vendégfizetési jogosultság nem elérhető; egyeztetés szükséges.');
         const sessionId = createdOrder.id;
 
-        const cartItemsPayload = cart.map((item: any) => ({
+        const cartItemsPayload = cart.map(item => ({
           productId: item.product.id,
           quantity: Number(item.quantity),
         }));
@@ -258,9 +269,9 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: any)
         }
       }
 
-      localStorage.removeItem(`cart_${storeId}`);
+      localStorage.removeItem(cartStorageKey(storeId));
       if (resolvedStoreId && resolvedStoreId !== storeId) {
-        localStorage.removeItem(`cart_${resolvedStoreId}`);
+        localStorage.removeItem(cartStorageKey(resolvedStoreId));
       }
       localStorage.removeItem('checkout_session_id');
       finishCheckout(sessionStorage, resolvedStoreId, checkoutKey);
@@ -509,14 +520,14 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: any)
 }
 
 export default function CheckoutPage() {
-  const { storeId } = useParams();
-  const storeParam = Array.isArray(storeId) ? storeId[0] : storeId;
+  const { storeId } = useParams<{ storeId: string }>();
+  const storeParam = storeId;
 
-  const [cart, setCart] = useState<any[]>([]);
-  const [storeData, setStoreData] = useState<any>(null);
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [storeData, setStoreData] = useState<CheckoutStore | null>(null);
   const [storeError, setStoreError] = useState(false);
   const cartTotal = cart.reduce((sum, item) => sum + Number(item.product.price) * Number(item.quantity), 0);
-  const updatePrices = (prices: { productId: string; unitPrice: number }[]) => {
+  const updatePrices = (prices: PriceUpdate[]) => {
     const live = new Map(prices.map(row => [row.productId, row.unitPrice]));
     setCart(current => current.map(item => {
       const price = live.get(item.product.id);
@@ -553,20 +564,17 @@ export default function CheckoutPage() {
 
     loadStore();
 
-    const loadCart = () => { try {
-      const savedCart = JSON.parse(localStorage.getItem(`cart_${storeParam}`) || '[]');
-      setCart(Array.isArray(savedCart) ? savedCart : []);
-    } catch {
-      setCart([]);
-    } };
+    const loadCart = () => setCart(readCart(localStorage, storeParam));
     loadCart();
-    const onStorage = (event: StorageEvent) => { if (event.key === `cart_${storeParam}` || event.key === null) loadCart(); };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === cartStorageKey(storeParam) || event.key === null) loadCart();
+    };
     window.addEventListener('storage', onStorage);
 
     const token = localStorage.getItem('token');
     if (token) {
       try {
-        const payload = JSON.parse(atob(token.split('.')[1]));
+        const payload = jwtDecode<{ sub?: string; id?: string }>(token);
         setUserId(payload.sub || payload.id || null);
       } catch {}
     }
