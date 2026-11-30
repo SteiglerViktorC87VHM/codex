@@ -254,7 +254,10 @@ async function run() {
       const plugin = await fixture('/plugins', {
         name: `Helyi próba ${suffix}`, identifier: `local-fixture-${suffix}`, version: '1.0.0',
         sdk_version: '1.0', category: 'other', ui_manifest: { authType: 'API_KEY',
-          fields: [{ name: 'apiKey', label: 'Helyi tesztkulcs', type: 'text' }] },
+          fields: [
+            { name: 'apiKey', label: 'Helyi tesztkulcs', type: 'password' },
+            { name: 'label', label: 'Helyi megnevezés', type: 'text' },
+          ] },
       }, administrator);
       await goto(page, `${storePath}/plugins`);
       const pluginCard = page.getByRole('article', { name: plugin.name, exact: true });
@@ -265,13 +268,16 @@ async function run() {
       assert.equal(installed.status(), 201);
       const installedId = (await installed.json()).id;
       await page.getByLabel('Helyi tesztkulcs').fill('local-synthetic-value');
+      await page.getByLabel('Helyi megnevezés').fill('Tesztbeállítás');
       page.once('dialog', confirmation => confirmation.accept());
       const updatedPlugin = page.waitForResponse(response =>
         new URL(response.url()).pathname === `/installed-plugins/${installedId}` && response.request().method() === 'PATCH');
       await page.getByRole('button', { name: 'Beállítások Mentése' }).click();
       assert.ok((await updatedPlugin).ok());
       await page.reload();
-      assert.equal(await page.getByLabel('Helyi tesztkulcs').inputValue(), 'local-synthetic-value');
+      assert.equal(await page.getByLabel('Helyi megnevezés').inputValue(), 'Tesztbeállítás');
+      assert.equal(await page.getByLabel('Helyi tesztkulcs').inputValue(), '');
+      assert.match(await page.getByLabel('Helyi tesztkulcs').getAttribute('placeholder'), /Mentve/);
       console.log('Synthetic plugin installation, a labeled field, save and reload verified.');
     }
 

@@ -45,12 +45,28 @@ export class InstalledPluginService {
     }
   }
 
-  // A management válasz nem tartalmazhat jelszóhash-t vagy teljes kapcsolt entitásokat.
-  // A bolt/plugin azonosítók és a jogosult kezelő konfigurációja megmaradnak.
-  private managementView(install: InstalledPlugin) {
-    const { store, plugin, ...fields } = install;
+  private credentialNames(config: Record<string, unknown>, manifest: Plugin['ui_manifest']): Set<string> {
+    const credentialKeys = new Set([
+      'apikey', 'secretkey', 'accesstoken', 'refreshtoken', 'clientsecret',
+      'password', 'privatekey', 'webhooksecret', 'token', 'secret',
+    ]);
+    const names = Object.keys(config).filter(key => credentialKeys.has(key.toLowerCase().replace(/[-_]/g, '')));
+    const fields = manifest?.authType === 'API_KEY' && Array.isArray(manifest.fields) ? manifest.fields : [];
+    for (const field of fields) {
+      if (field?.type === 'password' && typeof field.name === 'string') names.push(field.name);
+    }
+    return new Set(names);
+  }
+
+  private managementView(install: InstalledPlugin, manifest = install.plugin?.ui_manifest) {
+    const { store, plugin, config, ...fields } = install;
+    const credentials = this.credentialNames(config ?? {}, manifest);
     return {
       ...fields,
+      config: config == null ? config : Object.fromEntries(
+        Object.entries(config).filter(([key]) => !credentials.has(key)),
+      ),
+      configuredSecrets: [...credentials].filter(key => config && Object.hasOwn(config, key) && config[key]),
       ...(store ? { store: {
         id: store.id, name: store.name, slug: store.slug,
         ...(store.owner ? { owner: { id: store.owner.id, username: store.owner.username } } : {}),
@@ -177,7 +193,7 @@ export class InstalledPluginService {
       metadata: { pluginId, pluginName: plugin.name, pluginIdentifier: plugin.identifier,
         enabled: savedPlugin.enabled ?? true, config: savedPlugin.config ?? {} },
     }));
-    return this.managementView(savedPlugin);
+    return this.managementView(savedPlugin, plugin.ui_manifest);
   }
 
   // 2. Összes telepítés (Globális Szuperadmin felületre)
@@ -280,9 +296,16 @@ export class InstalledPluginService {
         if (!fresh) throw new ConflictException('A Stripe telepítés megváltozott.');
         updated = { ...fresh, plugin: install.plugin };
       } else {
-        updated = await this.persist(repo, { ...install,
+        let config = install.config;
+        if (updateDto.config !== undefined) {
+          const previous = install.config ?? {};
+          const credentials = this.credentialNames(previous, install.plugin.ui_manifest);
+          const retained = Object.fromEntries(Object.entries(previous).filter(([key]) => credentials.has(key)));
+          config = { ...retained, ...updateDto.config };
+          validatePluginConfig(config);
+        }
+        updated = await this.persist(repo, { ...install, config,
           ...(updateDto.enabled !== undefined ? { enabled: updateDto.enabled } : {}),
-          ...(updateDto.config !== undefined ? { config: updateDto.config } : {}),
         });
       }
       const after = { enabled: Boolean(updated.enabled), config: updated.config ?? null };

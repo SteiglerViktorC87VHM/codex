@@ -704,6 +704,65 @@ describe('Store and authentication HTTP contracts', () => {
     }
   });
 
+  it('keeps plugin credentials write-only and checks the real installation tenant', async () => {
+    const http = request(app.getHttpServer());
+    const plugins = dataSource.getRepository(Plugin);
+    const installations = dataSource.getRepository(InstalledPlugin);
+    const users = dataSource.getRepository(User);
+    const members = dataSource.getRepository(StoreMember);
+    const roles = dataSource.getRepository(StoreRole);
+    const key = randomUUID();
+    const [admin, delegate] = await users.save([Role.ADMIN, Role.USER].map(role => ({
+      role, email: `${role}-${key}@example.test`, password: 'unused',
+    })));
+    const plugin = await plugins.save({
+      name: key, identifier: key, version: '1', sdk_version: '1',
+      ui_manifest: { authType: 'API_KEY', fields: [{ name: 'credential', type: 'password' }] },
+    });
+    const role = await roles.save({ store, name: key, canManagePlugins: true });
+    const membership = await members.save({ store, user: delegate, role });
+    const jwt = app.get(JwtService);
+    const bearer = { type: 'bearer' as const };
+    const actor = (user: User) => jwt.sign({ sub: user.id, role: user.role, pv: 0 });
+    const install = { store_id: store.id, plugin_id: plugin.id, config: {
+      apiKey: 'synthetic-api-key', credential: 'synthetic-manifest-value', blockId: 17,
+    } };
+    try {
+      await http.post('/installed-plugins').send(install).expect(401);
+      await http.post('/installed-plugins').auth(actor(foreignOwner), bearer).query({ storeId: foreignStore.id })
+        .send(install).expect(403);
+      const created = await http.post('/installed-plugins').auth(actor(delegate), bearer).send(install).expect(201);
+      const id = created.body.id;
+      const checkProjection = (row: { config: unknown; configuredSecrets: string[] }, blockId: number) => {
+        expect(row.config).toEqual({ blockId });
+        expect(new Set(row.configuredSecrets)).toEqual(new Set(['apiKey', 'credential']));
+      };
+      checkProjection(created.body, 17);
+      const read = await http.get(`/installed-plugins/${id}`).auth(actor(admin), bearer).expect(200);
+      expect(read.headers['cache-control']).toBe('no-store');
+      checkProjection(read.body, 17);
+      const list = await http.get(`/installed-plugins/store/${store.id}`).auth(token, bearer).expect(200);
+      checkProjection(list.body.find((entry: InstalledPlugin) => entry.id === id), 17);
+      const global = await http.get('/installed-plugins').auth(actor(admin), bearer).expect(200);
+      checkProjection(global.body.find((entry: InstalledPlugin) => entry.id === id), 17);
+      const updated = await http.patch(`/installed-plugins/${id}`).auth(actor(delegate), bearer)
+        .send({ config: { blockId: 23 } }).expect(200);
+      checkProjection(updated.body, 23);
+      expect((await installations.findOneByOrFail({ id })).config).toEqual({ ...install.config, blockId: 23 });
+      await members.delete(membership.id);
+      await http.get(`/installed-plugins/${id}`).auth(actor(delegate), bearer).expect(403);
+      await http.post('/installed-plugins').auth(actor(delegate), bearer).send(install).expect(403);
+      await plugins.update(plugin.id, { is_active: false });
+      await http.post('/installed-plugins').auth(actor(admin), bearer).send({ ...install, store_id: foreignStore.id }).expect(409);
+    } finally {
+      await installations.delete({ plugin_id: plugin.id });
+      await dataSource.getRepository(AuditLog).delete({ storeId: store.id, actorUserId: delegate.id });
+      await roles.delete(role.id);
+      await users.delete([admin.id, delegate.id]);
+      await plugins.delete(plugin.id);
+    }
+  });
+
   it('projects category store data and protects category writes across tenants', async () => {
     const categories = dataSource.getRepository(Category);
     const http = request(app.getHttpServer());

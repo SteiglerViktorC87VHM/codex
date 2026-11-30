@@ -29,6 +29,7 @@ interface Plugin {
   installedId?: string;
   ui_manifest?: UiManifest;
   config?: Record<string, any>;
+  configuredSecrets?: string[];
 }
 
 function StripeReturnNotice() {
@@ -130,6 +131,7 @@ export default function PluginsAndApiPage() {
             enabled: !!installation && installation.enabled,
             installedId: installation ? installation.id : undefined,
             config: installation ? installation.config : {},
+            configuredSecrets: installation?.configuredSecrets ?? [],
           };
         });
 
@@ -233,6 +235,11 @@ export default function PluginsAndApiPage() {
         return alert('Nincs jogosultságod a beállítások mentéséhez!');
 
       if (response.ok) {
+        const { config, configuredSecrets } = await response.json();
+        setConfigForms(prev => ({ ...prev, [plugin.installedId!]: config ?? {} }));
+        setPlugins(prev => prev.map(entry =>
+          entry.id === plugin.id ? { ...entry, config, configuredSecrets } : entry,
+        ));
         alert('A beállítások sikeresen mentve lettek!');
       } else {
         alert('Hiba történt a mentés során.');
@@ -398,8 +405,9 @@ export default function PluginsAndApiPage() {
                               </label>
                               <input
                                 id={`plugin-${plugin.installedId}-${field.name}`}
-                                type={field.type}
-                                placeholder={field.label}
+                                type={plugin.configuredSecrets?.includes(field.name) ? 'password' : field.type}
+                                placeholder={plugin.configuredSecrets?.includes(field.name) ? 'Mentve. Csere esetén adj meg új értéket.' : field.label}
+                                autoComplete={field.type === 'password' || plugin.configuredSecrets?.includes(field.name) ? 'new-password' : undefined}
                                 className="w-full bg-[#001529] border border-blue-900/50 rounded-lg p-2 text-xs text-white outline-none focus:border-blue-500"
                                 value={configForms[plugin.installedId!]?.[field.name] || ''}
                                 onChange={(e) =>
