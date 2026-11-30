@@ -1,5 +1,5 @@
 'use client';
-import { API_URL } from "../../../lib/api-base";
+import { fetchWithAuth } from "../../../lib/api";
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -15,68 +15,56 @@ export default function CustomerProfile() {
     zip: ''
   });
 
+  const [loadFailed, setLoadFailed] = useState(false);
+
   useEffect(() => {
     const token = localStorage.getItem('token');
-    if (!token) { router.push('/login'); return; }
-    
+    if (!token) { router.replace('/login'); return; }
+
+    let currentUserId: string;
     try {
-      // 1. Kinyerjük a felhasználó ID-ját a tokenből (sub vagy id néven szokott lenni)
-      const payload = JSON.parse(atob(token.split('.')[1]));
-      const currentUserId = payload.sub || payload.id;
-      setUserId(currentUserId);
-      
-      // 2. Lekérjük a teljes profilt az adatbázisból, hogy lássuk a már elmentett adatokat
-      fetch(`${API_URL}/user/${currentUserId}`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      })
-      .then(res => res.json())
+      const encoded = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      const payload = JSON.parse(atob(encoded));
+      currentUserId = payload.sub || payload.id;
+      if (typeof currentUserId !== 'string' || !currentUserId) throw new Error('Missing account ID');
+    } catch {
+      localStorage.removeItem('token');
+      router.replace('/login');
+      return;
+    }
+
+    const request = new AbortController();
+    fetchWithAuth(`/user/${currentUserId}`, { signal: request.signal, cache: 'no-store' })
       .then(data => {
+        if (request.signal.aborted) return;
         setFormData({
           username: data.username || '',
           email: data.email || '',
           phone: data.phone || '',
           address: data.address || '',
           city: data.city || '',
-          zip: data.zip || ''
+          zip: data.zip || '',
         });
+        setUserId(currentUserId);
       })
-      .catch(err => console.error('Nem sikerült betölteni a profilt', err));
-
-    } catch (e) { 
-      router.push('/login'); 
-    }
+      .catch(() => { if (!request.signal.aborted) setLoadFailed(true); });
+    return () => request.abort();
   }, [router]);
 
-  // Végleges mentés az adatbázisba
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    const token = localStorage.getItem('token');
-    
-    try {
-      const res = await fetch(`${API_URL}/user/${userId}`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          username: formData.username,
-          phone: formData.phone,
-          address: formData.address,
-          city: formData.city,
-          zip: formData.zip
-        }),
-      });
+    if (!userId) return;
 
-      if (res.ok) {
-        alert('✅ Profil adatok sikeresen frissítve az adatbázisban!');
-      } else {
-        const errorData = await res.json();
-        alert(`Hiba történt: ${errorData.message || 'Sikertelen mentés'}`);
-      }
-    } catch (err) {
-      console.error(err);
-      alert('Nem sikerült csatlakozni a szerverhez.');
+    try {
+      const { username, phone, address, city, zip } = formData;
+      await fetchWithAuth(`/user/${userId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ username, phone, address, city, zip }),
+      });
+      alert('✅ Profil adatok sikeresen frissítve az adatbázisban!');
+    } catch (error) {
+      if (!localStorage.getItem('token')) return;
+      alert(error instanceof Error ? error.message : 'A profil mentése sikertelen.');
     }
   };
 
@@ -89,6 +77,7 @@ export default function CustomerProfile() {
       </nav>
 
       <main className="max-w-4xl mx-auto p-6 py-12">
+        {loadFailed && <p role="alert">Nem sikerült betölteni a profilt. Frissítsd az oldalt.</p>}
         <form onSubmit={handleSave} className="space-y-12">
           
           <section className="flex flex-col items-center gap-6">
@@ -142,7 +131,7 @@ export default function CustomerProfile() {
 
           <div className="pt-6 border-t border-blue-900/30 flex justify-end gap-4">
              <button type="button" onClick={() => router.push('/customer/dashboard')} className="px-8 py-3 text-[10px] font-black uppercase text-slate-300 hover:text-white transition-all">Mégse</button>
-             <button type="submit" className="px-10 py-3 bg-blue-600 rounded-full text-[10px] font-black uppercase hover:bg-blue-500 transition-all shadow-lg shadow-blue-600/20">Változtatások mentése</button>
+             <button type="submit" disabled={!userId} className="px-10 py-3 bg-blue-600 rounded-full text-[10px] font-black uppercase hover:bg-blue-500 transition-all shadow-lg shadow-blue-600/20">Változtatások mentése</button>
           </div>
         </form>
       </main>

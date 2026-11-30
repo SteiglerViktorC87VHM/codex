@@ -26,18 +26,36 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
     await page.getByRole('link', { name: 'Regisztráció' }).click();
     await page.getByRole('button', { name: 'Fiók létrehozása' }).waitFor();
     console.log('Registration entry opens the existing form');
-    const registered = await api.post('/user', { data: { email, password, role: 'store_owner' } });
-    assert.equal(registered.status(), 201);
-    await page.goto(`${webURL}/login`);
+    await page.getByLabel('Felhasználónév').fill(`owner-${randomUUID()}`);
+    await page.getByLabel('Email').fill(email);
+    await page.getByLabel('Jelszó', { exact: true }).fill(password);
+    await page.getByRole('button', { name: /Eladó/ }).click();
+    const registration = page.waitForResponse(response =>
+      new URL(response.url()).pathname === '/user' && response.request().method() === 'POST');
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: 'Fiók létrehozása' }).click();
+    assert.equal((await registration).status(), 201);
     await page.getByLabel('Email').fill(email);
     await page.getByLabel('Jelszó', { exact: true }).fill(password);
     await page.getByRole('button', { name: 'Bejelentkezés', exact: true }).click();
     await page.waitForURL('**/stores');
     const token = await page.evaluate(() => localStorage.getItem('token'));
     const headers = { Authorization: `Bearer ${token}` };
-    const created = await api.post('/store', { headers, data: { name: `Browser shop ${randomUUID()}` } });
+    await page.goto(`${webURL}/stores/new`);
+    await page.getByLabel(/Áruház neve/).fill(`Browser shop ${randomUUID()}`);
+    const creation = page.waitForResponse(response =>
+      new URL(response.url()).pathname === '/store' && response.request().method() === 'POST');
+    await page.getByRole('button', { name: 'Bolt létrehozása' }).click();
+    const created = await creation;
     assert.equal(created.status(), 201);
     const store = await created.json();
+    await page.goto(`${webURL}/stores/${store.id}/edit`);
+    const editedName = `${store.name} edited`;
+    await page.getByLabel('Bolt neve').fill(editedName);
+    await page.getByRole('button', { name: 'Módosítások mentése' }).click();
+    await page.waitForURL('**/stores');
+    assert.equal((await (await api.get(`/store/${store.id}`)).json()).name, editedName);
+    console.log('Owner registered and created and edited a store through the browser.');
     const product = await api.post(`/product/store/${store.id}`, { headers, data: { name: 'Browser Product', categoryName: 'Browser category', stock: 2, price: 1500 } });
     assert.equal(product.status(), 201);
     const item = await product.json();
@@ -146,14 +164,50 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
     await buyer.getByRole('button', { name: 'Bejelentkezés', exact: true }).click();
     await buyer.waitForURL('**/customer/dashboard');
     await buyer.goto(`${webURL}/customer/profile`);
-    await buyer.getByText('Profil', { exact: false }).first().waitFor();
-    await buyer.goto(`${webURL}/customer/dashboard`);
+    const profileSave = buyer.getByRole('button', { name: 'Változtatások mentése' });
+    await profileSave.waitFor();
+    await buyer.getByLabel('Email cím').waitFor();
+    await buyer.waitForFunction(value => document.querySelector('#profile-email')?.value === value, buyerEmail);
+    await buyer.getByLabel('Telefonszám').fill('0612345678');
+    const saveAlert = new Promise((resolve, reject) => {
+      buyer.once('dialog', dialog => dialog.accept().then(resolve, reject));
+    });
+    const saved = buyer.waitForResponse(response =>
+      new URL(response.url()).pathname.startsWith('/user/') && response.request().method() === 'PATCH');
+    await profileSave.click();
+    const profileResponse = await saved;
+    await saveAlert;
+    assert.equal(profileResponse.status(), 200);
+    await buyer.reload();
+    await buyer.waitForFunction(() => document.querySelector('#profile-phone')?.value === '0612345678');
+
+    const oldToken = await buyer.evaluate(() => localStorage.getItem('token'));
+    const newPassword = `Changed-${randomUUID()}`;
+    const settings = await openPage();
+    await settings.addInitScript(token => localStorage.setItem('token', token), oldToken);
+    await settings.goto(`${webURL}/settings`);
+    await settings.getByLabel('Jelenlegi Jelszó', { exact: true }).fill(password);
+    await settings.getByLabel('Új Jelszó', { exact: true }).fill(newPassword);
+    await settings.getByLabel('Új Jelszó Még egyszer', { exact: true }).fill(newPassword);
+    const changed = settings.waitForResponse(response =>
+      new URL(response.url()).pathname === '/user/change-password' && response.request().method() === 'PATCH');
+    await settings.getByRole('button', { name: 'Jelszó Frissítése' }).click();
+    assert.equal((await changed).status(), 200);
+    await settings.getByText('Jelszó sikeresen megváltoztatva!').waitFor();
+    await settings.close();
+    await buyer.reload();
+    await buyer.waitForURL('**/login');
+    assert.equal(await buyer.evaluate(() => localStorage.getItem('token')), null);
+    await buyer.getByLabel('Email').fill(buyerEmail);
+    await buyer.getByLabel('Jelszó', { exact: true }).fill(newPassword);
+    await buyer.getByRole('button', { name: 'Bejelentkezés', exact: true }).click();
+    await buyer.waitForURL('**/customer/dashboard');
     await buyer.getByRole('button', { name: 'Kijelentkezés' }).click();
     await buyer.waitForURL('**/login');
     assert.equal(await buyer.evaluate(() => localStorage.getItem('token')), null);
     await buyer.goto(`${webURL}/customer/profile`);
     await buyer.waitForURL('**/login');
-    console.log('Buyer login, profile navigation, logout and protected reload verified.');
+    console.log('Profile edits persisted, and a revoked session and logout returned to login.');
 
     if (process.env.SMOKE_ADMIN_PASSWORD) {
       const admin = await openPage();

@@ -11,8 +11,8 @@ export class User {
   @Column({ unique: true })
   email!: string;
 
-  @Column({ unique: true, nullable: true }) 
-  username!: string;
+  @Column({ type: 'varchar', unique: true, nullable: true })
+  username!: string | null;
 
   @Column({ select: false })
   password!: string;

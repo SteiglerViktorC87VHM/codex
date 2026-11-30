@@ -82,7 +82,7 @@ export class UserService implements OnModuleInit {
 
   // A PostgreSQL egyedi megszorítása az előzetes ellenőrzést megkerülő
   // párhuzamos regisztrációkat is megfogja. A nyers SQL hibát nem adjuk tovább.
-  private registrationPersistenceError(error: unknown): never {
+  private userPersistenceError(error: unknown, failure = 'A felhasználó létrehozása sikertelen.'): never {
     const dbError = error as { code?: string; constraint?: string;
       driverError?: { code?: string; constraint?: string } } | null;
     const code = dbError?.driverError?.code ?? dbError?.code;
@@ -98,7 +98,7 @@ export class UserService implements OnModuleInit {
       throw new ConflictException('A megadott egyedi felhasználói adat már használatban van!');
     }
     // Ne kerüljön a QueryFailedError SQL-je, paraméterei vagy hash-e a naplóba.
-    throw new InternalServerErrorException('A felhasználó létrehozása sikertelen.');
+    throw new InternalServerErrorException(failure);
   }
 
   async create(userData: CreateUserDto): Promise<Omit<User, 'password'>> {
@@ -115,7 +115,7 @@ export class UserService implements OnModuleInit {
         usernameTaken = await this.userRepository.existsBy({ username: userData.username });
       }
     } catch (error) {
-      this.registrationPersistenceError(error);
+      this.userPersistenceError(error);
     }
     if (emailTaken) throw new ConflictException('Ez az e-mail-cím már használatban van!');
     if (usernameTaken) throw new ConflictException('Ez a felhasználónév már foglalt!');
@@ -130,7 +130,7 @@ export class UserService implements OnModuleInit {
     try {
       return this.withoutPassword(await this.userRepository.save(newUser));
     } catch (error) {
-      this.registrationPersistenceError(error);
+      this.userPersistenceError(error);
     }
   }
 
@@ -268,7 +268,9 @@ export class UserService implements OnModuleInit {
     const user = await this.userRepository.findOne({ where: { id } });
     if (!user) throw new NotFoundException('A felhasználó nem található!');
 
-    if (updateUserDto.username !== undefined) user.username = updateUserDto.username;
+    if (updateUserDto.username !== undefined) {
+      user.username = updateUserDto.username?.trim() ? updateUserDto.username : null;
+    }
     if (updateUserDto.email !== undefined) user.email = updateUserDto.email;
     if (updateUserDto.phone !== undefined) user.phone = updateUserDto.phone;
     if (updateUserDto.address !== undefined) user.address = updateUserDto.address;
@@ -277,7 +279,11 @@ export class UserService implements OnModuleInit {
     if (updateUserDto.profilePicture !== undefined) user.profilePicture = updateUserDto.profilePicture;
 
     
-    await this.userRepository.save(user);
+    try {
+      await this.userRepository.save(user);
+    } catch (error) {
+      this.userPersistenceError(error, 'A profil mentése sikertelen.');
+    }
     return await this.findOne(id, currentUser);
   }
 

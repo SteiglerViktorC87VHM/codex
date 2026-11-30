@@ -962,6 +962,10 @@ describe('Store and authentication HTTP contracts', () => {
     const account = await users.save({
       email: `profile-${randomUUID()}@example.test`, role: Role.USER, password: await bcrypt.hash(password, 4),
     });
+    const legacyBlank = await users.save({ email: `blank-${randomUUID()}@example.test`, username: '', password: 'unused' });
+    const existingName = await users.save({
+      email: `name-${randomUUID()}@example.test`, username: `taken-${randomUUID()}`, password: 'unused',
+    });
     const jwt = app.get(JwtService);
     const oldToken = jwt.sign({ sub: account.id, role: account.role, pv: 0 });
     const path = `/user/${account.id}`;
@@ -969,7 +973,10 @@ describe('Store and authentication HTTP contracts', () => {
       .auth(oldToken, { type: 'bearer' }).send({ currentPassword, newPassword });
     try {
       await http.patch(path).auth(token, { type: 'bearer' }).send({ phone: '21500' }).expect(403);
-      const modified = await http.patch(path).auth(oldToken, { type: 'bearer' }).send({ phone: '21500' }).expect(200);
+      await http.patch(path).auth(oldToken, { type: 'bearer' }).send({ username: existingName.username }).expect(409);
+      const modified = await http.patch(path).auth(oldToken, { type: 'bearer' })
+        .send({ username: '', phone: '21500' }).expect(200);
+      expect(modified.body.username).toBeNull();
       expect(modified.body.phone).toBe('21500');
       expect(modified.body).not.toHaveProperty('password');
       await change('incorrect', 'Local-new-profile-password').expect(400);
@@ -981,7 +988,7 @@ describe('Store and authentication HTTP contracts', () => {
       await http.get(path).auth(login.body.access_token, { type: 'bearer' }).expect(401);
     } finally {
       await dataSource.getRepository(LoginAuditLog).delete({ attemptedEmail: account.email });
-      await users.delete(account.id);
+      await users.delete([account.id, legacyBlank.id, existingName.id]);
     }
   });
 
