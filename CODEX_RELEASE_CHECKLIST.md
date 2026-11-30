@@ -1,6 +1,6 @@
 # Kiadási ellenőrzőlista
 
-A 11. fázis zárása és a fennmaradó kiadási feltételek. [Telepítési audit](CODEX_DEPLOYMENT_AUDIT.md) · [10. fázis, mérések és állapotok](CODEX_FINAL_FIXES.md)
+A helyi elfogadás és a 13. fázis után fennmaradó kiadási feltételek. [Telepítési audit](CODEX_DEPLOYMENT_AUDIT.md) · [10. fázis, mérések és állapotok](CODEX_FINAL_FIXES.md)
 
 ## Helyi elfogadási állapot
 
@@ -12,7 +12,7 @@ A szintetikus Linux környezetben a friss GitHub-klón telepítése, adatbázism
 | --- | --- | --- |
 | AUD-012, AUD-051 | A korábban kiszivárgott Stripe szerverkulcs rotációra vár. | Stripe Dashboard visszavonás, cserekulcs tesztmódú próbája, érintett webhooktitok és használati előzmények ellenőrzése. [Rotáció](Backend/README.md#rotate-the-previously-exposed-stripe-api-key) |
 | AUD-011, AUD-027, AUD-054 | A helyi fizetési és számlázási regressziók sikeresek. | A kiadásban használt Stripe és Billingo szolgáltatói bizonyíték az alábbi táblázat szerint. |
-| AUD-010 | Az AUD-055 kétboltos HTTP-mátrixa lefedi a kiemelt rendelés-, számla- és fizetési hozzáférést, a pluginokat, auditot, csapatot és értesítést. A 12. fázisban 132 futó útvonalból 109-en van PostgreSQL HTTP-bizonyíték. A kategóriaműveletek tenantvédelmét és a nyilvános válasz projekcióját az AUD-063 igazolja. A teljes érzékeny keresztszorzat részben fedett. [Részletes mátrix](CODEX_AUDIT.md#11-fázis--végső-jogosultsági-bizonyíték) | Kétboltos HTTP-mátrix minden érzékeny végponton, saját és idegen azonosítóval, delegált és visszavont joggal, audit- és szerepkörműveletekkel. |
+| AUD-010 | Az AUD-055 kétboltos HTTP-mátrixa lefedi a kiemelt rendelés-, számla- és fizetési hozzáférést, a pluginokat, auditot, csapatot és értesítést. A 13. fázisban 125/133 útvonalat érintett a PostgreSQL HTTP-csomag. A korábban nyitott plugintelepítés, kuponlista, terméktörlés, értékeléslista és callback PostgreSQL HTTP-próbája elkészült. A kategóriaműveletek tenantvédelmét és a nyilvános válasz projekcióját az AUD-063 igazolja. A teljes érzékeny keresztszorzat részben fedett. [Aktuális mátrix](CODEX_ADVANCED_SECURITY_AUDIT.md#aud-074--jogosultságok-webhookok-és-üzleti-invariánsok) | Kétboltos HTTP-mátrix minden érzékeny végponton, saját és idegen azonosítóval, delegált és visszavont joggal, audit- és szerepkörműveletekkel. |
 | AUD-015, AUD-017, AUD-051 | Alkalmazásoldali maszkolás és szintetikus másolaton igazolt AUD-056 eljárás. A célkörnyezetek, korábbi exportok és mentések kezelése manuális. | A korábbi titkok rotációja, hozzáférés- és retenciófelülvizsgálat, jóváhagyott maszkolási/törlési eljárás, próba elkülönített másolaton. |
 | AUD-016, AUD-047–049 | A helyi konténer, mentés/visszaállítás, TLS, CORS és readiness tesztelve. | Hosztolt tesztkörnyezetben igazolt Neon/Upstash hozzáférés, backup és restore ideje, Railway/Vercel proxy, IP-feloldás, CORS és a Builder platformoldali kérésméret-korlátja. Próbálni kell a forgalomból kivételt és visszaállást is. |
 | AUD-054 | A tracker szimuláció, a saját logisztikai webhook helyben ellenőrzött. | Ha a kiadás automatikus szállítást tartalmaz, teljes tesztfuvar a tényleges integrációban. Kézi kézbesítéses kiadáshoz igazolt kézi üzemeltetési folyamat. |
@@ -21,8 +21,8 @@ A szintetikus Linux környezetben a friss GitHub-klón telepítése, adatbázism
 
 | Audit | Állapot | Lezárási bizonyíték |
 | --- | --- | --- |
-| AUD-019 | Frontend CSP Report-Only választható. Enforcement nyitott. | Jelzések áttekintése Stripe tesztfizetéssel, Builder médiával, beágyazott videóval és egyedi témákkal, majd enforce regresszió. |
-| AUD-020, AUD-051 | Az AUD-060 javítása után a teljes backend auditban nulla magas vagy kritikus jelzés. Az aktuális közepes jelzések nyitottak. | A fennmaradó közepes jelzések célzott felülvizsgálata és reprodukálható CI audit. |
+| AUD-019 | Az opt-in frontend CSP enforcement a helyi Chromium-csomagokon átment (AUD-075). | A hosztolt enforcement, Stripe tesztfizetés és az egyedi ügyféltémák ellenőrzése. |
+| AUD-020, AUD-051 | A 13. fázisban mindkét production lockfile npm auditja nulla jelzést adott. | Reprodukálható CI audit a kiadási commitra. |
 | AUD-031, AUD-050 | Két példányon production alapbeállítással konzisztens olvasás. Az opt-in cache közös verzióját, összevont feltöltését és megtartott régi adatok melletti helyreállását két helyi példány igazolta (AUD-064). | Hosztolt topológián mért vegyes terhelés, tartós stabilitás és íráskori zárvárakozás. A production alapérték kikapcsolt. |
 | AUD-032, AUD-053 | A bolti rendelés és termék, az admin termék és felhasználó, valamint a bolti értesítési API lapozott az AUD-057 szerint. A legacy kompatibilitási utak és a teljes katalógust/névjegyzéket igénylő fogyasztók megmaradtak. | A megmaradt fogyasztókhoz kompatibilis keresés, teljes export vagy katalógus, valamint késői oldalak terhelési próbája. |
 | AUD-008, AUD-021, AUD-028–030 | Az indexek és a célzott PG mérések megvannak. A teljes történeti analitika, audit szűrőértékek, részszavas keresés és késői lapok költsége nyitott. | Nagy, eltérő méretű tenantok lekérdezési tervei, szélső lapok, szűrések és egyező analitikai eredmények. |
@@ -54,9 +54,11 @@ A szintetikus Linux környezetben a friss GitHub-klón telepítése, adatbázism
 
 | Audit | Állapot | Lezárási bizonyíték |
 | --- | --- | --- |
-| AUD-012 | A böngészős Bearer munkamenet az eredeti tárolást használja. | Külön munkamenetterv és regresszió több szerepkörrel, kijelentkezéssel és tokenvisszavonással. |
+| AUD-012 | A böngésző Bearer tokent használ, a szerveroldali kijelentkezés tokenenkénti visszavonását a helyi regresszió igazolja (AUD-070). | HttpOnly próba külön origin, CSRF és párhuzamos munkamenet regressziójával. |
 | AUD-013, AUD-033–039 | A szerkesztés megtartása megszakadt mentésnél igazolt. | Böngésző-visszalépés, automatikus draft és helyreállás újratöltés után. |
 | AUD-028–030, AUD-039 | 50, 200 és 500 blokkos Builder és storefront alapmérés elkészült (AUD-067). | Render-, időzített drag-and-drop-, kép-, bundle- és tartós memória/CPU-profil. Nagy mentés zárvárakozása és vegyes rendelési/készletkonkurencia mérése. |
 | AUD-040–046, AUD-052 | Célzott kódminőségi javítások készültek. Az AuditLog–StoreTeam–Notification kör, válaszmodellek, admin webhook UI és duplikált kuponos fixture, valamint a lintadósság nyitott. | Kisebb, tesztelt refaktorok. A modulhatárhoz guard és sikertelen mellékhatás regresszió, a típusosításhoz legacy Builder/storefront szerződésteszt. |
 
 A 12. fázis helyi bizonyítékai és a nyitott esetek az [emelt szintű stabilitási auditban](CODEX_ADVANCED_STABILITY_AUDIT.md) szerepelnek.
+
+A 13. fázis alkalmazásbiztonsági bizonyítékai, a migráció és a cookie-átállás feltételei az [emelt szintű alkalmazásbiztonsági auditban](CODEX_ADVANCED_SECURITY_AUDIT.md) szerepelnek.

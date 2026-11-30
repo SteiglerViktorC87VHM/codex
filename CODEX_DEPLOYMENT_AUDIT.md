@@ -58,3 +58,7 @@ A [read-paths fixture](Backend/test/performance/read-paths.cjs) 300 075 értesí
 ## 10. fázis – Kiadási folytatás
 
 A történeti auditadatok előnézetes maszkolásának helyi restore-próbája elkészült az AUD-056 alatt. A lockfile magas súlyosságú jelzéseinek javítása és a GitHub Actions API 403-as korlátozása az AUD-060-ban szerepel. A tesztfiókok, a hosted infrastruktúra és a kötelező Stripe rotáció elfogadási lépéseit a [kiadási dokumentáció](CODEX_FINAL_FIXES.md#kézi-és-szolgáltatói-elfogadás) tartalmazza.
+
+## 13. fázis
+
+A helyi Chromium enforcement-próba elkészült. A hosztolt CSP, Stripe-kártyás teszt, egress-szabályok és az ügyféltémák ellenőrzése nyitott. A tokenenkénti kijelentkezés verziózott migrációt és minden API-példány frissítését igényli. [Emelt szintű alkalmazásbiztonsági audit](CODEX_ADVANCED_SECURITY_AUDIT.md)

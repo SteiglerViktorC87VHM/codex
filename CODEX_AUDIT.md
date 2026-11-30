@@ -360,3 +360,7 @@ Az AUD-061 profilhiba és az AUD-062 Builder bemenetvalidálás bizonyítéka a 
 ## 12. fázis
 
 A kategória nyilvános boltmezői és a tenantonkénti írás/törlés célzott HTTP-ellenőrzése elkészült. Az aktuális 109/132 útvonal és a még nyitott érzékeny esetek az AUD-063 pontban szerepelnek. [12. fázis](CODEX_ADVANCED_STABILITY_AUDIT.md#aud-063--kategóriaadatok-és-jogosultságok)
+
+## 13. fázis
+
+Az AUD-068–075 megállapításai lefedik a kategória-, kupon- és értékelés-válaszprojekciót, a pluginhitelesítő adatok visszaadásának korlátozását, a tokenenkénti kijelentkezést és a helyben ellenőrzött tartalom- és webhook-határokat. A nyitott jogosultsági kombinációkról és éles szolgáltatói ellenőrzésekről külön mátrix készült. [Emelt szintű alkalmazásbiztonsági audit](CODEX_ADVANCED_SECURITY_AUDIT.md)

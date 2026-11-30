@@ -64,3 +64,7 @@ A backendből a build és a migráció után `PERF_SYNTHETIC=yes node test/perfo
 ## Regresszió
 
 Mindkét build és TypeScript-ellenőrzés, a 67 backend egységtesztcsomag (1712 teszt), a 31 PostgreSQL HTTP-teszt és a 9 frontend Node teszt sikeres. Mindkét Chromium-csomag átment. A funkcionális csomag a Mailpitbe küldött rendelési levelet is ellenőrizte. A migrációs ellenőrzés részletei az AUD-064 pontban vannak.
+
+## 13. fázis
+
+A 13. fázis az AUD-063 kategóriaprojekciót kiterjeszti a nyilvános bolti és az általános kezelői listára. A plugintelepítés, kupon, terméktörlés, értékelés és callback helyi bizonyítékát a következő fázis jelentése tartalmazza. [Emelt szintű alkalmazásbiztonsági audit](CODEX_ADVANCED_SECURITY_AUDIT.md)
