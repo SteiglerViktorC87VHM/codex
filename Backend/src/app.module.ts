@@ -24,7 +24,6 @@ import { StoreTeamModule } from './modules/store-team/store-team.module';
 import { CouponModule } from './modules/coupon/coupon.module';
 import { MarketplaceModule } from './modules/marketplace/marketplace.module';
 import { ReviewModule } from './modules/review/review.module';
-import { LoginAuditLog } from './modules/auth/entities/login-audit-log.entity';
 
 
 @Module({
@@ -82,7 +81,6 @@ TypeOrmModule.forRootAsync({
     CouponModule,
     ReviewModule,
     MarketplaceModule,
-    LoginAuditLog,
     
   ],
   controllers: [StripeController],
