@@ -511,7 +511,8 @@ export class CouponService {
     }
     return await this.couponRepository.find({
       where: storeId ? { storeId } : {},
-      relations: ['store'],
+      relations: { store: true },
+      select: { store: { id: true, name: true, slug: true } },
       order: { createdAt: 'DESC' },
     });
   }

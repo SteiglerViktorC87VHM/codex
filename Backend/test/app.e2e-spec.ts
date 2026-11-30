@@ -1135,7 +1135,7 @@ describe('Store and authentication HTTP contracts', () => {
     const orders = dataSource.getRepository(Order);
     const couponRepo = dataSource.getRepository(Coupon);
     const key = randomUUID();
-    const shop = await stores.save({ name: key, slug: key, owner });
+    const shop = await stores.save({ name: key, slug: key, owner, stripe_account_id: 'acct_synthetic_projection' });
     const buyer = await users.save({ email: `journey-${key}@example.test`, role: Role.USER, password: 'unused' });
     const admin = await users.save({ email: `moderation-${key}@example.test`, role: Role.ADMIN, password: 'unused' });
     const jwt = app.get(JwtService);
@@ -1145,10 +1145,29 @@ describe('Store and authentication HTTP contracts', () => {
     const product = await products.save({ storeId: shop.id, categoryId: category.id, name: key, price: 500, stock: 2 });
     const order = await orders.save({ store_id: shop.id, total: 500, status: 'PENDING', paymentMethod: 'cash' });
     const http = request(app.getHttpServer());
+    const members = dataSource.getRepository(StoreMember);
+    const role = await dataSource.getRepository(StoreRole).save({
+      store: shop, name: 'Fixture manager', canManageOrders: true, canManageProducts: true,
+    });
+    const membership = await members.save({ store: shop, user: buyer, role });
+    const foreignToken = jwt.sign({ sub: foreignOwner.id, role: foreignOwner.role, pv: 0 });
+    const bearer = { type: 'bearer' as const };
     try {
       const coupon = await http.post(`/coupon/store/${shop.id}`).auth(token, { type: 'bearer' })
         .send({ code: 'FIXTURE10', discountType: 'PERCENTAGE', discountValue: 5 }).expect(201);
       const couponPath = `/coupon/${coupon.body.id}`;
+      const localList = `/coupon/store/${shop.id}`;
+      await http.get(localList).expect(401);
+      await http.get(localList).auth(foreignToken, bearer).expect(403);
+      const delegateCoupons = await http.get(localList).auth(staffToken, bearer).expect(200);
+      expect(delegateCoupons.body.map(({ id }: Coupon) => id)).toEqual([coupon.body.id]);
+      await http.get('/coupon/admin/all').auth(token, bearer).expect(403);
+      const adminCoupons = await http.get('/coupon/admin/all').auth(adminToken, bearer).query({ storeId: shop.id }).expect(200);
+      expect(adminCoupons.body).toHaveLength(1);
+      expect(adminCoupons.body[0].store).toEqual({ id: shop.id, name: shop.name, slug: shop.slug });
+      await http.get('/coupon/admin/all').auth(adminToken, bearer).query({ storeId: 'invalid' }).expect(400);
+      await members.delete(membership.id);
+      await http.get(localList).auth(staffToken, bearer).expect(403);
       await http.patch(couponPath).query({ storeId: shop.id }).auth(staffToken, { type: 'bearer' })
         .send({ discountValue: 8 }).expect(403);
       await http.patch(couponPath).query({ storeId: shop.id }).auth(token, { type: 'bearer' })
@@ -1166,10 +1185,25 @@ describe('Store and authentication HTTP contracts', () => {
       await http.post(reviewPath + '/reply').auth(staffToken, { type: 'bearer' }).send({ reply: 'Fixture' }).expect(403);
       await http.post(reviewPath + '/reply').auth(token, { type: 'bearer' }).send({ reply: 'Fixture' }).expect(201);
       await http.post(reviewPath + '/flag').auth(token, { type: 'bearer' }).send({ reason: 'Synthetic review' }).expect(201);
+      await http.get('/reviews/admin/all').auth(token, bearer).expect(403);
+      await http.get('/reviews/admin/all').auth(adminToken, bearer).query({ storeId: 'invalid' }).expect(400);
+      await http.get('/reviews/admin/all').auth(adminToken, bearer).query({ onlyFlagged: 'invalid' }).expect(400);
+      const adminReviews = await http.get('/reviews/admin/all').auth(adminToken, bearer)
+        .query({ storeId: shop.id, onlyFlagged: true }).expect(200);
+      expect(adminReviews.headers['cache-control']).toBe('no-store');
+      expect(adminReviews.body.map(({ id }: { id: string }) => id)).toEqual([review.body.id]);
+      expect(adminReviews.body[0]).not.toHaveProperty('user');
       await http.post(reviewPath + '/resolve-flag').auth(token, { type: 'bearer' }).send({ deleteReview: false }).expect(403);
       await http.post(reviewPath + '/resolve-flag').auth(adminToken, { type: 'bearer' }).send({ deleteReview: false }).expect(201);
       await http.delete(reviewPath).auth(staffToken, { type: 'bearer' }).expect(200);
-      await products.delete(product.id);
+      const deleteProduct = `/product/${product.id}`;
+      await http.delete('/product/invalid').auth(token, bearer).query({ storeId: shop.id }).expect(400);
+      await http.delete(deleteProduct).auth(staffToken, bearer).query({ storeId: shop.id }).expect(403);
+      await http.delete(deleteProduct).auth(foreignToken, bearer).query({ storeId: foreignStore.id }).expect(403);
+      expect(await products.existsBy({ id: product.id })).toBe(true);
+      await members.save({ store: shop, user: buyer, role });
+      await http.delete(deleteProduct).auth(staffToken, bearer).query({ storeId: shop.id }).expect(200);
+      expect(await products.existsBy({ id: product.id })).toBe(false);
 
       const page = await http.post('/page').auth(token, { type: 'bearer' })
         .send({ storeId: shop.id, slug: key, title: 'Temporary page' }).expect(201);

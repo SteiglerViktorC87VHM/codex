@@ -10,7 +10,9 @@ import {
   Request,
   UseGuards,
   ParseUUIDPipe,
+  Header,
 } from '@nestjs/common';
+import { IsIn, IsOptional, IsUUID } from 'class-validator';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { ReviewService } from './review.service';
 import {
@@ -26,6 +28,16 @@ import { StorePermissionGuard } from '../auth/guards/store-permission.guard';
 import { RequireStorePermission } from '../auth/decorators/require-store-permission.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../user/enum/role.enum';
+
+class AdminReviewFilters {
+  @IsOptional()
+  @IsUUID()
+  storeId?: string;
+
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  onlyFlagged?: 'true' | 'false';
+}
 
 @ApiTags('reviews')
 @Controller('reviews')
@@ -117,13 +129,11 @@ export class ReviewController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @Get('admin/all')
-  findAllForAdmin(
-    @Query('storeId') storeId?: string,
-    @Query('onlyFlagged') onlyFlagged?: string,
-  ) {
+  @Header('Cache-Control', 'no-store')
+  findAllForAdmin(@Query() filters: AdminReviewFilters) {
     return this.reviewService.findAllForAdmin({
-      storeId,
-      onlyFlagged: onlyFlagged === 'true',
+      storeId: filters.storeId,
+      onlyFlagged: filters.onlyFlagged === 'true',
     });
   }
 

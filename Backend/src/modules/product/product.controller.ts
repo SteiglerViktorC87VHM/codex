@@ -22,7 +22,7 @@ export class ProductController {
   @UseInterceptors(CatalogCacheInterceptor)
   @Get('store/:storeId')
   // A termékek listáját általában minden csapattag (pl. pénztáros) láthatja, így ide nem teszünk szigorú RequireStorePermission-t
-  async getStoreProducts(@Param('storeId') storeId: string) {
+  async getStoreProducts(@Param('storeId', ParseUUIDPipe) storeId: string) {
     return this.productService.findAllByStore(storeId);
   }
 
@@ -49,7 +49,7 @@ export class ProductController {
   @Post('store/:storeId')
   @RequireStorePermission('canManageProducts') // <-- ÚJ JOG! (És levettük a régi tulajdonos ellenőrzőt)
   async create(
-    @Param('storeId') storeId: string, 
+    @Param('storeId', ParseUUIDPipe) storeId: string,
     @Body() createProductDto: CreateProductDto, 
     @Request() req
   ) {
@@ -68,14 +68,14 @@ export class ProductController {
   }
 
   @Get(':id')
-  async findOne(@Param('id') id: string) {
+  async findOne(@Param('id', ParseUUIDPipe) id: string) {
     return await this.productService.findOne(id);
   }
 
   @Patch(':id')
   @RequireStorePermission('canManageProducts') // <-- ÚJ JOG! (Frontendről küldeni kell a storeId-t a Body-ban vagy Query-ben!)
   async update(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() updateProductDto: UpdateProductDto,
     @Request() req
   ) {
@@ -84,7 +84,7 @@ export class ProductController {
 
   @Delete(':id')
   @RequireStorePermission('canManageProducts') // <-- ÚJ JOG! (Frontendről küldeni kell a storeId-t a Query-ben, pl: ?storeId=...)
-  async remove(@Param('id') id: string, @Request() req) {
+  async remove(@Param('id', ParseUUIDPipe) id: string, @Request() req) {
     return await this.productService.remove(id, req.user, req.authorizedStoreId);
   }
 }
