@@ -1,0 +1,39 @@
+# Manuális elfogadási teszt
+
+Indíts szintetikus helyi környezetet a [helyi útmutató](LOCAL_SETUP.md) szerint. Készíts két külön boltot, mindkettőben legalább egy raktáron lévő termékkel. Külön böngészőprofil vagy privát ablak segítségével használd a vendég, vásárló, két tulajdonos, delegált munkatárs és admin szerepköröket. A tesztben létrehozott rekordok az elkülönített helyi adatbázisba kerülnek.
+
+## Helyi elfogadás
+
+| Kész | Szerepkör és előfeltétel | Művelet | Elvárt eredmény |
+| --- | --- | --- | --- |
+| ☐ | Vendég, üres böngészőprofil | Kezdőlapról regisztrálj vásárlói, majd másik címmel eladói fiókot. Próbálj ismét a meglévő címmel regisztrálni. | A két fiók a megfelelő felületre lép be. A foglalt címhez érthető hiba jelenik meg. |
+| ☐ | Vásárló, sikeres belépés | Szerkeszd a telefonszámot a Profilban, ments és tölts újra. Jelentkezz ki, és nyisd meg újra a profilt. | A módosítás perzisztál. Kijelentkezés után a belépőoldal nyílik meg. |
+| ☐ | Vásárló, azonos fiók két ablakban, Mailpit fut | Az első ablakban módosíts jelszót. A másik ablakban nyisd meg újra a profilt. Kérj jelszó-visszaállító levelet, használd kétszer a linket. | Az előző munkamenetet visszautasítja, az új jelszó működik. A Mailpit megkap egy linket, amely csak egyszer használható. |
+| ☐ | Bolttulajdonos, belépés | Hozz létre két boltot. Szerkeszd az első nevét és slugját, nyisd meg a nyilvános linket. | Az új adatok megjelennek. Az első bolt módosítása a másodikat nem érinti. |
+| ☐ | Tulajdonos, saját bolt | Hozz létre kategóriát és terméket. Módosíts képet, árat és készletet. Sok terméknél lépj a következő oldalra, majd vissza. | A változások megmaradnak, a lapozás stabil. A másik bolt termékei nem jelennek meg a kezelőlistán. |
+| ☐ | Tulajdonos, két mintatermék | Hozz létre százalékos kupont az egyik termékre, majd próbáld a másikon. Kapcsold ki vagy töröld. | Csak a megfelelő tételek kapnak kedvezményt. Kikapcsolás vagy törlés után a kód elutasított. |
+| ☐ | Tulajdonos, Builder | Készíts és ments egy további oldalt. Adj hozzá főcímet, szöveget, navigációt, képet, logót, gombot, termékrácsot és dobozt, benne beágyazott blokkal. Nyisd meg az előnézetet és a storefrontot. | A mentett tartalom és a belső navigáció visszatöltés után is megmarad. A másik bolt tartalma nem változik. |
+| ☐ | Tulajdonos, meglévő mentett Builder-oldal | Szakítsd meg a mentési kérést a böngésző hálózati paneljén. Állítsd vissza a hálózatot, ments újra. | Az első hiba jelzett, a szerkesztett tartalom megmarad, a második mentés megjelenik a storefronton. |
+| ☐ | Vendég, két nyilvános bolt | Tegyél mindkét boltban eltérő terméket a kosárba. Válts a két bolt között, tölts újra, és rendelj az elsőből utánvéttel. | A kosarak elkülönülnek. Egy rendelés jön létre, a második bolt kosara megmarad. |
+| ☐ | Vásárló, saját fiók és raktáron lévő termék | Adj le rendelést utánvéttel. A boltban változtasd meg az árat a kosár megnyitása után. Próbáld kétszer gyorsan elküldeni és nézd meg a rendeléstörténetet. | Az új árhoz külön megerősítés kell, egy rendelés készül, a saját előzményekben megjelenik. |
+| ☐ | Két vendég/vásárló, egyetlen készletegység | Két ablakból erősítsd meg közel egyszerre ugyanazt a terméket. | Egy rendelés kap készletet. A másik kap egyértelmű hibát, a készlet nem válik negatívvá. |
+| ☐ | Tulajdonos, saját rendelés | Nyisd meg a lapozott rendeléslistát, módosíts rendelésállapotot, töltsd újra a részleteket és nézd meg az analitikát. | Az állapot mentődik, a megfelelő bolt mutatói frissülnek. |
+| ☐ | Tulajdonos és delegált, szintetikus munkatárs | Hozz létre termékkezelő szerepet, add ki az egyik boltban. A munkatárs nyissa meg a saját és másik bolt kezelését. Vond vissza a tagságot és próbáld újra ugyanabban a munkamenetben. | A kijelölt boltban működik a termékkezelés. Az idegen bolt és a visszavont jogú kérés elutasított. |
+| ☐ | Admin és tulajdonos, szolgáltató nélküli tesztplugin | Hozz létre egy tesztplugint, telepítsd a saját boltba, állíts be próbaértéket, tölts újra. | A konfiguráció megmarad, a másik bolt és a jogosulatlan fiók nem látja. |
+| ☐ | Admin, tulajdonos, vásárló és Mailpit | Küldj egy admin értesítést egy kiválasztott fióknak. Jelöld olvasottnak és töröld. Egy vásárló iratkozzon fel a bolt hírlevelére a checkoutban, egy másik maradjon leiratkozva. Tulajdonosként küldj kampányt, majd próbálj azonnal újra küldeni. | A kiválasztott postaláda frissül. A második kampányt a várakozási idő blokkolja, a leiratkozott vásárló kimarad. |
+| ☐ | Vásárló, tulajdonos és admin, termék | Írj értékelést, adj rá bolti választ, jelentsd, majd adminisztrátorként dönts róla. | A szerepek szerint jelennek meg a műveletek. A másik bolt nem moderálhatja az értékelést. |
+| ☐ | Admin, helyi fixture fiókok | Ellenőrizd a platformanalitikát, szűrd a fiók- és terméklistát, lapozz, változtasd meg egy tesztfiók szerepét. | A keresés és a teljes találatszám egyezik. A módosított fiók korábbi munkamenete érvénytelenné válik. |
+| ☐ | Üzemeltető, kizárólag helyi tesztkonténerek | Állítsd le a Redis konténert, majd indítsd vissza. Ismételd meg az adatbázissal. Ezután indítsd újra az API-t. | A liveness 200, a readiness kiesésben 503. Redis nélkül a belépés zárva marad. Visszaállás és API-újraindítás után a korábban mentett adatok olvashatók. |
+
+## Külső szolgáltatók és kiadási feltételek
+
+A következő eseteket elkülönített szolgáltatói tesztfiókokkal és szintetikus adatokkal végezd. [Kiadási ellenőrzőlista](CODEX_RELEASE_CHECKLIST.md)
+
+| Kész | Szerepkör és előfeltétel | Művelet | Elvárt eredmény |
+| --- | --- | --- | --- |
+| ☐ | Stripe fióktulajdonos, rotációs hozzáférés | **Kötelező kiadás előtt.** Cseréld és vond vissza a korábban kiszivárgott Stripe szerverkulcsot. Ellenőrizd a naplókat és a webhooktitok szükséges cseréjét. | A régi kulcs visszavont, az új kulcs a jóváhagyott környezetből működik, az esemény rögzített. [Rotációs útmutató](Backend/README.md#rotate-the-previously-exposed-stripe-api-key) |
+| ☐ | Stripe tesztfiók, bolttulajdonos és tesztvásárló | Connect után végezz sikeres és sikertelen kártyás próbát. Küldd újra az eseményt a szolgáltatói kezelőfelületről. | Pontosan egy állapotátmenet történik és az egyeztetés működik. A CSP-vizsgálatnak ki kell térnie a tényleges kártyás folyamatra. |
+| ☐ | Billingo tesztfiók, helyes dokumentumtömb, tesztrendelés | Teszteld a hibás konfigurációt, a sikeres számlázást és a függő állapot egyeztetését. | Az adott rendelés egyetlen tesztszámlához kötődik, az egyeztetés után nincs duplikátum. |
+| ☐ | SMTP teszt relay, tesztcímzett és TLS | Küldj visszaállító és rendelés-visszaigazoló levelet, majd próbálj hibás hitelesítést. | Mindkét levél megérkezik a tesztcímzetthez. Hibás hitelesítésnél a hiba követhető és a titkok védettek. |
+| ☐ | Üzemeltető, elkülönített telepítési projektek | Ellenőrizd a Railway/Vercel proxyt, a Neon és Upstash TLS-t, az állapotellenőrzést és a mentés visszaállítását. | Igazolt forgalomkezelés és visszaállíthatóság, a kiadási commit CI futása rögzítve. |
+| ☐ | Használt szállítási/piactéri szolgáltató tesztkörnyezete | A szolgáltató tesztútján importáld a feedet és próbáld végig a tényleges szállítási integrációt, amennyiben része a kiadásnak. | Helyes ár, készlet és bolti URL. Szállításnál a szolgáltató által igazolt állapotváltozás. |

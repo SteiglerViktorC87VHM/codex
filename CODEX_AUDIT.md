@@ -343,3 +343,16 @@ A regresszió, az architekturális adósság és a mérési hatókör a fázis j
 - **AUD-057–058.** Kompatibilis kezelői lapozás, a részletes termék közvetlen betöltése, valamint a marketingküldés és cooldown atomi rögzítése. A nagy fixture-es mérések és a megmaradt legacy utak dokumentáltak.
 - **AUD-059–060.** A katalóguscache alapbeállítása megőrzi a friss olvasást Redis-kiesésből visszatérve. Az opcionális cache koherenciája, a valódi szolgáltatói fizetés CSP-je és a hosztolt Actions bizonyítéka nyitott. A teljes backend npm audit magas és kritikus jelzései megszűntek a mért lockfile-on.
 - [Kódjavítások és bizonyítékok](CODEX_FINAL_FIXES.md) · [Kiadási ellenőrzőlista](CODEX_RELEASE_CHECKLIST.md)
+
+## 11. fázis – Végső jogosultsági bizonyíték
+
+Az AUD-010 és AUD-012 továbbra is kiadási ellenőrzési tétel. A futó Nest API 132 egyedi metódus és útvonal párt regisztrált. A PostgreSQL–Redis E2E 91 külön útvonalon rögzített tényleges HTTP-választ. A számlálás útvonalanként legalább egy futtatott kérést jelent. Az egyes szerepkörök teljes keresztszorzata ennél több próbát igényel. Reprodukcióhoz `E2E_ROUTE_REPORT=1` mellett futtasd a backend E2E-t, és vesd össze a `HTTP_ROUTE_REPORT` listát az API indítási naplójának regisztrált útvonalaival.
+
+| Műveletcsoport | Új PostgreSQL HTTP-bizonyíték | Nyitott, célzott próbák |
+| --- | --- | --- |
+| Bolt és analitika | Delegált boltmódosítás és analitika saját bolton, idegen erőforrás elutasítása, szerepkör-visszavonás és lejárt JWT. A platformanalitika megköveteli az adminjogot. | További platform és tulajdonosi szűrők szerepkör- és tenantkombinációi. |
+| Builder | Egyedi komponens létrehozása, olvasása, írása és törlése, idegen céloldal és bolt elutasítása, delegált írás és hibás UUID visszautasítása. | A globális komponenslista, oldalkezelő lista és teljes admin keresztszorzat. |
+| Szolgáltatói és admin hozzáférés | Jogosulatlan Stripe Connect indítás és jogosulatlan rendszerbeállítás-módosítás elutasítva. | Érvényes Connect callback szolgáltatói tesztben, logisztikai callback PostgreSQL HTTP-lefedettsége, pluginkatalógus admin teljes életciklusa. |
+| Egyéb érzékeny utak | A 10. fázis rendelés-, számlázás-, plugintelepítés-, audit-, csapat- és értesítés-bizonyítéka újra lefutott. | Kategória és termék törlése/módosítása delegált és idegen szerepkörben, tagtörlés, bolti tömeges értesítés és összes admin küldési mód, kupon és értékelés összes kezelői szűrője. Egyes pozitív utakhoz Chromium-bizonyíték rendelkezésre áll. |
+
+Az AUD-061 profilhiba és az AUD-062 Builder bemenetvalidálás bizonyítéka a [zárójelentésben](CODEX_FINAL_REPORT.md) szerepel.

@@ -50,4 +50,8 @@ A PostgreSQL–Redis E2E igazolta a régi értesítési tömböt és az új lapo
 
 ## 10. fázis – PostgreSQL és böngészős folytatás
 
-Az AUD-055 és AUD-058 lefedi a kiemelt kétboltos szerepköröket, a jogosultság-visszavonást, a profil- és jelszóváltást, a csapatmeghívást, az admin szerep- és értesítésműveletet, a kupon CRUD-ot, a rendelésmódosítást, az értékelési moderációt, valamint a bolt- és oldaltörlést. A Chromium ellenőrzi a kijelentkezést és a védett profil újbóli betöltését. A pontos HTTP, forrás és szolgáltatói bizonyítékokról lásd a [10. fázist](CODEX_FINAL_FIXES.md).
+Az AUD-055 és AUD-058 lefedi a kiemelt kétboltos szerepköröket, a jogosultság-visszavonást, a profil- és jelszóváltást, a csapatmeghívást, az admin szerep- és értesítésműveletet, a kupon CRUD-ot, a rendelésmódosítást, az értékelési moderációt, valamint a bolt- és oldaltörlést. A Chromium ellenőrzi a kijelentkezést és a védett profil újbóli betöltését. A pontos HTTP, forrás és szolgáltatói bizonyítékokról lásd a [10. fázis dokumentumát](CODEX_FINAL_FIXES.md).
+
+## 11. fázis – Helyi elfogadás
+
+A Chromium-regresszió bővült a tényleges eladói regisztrációval, bolt létrehozásával és szerkesztésével, profilmentéssel, jelszóváltoztatás utáni érvénytelen munkamenettel, két bolt kosarának újratöltésével, valamint rendelés-, analitika- és kampányfolyamattal. Az éles szolgáltatói és a fennmaradó kézi forgatókönyvekre a [manuális ellenőrzőlista](MANUAL_ACCEPTANCE_TEST.md) vonatkozik.

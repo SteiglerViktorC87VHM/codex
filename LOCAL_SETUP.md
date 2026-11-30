@@ -1,0 +1,164 @@
+# Helyi indítás
+
+A lépések elkülönített helyi adatokhoz valók. A pontosan ellenőrzött környezet és a kiadási korlátok a [zárójelentésben](CODEX_FINAL_REPORT.md) szerepelnek.
+
+## 1. Előfeltételek és letöltés
+
+Szükséges a Git, a Node.js 24, az npm, valamint a Docker és a Docker Compose v2. A repository `.nvmrc` fájlja rögzíti az ellenőrzött Node verziót. Windowson Docker Desktopot Linux konténerekkel indíts. A Docker daemon elérhetőségét a `docker info` paranccsal ellenőrizheted. Linuxon vagy macOS-en telepített nvm mellett a klónozás után az `nvm install && nvm use` felveszi a repository verzióját.
+
+```sh
+git clone --branch codex/audit-phase-3 --single-branch https://github.com/SteiglerViktorC87VHM/codex.git
+cd codex
+node --version
+npm --version
+docker compose version
+```
+
+A fenti parancsok PowerShellben is használhatók.
+
+## 2. PostgreSQL, Redis és helyi levélfogadó
+
+A repository gyökerében futtasd. Ezek a parancsok Bash és PowerShell alatt is használhatók.
+
+```sh
+docker compose up -d --wait
+docker compose ps
+docker run --rm -d --name modular-mailpit -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 axllent/mailpit:v1.27
+```
+
+A PostgreSQL a 5432-es, a Redis a 6379-es helyi portot használja. Mailpit SMTP a 1025-ös porton, a postafiók a 8025-ös porton elérhető. Ha a Mailpit már fut, újra használható. A Compose az adatbázist névvel ellátott Docker-kötetben tárolja.
+
+## 3. Backend és az első adminisztrátor
+
+Bash alatt, a repository gyökeréből:
+
+```sh
+cd Backend
+cp .env.example .env
+node -p "require('node:crypto').randomBytes(32).toString('hex')"
+```
+
+PowerShell alatt, a repository gyökeréből:
+
+```powershell
+Set-Location Backend
+Copy-Item .env.example .env
+node -p "require('node:crypto').randomBytes(32).toString('hex')"
+notepad .env
+```
+
+A generált értéket írd a `JWT_SECRET=` után. A helyi Compose és Mailpit beállításait tartalmazza a minta. Az első adminhoz vedd ki a `#` jelet az `INITIAL_ADMIN_PASSWORD=` sor elől, és adj meg egyedi jelszót legalább 16 karakterrel, legfeljebb 72 UTF-8 bájttal. Indításkor az üres adatbázison létrejön az `admin@platform.hu` fiók. A változót az első sikeres belépés után eltávolíthatod a helyi fájlból. A fiók az adatbázisban marad. Az indítás meglévő admin jelszavát nem írja felül.
+
+A helyi utánvétes próbához a minta Stripe szerverkulcs elegendő. A kártyás próbához külön szolgáltatói tesztkonfiguráció szükséges. A hitelesítőadatokat tartalmazó fájlokat tartsd a saját gépeden.
+
+```sh
+npm ci
+npm run build
+npm run db:migrate
+npm run db:check-schema
+npm run start:prod
+```
+
+A fenti parancsok mindkét shellben működnek. A `start:prod` a lefordított backendet a helyi `.env` beállításaival futtatja. Forrásmódosítás közbeni automatikus újraindításhoz használható az `npm run start:dev`.
+
+## 4. Frontend
+
+Másik terminálban a repository gyökeréből Bash alatt:
+
+```sh
+cd Frontend/modular-ecommerce
+cp .env.example .env.local
+npm ci
+npm run build
+npm run start -- --port 3001
+```
+
+PowerShell alatt:
+
+```powershell
+Set-Location Frontend/modular-ecommerce
+Copy-Item .env.example .env.local
+npm ci
+npm run build
+npm run start -- --port 3001
+```
+
+A `NEXT_PUBLIC_API_URL=http://localhost:3000` az alapértelmezett. A szerverhez igazított URL-változtatás után készíts új frontend buildet. A fejlesztői frontend indítható az `npm run dev -- --port 3001` paranccsal is.
+
+| Szolgáltatás | Helyi cím |
+| --- | --- |
+| Felület és belépés | http://localhost:3001 |
+| API | http://localhost:3000 |
+| Swagger fejlesztői módban | http://localhost:3000/api/docs |
+| Liveness és readiness | http://localhost:3000/health/live és http://localhost:3000/health/ready |
+| Helyi levelek | http://localhost:8025 |
+
+Bash alatt például `curl -fsS http://localhost:3000/health/ready`, PowerShellben `Invoke-RestMethod http://localhost:3000/health/ready`. A readiness elvárt állapota `ready`, PostgreSQL és Redis `up`.
+
+## 5. Tesztelés
+
+Backend könyvtárból `npm test -- --maxWorkers=2`, `npx tsc --noEmit --incremental false` és `npm audit --omit=dev --audit-level=high`. Frontend könyvtárból `node --test test/*.test.mjs`, build után `npx tsc --noEmit`, majd `npm audit --omit=dev --audit-level=high`.
+
+A PostgreSQL–Redis E2E ír az adatbázisba. Hozz létre külön tesztadatbázist és külön Redis konténert. A repo gyökerében mindkét shellben:
+
+```sh
+docker compose exec -T db createdb -U user modular_ecommerce_test
+docker run --rm -d --name modular-test-redis -p 127.0.0.1:6380:6379 redis:7-alpine
+cd Backend
+```
+
+Bash:
+
+```sh
+DATABASE_NAME=modular_ecommerce_test npm run db:migrate
+DATABASE_NAME=modular_ecommerce_test REDIS_PORT=6380 npm run test:e2e -- --runInBand
+```
+
+PowerShell:
+
+```powershell
+$env:DATABASE_NAME = 'modular_ecommerce_test'
+$env:REDIS_PORT = '6380'
+npm run db:migrate
+npm run test:e2e -- --runInBand
+Remove-Item Env:DATABASE_NAME, Env:REDIS_PORT
+```
+
+A böngészős csomagokhoz járasd az API-t és a frontendet a szintetikus helyi példányon. A Chromiumot a Playwright telepíti. A frontend könyvtárban, Bash alatt:
+
+```sh
+pw="$(mktemp -d)"
+npm install --prefix "$pw" --no-save playwright@1.65.1
+node "$pw/node_modules/playwright/cli.js" install chromium
+export PLAYWRIGHT_PACKAGE="$pw/node_modules/playwright"
+export SMOKE_SYNTHETIC_DB=yes SMOKE_API_URL=http://localhost:3000 SMOKE_WEB_URL=http://localhost:3001
+export SMOKE_MAILPIT_URL=http://localhost:8025
+node test/browser-functional.cjs
+node test/browser-ui.cjs
+```
+
+PowerShell:
+
+```powershell
+$pw = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
+New-Item -ItemType Directory -Path $pw | Out-Null
+npm install --prefix $pw --no-save playwright@1.65.1
+node "$pw/node_modules/playwright/cli.js" install chromium
+$env:PLAYWRIGHT_PACKAGE = "$pw/node_modules/playwright"
+$env:SMOKE_SYNTHETIC_DB = 'yes'
+$env:SMOKE_API_URL = 'http://localhost:3000'
+$env:SMOKE_WEB_URL = 'http://localhost:3001'
+$env:SMOKE_MAILPIT_URL = 'http://localhost:8025'
+node test/browser-functional.cjs
+node test/browser-ui.cjs
+```
+
+Az admin Chromium-esetekhez add át a helyi adminjelszót `SMOKE_ADMIN_PASSWORD` környezeti változóként. A futások szintetikus boltokat és rendeléseket hagynak az adatbázisban. Az elfogadási lépéseket a [kézi ellenőrzőlista](MANUAL_ACCEPTANCE_TEST.md) vezeti végig.
+
+## Gyakori hibák
+
+- **Foglalt port.** A portot használó saját folyamatot állítsd le, vagy állíts be szabad portot. Backendport módosításakor állítsd át a `PORT`, `BACKEND_URL` és frontend `NEXT_PUBLIC_API_URL` értékeket. Más frontendporthoz a backend `FRONTEND_URL` értéke is változik.
+- **Adatbázis vagy Redis nem érhető el.** Nézd meg a `docker compose ps` és `docker compose logs db redis` kimenetét. A `/health/ready` jelzi a hibás függőséget. Futtasd a migrációt a backend indítása előtt.
+- **A felületről tiltott az API-hívás.** Egyezzen a böngészőben megnyitott origin a `FRONTEND_URL` értékével. A `localhost` és a `127.0.0.1` külön origin.
+- **Kezdeti admin hiányzik.** Nézd meg a backend indítási naplóját. Ellenőrizd, hogy a változó az aktív `Backend/.env` fájlban szerepel, majd indítsd újra az API-t.
+- **A frontend fontot vagy csomagot nem éri el.** A tiszta buildnek el kell érnie az npm registryt és a Next Google Fonts forrásait. Vállalati proxynál állítsd be a megbízható CA-t és hozzájárulást a hálózat üzemeltetőjénél.
