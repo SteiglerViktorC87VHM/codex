@@ -75,8 +75,9 @@ export default function CreateStorePage() {
             )}
 
             <div>
-              <label className="block text-blue-400 text-xs font-bold mb-2 uppercase tracking-widest">Áruház neve *</label>
+              <label htmlFor="new-store-name" className="block text-blue-300 text-xs font-bold mb-2 uppercase tracking-widest">Áruház neve *</label>
               <input
+                id="new-store-name"
                 required
                 placeholder="Pl. Kedvenc Boltom"
                 className="w-full bg-[#000b1a] border border-blue-900/40 rounded-xl p-4 outline-none focus:border-blue-500 transition-all"
@@ -85,13 +86,14 @@ export default function CreateStorePage() {
             </div>
 
             <div>
-              <label className="block text-blue-400 text-xs font-bold mb-2 uppercase tracking-widest">Egyedi URL (Opcionális)</label>
+              <label htmlFor="new-store-slug" className="block text-blue-300 text-xs font-bold mb-2 uppercase tracking-widest">Egyedi URL (Opcionális)</label>
               <input
+                id="new-store-slug" aria-describedby="new-store-slug-help"
                 placeholder="Hagyd üresen az automata generáláshoz"
                 className="w-full bg-[#000b1a] border border-blue-900/40 rounded-xl p-4 outline-none focus:border-blue-500 transition-all text-gray-400"
                 onChange={(e) => setFormData({...formData, slug: e.target.value})}
               />
-              <p className="text-[10px] text-blue-900 mt-2 italic px-1">
+              <p id="new-store-slug-help" className="text-xs text-slate-300 mt-2 px-1">
                 Példa: ha a név "Teszt Bolt", a URL "teszt-bolt" lesz.
               </p>
             </div>

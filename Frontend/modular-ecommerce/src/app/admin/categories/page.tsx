@@ -162,7 +162,7 @@ export default function AdminCategoriesPage() {
           ) : (
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-[#000b1a] text-[10px] text-indigo-500 font-black uppercase tracking-[0.2em] border-b border-indigo-900/30">
+                <tr className="bg-[#000b1a] text-[10px] text-indigo-300 font-black uppercase tracking-[0.2em] border-b border-indigo-900/30">
                   <th className="p-6">Kategória Név & URL</th>
                   <th className="p-6">Hozzárendelt Bolt</th>
                   <th className="p-6 text-right">Műveletek</th>
