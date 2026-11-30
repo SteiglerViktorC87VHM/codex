@@ -109,6 +109,7 @@ async findAllGlobal(currentUser: any, filters?: { storeId?: string; search?: str
     const category = await this.categoryRepository.findOne({
       where: { id },
       relations: ['store'],
+      select: { store: { id: true, name: true, slug: true, description: true } },
     });
 
     if (!category) {

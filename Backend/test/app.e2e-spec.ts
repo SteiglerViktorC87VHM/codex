@@ -657,6 +657,34 @@ describe('Store and authentication HTTP contracts', () => {
     }
   });
 
+  it('projects category store data and protects category writes across tenants', async () => {
+    const categories = dataSource.getRepository(Category);
+    const http = request(app.getHttpServer());
+    const title = `category-access-${randomUUID()}`;
+    const [local, other] = await categories.save([
+      { store, name: title, slug: title },
+      { store: foreignStore, name: title, slug: title },
+    ]);
+    const fixtureAccount = 'acct_synthetic_category_projection';
+    await dataSource.getRepository(Store).update(foreignStore.id, { stripe_account_id: fixtureAccount });
+    try {
+      const publicCategory = await http.get(`/categories/${other.id}`).expect(200);
+      expect(publicCategory.body.store).toMatchObject({ id: foreignStore.id, name: foreignStore.name, slug: foreignStore.slug });
+      expect(publicCategory.body.store).not.toHaveProperty('stripe_account_id');
+      const list = await http.get('/categories').query({ search: title, storeId: foreignStore.id })
+        .auth(token, { type: 'bearer' }).expect(200);
+      expect(list.body.map((row: Category) => row.id)).toEqual([local.id]);
+      await http.patch(`/categories/${other.id}`).auth(token, { type: 'bearer' }).send({ name: 'Changed' }).expect(403);
+      await http.delete(`/categories/${other.id}`).auth(token, { type: 'bearer' }).expect(403);
+      await http.patch(`/categories/${local.id}`).auth(token, { type: 'bearer' }).send({ name: 'Allowed edit' }).expect(200);
+      await http.delete(`/categories/${local.id}`).auth(token, { type: 'bearer' }).expect(200);
+      expect((await categories.findOneByOrFail({ id: other.id })).name).toBe(title);
+    } finally {
+      await dataSource.getRepository(Store).update(foreignStore.id, { stripe_account_id: null });
+      await categories.delete([local.id, other.id]);
+    }
+  });
+
   it('protects individual Builder writes and delegated store, analytics and Connect access', async () => {
     const key = randomUUID();
     const users = dataSource.getRepository(User);
