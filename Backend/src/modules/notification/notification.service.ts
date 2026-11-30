@@ -1,8 +1,8 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { isUUID } from 'class-validator';
 import { Notification } from './notification.entity';
-import { StoreMember } from '../store-team/entities/store-member.entity';
 import { Store } from '../store/entities/store.entity';
 import { User } from '../user/entities/user.entity';
 import { Role } from '../user/enum/role.enum';
@@ -24,8 +24,6 @@ export class NotificationService {
   constructor(
     @InjectRepository(Notification)
     private notificationRepository: Repository<Notification>,
-    @InjectRepository(StoreMember)
-    private storeMemberRepository: Repository<StoreMember>,
     @InjectRepository(Store)
     private storeRepository: Repository<Store>,
     @InjectRepository(User) private userRepository: Repository<User>,
@@ -96,39 +94,40 @@ export class NotificationService {
   // --- KÜLDÉSI LOGIKÁK ---
   // =========================================================
 
-  // A) Boltok kiértesítése
+  private async enqueue(selectRecipients: string, parameters: unknown[]): Promise<number> {
+    const [result]: { count: number }[] = await this.notificationRepository.query(`
+      WITH sent AS (
+        INSERT INTO notifications (user_id, store_id, message)
+        ${selectRecipients}
+        RETURNING id
+      )
+      SELECT COUNT(*)::integer AS count FROM sent
+    `, parameters);
+    return result.count;
+  }
+
+  private validateStoreIds(storeIds: string[]) {
+    if (!Array.isArray(storeIds) || storeIds.some(id => typeof id !== 'string' || !isUUID(id))) {
+      throw new BadRequestException('Érvénytelen boltazonosító.');
+    }
+  }
+
   async sendToStores(
     storeIds: string[],
     message: string,
     excludedUserId?: string,
   ): Promise<{ success: boolean; count: number }> {
-    let newNotifications: Partial<Notification>[] = [];
-
-    for (const storeId of storeIds) {
-      const store = await this.storeRepository.findOne({
-        where: { id: storeId },
-        relations: ['owner'],
-      });
-      if (store && store.owner && store.owner.id !== excludedUserId) {
-        newNotifications.push({ store_id: storeId, user_id: store.owner.id, message });
-      }
-
-      const members = await this.storeMemberRepository.find({
-        where: { store: { id: storeId } },
-        relations: ['user'],
-      });
-      for (const member of members) {
-        if (store?.owner?.id !== member.user.id && member.user.id !== excludedUserId) {
-          newNotifications.push({ store_id: storeId, user_id: member.user.id, message });
-        }
-      }
-    }
-
-    if (newNotifications.length > 0) {
-      await this.notificationRepository.save(newNotifications);
-    }
-
-    return { success: true, count: newNotifications.length };
+    this.validateStoreIds(storeIds);
+    const count = await this.enqueue(`
+      SELECT user_id::text, store_id::text, $2::text
+      FROM (
+        SELECT "ownerId" AS user_id, id AS store_id FROM stores WHERE id = ANY($1::uuid[])
+        UNION
+        SELECT "userId", "storeId" FROM store_member WHERE "storeId" = ANY($1::uuid[])
+      ) AS recipients
+      WHERE user_id IS NOT NULL AND user_id::text IS DISTINCT FROM $3::text
+    `, [storeIds, message, excludedUserId ?? null]);
+    return { success: true, count };
   }
 
   // B) Egyéni felhasználó értesítése (Vásárló)
@@ -163,30 +162,14 @@ export class NotificationService {
     target: 'ALL' | 'OWNERS' | 'CUSTOMERS',
     message: string,
   ): Promise<{ success: boolean; count: number }> {
-    const query = this.userRepository.createQueryBuilder('user');
-
-    if (target === 'OWNERS') {
-      query.where('user.role = :role', { role: Role.STORE_OWNER });
-    } else if (target === 'CUSTOMERS') {
-      query.where('user.role = :role', { role: Role.USER });
-    }
-
-    const users = await query.getMany();
-
-    if (users.length === 0) {
-      return { success: true, count: 0 };
-    }
-
-    const notifications = users.map((u) =>
-      this.notificationRepository.create({
-        user_id: u.id,
-        message: message,
-      }),
-    );
-
-    await this.notificationRepository.save(notifications, { chunk: 500 });
-
-    return { success: true, count: notifications.length };
+    const audiences = { ALL: null, OWNERS: Role.STORE_OWNER, CUSTOMERS: Role.USER };
+    if (!Object.hasOwn(audiences, target)) throw new BadRequestException('Ismeretlen címzettcsoport.');
+    const count = await this.enqueue(`
+      SELECT id::text, NULL::text, $2::text
+      FROM users
+      WHERE $1::text IS NULL OR role::text = $1
+    `, [audiences[target], message]);
+    return { success: true, count };
   }
 
   async sendToUsers(
@@ -194,19 +177,13 @@ export class NotificationService {
     message: string,
     storeId?: string,
   ): Promise<{ success: boolean; count: number }> {
-    const newNotifications = userIds.map((userId) =>
-      this.notificationRepository.create({
-        user_id: userId,
-        store_id: storeId,
-        message: message,
-      }),
-    );
-
-    if (newNotifications.length > 0) {
-      await this.notificationRepository.save(newNotifications);
+    if (!Array.isArray(userIds) || userIds.some(id => typeof id !== 'string' || !id)) {
+      throw new BadRequestException('Érvénytelen címzettazonosító.');
     }
-
-    return { success: true, count: newNotifications.length };
+    const count = await this.enqueue(`
+      SELECT DISTINCT recipient, $2::text, $3::text FROM unnest($1::text[]) AS recipient
+    `, [userIds, storeId ?? null, message]);
+    return { success: true, count };
   }
 
   private remainingMarketingDays(store: Store, cooldownDays: number): number {
@@ -294,32 +271,13 @@ export class NotificationService {
     excludedUserId?: string,
     type: 'NEW_ORDER' | 'LOW_STOCK' = 'NEW_ORDER',
   ): Promise<number> {
-    let newNotifications: Partial<Notification>[] = [];
-
-    for (const storeId of storeIds) {
-      const store = await this.storeRepository.findOne({
-        where: { id: storeId },
-        relations: ['owner'],
-      });
-
-      if (store && store.owner && store.owner.id !== excludedUserId) {
-        const owner = store.owner;
-
-        if (type === 'NEW_ORDER' && owner.preferences?.store_new_order_alert === false) {
-          continue;
-        }
-        if (type === 'LOW_STOCK' && owner.preferences?.store_low_stock_alert === false) {
-          continue;
-        }
-
-        newNotifications.push({ store_id: storeId, user_id: owner.id, message });
-      }
-    }
-
-    if (newNotifications.length > 0) {
-      await this.notificationRepository.save(newNotifications);
-    }
-
-    return newNotifications.length;
+    this.validateStoreIds(storeIds);
+    const preference = type === 'NEW_ORDER' ? 'store_new_order_alert' : 'store_low_stock_alert';
+    return this.enqueue(`
+      SELECT owner.id::text, store.id::text, $2::text
+      FROM stores store JOIN users owner ON owner.id = store."ownerId"
+      WHERE store.id = ANY($1::uuid[]) AND owner.id::text IS DISTINCT FROM $3::text
+        AND owner.preferences->$4::text IS DISTINCT FROM 'false'::jsonb
+    `, [storeIds, message, excludedUserId ?? null, preference]);
   }
 }

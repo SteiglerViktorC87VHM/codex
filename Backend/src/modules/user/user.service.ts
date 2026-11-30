@@ -309,32 +309,17 @@ export class UserService implements OnModuleInit {
 
 // --- RENDELÉSEK ALAPJÁN A VÁSÁROLT BOLTOK LEKÉRDEZÉSE ---
   async getPurchasedStores(userId: string) {
-    const user = await this.userRepository.findOne({
-      where: { id: userId }
-    });
-
-    if (!user) throw new NotFoundException('A felhasználó nem található!');
-
-    const storeMap = new Map();
-
-    // KIZÁRÓLAG a felhasználó rendelései (Orders) alapján listázzuk a boltokat,
-    // hiszen csak ott iratkozhatott fel hírlevélre a checkout során!
-    const orders = await this.orderRepository.find({
-      where: { user_id: userId },
-      relations: ['store'],
-    });
-
-    orders.forEach(order => {
-      if (order.store) {
-        storeMap.set(order.store.id, { 
-          id: order.store.id, 
-          name: order.store.name, 
-          slug: order.store.slug 
-        });
-      }
-    });
-
-    return Array.from(storeMap.values());
+    if (!await this.userRepository.existsBy({ id: userId })) {
+      throw new NotFoundException('A felhasználó nem található!');
+    }
+    return this.orderRepository.createQueryBuilder('purchase')
+      .innerJoin('purchase.store', 'store')
+      .select('store.id', 'id')
+      .addSelect('store.name', 'name')
+      .addSelect('store.slug', 'slug')
+      .where('purchase.user_id = :userId', { userId })
+      .distinct()
+      .getRawMany<{ id: string; name: string; slug: string }>();
   }
 
 async updatePreferences(userId: string, newPreferences: any) {

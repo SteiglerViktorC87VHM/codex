@@ -17,6 +17,7 @@ import { ProductReservation } from '../src/modules/product/entities/product-rese
 import { OrderItem } from '../src/modules/order/entities/order-item.entity';
 import { InvoiceService } from '../src/modules/billing/invoice.service';
 import { AppModule } from '../src/app.module';
+import { NotificationService } from '../src/modules/notification/notification.service';
 import { StoreConfig } from '../src/modules/store/entities/store-config';
 import { Store } from '../src/modules/store/entities/store.entity';
 import { UserService } from '../src/modules/user/user.service';
@@ -981,6 +982,58 @@ describe('Store and authentication HTTP contracts', () => {
       await notices.delete({ store_id: shop.id });
       await stores.delete(shop.id);
       await users.delete(buyers.map(user => user.id));
+    }
+  });
+
+  it('deduplicates bulk recipients and preserves a tenant-scoped purchased-store list', async () => {
+    const http = request(app.getHttpServer());
+    const users = dataSource.getRepository(User);
+    const stores = dataSource.getRepository(Store);
+    const orders = dataSource.getRepository(Order);
+    const notices = dataSource.getRepository(Notification);
+    const key = randomUUID();
+    const [admin, member, muted] = await users.save([
+      { email: `bulk-admin-${key}@example.test`, password: 'unused', role: Role.ADMIN },
+      { email: `bulk-user-${key}@example.test`, password: 'unused', role: Role.USER },
+      { email: `bulk-owner-${key}@example.test`, password: 'unused', role: Role.STORE_OWNER, preferences: { store_new_order_alert: false } },
+    ]);
+    const [a, b] = await stores.save([{ name: key, slug: key, owner }, { name: `b-${key}`, slug: `b-${key}`, owner: muted }]);
+    await dataSource.getRepository(StoreMember).save([
+      { store: a, user: owner }, { store: a, user: member }, { store: b, user: member },
+    ]);
+    await orders.save([
+      { user_id: member.id, store_id: a.id, total: 500 },
+      { user_id: member.id, store_id: a.id, total: 800 },
+      { user_id: muted.id, store_id: b.id, total: 500 },
+    ]);
+    const jwt = app.get(JwtService);
+    const actor = (user: User) => jwt.sign({ sub: user.id, role: user.role, pv: 0 });
+    const multi = `Multi-${key}`;
+    const direct = `Direct-${key}`;
+    const alert = `Alert-${key}`;
+    try {
+      const purchased = await http.get('/user/purchased-stores').auth(actor(member), { type: 'bearer' }).expect(200);
+      expect(purchased.body).toEqual([{ id: a.id, name: a.name, slug: a.slug }]);
+      await http.post('/notifications/send').auth(actor(member), { type: 'bearer' })
+        .send({ store_ids: [a.id], message: multi }).expect(403);
+      await http.post('/notifications/send').auth(actor(admin), { type: 'bearer' })
+        .send({ store_ids: [a.id, a.id, b.id], message: multi }).expect(201).expect({ success: true, count: 4 });
+      const rows = await notices.findBy({ message: multi });
+      expect(rows.map(row => `${row.store_id}:${row.user_id}`).sort()).toEqual(
+        [`${a.id}:${owner.id}`, `${a.id}:${member.id}`, `${b.id}:${muted.id}`, `${b.id}:${member.id}`].sort(),
+      );
+      await http.post('/notifications/send-users').auth(actor(admin), { type: 'bearer' })
+        .send({ user_ids: [member.id, member.id], message: direct }).expect(201).expect({ success: true, count: 1 });
+      await http.post('/notifications/broadcast').auth(actor(admin), { type: 'bearer' })
+        .send({ target: 'UNKNOWN', message: direct }).expect(400);
+      expect(await notices.countBy({ message: direct })).toBe(1);
+      const service = app.get(NotificationService);
+      expect(await service.sendStoreAlert([a.id, a.id, b.id], alert)).toBe(1);
+      expect((await notices.findBy({ message: alert })).map(row => row.user_id)).toEqual([owner.id]);
+    } finally {
+      await notices.delete({ message: In([multi, direct, alert]) });
+      await stores.delete([a.id, b.id]);
+      await users.delete([admin.id, member.id, muted.id]);
     }
   });
 
