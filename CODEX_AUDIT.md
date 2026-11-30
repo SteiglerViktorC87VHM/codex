@@ -356,3 +356,7 @@ Az AUD-010 és AUD-012 továbbra is kiadási ellenőrzési tétel. A futó Nest 
 | Egyéb érzékeny utak | A 10. fázis rendelés-, számlázás-, plugintelepítés-, audit-, csapat- és értesítés-bizonyítéka újra lefutott. | Kategória és termék törlése/módosítása delegált és idegen szerepkörben, tagtörlés, bolti tömeges értesítés és összes admin küldési mód, kupon és értékelés összes kezelői szűrője. Egyes pozitív utakhoz Chromium-bizonyíték rendelkezésre áll. |
 
 Az AUD-061 profilhiba és az AUD-062 Builder bemenetvalidálás bizonyítéka a [zárójelentésben](CODEX_FINAL_REPORT.md) szerepel.
+
+## 12. fázis
+
+A kategória nyilvános boltmezői és a tenantonkénti írás/törlés célzott HTTP-ellenőrzése elkészült. Az aktuális 109/132 útvonal és a még nyitott érzékeny esetek az AUD-063 pontban szerepelnek. [12. fázis](CODEX_ADVANCED_STABILITY_AUDIT.md#aud-063--kategóriaadatok-és-jogosultságok)

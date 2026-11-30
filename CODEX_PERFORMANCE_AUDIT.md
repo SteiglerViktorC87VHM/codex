@@ -101,3 +101,7 @@ A katalógus olvasása elérhetetlen Redis mellett a 200 ms-os adapterhatár ut�
 ## 10. fázis – AUD-031, AUD-032
 
 Az AUD-057 a kezelői rendelés-, termék- és felhasználófelületet korlátozott PostgreSQL-lapokra vitte, és lapozott bolti értesítési végpontot ad. A négyrészes szintetikus minta válaszmérete, ideje és RSS-értékei reprodukálhatók. Az AUD-058 a marketing célzást az adatbázisba helyezte. Az AUD-059 szerint a produkciós cache alapértéke kikapcsolt, az opt-in többpéldányos invalidálása nyitott. [Mérések és korlátok](CODEX_FINAL_FIXES.md)
+
+## 12. fázis
+
+Az opt-in katalóguscache két helyi példányon Redis-kiesés és átfedő írás mellett is konzisztens. A vásárlási boltok lekérdezése és a tömeges értesítés SQL-projekciót használ. A katalógusterhelés és az 50–500 blokkos Builder alapmérése az AUD-064–067 pontokban szerepel. [12. fázis](CODEX_ADVANCED_STABILITY_AUDIT.md)

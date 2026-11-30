@@ -43,10 +43,12 @@ async function run() {
   const replicas = [];
   try {
     const owner = randomUUID();
+    const admin = randomUUID();
     const [first, second] = [randomUUID(), randomUUID()];
     const [page, otherPage] = [randomUUID(), randomUUID()];
     const suffix = randomUUID();
     await pg.query("INSERT INTO users (id,email,password,role) VALUES ($1,$2,'unused','store_owner')", [owner, suffix + '@example.test']);
+    await pg.query("INSERT INTO users (id,email,password,role) VALUES ($1,$2,'unused','admin')", [admin, admin + '@example.test']);
     await pg.query('INSERT INTO stores (id,name,slug,"ownerId") VALUES ($1::uuid,$1::uuid::text,$1::uuid::text,$3),($2::uuid,$2::uuid::text,$2::uuid::text,$3)', [first, second, owner]);
     await pg.query('INSERT INTO pages (id,title,slug,"storeId") VALUES ($1,\'One\',\'one\',$3),($2,\'Two\',\'two\',$4)', [page, otherPage, first, second]);
     await pg.query(`INSERT INTO components (type,config,"pageId","order")
@@ -159,7 +161,25 @@ async function run() {
     assert.ok((await productRead(1)).every(product => product.stock === 2));
     assert.equal((await pg.query('SELECT count(*)::int AS count FROM catalog_cache_pending')).rows[0].count, 0);
 
-    console.log('Two replicas: exactly one cold fill, tenant isolation, outage write and retained stale key, overlapping fill isolated by revision, category invalidation, and concurrent independent product updates.');
+    const warmed = await fetch(addresses[1] + path, { headers: { Authorization: 'Bearer ' + bearer } });
+    assert.equal(warmed.headers.get('x-cache'), 'HIT');
+    assert.equal((await fetch(addresses[1] + path)).status, 401);
+    const clearCache = (index, token) => fetch(addresses[index] + '/system-settings/cache/clear', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + token },
+    });
+    assert.equal((await clearCache(1, bearer)).status, 403);
+    const adminToken = jwt.sign({ sub: admin, role: 'admin', pv: 0 }, process.env.JWT_SECRET);
+    assert.equal((await clearCache(0, adminToken)).status, 201);
+    assert.equal((await read(1)).cache, 'MISS');
+    const reloaded = await fetch(addresses[0] + path, { headers: { Authorization: 'Bearer ' + bearer } });
+    assert.equal(reloaded.headers.get('x-cache'), 'MISS');
+    await pg.query('UPDATE users SET "passwordVersion" = 1 WHERE id = $1', [owner]);
+    for (const address of addresses) {
+      const denied = await fetch(address + path, { headers: { Authorization: 'Bearer ' + bearer } });
+      assert.equal(denied.status, 401);
+    }
+
+    console.log('Two replicas: exactly one cold fill, tenant isolation, outage write and retained stale key, overlapping fill isolated by revision, category invalidation, concurrent independent product updates, admin-only invalidation, and warm-cache authentication.');
   } finally {
     for (const [replica] of replicas) replica.kill('SIGTERM');
     await Promise.all(replicas.map(([, done]) => done));

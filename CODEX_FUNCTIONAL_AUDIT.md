@@ -55,3 +55,7 @@ Az AUD-055 és AUD-058 lefedi a kiemelt kétboltos szerepköröket, a jogosults�
 ## 11. fázis – Helyi elfogadás
 
 A Chromium-regresszió bővült a tényleges eladói regisztrációval, bolt létrehozásával és szerkesztésével, profilmentéssel, jelszóváltoztatás utáni érvénytelen munkamenettel, két bolt kosarának újratöltésével, valamint rendelés-, analitika- és kampányfolyamattal. Az éles szolgáltatói és a fennmaradó kézi forgatókönyvekre a [manuális ellenőrzőlista](MANUAL_ACCEPTANCE_TEST.md) vonatkozik.
+
+## 12. fázis
+
+A PostgreSQL HTTP-csomag ellenőrzi a kategória nyilvános válaszát és a tenantvédelmet, a saját vásárlási boltok listáját, valamint a többboltos és admin értesítések címzettjeit. A leiratkozások és a célcsoport-ellenőrzés regressziói az AUD-066 pontban szerepelnek. [12. fázis](CODEX_ADVANCED_STABILITY_AUDIT.md#aud-066--tömeges-küldés-és-vásárlási-boltok)
