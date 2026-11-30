@@ -1,3 +1,4 @@
+import type { NextFunction, Request, Response } from 'express';
 import { JwtService } from '@nestjs/jwt';
 import { AuditLog } from '../src/modules/audit-log/entities/audit-log.entity';
 import { InstalledPlugin } from '../src/modules/installed-plugin/entities/installed-plugin.entity';
@@ -42,6 +43,7 @@ describe('Store and authentication HTTP contracts', () => {
   let foreignStore: Store;
   let foreignOwner: User;
   let token: string;
+  const observedRoutes = new Set<string>();
   const sendPasswordReset = jest.fn().mockResolvedValue(undefined);
   const password = 'Local-E2E-password';
 
@@ -53,6 +55,14 @@ describe('Store and authentication HTTP contracts', () => {
       }).compile();
     app = module.createNestApplication({ rawBody: true });
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+    if (process.env.E2E_ROUTE_REPORT === '1') {
+      app.use((req: Request, res: Response, next: NextFunction) => {
+        res.once('finish', () => {
+          if (typeof req.route?.path === 'string') observedRoutes.add(`${req.method} ${req.route.path}`);
+        });
+        next();
+      });
+    }
     await app.init();
     dataSource = app.get(DataSource);
     const key = randomUUID();
@@ -94,6 +104,7 @@ describe('Store and authentication HTTP contracts', () => {
         await dataSource.getRepository(User).delete(owner.id);
       }
     } finally {
+      if (observedRoutes.size) console.log('HTTP_ROUTE_REPORT', JSON.stringify([...observedRoutes].sort()));
       await app?.close();
     }
   }, 20_000);
@@ -643,6 +654,64 @@ describe('Store and authentication HTTP contracts', () => {
       await members.delete(staffMembership.id);
       await roles.delete([role.id, otherRole.id]);
       await users.delete(accounts.map(account => account.id));
+    }
+  });
+
+  it('protects individual Builder writes and delegated store, analytics and Connect access', async () => {
+    const key = randomUUID();
+    const users = dataSource.getRepository(User);
+    const stores = dataSource.getRepository(Store);
+    const pages = dataSource.getRepository(Page);
+    const roles = dataSource.getRepository(StoreRole);
+    const members = dataSource.getRepository(StoreMember);
+    const staff = await users.save({ email: `acceptance-${key}@example.test`, role: Role.USER, password: 'unused' });
+    const shop = await stores.save({ name: key, slug: key, owner });
+    const [page, foreignPage] = await pages.save([
+      { storeId: shop.id, title: 'Local page', slug: key },
+      { storeId: foreignStore.id, title: 'Other page', slug: key },
+    ]);
+    const role = await roles.save({ store: shop, name: 'Acceptance permission', canManageStore: true, canManageAnalytics: true });
+    await members.save({ store: shop, user: staff, role });
+    const jwt = app.get(JwtService);
+    const assignedToken = jwt.sign({ sub: staff.id, role: staff.role, pv: 0 });
+    const expiredToken = jwt.sign({ sub: staff.id, role: staff.role, pv: 0 }, { expiresIn: -60 });
+    const http = request(app.getHttpServer());
+    const localStore = `/store/${shop.id}`;
+    const analytics = `/analytics/store/${shop.id}`;
+    const localPage = `/page/${page.id}`;
+    try {
+      await http.patch(localStore).auth(assignedToken, { type: 'bearer' }).send({ name: 'Delegated edit' }).expect(200);
+      await http.patch(`/store/${foreignStore.id}`).auth(assignedToken, { type: 'bearer' }).send({ name: 'Other' }).expect(403);
+      await http.get(analytics).auth(assignedToken, { type: 'bearer' }).expect(200);
+      await http.get(analytics).auth(expiredToken, { type: 'bearer' }).expect(401);
+      await http.get(`/analytics/store/${foreignStore.id}`).auth(assignedToken, { type: 'bearer' }).expect(403);
+      await http.get('/analytics/platform').auth(assignedToken, { type: 'bearer' }).expect(403);
+      await http.get('/stripe/connect').query({ storeId: shop.id }).auth(assignedToken, { type: 'bearer' }).expect(403);
+      await http.patch('/system-settings').auth(assignedToken, { type: 'bearer' }).send({}).expect(403);
+      await http.patch(localPage).auth(assignedToken, { type: 'bearer' }).send({ title: 'Fixture' }).expect(403);
+      await http.patch(localPage).auth(token, { type: 'bearer' }).send({ storeId: foreignStore.id }).expect(403);
+      await http.patch(localPage).auth(token, { type: 'bearer' }).send({ title: 'Updated fixture' }).expect(200);
+      const component = await http.post('/component').auth(token, { type: 'bearer' })
+        .send({ pageId: page.id, type: 'TEXT', config: { content: { text: 'Fixture' } }, order: 0 }).expect(201);
+      const path = `/component/${component.body.id}`;
+      await http.get(path).expect(200);
+      await http.patch(path).auth(token, { type: 'bearer' }).send({ pageId: foreignPage.id }).expect(403);
+      await http.delete(path).auth(assignedToken, { type: 'bearer' }).expect(403);
+      await http.patch(path).auth(token, { type: 'bearer' }).send({ order: 2 }).expect(200);
+      const persisted = await http.get(path).expect(200);
+      expect(persisted.body).toMatchObject({ pageId: page.id, order: 2 });
+      await http.delete(path).auth(token, { type: 'bearer' }).expect(200);
+      await http.get('/component/invalid').expect(400);
+      await http.get('/page/invalid').expect(400);
+      await http.delete('/component/invalid').auth(token, { type: 'bearer' }).expect(400);
+      await roles.update(role.id, { canManageStore: false, canManageAnalytics: false });
+      await http.get(analytics).auth(assignedToken, { type: 'bearer' }).expect(403);
+      await http.patch(localStore).auth(assignedToken, { type: 'bearer' }).send({ name: 'Revoked' }).expect(403);
+      expect((await stores.findOneByOrFail({ id: shop.id })).name).toBe('Delegated edit');
+    } finally {
+      await pages.delete(foreignPage.id);
+      await stores.delete(shop.id);
+      await users.delete(staff.id);
     }
   });
 

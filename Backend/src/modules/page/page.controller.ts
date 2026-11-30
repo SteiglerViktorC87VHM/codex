@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseInterceptors, UseGuards, Request, Query } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseInterceptors, UseGuards, Request, Query, ParseUUIDPipe } from '@nestjs/common';
 import { CatalogCacheInterceptor } from '../catalog-cache.interceptor';
 import { PageService } from './page.service';
 import { CreatePageDto } from './dto/create-page.dto';
@@ -18,12 +18,12 @@ export class PageController {
 
   @UseInterceptors(CatalogCacheInterceptor)
   @Get('store/:storeId')
-  findAllByStore(@Param('storeId') storeId: string) {
+  findAllByStore(@Param('storeId', ParseUUIDPipe) storeId: string) {
     return this.pageService.findAllByStore(storeId);
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
+  findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.pageService.findOne(id);
   }
 
@@ -42,7 +42,7 @@ export class PageController {
   @Roles(Role.STORE_OWNER, Role.ADMIN)
   @Patch(':id')
   update(
-    @Param('id') id: string, 
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() updatePageDto: UpdatePageDto,
     @Request() req
   ) {
@@ -53,7 +53,7 @@ export class PageController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.STORE_OWNER, Role.ADMIN)
   @Delete(':id')
-  remove(@Param('id') id: string, @Request() req) {
+  remove(@Param('id', ParseUUIDPipe) id: string, @Request() req) {
     return this.pageService.remove(id, req.user); // Átadjuk a usert
   }
 

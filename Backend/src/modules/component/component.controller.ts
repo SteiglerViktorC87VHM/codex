@@ -18,13 +18,13 @@ export class ComponentController {
   // --- NYILVÁNOS: A frontend lekéri az oldal komponenseit ---
   @UseInterceptors(CatalogCacheInterceptor)
   @Get('page/:pageId')
-  findAllByPage(@Param('pageId') pageId: string) {
+  findAllByPage(@Param('pageId', ParseUUIDPipe) pageId: string) {
     return this.componentService.findAllByPage(pageId);
   }
 
   // --- NYILVÁNOS: Egy konkrét komponens lekérése ---
   @Get(':id')
-  findOne(@Param('id') id: string) {
+  findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.componentService.findOne(id);
   }
 
@@ -34,7 +34,7 @@ export class ComponentController {
   @Roles(Role.STORE_OWNER, Role.ADMIN)
   @Put('page/:pageId/sync')
   syncByPage(
-    @Param('pageId') pageId: string, 
+    @Param('pageId', ParseUUIDPipe) pageId: string,
     @Body() components: any[],
     @Request() req
   ) {
@@ -68,7 +68,7 @@ export class ComponentController {
   @Roles(Role.STORE_OWNER, Role.ADMIN)
   @Patch(':id')
   update(
-    @Param('id') id: string, 
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() updateComponentDto: UpdateComponentDto,
     @Request() req
   ) {
@@ -80,7 +80,7 @@ export class ComponentController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.STORE_OWNER, Role.ADMIN)
   @Delete(':id')
-  remove(@Param('id') id: string, @Request() req) {
+  remove(@Param('id', ParseUUIDPipe) id: string, @Request() req) {
     return this.componentService.remove(id, req.user);
   }
 
