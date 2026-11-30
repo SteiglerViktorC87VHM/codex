@@ -37,6 +37,7 @@ import { AnalyticsService } from '../src/modules/analytics/analytics.service';
 import { MailService } from '../src/modules/mail/mail.service';
 import { PasswordResetService } from '../src/modules/auth/password-reset.service';
 import { Role } from '../src/modules/user/enum/role.enum';
+import { SystemSetting } from '../src/modules/system-settings/entities/system-setting.entity';
 
 describe('Store and authentication HTTP contracts', () => {
   let app: INestApplication;
@@ -125,6 +126,21 @@ describe('Store and authentication HTTP contracts', () => {
       expect(body).toMatchObject({ id: store.id, name: store.name, slug: store.slug, products: [] });
       expect(body).not.toHaveProperty('owner');
       expect(body).not.toHaveProperty('stripe_account_id');
+    }
+  });
+
+  it('reads current platform settings after an independent database write', async () => {
+    const http = request(app.getHttpServer());
+    const settings = dataSource.getRepository(SystemSetting);
+    const before = await http.get('/system-settings').expect(200).expect('Cache-Control', 'no-store');
+    const updated = `Maintenance fixture ${randomUUID()}`;
+    try {
+      await settings.update({ id: 1 }, { maintenance_message: updated });
+      await http.get('/system-settings').expect(200).expect({ ...before.body, maintenance_message: updated });
+      await http.patch('/system-settings').auth(token, { type: 'bearer' })
+        .send({ maintenance_message: 'unauthorized' }).expect(403);
+    } finally {
+      await settings.update({ id: 1 }, { maintenance_message: before.body.maintenance_message });
     }
   });
 

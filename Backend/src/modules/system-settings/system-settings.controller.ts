@@ -1,4 +1,4 @@
-import { Controller, Get, Patch, Post, Body, UseGuards } from '@nestjs/common';
+import { Controller, Get, Patch, Post, Body, UseGuards, Header } from '@nestjs/common';
 import { SystemSettingsService } from './system-settings.service';
 import { Role } from '../user/enum/role.enum';
  import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -10,6 +10,7 @@ export class SystemSettingsController {
   constructor(private readonly systemSettingsService: SystemSettingsService) {}
 
   @Get()
+  @Header('Cache-Control', 'no-store')
   async getSettings() {
     return await this.systemSettingsService.getSettings();
   }

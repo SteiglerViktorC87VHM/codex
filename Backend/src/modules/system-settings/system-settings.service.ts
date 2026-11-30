@@ -8,8 +8,6 @@ import { SystemSetting } from './entities/system-setting.entity';
 
 @Injectable()
 export class SystemSettingsService {
-  private cachedSettings: SystemSetting | null = null;
-
   constructor(
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
     @InjectRepository(SystemSetting)
@@ -17,11 +15,7 @@ export class SystemSettingsService {
     @Optional() private readonly catalogCache?: CatalogCache,
   ) {}
 
-async getSettings(): Promise<SystemSetting> {
-    if (this.cachedSettings) {
-      return this.cachedSettings;
-    }
-
+  async getSettings(): Promise<SystemSetting> {
     let settings = await this.settingsRepository.findOne({ where: { id: 1 } });
 
     if (!settings) {
@@ -33,7 +27,6 @@ async getSettings(): Promise<SystemSetting> {
       settings = await this.settingsRepository.findOneByOrFail({ id: 1 });
     }
 
-    this.cachedSettings = settings;
     return settings;
   }
 
@@ -49,33 +42,35 @@ async getSettings(): Promise<SystemSetting> {
       >
     >,
   ): Promise<SystemSetting> {
-    const settings = await this.getSettings();
+    const changes: Partial<SystemSetting> = {};
 
     if (typeof data.maintenance_mode === 'boolean') {
-      settings.maintenance_mode = data.maintenance_mode;
+      changes.maintenance_mode = data.maintenance_mode;
     }
     if (typeof data.maintenance_message === 'string') {
-      settings.maintenance_message = data.maintenance_message;
+      changes.maintenance_message = data.maintenance_message;
     }
     if (typeof data.allow_new_stores === 'boolean') {
-      settings.allow_new_stores = data.allow_new_stores;
+      changes.allow_new_stores = data.allow_new_stores;
     }
     if (typeof data.cart_reservation_minutes === 'number') {
       if (data.cart_reservation_minutes < 1 || data.cart_reservation_minutes > 1440) {
         throw new BadRequestException('A kosárfoglalási idő 1 és 1440 perc között lehet!');
       }
-      settings.cart_reservation_minutes = Math.floor(data.cart_reservation_minutes);
+      changes.cart_reservation_minutes = Math.floor(data.cart_reservation_minutes);
     }
     if (typeof data.marketing_cooldown_days === 'number') {
       if (data.marketing_cooldown_days < 0 || data.marketing_cooldown_days > 365) {
         throw new BadRequestException('A marketing cooldown 0 és 365 nap között lehet!');
       }
-      settings.marketing_cooldown_days = Math.floor(data.marketing_cooldown_days);
+      changes.marketing_cooldown_days = Math.floor(data.marketing_cooldown_days);
     }
 
-    const updated = await this.settingsRepository.save(settings);
-    this.cachedSettings = updated;
-    return updated;
+    if (Object.keys(changes).length > 0) {
+      await this.settingsRepository.createQueryBuilder().insert().values({ id: 1 }).orIgnore().execute();
+      await this.settingsRepository.update({ id: 1 }, changes);
+    }
+    return this.getSettings();
   }
 
   async clearCache(): Promise<{ success: boolean; message: string }> {
@@ -86,7 +81,6 @@ async getSettings(): Promise<SystemSetting> {
     }
 
     await this.catalogCache?.invalidateAll();
-    this.cachedSettings = null; // A saját belső cache-t is ürítjük
 
     return {
       success: true,
