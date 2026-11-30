@@ -29,31 +29,17 @@ export default function ProductDetailsPage() {
 
     const loadData = async () => {
       try {
-        // 1. Bolt adatainak betöltése slug alapján, fallbackként ID alapján
-        let sData: any = null;
-        const bySlugRes = await fetch(`${API_URL}/store/by-slug/${storeParam}`, { signal });
-        if (bySlugRes.ok) {
-          sData = await bySlugRes.json();
-        } else {
-          const byIdRes = await fetch(`${API_URL}/store/${storeParam}`, { signal });
-          if (byIdRes.ok) {
-            sData = await byIdRes.json();
-          }
+        const query = new URLSearchParams({ productId: prodParam });
+        const shop = encodeURIComponent(storeParam);
+        const options = { signal, cache: 'no-store' as const };
+        let response = await fetch(`${API_URL}/store/by-slug/${shop}?${query}`, options);
+        if (!response.ok && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(storeParam)) {
+          response = await fetch(`${API_URL}/store/${shop}?${query}`, options);
         }
 
-        if (!signal.aborted && sData) {
-          setStoreData(sData);
-        }
-
-        // 2. Termék betöltése közvetlenül /product/:id-ről, fallbackként a bolt termékei közül
-        let foundProduct: any = null;
-        const prodRes = await fetch(`${API_URL}/product/${prodParam}`, { signal });
-        if (prodRes.ok) {
-          foundProduct = await prodRes.json();
-        } else if (sData?.products && Array.isArray(sData.products)) {
-          foundProduct = sData.products.find((p: any) => p.id === prodParam) || null;
-        }
-
+        const store = response.ok ? await response.json() : null;
+        const foundProduct = store?.products?.[0];
+        if (!signal.aborted && store) setStoreData(store);
         if (!signal.aborted) {
           if (foundProduct) {
             setProduct(foundProduct);

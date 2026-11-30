@@ -128,6 +128,37 @@ describe('Store and authentication HTTP contracts', () => {
     }
   });
 
+  it('projects only the selected product from the requested public store', async () => {
+    const categories = dataSource.getRepository(Category);
+    const products = dataSource.getRepository(Product);
+    const fixture = randomUUID();
+    const [local, other] = await categories.save([store, foreignStore].map(shop => ({
+      name: fixture, slug: fixture, store: shop,
+    })));
+    const [selected, sibling, foreign] = await products.save([
+      { name: 'Selected', price: 250, stock: 4, storeId: store.id, categoryId: local.id },
+      { name: 'Sibling', price: 300, storeId: store.id, categoryId: local.id },
+      { name: 'Other store', price: 400, storeId: foreignStore.id, categoryId: other.id },
+    ]);
+    try {
+      const http = request(app.getHttpServer());
+      for (const path of [`/store/${store.id}`, `/store/by-slug/${store.slug}`]) {
+        const full = await http.get(path).expect(200);
+        const filtered = await http.get(path).query({ productId: selected.id }).expect(200);
+        expect(filtered.body).toEqual({ ...full.body, products: full.body.products.filter((row: Product) => row.id === selected.id) });
+        expect(filtered.body.products).toHaveLength(1);
+        await http.get(path).query({ productId: foreign.id }).expect(200).expect(({ body }) => expect(body.products).toEqual([]));
+        await http.get(path).query({ productId: selected.id, includeProducts: false }).expect(200)
+          .expect(({ body }) => expect(body.products).toEqual([]));
+        await http.get(path).query({ productId: 'invalid' }).expect(400);
+        await http.get(path).query({ productId: [selected.id, sibling.id] }).expect(400);
+      }
+    } finally {
+      await products.delete([selected.id, sibling.id, foreign.id]);
+      await categories.delete([local.id, other.id]);
+    }
+  });
+
   it('authenticates the owner and retains management data without a password hash', async () => {
     expect(typeof token).toBe('string');
     const { body: stores } = await request(app.getHttpServer())

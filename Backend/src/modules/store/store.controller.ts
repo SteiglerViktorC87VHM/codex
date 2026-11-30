@@ -24,14 +24,22 @@ export class StoreController {
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseUUIDPipe) id: string, @Query('includeProducts') includeProducts?: string) {
-    return this.storeService.findPublic({ id }, includeProducts !== 'false');
+  findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('includeProducts') includeProducts?: string,
+    @Query('productId', new ParseUUIDPipe({ optional: true })) productId?: string,
+  ) {
+    return this.storeService.findPublic({ id }, includeProducts !== 'false', productId);
   }
 
   // PUBLIKUS VÉGPONT: Bárki lekérheti a boltot a link alapján
   @Get('by-slug/:slug')
-  findOneBySlug(@Param('slug') slug: string, @Query('includeProducts') includeProducts?: string) {
-    return this.storeService.findPublic({ slug }, includeProducts !== 'false');
+  findOneBySlug(
+    @Param('slug') slug: string,
+    @Query('includeProducts') includeProducts?: string,
+    @Query('productId', new ParseUUIDPipe({ optional: true })) productId?: string,
+  ) {
+    return this.storeService.findPublic({ slug }, includeProducts !== 'false', productId);
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)

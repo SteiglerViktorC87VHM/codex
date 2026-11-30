@@ -87,8 +87,18 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
     console.log('Mobile builder opened, added and saved a block by keyboard; storefront rendered it');
     const guest = await openPage({ viewport: { width: 390, height: 844 } });
     await guest.route("https://js.stripe.com/**", route => route.abort());
+    const detailPaths = [];
+    const recordDetailRequest = req => {
+      const url = new URL(req.url());
+      if (url.origin === new URL(apiURL).origin && /^\/(store|product)\//.test(url.pathname)) {
+        detailPaths.push(url.pathname + url.search);
+      }
+    };
+    guest.on('request', recordDetailRequest);
     await guest.goto(`${webURL}/shop/${store.slug}/product/${item.id}`);
     await guest.getByRole('button', { name: /Kosárba rakom/ }).click();
+    guest.off('request', recordDetailRequest);
+    assert.deepEqual(detailPaths, [`/store/by-slug/${store.slug}?productId=${item.id}`]);
     await guest.getByRole('link', { name: /Tovább a pénztárhoz/ }).click();
     await guest.getByRole('heading', { name: 'Pénztár' }).waitFor();
     const guestEmail = `guest-${randomUUID()}@example.test`;

@@ -40,11 +40,17 @@ export class StoreService {
   }
 
 
-  async findPublic(where: FindOptionsWhere<Store>, includeProducts = true) {
-    const store = await this.storeRepository.findOne({
-      where,
-      relations: { config: true, products: includeProducts },
-    });
+  async findPublic(where: FindOptionsWhere<Store>, includeProducts = true, productId?: string) {
+    const store = includeProducts && productId
+      ? await this.storeRepository.createQueryBuilder('store')
+        .leftJoinAndSelect('store.config', 'config')
+        .leftJoinAndSelect('store.products', 'product', 'product.id = :productId', { productId })
+        .where(where)
+        .getOne()
+      : await this.storeRepository.findOne({
+        where,
+        relations: { config: true, products: includeProducts },
+      });
     if (!store) {
       throw new NotFoundException(
         where.slug ? 'Ez a bolt nem létezik!' : 'Bolt nem található, vagy nincs hozzá jogosultságod!',
