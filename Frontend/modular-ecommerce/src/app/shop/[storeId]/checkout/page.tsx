@@ -9,9 +9,8 @@ import { Elements, CardElement, useStripe, useElements } from '@stripe/react-str
 import { getCheckoutKey, finishCheckout, checkoutAction, hasCheckoutKey } from './checkout-attempt';
 import { couponCartKey, couponQuoteKey, currentCouponQuote, parseCouponQuote, canAcceptCouponResponse, type AppliedCoupon } from './coupon-preview';
 
-const stripePromise = loadStripe(
-  'pk_test_51TSML0R3uPrenGxaOPBQfbX8N4dw0pnsQ5wAtM2vMs7z2BCvF2AQ6Pp5PwApqLqAL5KE96R3Cm8bbjroCox80lKM00bBtkEuVj',
-).catch(() => null);
+const stripeKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+const stripePromise = stripeKey ? loadStripe(stripeKey).catch(() => null) : Promise.resolve(null);
 
 type CheckoutStore = { id: string; name: string };
 type PriceUpdate = { productId: string; unitPrice: number };
