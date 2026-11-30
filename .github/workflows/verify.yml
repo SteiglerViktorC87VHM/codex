@@ -1,0 +1,121 @@
+name: Verify
+on:
+  push:
+    branches: [main, codex/audit-phase-3]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: synthetic-ci-password
+          POSTGRES_DB: ci_ecommerce
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d ci_ecommerce"
+          --health-interval 5s --health-timeout 3s --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 12
+      mailpit:
+        image: axllent/mailpit:v1.27
+        ports:
+          - 1025:1025
+          - 8025:8025
+    env:
+      DATABASE_HOST: 127.0.0.1
+      DATABASE_PORT: '5432'
+      DATABASE_USER: ci
+      DATABASE_PASS: synthetic-ci-password
+      DATABASE_NAME: ci_ecommerce
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: '6379'
+      SMTP_HOST: 127.0.0.1
+      SMTP_PORT: '1025'
+      STRIPE_SECRET_KEY: sk_test_local_placeholder
+      NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: pk_test_browser_fixture
+      FRONTEND_URL: http://localhost:3601
+      BACKEND_URL: http://localhost:3600
+      NEXT_PUBLIC_API_URL: http://localhost:3600
+      CSP_REPORT_ONLY: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            Backend/package-lock.json
+            Frontend/modular-ecommerce/package-lock.json
+      - name: Generate local fixture credentials
+        run: |
+          echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          fixture=$(openssl rand -hex 24)
+          echo "INITIAL_ADMIN_PASSWORD=$fixture" >> "$GITHUB_ENV"
+          echo "SMOKE_ADMIN_PASSWORD=$fixture" >> "$GITHUB_ENV"
+      - name: Backend unit, migrations and HTTP regression
+        working-directory: Backend
+        run: |
+          npm ci
+          npx --no-install tsc --noEmit --incremental false
+          npm test -- --maxWorkers=2
+          npm run build
+          npm run db:migrate
+          npm run db:migrate
+          npm run db:check-schema
+          npm run test:e2e -- --runInBand
+      - name: Frontend build and unit regression
+        working-directory: Frontend/modular-ecommerce
+        run: |
+          npm ci
+          npm run build
+          npx --no-install tsc --noEmit
+          node --test test/*.test.mjs
+      - name: Chromium regression
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --no-save playwright@1.65.1
+          "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
+          (cd Backend && PORT=3600 node dist/main.js) > "$RUNNER_TEMP/backend.log" 2>&1 &
+          api_pid=$!
+          (cd Frontend/modular-ecommerce && npm run start -- --port 3601) > "$RUNNER_TEMP/frontend.log" 2>&1 &
+          web_pid=$!
+          trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://localhost:3600/health/ready
+          curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://localhost:3601/ > /dev/null
+          export PLAYWRIGHT_PACKAGE="$RUNNER_TEMP/browser/node_modules/playwright"
+          export SMOKE_API_URL=http://localhost:3600 SMOKE_WEB_URL=http://localhost:3601
+          export SMOKE_SYNTHETIC_DB=yes SMOKE_MAILPIT_URL=http://localhost:8025
+          cd Frontend/modular-ecommerce
+          node test/browser-functional.cjs
+          node test/browser-ui.cjs
+      - name: Production dependency security check
+        run: |
+          (cd Backend && npm audit --omit=dev --audit-level=high)
+          (cd Frontend/modular-ecommerce && npm audit --omit=dev --audit-level=high)
+      - name: Development dependency inventory
+        if: always()
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/dependency-audit"
+          (cd Backend && npm audit --json > "$RUNNER_TEMP/dependency-audit/backend.json") || true
+          (cd Frontend/modular-ecommerce && npm audit --json > "$RUNNER_TEMP/dependency-audit/frontend.json") || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-audit
+          path: ${{ runner.temp }}/dependency-audit/
+          if-no-files-found: ignore
