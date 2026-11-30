@@ -5,6 +5,7 @@ const redis = {
   isReady: true,
   on: jest.fn().mockReturnThis(),
   eval: jest.fn(),
+  connect: jest.fn(),
   isOpen: true,
   destroy: jest.fn(),
 };
@@ -36,4 +37,21 @@ describe('AuthRateLimitGuard', () => {
     await expect(new AuthRateLimitGuard().canActivate(context)).rejects.toBeInstanceOf(ServiceUnavailableException);
     expect(redis.destroy).toHaveBeenCalledTimes(1);
   });
+
+  it('fails closed within the deadline when Redis stalls during its initial handshake', async () => {
+    jest.useFakeTimers();
+    redis.isReady = false;
+    redis.connect.mockReturnValueOnce(new Promise(() => {}));
+    try {
+      const result = expect(new AuthRateLimitGuard().canActivate(context)).rejects.toBeInstanceOf(ServiceUnavailableException);
+      await jest.advanceTimersByTimeAsync(1000);
+      await result;
+      expect(redis.destroy).toHaveBeenCalledTimes(1);
+      expect(redis.eval).not.toHaveBeenCalled();
+    } finally {
+      redis.isReady = true;
+      jest.useRealTimers();
+    }
+  });
+
 });

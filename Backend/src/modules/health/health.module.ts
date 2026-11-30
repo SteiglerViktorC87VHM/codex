@@ -37,8 +37,10 @@ class Readiness implements OnModuleDestroy {
 
   private async pingRedis() {
     try {
-      if (!this.redis.isReady) await this.redis.connect();
-      return await withRedisCommandDeadline(this.redis.ping()) === 'PONG';
+      return await withRedisCommandDeadline((async () => {
+        if (!this.redis.isReady) await this.redis.connect();
+        return this.redis.ping();
+      })()) === 'PONG';
     } catch {
       if (this.redis.isOpen) this.redis.destroy();
       return false;

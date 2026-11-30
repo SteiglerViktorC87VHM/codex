@@ -22,15 +22,18 @@ export class AuthRateLimitGuard implements CanActivate, OnModuleDestroy {
     const key = `auth:limit:${context.getHandler().name}:${address}`;
     let count: number;
     try {
-      if (this.connecting) await this.connecting;
-      else if (!this.redis.isReady) {
-        this.connecting = this.redis.connect().finally(() => { this.connecting = undefined; });
-        await this.connecting;
-      }
-      count = Number(await withRedisCommandDeadline(this.redis.eval(
-        "local n = redis.call('INCR', KEYS[1]); if n == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]); end; return n",
-        { keys: [key], arguments: [String(window)] },
-      )));
+      count = Number(await withRedisCommandDeadline((async () => {
+        if (this.connecting) await this.connecting;
+        else if (!this.redis.isReady) {
+          this.connecting = this.redis.connect().finally(() => { this.connecting = undefined; });
+          await this.connecting;
+        }
+        return this.redis.eval(
+          "local n = redis.call('INCR', KEYS[1]); if n == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]); end; return n",
+          { keys: [key], arguments: [String(window)] },
+        );
+      })()));
+      if (!Number.isSafeInteger(count) || count < 1) throw new Error('Invalid shared limiter count');
     } catch {
       if (this.redis.isOpen) this.redis.destroy();
       throw new ServiceUnavailableException('A hitelesítés átmenetileg nem érhető el.');

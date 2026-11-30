@@ -1,11 +1,10 @@
-import { catalogRedisEnabled, redisConnection } from './config/runtime-config';
+import { CatalogCacheModule } from './modules/catalog-cache';
 import { HealthModule } from './modules/health/health.module';
 import { databaseOptions } from './database/database-options';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { CacheModule } from '@nestjs/cache-manager';
-import { createKeyv } from '@keyv/redis';
 
 import { StoreModule } from './modules/store/store.module'; 
 import { CategoryModule } from './modules/category/category.module';
@@ -31,13 +30,8 @@ import { ReviewModule } from './modules/review/review.module';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, envFilePath: '.env' }),
-    CacheModule.registerAsync({
-      isGlobal: true,
-      useFactory: () => ({
-        ...(catalogRedisEnabled() ? { stores: [createKeyv(redisConnection(), { namespace: 'catalog' })] } : {}),
-        ttl: 60_000,
-      }),
-    }),
+    CacheModule.register({ isGlobal: true }),
+    CatalogCacheModule,
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

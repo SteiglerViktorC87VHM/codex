@@ -1,46 +1,28 @@
 import type { ExecutionContext } from '@nestjs/common';
-import { Reflector } from '@nestjs/core';
 import { lastValueFrom, of } from 'rxjs';
 import { CatalogCacheInterceptor } from './catalog-cache.interceptor';
+import type { CatalogCache } from './catalog-cache';
 
-class TestCatalogCache extends CatalogCacheInterceptor {
-  protected trackBy() {
-    return Promise.resolve('/component/page/fixture');
-  }
-}
+const scope = '/component/page/a0000000-0000-4000-8000-000000000001';
+const context = (path = scope) => ({
+  switchToHttp: () => ({
+    getRequest: () => ({ method: 'GET', path }),
+    getResponse: () => ({ setHeader: jest.fn() }),
+  }),
+}) as unknown as ExecutionContext;
 
-it('bypasses a stalled Redis read, skips filling it and resumes after recovery', async () => {
+it('uses only catalog UUID scopes and invokes the original handler through the cache', async () => {
   const env = jest.replaceProperty(process, 'env', { ...process.env, CATALOG_CACHE_ENABLED: 'true' });
-  jest.useFakeTimers();
   try {
-    let recover!: (value: unknown) => void;
-    const slowRead = new Promise((resolve) => {
-      recover = resolve;
-    });
-    const cache = {
-      get: jest.fn().mockReturnValueOnce(slowRead).mockResolvedValue(['cache']),
-      set: jest.fn(),
-    };
-    const interceptor = new TestCatalogCache(cache, new Reflector());
-    const context = {} as ExecutionContext;
-    const handle = jest.fn(() => of(['database']));
-
-    const first = interceptor.intercept(context, { handle });
-    await jest.advanceTimersByTimeAsync(200);
-    expect(await lastValueFrom(await first)).toEqual(['database']);
-    expect(
-      await lastValueFrom(await interceptor.intercept(context, { handle })),
-    ).toEqual(['database']);
-    expect(cache.get).toHaveBeenCalledTimes(1);
-    recover(['late']);
-    await slowRead;
-    expect(
-      await lastValueFrom(await interceptor.intercept(context, { handle })),
-    ).toEqual(['cache']);
-    expect(cache.set).not.toHaveBeenCalled();
-    expect(handle).toHaveBeenCalledTimes(2);
+    const cache = { read: jest.fn(async (_scope, load: () => Promise<unknown>) => load()) };
+    const interceptor = new CatalogCacheInterceptor(cache as unknown as CatalogCache);
+    const next = { handle: jest.fn(() => of(['database'])) };
+    expect(await lastValueFrom(interceptor.intercept(context(), next))).toEqual(['database']);
+    expect(cache.read).toHaveBeenCalledWith(scope, expect.any(Function), expect.any(Function));
+    const unrelated = await interceptor.intercept(context('/audit-logs'), next);
+    expect(await lastValueFrom(unrelated)).toEqual(['database']);
+    expect(cache.read).toHaveBeenCalledTimes(1);
   } finally {
-    jest.useRealTimers();
     env.restore();
   }
 });
@@ -48,12 +30,11 @@ it('bypasses a stalled Redis read, skips filling it and resumes after recovery',
 it('reads from PostgreSQL without consulting Redis by default in production', async () => {
   const env = jest.replaceProperty(process, 'env', { NODE_ENV: 'production' });
   try {
-    const cache = { get: jest.fn(), set: jest.fn() };
-    const interceptor = new TestCatalogCache(cache, new Reflector());
-    const result = await interceptor.intercept({} as ExecutionContext, { handle: () => of(['database']) });
+    const cache = { read: jest.fn() };
+    const interceptor = new CatalogCacheInterceptor(cache as unknown as CatalogCache);
+    const result = await interceptor.intercept(context(), { handle: () => of(['database']) });
     expect(await lastValueFrom(result)).toEqual(['database']);
-    expect(cache.get).not.toHaveBeenCalled();
-    expect(cache.set).not.toHaveBeenCalled();
+    expect(cache.read).not.toHaveBeenCalled();
   } finally {
     env.restore();
   }

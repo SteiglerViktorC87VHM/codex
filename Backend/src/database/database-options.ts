@@ -6,11 +6,14 @@ import { PasswordReset1764100000001 } from './migrations/1764100000001-password-
 import { StoreAnalyticsIndexes1764100000002 } from './migrations/1764100000002-store-analytics-indexes';
 import { NotificationAndWebhookIndexes1764100000003 } from './migrations/1764100000003-notification-and-webhook-indexes';
 
+import { CatalogCacheRevisions1764100000004 } from './migrations/1764100000004-catalog-cache-revisions';
+
 export const databaseMigrations = [
   InitialSchema1764100000000,
   PasswordReset1764100000001,
   StoreAnalyticsIndexes1764100000002,
   NotificationAndWebhookIndexes1764100000003,
+  CatalogCacheRevisions1764100000004,
 ];
 
 export function databaseOptions(get: (key: string) => string | undefined, migration = false): DataSourceOptions {

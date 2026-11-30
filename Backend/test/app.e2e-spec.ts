@@ -680,7 +680,7 @@ describe('Store and authentication HTTP contracts', () => {
       await http.delete(`/categories/${local.id}`).auth(token, { type: 'bearer' }).expect(200);
       expect((await categories.findOneByOrFail({ id: other.id })).name).toBe(title);
     } finally {
-      await dataSource.getRepository(Store).update(foreignStore.id, { stripe_account_id: null });
+      await dataSource.getRepository(Store).update(foreignStore.id, { stripe_account_id: () => 'NULL' });
       await categories.delete([local.id, other.id]);
     }
   });

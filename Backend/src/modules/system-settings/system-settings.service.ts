@@ -1,8 +1,9 @@
-import { Injectable, Inject, BadRequestException } from '@nestjs/common';
+import { Injectable, Inject, Optional, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import type { Cache } from 'cache-manager';
+import { CatalogCache } from '../catalog-cache';
 import { SystemSetting } from './entities/system-setting.entity';
 
 @Injectable()
@@ -13,6 +14,7 @@ export class SystemSettingsService {
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
     @InjectRepository(SystemSetting)
     private readonly settingsRepository: Repository<SystemSetting>,
+    @Optional() private readonly catalogCache?: CatalogCache,
   ) {}
 
 async getSettings(): Promise<SystemSetting> {
@@ -83,6 +85,7 @@ async getSettings(): Promise<SystemSetting> {
       await (this.cacheManager as any).reset();
     }
 
+    await this.catalogCache?.invalidateAll();
     this.cachedSettings = null; // A saját belső cache-t is ürítjük
 
     return {
