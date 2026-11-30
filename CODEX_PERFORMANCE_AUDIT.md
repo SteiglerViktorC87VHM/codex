@@ -97,3 +97,7 @@ A 200 blokkos Builder, a storefront LCP, a kezdeti JavaScript és a képkérése
 ## 8. fázis – AUD-031 és AUD-032
 
 A katalógus olvasása elérhetetlen Redis mellett a 200 ms-os adapterhatár után az adatbázison folytatódik. A helyi próba 231 ms-os első választ, gyorsabb következő olvasásokat és a Redis visszaállása után találatot mutatott. Az egész postaládát betöltő frontend az első 30 értesítést kéri és továbblépést kínál. A többpéldányos cache- és az egyéb listázási esetek állapota nyitott. [Mérések és korlátok](CODEX_CODE_QUALITY_AUDIT.md)
+
+## 10. fázis – AUD-031, AUD-032
+
+Az AUD-057 a kezelői rendelés-, termék- és felhasználófelületet korlátozott PostgreSQL-lapokra vitte, és lapozott bolti értesítési végpontot ad. A négyrészes szintetikus minta válaszmérete, ideje és RSS-értékei reprodukálhatók. Az AUD-058 a marketing célzást az adatbázisba helyezte. Az AUD-059 szerint a produkciós cache alapértéke kikapcsolt, az opt-in többpéldányos invalidálása nyitott. [Mérések és korlátok](CODEX_FINAL_FIXES.md)

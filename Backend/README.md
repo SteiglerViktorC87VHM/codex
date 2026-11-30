@@ -188,3 +188,9 @@ npm run db:redact-audits
 ```
 
 A megerősített futtatás előtt ellenőrizd a céladatbázist és állítsd le a vizsgált naplók írását. A zárak és a tranzakció időtartamát nagy másolaton mérd meg. Váratlan darabszámnál a tranzakció visszagördül. Alkalmazás után ellenőrizd a 0/0-s előnézetet, a naplónézetet és az üzleti állapotjelzőket. A mentéseket, a korábbi logexportokat és a kulcsrotációt az üzemeltető kezeli külön. A fajlagos jogosultság- és retenciós teendők a [kiadási ellenőrzőlistán](../CODEX_RELEASE_CHECKLIST.md) szerepelnek.
+
+## Kezelői listák lapozása
+
+A `GET /order/store/:storeId`, a `GET /user`, a `GET /product` és a `GET /product/manage/store/:storeId` lapozási paraméterrel `{ items, total, page, limit }` választ ad. Az oldal 1-től indul, az alapértelmezett limit 30, a maximum 100. A szűrők a teljes halmazhoz tartoznak. Paraméter nélkül megmarad a korábbi tömbforma. A termék szerkesztőnézetéhez a `GET /product/manage/store/:storeId/:id` a tényleges bolthoz kötött részletes végpont.
+
+A `GET /notifications/store/:storeId/page?offset=0&limit=30` az adott fiók adott bolthoz kapcsolódó értesítéseit listázza. A válasz formája megegyezik a személyes postaláda lapozásával, a teljes és olvasatlan darabszám ugyanahhoz a fiókhoz és bolthoz tartozik.

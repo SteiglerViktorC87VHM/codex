@@ -336,3 +336,10 @@ A regresszió, az architekturális adósság és a mérési hatókör a fázis j
 - **AUD-050 / AUD-031.** Két API processz igazolta a production cache-alapbeállítás mellett az aktuális adatot és a zárva maradó belépést Redis-kiesésben. Az opcionális cache többpéldányos konzisztenciája nyitott.
 - **AUD-051–054.** Production függőségi javítások, biztonságos naplómezők, CSP Report-Only és CI. A magas fejlesztői csomagjelzések, a történeti titkok, az éles CSP, a teljes listaátállás és a szolgáltatói sandboxok nyitottak.
 - [Telepítési audit és mérések](CODEX_DEPLOYMENT_AUDIT.md), [kiadási ellenőrzőlista](CODEX_RELEASE_CHECKLIST.md), [telepítési és fejlesztői útmutató](Backend/README.md).
+
+## Tizedik fázis – Kiadáshoz szükséges javítások
+
+- **AUD-055–056.** Kétboltos, szerepkörös PostgreSQL HTTP-mátrix, vásárlói rendelésadat-projekció, azonosítóvalidálás és ellenőrzött művelet a történeti auditadatok maszkolására. A korábbi exportok és titkok kezelése manuális.
+- **AUD-057–058.** Kompatibilis kezelői lapozás, a részletes termék közvetlen betöltése, valamint a marketingküldés és cooldown atomi rögzítése. A nagy fixture-es mérések és a megmaradt legacy utak dokumentáltak.
+- **AUD-059–060.** A katalóguscache alapbeállítása megőrzi a friss olvasást Redis-kiesésből visszatérve. Az opcionális cache koherenciája, a valódi szolgáltatói fizetés CSP-je és a hosztolt Actions bizonyítéka nyitott. A teljes backend npm audit magas és kritikus jelzései megszűntek a mért lockfile-on.
+- [Kódjavítások és bizonyítékok](CODEX_FINAL_FIXES.md) · [Kiadási ellenőrzőlista](CODEX_RELEASE_CHECKLIST.md)

@@ -47,3 +47,7 @@ A táblázat üzleti műveleteket csoportosít. **Chromium** a tényleges kliens
 ## 8. fázis – Kódminőségi regresszió
 
 A PostgreSQL–Redis E2E igazolta a régi értesítési tömböt és az új lapozott választ, a sorrendet és a felhasználói elkülönítést. A Chromium-próba lefedte az első 30 tételt, a régebbi értesítések betöltését, az olvasottnak jelölés hibája utáni helyreállást és az egyedi törlést. A Builder és mindkét checkout útvonal meglévő böngészős regressziója újrafutott. [Kódminőségi audit](CODEX_CODE_QUALITY_AUDIT.md)
+
+## 10. fázis – PostgreSQL és böngészős folytatás
+
+Az AUD-055 és AUD-058 lefedi a kiemelt kétboltos szerepköröket, a jogosultság-visszavonást, a profil- és jelszóváltást, a csapatmeghívást, az admin szerep- és értesítésműveletet, a kupon CRUD-ot, a rendelésmódosítást, az értékelési moderációt, valamint a bolt- és oldaltörlést. A Chromium ellenőrzi a kijelentkezést és a védett profil újbóli betöltését. A pontos HTTP, forrás és szolgáltatói bizonyítékokról lásd a [10. fázist](CODEX_FINAL_FIXES.md).

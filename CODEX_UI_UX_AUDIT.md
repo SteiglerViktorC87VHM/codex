@@ -69,3 +69,7 @@ A böngésző vissza gombján végzett kliensoldali útvonalváltás és az auto
 ## 8. fázis – AUD-039
 
 A boltnyitás, valamint az admin kategória-, webhook- és pluginlista korábbi 10 kontrasztjelzése 0-ra csökkent az ismételt, 390 px-es axe-core próbában. A képernyőolvasós és egyedi témás vizsgálat, valamint a tartós profilozás hátravan. [Kódminőségi audit](CODEX_CODE_QUALITY_AUDIT.md)
+
+## 10. fázis – Kezelői listák és munkamenet
+
+A Chromium-szkript tényleges API-válaszokkal két termékoldal között lép előre és vissza, külön ellenőrzi a kijelentkezéskor eltávolított tokent és a védett profil betöltését. A teljes képernyőolvasós és egyedi bolt-témás vizsgálat nyitott. [Funkcionális bizonyíték](CODEX_FINAL_FIXES.md)

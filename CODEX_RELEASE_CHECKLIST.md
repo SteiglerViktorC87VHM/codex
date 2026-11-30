@@ -1,6 +1,6 @@
 # Kiadási ellenőrzőlista
 
-A 10. fázis kiindulópontja. A helyi próbák eredményei és korlátai a [telepítési auditban](CODEX_DEPLOYMENT_AUDIT.md) szerepelnek.
+A 10. fázis eredményei és a fennmaradó kiadási feladatok. [Telepítési audit](CODEX_DEPLOYMENT_AUDIT.md) · [10. fázis, mérések és állapotok](CODEX_FINAL_FIXES.md)
 
 ## Kiadást blokkoló feladatok
 
@@ -8,8 +8,8 @@ A 10. fázis kiindulópontja. A helyi próbák eredményei és korlátai a [tele
 | --- | --- | --- |
 | AUD-012, AUD-051 | A korábban kiszivárgott Stripe szerverkulcs rotációra vár. | Stripe Dashboard visszavonás, cserekulcs tesztmódú próbája, érintett webhooktitok és használati előzmények ellenőrzése. [Rotáció](Backend/README.md#rotate-the-previously-exposed-stripe-api-key) |
 | AUD-011, AUD-027, AUD-054 | A helyi fizetési és számlázási regressziók sikeresek. | A kiadásban használt Stripe és Billingo szolgáltatói bizonyíték az alábbi táblázat szerint. |
-| AUD-010 | Célzott tenant-, delegált jog-, Builder-, termék-, audit- és értesítési esetek részben lefedve. | Kétboltos HTTP-mátrix minden érzékeny végponton, saját és idegen azonosítóval, delegált és visszavont joggal, audit- és szerepkörműveletekkel. |
-| AUD-015, AUD-017, AUD-051 | Alkalmazásoldali maszkolás kész. A korábbi DB-rekordok, exportok és másolatok nyitottak. | A korábbi titkok rotációja, hozzáférés- és retenciófelülvizsgálat, jóváhagyott maszkolási/törlési eljárás, próba elkülönített másolaton. |
+| AUD-010 | Az AUD-055 kétboltos HTTP-mátrixa lefedi a kiemelt rendelés-, számla- és fizetési hozzáférést, a pluginokat, auditot, csapatot és értesítést. A teljes érzékeny keresztszorzat részben fedett. | Kétboltos HTTP-mátrix minden érzékeny végponton, saját és idegen azonosítóval, delegált és visszavont joggal, audit- és szerepkörműveletekkel. |
+| AUD-015, AUD-017, AUD-051 | Alkalmazásoldali maszkolás és szintetikus másolaton igazolt AUD-056 eljárás. A célkörnyezetek, korábbi exportok és mentések kezelése manuális. | A korábbi titkok rotációja, hozzáférés- és retenciófelülvizsgálat, jóváhagyott maszkolási/törlési eljárás, próba elkülönített másolaton. |
 | AUD-016, AUD-047–049 | A helyi konténer, mentés/visszaállítás, TLS, CORS és readiness tesztelve. | Hosztolt tesztkörnyezetben igazolt Neon/Upstash hozzáférés, backup és restore ideje, Railway/Vercel proxy, IP-feloldás, CORS és a Builder platformoldali kérésméret-korlátja. Próbálni kell a forgalomból kivételt és visszaállást is. |
 | AUD-054 | A tracker szimuláció, a saját logisztikai webhook helyben ellenőrzött. | Ha a kiadás automatikus szállítást tartalmaz, teljes tesztfuvar a tényleges integrációban. Kézi kézbesítéses kiadáshoz igazolt kézi üzemeltetési folyamat. |
 
@@ -18,14 +18,14 @@ A 10. fázis kiindulópontja. A helyi próbák eredményei és korlátai a [tele
 | Audit | Állapot | Lezárási bizonyíték |
 | --- | --- | --- |
 | AUD-019 | Frontend CSP Report-Only választható. Enforcement nyitott. | Jelzések áttekintése Stripe tesztfizetéssel, Builder médiával, beágyazott videóval és egyedi témákkal, majd enforce regresszió. |
-| AUD-020, AUD-051 | A production audit magas küszöbe zöld. A teljes backend csomagfában 16 magas fejlesztői jelzés maradt. | Lockfile-frissítés a maradék jelzésekre, reprodukálható CI audit és egység/build regresszió. |
+| AUD-020, AUD-051 | Az AUD-060 javítása után a teljes backend auditban nulla magas vagy kritikus jelzés. Az aktuális közepes jelzések nyitottak. | A fennmaradó közepes jelzések célzott felülvizsgálata és reprodukálható CI audit. |
 | AUD-031, AUD-050 | Két példányon production alapbeállítással konzisztens olvasás. Az opt-in cache többpéldányos érvénytelenítése és stampede-védelme nyitott. | Kapacitásmérés kikapcsolt cache mellett. Visszakapcsoláshoz összevont feltöltés, verziózott érvénytelenítés és kétpéldányos kiesési teszt megtartott Redis-adatokkal. |
-| AUD-032, AUD-053 | A személyes fejléc lapozott. A legacy és bolti értesítés, a teljes termék-, rendelés- és felhasználólista nyitott. | Klienssel együtt bevezetett lapozás, stabil sorrend, teljes szűrés/összesítés/export, tenantnegatív teszt, payload- és p95-összehasonlítás. |
+| AUD-032, AUD-053 | A bolti rendelés és termék, az admin termék és felhasználó, valamint a bolti értesítési API lapozott az AUD-057 szerint. A legacy kompatibilitási utak és a teljes katalógust/névjegyzéket igénylő fogyasztók megmaradtak. | A megmaradt fogyasztókhoz kompatibilis keresés, teljes export vagy katalógus, valamint késői oldalak terhelési próbája. |
 | AUD-008, AUD-021, AUD-028–030 | Az indexek és a célzott PG mérések megvannak. A teljes történeti analitika, audit szűrőértékek, részszavas keresés és késői lapok költsége nyitott. | Nagy, eltérő méretű tenantok lekérdezési tervei, szélső lapok, szűrések és egyező analitikai eredmények. |
-| AUD-032, AUD-053 | A tömeges értesítési és marketingműveletek terhelése külön kérdés. | Többboltos SQL-számlálás, memória/átfutás, címzett-deduplikáció, preferenciák és cooldown regresszió. |
+| AUD-032, AUD-053 | A marketing címzettkiválasztása adatbázisban fut, a cooldown és az értesítés atomi (AUD-058). A tömeges admin értesítés és a többboltos címzettút nyitott. | Többboltos SQL-számlálás, memória/átfutás, címzett-deduplikáció, preferenciák és cooldown regresszió. |
 | AUD-013, AUD-039, AUD-045 | A vizsgált kontraszt-, billentyűzetes és érintéses esetek igazoltak. A teljes WCAG és egyedi témák nyitottak. | Képernyőolvasós és billentyűzetes mátrix egyedi témákkal, checkouttal, Builderrel és mobileszközös gesztusokkal. |
-| AUD-010, AUD-012, AUD-013, AUD-022, AUD-033–039 | Maradék funkcionális lefedettség. | Böngészős kijelentkezés és újratöltés, profilszerkesztés, közvetlen HTTP jelszóváltás, admin szerepmódosítás/törlés, bolt- és oldaltörlés, csapatmeghívás, admin kupon/értesítés, rendelésmódosítás, több kosár újratöltése, marketing és moderáció negatív esetei. A többboltos váltás, a típusonkénti Builder, a delegált személyzet, a termék/kategória, a helyi pluginmentés és az utánvétes vásárlás már igazolt. [Funkcionális audit](CODEX_FUNCTIONAL_AUDIT.md) |
-| AUD-052 | CI konfiguráció elérhető. | Zöld GitHub Actions futás a kiadási commitra, a magas auditjelzések és lintadósság trendjének felülvizsgálata. |
+| AUD-010, AUD-012, AUD-013, AUD-022, AUD-033–039 | Maradék funkcionális lefedettség. | A 10. fázisban igazolt a profil, jelszó, admin szerep, fiók, bolt és oldal, csapatmeghívás, kupon, admin küldés, rendelésállapot és moderáció kijelölt HTTP-esete. A teljes böngészős admin és boltkezelő műveletmátrix, a többkosaras újratöltési mátrix és a szolgáltatói helyreállási próbák nyitottak. [Funkcionális audit](CODEX_FUNCTIONAL_AUDIT.md) |
+| AUD-052 | A CI konfiguráció és a helyi lépések ellenőrzöttek. Az Actions API 403. | Zöld GitHub Actions futás a kiadási commitra, a magas auditjelzések és lintadósság trendjének felülvizsgálata. |
 
 ## Manuális üzemeltetési feladatok
 
