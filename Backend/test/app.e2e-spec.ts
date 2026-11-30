@@ -1221,6 +1221,36 @@ describe('Store and authentication HTTP contracts', () => {
     }
   });
 
+  it('limits bulk inbox mutations to the authenticated user and selected shop', async () => {
+    const http = request(app.getHttpServer());
+    const users = dataSource.getRepository(User);
+    const notifications = dataSource.getRepository(Notification);
+    const buyer = await users.save({ email: `inbox-${randomUUID()}@example.test`, role: Role.USER, password: 'unused' });
+    const access = app.get(JwtService).sign({ sub: buyer.id, role: buyer.role, pv: 0 });
+    const bearer = { type: 'bearer' as const };
+    const [local, otherShop, otherUser] = await notifications.save([
+      { user_id: buyer.id, store_id: store.id, message: 'Local inbox fixture' },
+      { user_id: buyer.id, store_id: foreignStore.id, message: 'Other shop inbox fixture' },
+      { user_id: foreignOwner.id, store_id: store.id, message: 'Other user inbox fixture' },
+    ]);
+    try {
+      const shopRead = `/notifications/store/${store.id}/read-all`;
+      await http.patch(shopRead).expect(401);
+      await http.patch(shopRead).auth(access, bearer).expect(200).expect({ affected: 1 });
+      expect((await notifications.findOneByOrFail({ id: local.id })).is_read).toBe(true);
+      expect((await notifications.findOneByOrFail({ id: otherShop.id })).is_read).toBe(false);
+      expect((await notifications.findOneByOrFail({ id: otherUser.id })).is_read).toBe(false);
+      await http.delete('/notifications/delete-all').expect(401);
+      await http.delete('/notifications/delete-all').auth(access, bearer).expect(200);
+      expect(await notifications.countBy({ user_id: buyer.id })).toBe(0);
+      expect(await notifications.existsBy({ id: otherUser.id })).toBe(true);
+    } finally {
+      await notifications.delete({ user_id: buyer.id });
+      await notifications.delete(otherUser.id!);
+      await users.delete(buyer.id);
+    }
+  });
+
   it('sends one marketing campaign under concurrent requests and honors both opt-outs', async () => {
     const users = dataSource.getRepository(User);
     const orders = dataSource.getRepository(Order);
