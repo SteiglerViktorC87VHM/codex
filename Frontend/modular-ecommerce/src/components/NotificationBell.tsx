@@ -1,6 +1,7 @@
 'use client';
-import { API_URL } from "../lib/api-base";
-import { useState, useEffect, useRef } from 'react';
+
+import { API_URL } from '../lib/api-base';
+import { useEffect, useId, useRef, useState } from 'react';
 
 interface Notification {
   id: string;
@@ -9,160 +10,194 @@ interface Notification {
   created_at: string;
 }
 
-// A storeId propot meghagyjuk opcionálisnak, hogy ne törjön el, 
-// ha máshol már átadtad neki, de a lekérdezéseknél MÁR NEM HASZNÁLJUK!
-export default function NotificationBell({ storeId }: { storeId?: string }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const dropdownRef = useRef<HTMLDivElement>(null);
+interface NotificationPage {
+  items: Notification[];
+  total: number;
+  unreadCount: number;
+  nextOffset: number | null;
+}
+
+const emptyPage: NotificationPage = { items: [], total: 0, unreadCount: 0, nextOffset: null };
+
+async function notificationRequest(path: string, { method = 'GET', signal }: RequestInit = {}) {
+  const token = localStorage.getItem('token');
+  if (!token) throw new Error('Bejelentkezés szükséges.');
+  const response = await fetch(`${API_URL}/notifications/${path}`, {
+    method,
+    signal,
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) throw new Error('Az értesítési művelet sikertelen.');
+  return response;
+}
+
+async function getPage(offset: number, signal?: AbortSignal): Promise<NotificationPage> {
+  const response = await notificationRequest(`my-notifications/page?offset=${offset}`, { signal });
+  return response.json();
+}
+
+export default function NotificationBell() {
+  const [open, setOpen] = useState(false);
+  const [page, setPage] = useState<NotificationPage>(emptyPage);
+  const [busy, setBusy] = useState(true);
+  const [failedOffset, setFailedOffset] = useState<number | null>(null);
+  const [mutationError, setMutationError] = useState('');
+  const dropdownId = useId();
+  const dropdown = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const markedOnOpen = useRef(false);
+  const nextOffset = page.nextOffset;
 
   useEffect(() => {
-    const fetchNotifications = async () => {
-      const token = localStorage.getItem('token');
-      if (!token) return;
-      
-      try {
-        // MINDIG a globális user végpontot hívjuk! (Nincs storeId szűrés)
-        const res = await fetch(`${API_URL}/notifications/my-notifications`, {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setNotifications(Array.isArray(data) ? data : []);
-        }
-      } catch (error) {
-        console.error('Hiba az értesítések lekérésekor', error);
-      }
-    };
-
-    fetchNotifications();
-  }, []); // <-- Kivettük a storeId dependenciát is!
+    const controller = new AbortController();
+    const initial = localStorage.getItem('token') ? getPage(0, controller.signal) : Promise.resolve(emptyPage);
+    void initial
+      .then(initial => { if (!controller.signal.aborted) setPage(initial); })
+      .catch(() => { if (!controller.signal.aborted) setFailedOffset(0); })
+      .finally(() => { if (!controller.signal.aborted) setBusy(false); });
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
+    if (!open) return;
     const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
+      if (event.target instanceof Node && !dropdown.current?.contains(event.target)) setOpen(false);
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+  }, [open]);
 
-  const unreadCount = notifications.filter(n => !n.is_read).length;
-
-  const handleToggleBell = async () => {
-    const newIsOpen = !isOpen;
-    setIsOpen(newIsOpen);
-
-    // Ha kinyitjuk és van olvasatlan, MINDET olvasottá tesszük globálisan
-    if (newIsOpen && unreadCount > 0) {
-      const token = localStorage.getItem('token');
-      try {
-        await fetch(`${API_URL}/notifications/read-all`, {
-          method: 'PATCH',
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-        setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
-      } catch (error) {
-        console.error('Hiba az olvasottnak jelöléskor', error);
-      }
-    }
-  };
-
-  const handleDelete = async (e: React.MouseEvent, id: string) => {
-    e.stopPropagation(); 
-    const token = localStorage.getItem('token');
+  async function loadPage(offset: number) {
+    setBusy(true);
+    setFailedOffset(null);
     try {
-      // Egyedi törlés
-      const res = await fetch(`${API_URL}/notifications/${id}`, {
-        method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${token}` }
+      const result = await getPage(offset);
+      setPage(previous => {
+        if (offset === 0) return result;
+        const seen = new Set(previous.items.map(item => item.id));
+        return { ...result, items: [...previous.items, ...result.items.filter(item => !seen.has(item.id))] };
       });
-      if (res.ok) {
-        setNotifications(prev => prev.filter(n => n.id !== id));
-      }
-    } catch (error) {
-      console.error('Hiba a törlésnél', error);
+    } catch {
+      setFailedOffset(offset);
+    } finally {
+      setBusy(false);
     }
-  };
+  }
 
-  const handleDeleteAll = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!confirm('Biztosan törlöd az összes értesítésedet?')) return;
-    
-    const token = localStorage.getItem('token');
-    try {
-      // Globális összes törlése
-      const res = await fetch(`${API_URL}/notifications/delete-all`, {
-        method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      if (res.ok) {
-        setNotifications([]); 
-        setIsOpen(false); 
-      }
-    } catch (error) {
-      console.error('Hiba az összes törlésénél', error);
+  useEffect(() => {
+    if (!open) {
+      markedOnOpen.current = false;
+      return;
     }
-  };
+    if (busy || page.unreadCount === 0 || markedOnOpen.current) return;
+    markedOnOpen.current = true;
+    setBusy(true);
+    setMutationError('');
+    void notificationRequest('read-all', { method: 'PATCH' })
+      .then(() => setPage(previous => ({
+        ...previous,
+        unreadCount: 0,
+        items: previous.items.map(item => ({ ...item, is_read: true })),
+      })))
+      .catch(() => setMutationError('Az értesítéseket nem sikerült olvasottnak jelölni.'))
+      .finally(() => setBusy(false));
+  }, [open, busy, page.unreadCount]);
+
+  async function remove(item?: Notification) {
+    if (!item && !confirm('Biztosan törlöd az összes értesítésedet?')) return;
+    setBusy(true);
+    setMutationError('');
+    try {
+      await notificationRequest(item?.id ?? 'delete-all', { method: 'DELETE' });
+      if (!item) {
+        setPage(emptyPage);
+        setFailedOffset(null);
+        setOpen(false);
+        trigger.current?.focus();
+        return;
+      }
+
+      setPage(previous => ({
+        items: previous.items.filter(entry => entry.id !== item.id),
+        unreadCount: Math.max(0, previous.unreadCount - Number(!item.is_read)),
+        total: previous.total - 1,
+        nextOffset: previous.nextOffset === null ? null : previous.nextOffset - 1,
+      }));
+      setFailedOffset(previous => previous === null ? null : Math.max(0, previous - 1));
+      trigger.current?.focus();
+    } catch {
+      setMutationError('Az értesítést nem sikerült törölni.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
-    <div className="relative z-50" ref={dropdownRef}>
-      <button 
-        onClick={handleToggleBell}
-        className="p-3 bg-slate-800/50 hover:bg-slate-700/50 rounded-full transition-colors relative border border-white/5"
-      >
-        <span className="text-xl">🔔</span>
-        {unreadCount > 0 && (
-          <span className="absolute top-0 right-0 -mt-1 -mr-1 bg-red-500 text-white text-[9px] font-black w-5 h-5 flex items-center justify-center rounded-full animate-pulse border-2 border-[#000b1a]">
-            {unreadCount}
+    <div ref={dropdown} className="relative z-50" onKeyDown={event => {
+      if (event.key !== 'Escape' || !open) return;
+      setOpen(false);
+      trigger.current?.focus();
+    }}>
+      <button ref={trigger} type="button" aria-label={page.unreadCount ? `Értesítések, ${page.unreadCount} olvasatlan` : 'Értesítések'} aria-expanded={open} aria-controls={dropdownId}
+        onClick={() => setOpen(value => !value)}
+        className="relative min-h-11 min-w-11 rounded-full border border-white/10 bg-slate-800/50 p-2.5 hover:bg-slate-700/50">
+        <span className="text-xl" aria-hidden="true">🔔</span>
+        {page.unreadCount > 0 && (
+          <span aria-hidden="true"
+            className="absolute -right-1 -top-1 rounded-full border-2 border-[#000b1a] bg-red-700 px-1.5 text-xs font-bold text-white">
+            {page.unreadCount}
           </span>
         )}
       </button>
 
-      {isOpen && (
-        <div className="absolute top-14 right-0 w-96 bg-[#001529] border border-blue-900/30 shadow-2xl rounded-2xl overflow-hidden animate-in slide-in-from-top-4 fade-in flex flex-col max-h-[400px]">
-          <div className="p-4 border-b border-white/5 bg-[#000b1a] flex justify-between items-center shrink-0">
-            <h3 className="font-black text-xs uppercase tracking-widest text-blue-400">Értesítések</h3>
-            <span className="text-[9px] text-gray-500 uppercase font-bold">{notifications.length} üzenet</span>
-          </div>
-          
-          <div className="overflow-y-auto flex-1 custom-scrollbar">
-            {notifications.length === 0 ? (
-              <div className="p-8 text-center text-xs text-gray-500 italic font-bold">Nincsenek értesítések.</div>
-            ) : (
-              notifications.map(notif => (
-                <div key={notif.id} className={`p-4 border-b border-white/5 relative group transition-colors ${notif.is_read ? 'opacity-70 bg-transparent' : 'bg-blue-900/10'}`}>
-                  <p className="text-xs text-gray-200 leading-relaxed pr-6">
-                    {notif.message}
-                  </p>
-                  <p className="text-[9px] text-gray-500 uppercase font-black tracking-widest mt-2">
-                    {new Date(notif.created_at).toLocaleString('hu-HU')}
-                  </p>
-                  
-                  <button 
-                    onClick={(e) => handleDelete(e, notif.id)}
-                    className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 text-gray-500 hover:text-red-500 transition-all text-sm"
-                    title="Értesítés törlése"
-                  >
-                    ✖
+      {open && (
+        <section id={dropdownId} aria-label="Értesítések listája" aria-busy={busy}
+          className="absolute right-0 top-14 flex max-h-[min(400px,70dvh)] w-80 max-w-[calc(100vw-5rem)] flex-col overflow-hidden rounded-2xl border border-blue-900/50 bg-[#001529] text-white shadow-xl">
+          <header className="flex items-center justify-between border-b border-white/10 p-3">
+            <h3 className="text-sm font-bold text-blue-200">Értesítések</h3>
+            <span className="text-xs text-slate-300">{page.total} üzenet</span>
+          </header>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            {page.items.length === 0 && !busy && failedOffset === null && (
+              <p className="p-4 text-sm text-slate-300">Nincsenek értesítések.</p>
+            )}
+            <ul>
+              {page.items.map(item => (
+                <li key={item.id} className={`flex items-start gap-2 border-b border-white/10 p-3 ${item.is_read ? '' : 'bg-blue-900/25'}`}>
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words text-sm">{item.message}</p>
+                    <time dateTime={item.created_at} className="text-xs text-slate-300">
+                      {new Date(item.created_at).toLocaleString('hu-HU')}
+                    </time>
+                  </div>
+                  <button type="button" aria-label={`Értesítés törlése: ${item.message}`} disabled={busy}
+                    onClick={() => void remove(item)} className="min-h-11 rounded-lg px-2 text-xs text-red-200 hover:bg-red-950">
+                    Törlés
                   </button>
-                </div>
-              ))
+                </li>
+              ))}
+            </ul>
+            {failedOffset !== null && (
+              <div role="alert" className="p-3 text-sm text-red-200">
+                Az értesítések nem érhetők el. <button type="button" className="underline"
+                  disabled={busy} onClick={() => void loadPage(failedOffset)}>Újrapróbálás</button>
+              </div>
+            )}
+            {failedOffset === null && nextOffset !== null && (
+              <button type="button" disabled={busy} onClick={() => void loadPage(nextOffset)}
+                className="min-h-11 w-full px-3 text-sm text-blue-200 underline">
+                Régebbi értesítések
+              </button>
             )}
           </div>
-
-          {notifications.length > 0 && (
-            <div className="p-3 border-t border-white/5 bg-[#000b1a] shrink-0">
-              <button 
-                onClick={handleDeleteAll}
-                className="w-full py-2 bg-red-950/30 text-red-500 hover:bg-red-600 hover:text-white rounded-lg text-[10px] font-black uppercase tracking-widest transition-colors border border-red-900/30"
-              >
-                🗑 Összes törlése
-              </button>
-            </div>
+          {mutationError && <p role="alert" className="p-3 text-sm text-red-200">{mutationError}</p>}
+          {page.total > 0 && (
+            <button type="button" disabled={busy} onClick={() => void remove()}
+              className="min-h-11 border-t border-white/10 px-4 text-sm font-semibold text-red-200 hover:bg-red-950">
+              Összes törlése
+            </button>
           )}
-        </div>
+        </section>
       )}
     </div>
   );

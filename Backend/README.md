@@ -181,6 +181,17 @@ Without a page parameter the response retains its array shape and returns
 the first bounded result set. Search, tenant access and payload projection
 apply to both modes.
 
+### Notification inbox pagination
+
+`GET /notifications/my-notifications/page?offset=0&limit=30` returns
+`{ items, total, unreadCount, nextOffset }` for the authenticated user.
+Offset defaults to 0. Limit defaults to 30 and accepts 1 through 100.
+Results use descending creation timestamp and ID. A null `nextOffset`
+indicates the last page. Invalid parameters return 400.
+
+The previous notification array endpoint remains available. Marking all as
+read and deleting all still apply to the caller's entire inbox.
+
 ### Functional Chromium smoke test
 
 Start the API against a migrated, dedicated synthetic database, with local

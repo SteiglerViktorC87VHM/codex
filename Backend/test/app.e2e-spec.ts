@@ -564,6 +564,40 @@ describe('Store and authentication HTTP contracts', () => {
     }
   });
 
+  it('pages only the authenticated user’s notifications and preserves the legacy list', async () => {
+    const notifications = dataSource.getRepository(Notification);
+    const timestamp = new Date('2030-01-01T12:00:00Z');
+    const fixtures = await notifications.save([
+      { user_id: owner.id, message: 'Older own', created_at: new Date('2029-01-01T12:00:00Z'), is_read: true },
+      { user_id: owner.id, message: 'First equal timestamp', created_at: timestamp },
+      { user_id: owner.id, message: 'Second equal timestamp', created_at: timestamp },
+      { user_id: foreignOwner.id, message: 'Other tenant', created_at: timestamp },
+    ]);
+    const http = request(app.getHttpServer());
+    const legacyPath = '/notifications/my-notifications';
+    const pagePath = `${legacyPath}/page`;
+    const page = (offset: number) => http.get(pagePath).auth(token, { type: 'bearer' }).query({ offset, limit: 2 });
+    try {
+      await http.get(pagePath).expect(401);
+      await http.get(pagePath).auth(token, { type: 'bearer' }).query({ limit: 101 }).expect(400);
+      await http.get(pagePath).auth(token, { type: 'bearer' }).query({ offset: -1 }).expect(400);
+      const { body: first } = await page(0).expect(200);
+      const { body: second } = await page(2).expect(200);
+      const { body: legacy } = await http.get(legacyPath).auth(token, { type: 'bearer' }).expect(200);
+      const [older, tieA, tieB, foreign] = fixtures;
+      expect(first).toMatchObject({ nextOffset: 2 });
+      expect(first.items.map((entry: Notification) => entry.id)).toEqual([tieA.id!, tieB.id!].sort().reverse());
+      expect(second.items[0].id).toBe(older.id);
+      expect([first.total, second.total]).toEqual([legacy.length, legacy.length]);
+      expect(first.unreadCount).toBe(legacy.filter((entry: Notification) => !entry.is_read).length);
+      expect([...first.items, ...second.items].map((entry: Notification) => entry.id)).not.toContain(foreign.id);
+      const { body: beyond } = await page(legacy.length).expect(200);
+      expect(beyond).toMatchObject({ items: [], nextOffset: null });
+    } finally {
+      await notifications.delete(fixtures.map(entry => entry.id!));
+    }
+  });
+
   it('persists profile preferences and scopes notification mutations to the actor', async () => {
     const http = request(app.getHttpServer());
     await http.patch('/user/preferences').send({ preferences: { language: 'hu' } }).expect(401);

@@ -8,6 +8,7 @@ import {
   Post,
   UseGuards,
   Request,
+  Query,
   BadRequestException,
   ParseUUIDPipe,
 } from '@nestjs/common';
@@ -34,6 +35,18 @@ export class NotificationController {
   @Get('my-notifications')
   async getMyNotifications(@Request() req) {
     return this.notificationService.findAllByUser(req.user.userId);
+  }
+
+  @Get('my-notifications/page')
+  getMyNotificationPage(@Request() req, @Query('offset') offset?: string, @Query('limit') limit?: string) {
+    const start = Number(offset ?? '0');
+    const count = Number(limit ?? '30');
+    if ((offset !== undefined && (typeof offset !== 'string' || !/^(0|[1-9][0-9]{0,9})$/.test(offset))) ||
+        (limit !== undefined && (typeof limit !== 'string' || !/^[1-9][0-9]{0,2}$/.test(limit))) ||
+        start > 2_147_483_647 || count > 100) {
+      throw new BadRequestException('Érvénytelen lapozási paraméter.');
+    }
+    return this.notificationService.findPageByUser(req.user.userId, start, count);
   }
 
   @Patch('read-all')

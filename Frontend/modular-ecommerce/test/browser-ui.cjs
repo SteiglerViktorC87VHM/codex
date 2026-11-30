@@ -43,7 +43,7 @@ async function run() {
 
   try {
     await fixture('/user', { email: ownerEmail, password, role: 'store_owner' });
-    await fixture('/user', { email: memberEmail, password, role: 'user' });
+    const memberAccount = await fixture('/user', { email: memberEmail, password, role: 'user' });
     const owner = await authenticate(ownerEmail, password);
     const member = await authenticate(memberEmail, password);
     const store = await fixture('/store', { name: `UI műhely ${suffix}` }, owner);
@@ -202,6 +202,32 @@ async function run() {
 
     if (process.env.SMOKE_ADMIN_PASSWORD) {
       const administrator = await authenticate(process.env.SMOKE_ADMIN_EMAIL || 'admin@platform.hu', process.env.SMOKE_ADMIN_PASSWORD);
+      for (let index = 0; index < 33; index++) {
+        await fixture('/notifications/send-user', {
+          user_id: memberAccount.id, message: `Lapozási próba ${index}`,
+        }, administrator);
+      }
+      await delegate.route('**/notifications/read-all', route => route.fulfill({ status: 503 }), { times: 1 });
+      await goto(delegate, '/customer/profile');
+      const bell = delegate.getByRole('button', { name: /Értesítések/ });
+      await delegate.getByRole('button', { name: /Értesítések, \d+ olvasatlan/ }).click();
+      const inbox = delegate.getByRole('region', { name: 'Értesítések listája' });
+      await inbox.getByRole('alert').waitFor();
+      assert.match(await bell.getAttribute('aria-label'), /olvasatlan/);
+      assert.equal(await inbox.getByRole('listitem').count(), 30);
+      await delegate.keyboard.press('Escape');
+      await inbox.waitFor({ state: 'hidden' });
+      const markRead = delegate.waitForResponse(response => new URL(response.url()).pathname === '/notifications/read-all');
+      await bell.click();
+      assert.ok((await markRead).ok());
+      await inbox.getByRole('button', { name: 'Régebbi értesítések' }).click();
+      await inbox.getByText('Lapozási próba 0', { exact: true }).waitFor();
+      assert.ok((await inbox.getByRole('listitem').count()) >= 33);
+      await inbox.getByRole('button', { name: 'Értesítés törlése: Lapozási próba 0' }).click();
+      await inbox.getByText('Lapozási próba 0', { exact: true }).waitFor({ state: 'hidden' });
+      await delegate.keyboard.press('Escape');
+      console.log('Notification pagination, failed read recovery and deletion verified.');
+
       const admin = await browserPage(administrator);
       await goto(admin, builderPath);
       await admin.getByRole('button', { name: 'MENTÉS ADATBÁZISBA' }).waitFor();

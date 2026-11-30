@@ -38,6 +38,21 @@ export class NotificationService {
     });
   }
 
+  async findPageByUser(userId: string, offset: number, limit: number) {
+    const [page, unreadCount] = await Promise.all([
+      this.notificationRepository.findAndCount({
+        where: { user_id: userId },
+        order: { created_at: 'DESC', id: 'DESC' },
+        skip: offset,
+        take: limit,
+      }),
+      this.notificationRepository.countBy({ user_id: userId, is_read: false }),
+    ]);
+    const [items, total] = page;
+    const end = offset + items.length;
+    return { items, total, unreadCount, nextOffset: items.length > 0 && end < total ? end : null };
+  }
+
   // 2. Beállítja a SAJÁT értesítéseket olvasottra (Globális vagy bolti)
   async markAllAsRead(userId: string, storeId?: string): Promise<{ affected: number }> {
     const whereCondition: any = { user_id: userId, is_read: false };
