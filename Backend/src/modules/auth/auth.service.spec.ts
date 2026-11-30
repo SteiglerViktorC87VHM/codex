@@ -3,6 +3,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { AuthService } from './auth.service';
 import { UserService } from '../user/user.service';
 import { JwtService } from '@nestjs/jwt';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { RevokedAccessToken } from './entities/revoked-access-token.entity';
 import * as bcrypt from 'bcrypt';
 
 describe('AuthService', () => {
@@ -33,6 +35,7 @@ describe('AuthService', () => {
       await Test.createTestingModule({
         providers: [
           AuthService,
+          { provide: getRepositoryToken(RevokedAccessToken), useValue: {} },
           {
             provide: UserService,
             useValue: userServiceMock,
@@ -129,6 +132,7 @@ describe('AuthService', () => {
 
     expect(jwtServiceMock.sign).toHaveBeenCalledWith({
       pv: 0,
+      jti: expect.any(String),
       email: testUser.email,
       sub: testUser.id,
       role: testUser.role,

@@ -12,13 +12,14 @@ import { PasswordResetController } from './password-reset.controller';
 import { PasswordResetService } from './password-reset.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoginAuditLog } from './entities/login-audit-log.entity';
+import { RevokedAccessToken } from './entities/revoked-access-token.entity';
 import { LoginAuditService } from './login-audit.service';
 
 @Module({
   imports: [
     UserModule, // <--- Ettől fog működni a UserService a konstruktorban!
     PassportModule,
-    TypeOrmModule.forFeature([LoginAuditLog, User]),
+    TypeOrmModule.forFeature([LoginAuditLog, RevokedAccessToken, User]),
 JwtModule.registerAsync({
   imports: [ConfigModule],
   inject: [ConfigService],

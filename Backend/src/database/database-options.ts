@@ -8,12 +8,15 @@ import { NotificationAndWebhookIndexes1764100000003 } from './migrations/1764100
 
 import { CatalogCacheRevisions1764100000004 } from './migrations/1764100000004-catalog-cache-revisions';
 
+import { RevokedAccessTokens1764100000005 } from './migrations/1764100000005-revoked-access-tokens';
+
 export const databaseMigrations = [
   InitialSchema1764100000000,
   PasswordReset1764100000001,
   StoreAnalyticsIndexes1764100000002,
   NotificationAndWebhookIndexes1764100000003,
   CatalogCacheRevisions1764100000004,
+  RevokedAccessTokens1764100000005,
 ];
 
 export function databaseOptions(get: (key: string) => string | undefined, migration = false): DataSourceOptions {

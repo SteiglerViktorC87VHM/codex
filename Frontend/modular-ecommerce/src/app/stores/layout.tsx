@@ -1,4 +1,5 @@
 'use client';
+import { signOut } from '@/src/lib/api';
 import { useParams, useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import ManagementNavigation from '@/src/components/ManagementNavigation';
@@ -16,8 +17,8 @@ export default function StoresLayout({ children }: { children: React.ReactNode }
         ? params.storeId[0]
         : '';
 
-  const handleLogout = () => {
-    localStorage.removeItem('token');
+  const handleLogout = async () => {
+    await signOut();
     router.push('/login');
   };
 

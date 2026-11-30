@@ -1,4 +1,5 @@
 'use client';
+import { signOut } from '@/src/lib/api';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import NotificationBell from './NotificationBell';
@@ -46,7 +47,7 @@ export default function CustomerHeader() {
           </Link>
 
           <button 
-            onClick={() => { localStorage.removeItem('token'); router.push('/login'); }} 
+            onClick={async () => { await signOut(); router.push('/login'); }}
             className="min-h-11 text-[10px] font-black text-gray-400 hover:text-red-400 uppercase tracking-widest transition-all"
           >
             Kijelentkezés

@@ -3,6 +3,8 @@ import {
   Controller,
   Post,
   Get,
+  Header,
+  HttpCode,
   Body,
   Query,
   Req,
@@ -16,6 +18,8 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
 import { Roles } from './decorators/roles.decorator';
 import { Role } from '../user/enum/role.enum';
+
+import type { AccessTokenRequest } from './access-token-session';
 
 export class LoginDto {
   email!: string;
@@ -31,6 +35,7 @@ export class AuthController {
   ) {}
 
 @Post('login')
+  @Header('Cache-Control', 'no-store')
   @UseGuards(AuthRateLimitGuard)
   @ApiBody({
     schema: {
@@ -66,6 +71,16 @@ export class AuthController {
     });
 
     return this.authService.login(user);
+  }
+
+  @Post('logout')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Header('Cache-Control', 'no-store')
+  @HttpCode(204)
+  async logout(@Req() req: AccessTokenRequest): Promise<void> {
+    if (!req.accessTokenSession) throw new UnauthorizedException();
+    await this.authService.logout(req.accessTokenSession);
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)

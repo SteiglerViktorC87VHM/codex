@@ -474,6 +474,28 @@ describe('Store and authentication HTTP contracts', () => {
     }
   });
 
+  it('revokes only the signed-out access token and rejects expired sessions', async () => {
+    const http = request(app.getHttpServer());
+    const bearer = { type: 'bearer' as const };
+    const jwt = app.get(JwtService);
+    const session = () => http.post('/auth/login').send({ email: owner.email, password }).expect(201);
+    const first = await session();
+    const second = await session();
+    expect(first.headers['cache-control']).toBe('no-store');
+    expect(first.body.access_token).not.toBe(second.body.access_token);
+    const expiredToken = jwt.sign({ sub: owner.id, role: owner.role, pv: 0 }, { expiresIn: -1 });
+    const legacyToken = jwt.sign({ sub: owner.id, role: owner.role, pv: 0 });
+    await http.get('/store/my-stores').auth(expiredToken, bearer).expect(401);
+    await http.get('/store/my-stores').auth(legacyToken, bearer).expect(200);
+    await http.post('/auth/logout').expect(401);
+    const logout = await http.post('/auth/logout').auth(first.body.access_token, bearer).expect(204);
+    expect(logout.headers['cache-control']).toBe('no-store');
+    await http.get('/store/my-stores').auth(first.body.access_token, bearer).expect(401);
+    await http.get('/store/my-stores').auth(second.body.access_token, bearer).expect(200);
+    await http.post('/auth/logout').auth(legacyToken, bearer).expect(204);
+    await http.get('/store/my-stores').auth(legacyToken, bearer).expect(401);
+  });
+
   it('rejects malformed, unknown and expired password-reset tokens', async () => {
     const token = 'ab'.repeat(32);
     await dataSource.getRepository(User).update(foreignOwner.id, {

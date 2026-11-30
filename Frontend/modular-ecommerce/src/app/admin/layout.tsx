@@ -1,4 +1,5 @@
 'use client';
+import { signOut } from '@/src/lib/api';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Suspense, useEffect, useState, useRef } from 'react';
@@ -92,8 +93,8 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
     router.push(queryString ? `${pathname}?${queryString}` : pathname);
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem('token');
+  const handleLogout = async () => {
+    await signOut();
     router.push('/login');
   };
 
