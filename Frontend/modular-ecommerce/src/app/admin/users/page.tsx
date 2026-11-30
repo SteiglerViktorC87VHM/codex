@@ -1,6 +1,7 @@
 'use client';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
+import ListPagination from '../../../components/ListPagination';
 import { fetchWithAuth } from '../../../lib/api';
 import React from 'react';
 
@@ -10,6 +11,17 @@ export default function AdminUsersPage() {
   const searchParams = useSearchParams();
   
   const [users, setUsers] = useState<any[]>([]);
+  const [total, setTotal] = useState(0);
+  const [revision, setRevision] = useState(0);
+  const requestedPage = Number(searchParams.get('page'));
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+  const limit = 30;
+
+  const changePage = (next: number) => {
+    const query = new URLSearchParams(searchParams.toString());
+    query.set('page', String(next));
+    router.push(`${pathname}?${query.toString()}`);
+  };
   const [loading, setLoading] = useState(true);
   
   // Szöveges keresés állapota
@@ -19,30 +31,28 @@ export default function AdminUsersPage() {
   const [editingUser, setEditingUser] = useState<any>(null);
   const [editForm, setEditForm] = useState({ username: '', role: '' });
 
-  const loadUsers = useCallback(async () => {
-    setLoading(true);
-    try {
-      const storeId = searchParams.get('storeId');
-      const search = searchParams.get('search');
-      
-      const queryParts = [];
-      if (storeId) queryParts.push(`storeId=${storeId}`);
-      if (search) queryParts.push(`search=${encodeURIComponent(search)}`);
-      
-      const queryString = queryParts.length > 0 ? `?${queryParts.join('&')}` : '';
-
-      const data = await fetchWithAuth(`/user${queryString}`);
-      setUsers(Array.isArray(data) ? data : []);
-    } catch (error) {
-      console.error("Hiba a felhasználók lekérésekor", error);
-    } finally {
-      setLoading(false);
-    }
-  }, [searchParams]);
-
   useEffect(() => {
-    loadUsers();
-  }, [loadUsers]);
+    const abort = new AbortController();
+    setLoading(true);
+    const query = new URLSearchParams(searchParams.toString());
+    query.set('page', String(page));
+    query.set('limit', String(limit));
+    fetchWithAuth(`/user?${query}`, { signal: abort.signal })
+      .then(data => {
+        if (abort.signal.aborted) return;
+        if (!Array.isArray(data.items)) throw new Error('Érvénytelen oldal.');
+        setUsers(data.items);
+        setTotal(data.total);
+      })
+      .catch(error => {
+        if (abort.signal.aborted) return;
+        setUsers([]);
+        setTotal(0);
+        console.error('Hiba a felhasználók lekérésekor', error);
+      })
+      .finally(() => { if (!abort.signal.aborted) setLoading(false); });
+    return () => abort.abort();
+  }, [searchParams, page, revision]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,6 +64,7 @@ export default function AdminUsersPage() {
       currentQuery.delete('search');
     }
     
+    currentQuery.delete('page');
     router.push(`${pathname}?${currentQuery.toString()}`);
   };
 
@@ -67,7 +78,8 @@ export default function AdminUsersPage() {
       if (res.error) {
         alert(`Hiba a törlés során: ${res.message}`);
       } else {
-        setUsers(users.filter(u => u.id !== userId));
+        if (users.length === 1 && page > 1) changePage(page - 1);
+        else setRevision(value => value + 1);
         alert('Felhasználó sikeresen törölve.');
       }
     } catch (err) {
@@ -100,7 +112,7 @@ export default function AdminUsersPage() {
         return;
       }
 
-      setUsers(users.map(u => u.id === editingUser.id ? { ...u, ...payload } : u));
+      setRevision(value => value + 1);
       setEditingUser(null);
       alert('Felhasználó sikeresen módosítva!');
     } catch (error) {
@@ -158,7 +170,7 @@ export default function AdminUsersPage() {
           <p className="text-gray-500 text-sm">A platformhoz hozzáférő összes fiók kezelése.</p>
         </div>
         <div className="px-4 py-2 bg-indigo-900/30 border border-indigo-500/30 rounded-xl text-indigo-300 text-xs font-black uppercase tracking-widest">
-          {users.length} fiók
+          {total} fiók
         </div>
       </div>
 
@@ -184,6 +196,7 @@ export default function AdminUsersPage() {
                 setSearchTerm('');
                 const currentQuery = new URLSearchParams(Array.from(searchParams.entries()));
                 currentQuery.delete('search');
+                currentQuery.delete('page');
                 router.push(`${pathname}?${currentQuery.toString()}`);
               }}
               className="px-4 py-3 bg-red-900/30 hover:bg-red-900/50 text-red-400 border border-red-500/30 text-xs font-black rounded-xl uppercase tracking-widest transition-colors"
@@ -259,6 +272,8 @@ export default function AdminUsersPage() {
           )}
         </div>
       </div>
+
+      <ListPagination page={page} limit={limit} total={total} changePage={changePage} />
 
       {editingUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">

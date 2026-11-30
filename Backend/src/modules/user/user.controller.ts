@@ -1,3 +1,4 @@
+import { listPage } from '../../config/list-page';
 import { Controller, Get, Post, Body, Patch, Param, Delete, ParseUUIDPipe, UseGuards, Request, Query } from '@nestjs/common';
 import { UserService } from './user.service';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -44,10 +45,12 @@ export class UserController {
   findAll(
     @Request() req,
     @Query('storeId') storeId?: string,
-    @Query('search') search?: string
+    @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ) {
     
-    return this.userService.findAll(req.user, { storeId, search });
+    return this.userService.findAll(req.user, { storeId, search }, listPage(page, limit));
   }
   
   @ApiBearerAuth()

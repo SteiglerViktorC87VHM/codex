@@ -445,7 +445,7 @@ describe('OrderService', () => {
       customer,
     );
 
-    expect(result).toEqual(order);
+    expect(result).toEqual({ ...order, store: { id: order.store.id } });
 
     expect(storeTeamMock.validateStoreAccess)
       .not.toHaveBeenCalled();

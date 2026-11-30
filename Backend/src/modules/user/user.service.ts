@@ -1,3 +1,4 @@
+import { ListPage, paginated } from '../../config/list-page';
 import { Injectable, ForbiddenException, NotFoundException, OnModuleInit, BadRequestException, ConflictException, InternalServerErrorException } from '@nestjs/common';
 import { User } from './entities/user.entity';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -133,7 +134,7 @@ export class UserService implements OnModuleInit {
     }
   }
 
-  async findAll(currentUser: any, filters?: { storeId?: string; search?: string }) {
+  async findAll(currentUser: any, filters?: { storeId?: string; search?: string }, page?: ListPage) {
     if (typeof currentUser?.userId !== 'string' || !currentUser.userId.trim()) {
       throw new ForbiddenException('A felhasználó azonosítása szükséges!');
     }
@@ -160,7 +161,7 @@ export class UserService implements OnModuleInit {
         }
         allowedStoreIds = [requestedStoreId];
       }
-      if (allowedStoreIds.length === 0) return [];
+      if (allowedStoreIds.length === 0) return page ? paginated([[], 0], page) : [];
     }
 
     const qb = this.userRepository.createQueryBuilder('user');
@@ -195,8 +196,14 @@ export class UserService implements OnModuleInit {
       );
     }
 
-    const users = await qb.getMany();
-    if (admin) return users.map(user => this.withoutPassword(user));
+    const [users, total] = page
+      ? await qb.addOrderBy('user.id', 'DESC').skip(page.offset).take(page.limit).getManyAndCount()
+      : [await qb.getMany(), 0] as const;
+    const result = admin ? users.map(user => this.withoutPassword(user)) : this.scopeUserList(users, allowedStoreIds);
+    return page ? paginated([result, total], page) : result;
+  }
+
+  private scopeUserList(users: User[], allowedStoreIds: string[]) {
     // Egy LEFT JOIN miatt az idegen tagság ID-ja még hidratálódhat, bolt nélkül.
     // Az ilyen relációkat sem küldjük vissza a kliensnek.
     const allowed = new Set(allowedStoreIds);

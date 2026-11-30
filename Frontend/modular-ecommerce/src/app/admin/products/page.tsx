@@ -1,6 +1,7 @@
 'use client';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
+import ListPagination from '../../../components/ListPagination';
 import { fetchWithAuth } from '../../../lib/api';
 
 export default function AdminProductsPage() {
@@ -9,6 +10,17 @@ export default function AdminProductsPage() {
   const searchParams = useSearchParams();
 
   const [products, setProducts] = useState<any[]>([]);
+  const [total, setTotal] = useState(0);
+  const [revision, setRevision] = useState(0);
+  const requestedPage = Number(searchParams.get('page'));
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+  const limit = 30;
+
+  const changePage = (next: number) => {
+    const query = new URLSearchParams(searchParams.toString());
+    query.set('page', String(next));
+    router.push(`${pathname}?${query.toString()}`);
+  };
   const [loading, setLoading] = useState(true);
 
   const [searchTerm, setSearchTerm] = useState(searchParams.get('search') || '');
@@ -30,30 +42,28 @@ export default function AdminProductsPage() {
   const [storeCategories, setStoreCategories] = useState<any[]>([]);
   const [isNewCategory, setIsNewCategory] = useState(false);
 
-  const loadProducts = useCallback(async () => {
-    setLoading(true);
-    try {
-      const storeId = searchParams.get('storeId');
-      const search = searchParams.get('search');
-
-      const queryParts = [];
-      if (storeId) queryParts.push(`storeId=${storeId}`);
-      if (search) queryParts.push(`search=${encodeURIComponent(search)}`);
-
-      const queryString = queryParts.length > 0 ? `?${queryParts.join('&')}` : '';
-
-      const data = await fetchWithAuth(`/product${queryString}`);
-      setProducts(Array.isArray(data) ? data : []);
-    } catch (error) {
-      console.error('Hiba a termékek lekérésekor', error);
-    } finally {
-      setLoading(false);
-    }
-  }, [searchParams]);
-
   useEffect(() => {
-    loadProducts();
-  }, [loadProducts]);
+    const abort = new AbortController();
+    setLoading(true);
+    const query = new URLSearchParams(searchParams.toString());
+    query.set('page', String(page));
+    query.set('limit', String(limit));
+    fetchWithAuth(`/product?${query}`, { signal: abort.signal })
+      .then(data => {
+        if (abort.signal.aborted) return;
+        if (!Array.isArray(data.items)) throw new Error('Érvénytelen oldal.');
+        setProducts(data.items);
+        setTotal(data.total);
+      })
+      .catch(error => {
+        if (abort.signal.aborted) return;
+        setProducts([]);
+        setTotal(0);
+        console.error('Hiba a termékek lekérésekor', error);
+      })
+      .finally(() => { if (!abort.signal.aborted) setLoading(false); });
+    return () => abort.abort();
+  }, [searchParams, page, revision]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,6 +75,7 @@ export default function AdminProductsPage() {
       currentQuery.delete('search');
     }
 
+    currentQuery.delete('page');
     router.push(`${pathname}?${currentQuery.toString()}`);
   };
 
@@ -83,7 +94,8 @@ export default function AdminProductsPage() {
       if (res && res.error) {
         alert(`Hiba a törlés során: ${res.message}`);
       } else {
-        setProducts(products.filter((p) => p.id !== id));
+        if (products.length === 1 && page > 1) changePage(page - 1);
+        else setRevision(value => value + 1);
       }
     } catch (err) {
       alert('Kritikus hiba a törlés során.');
@@ -145,18 +157,7 @@ export default function AdminProductsPage() {
         return;
       }
 
-      setProducts(
-        products.map((p) =>
-          p.id === editingProduct.id
-            ? {
-                ...p,
-                ...updatedProduct,
-                category: updatedProduct?.category || { name: editForm.categoryName },
-              }
-            : p,
-        ),
-      );
-
+      setRevision(value => value + 1);
       setEditingProduct(null);
     } catch (error: any) {
       alert(error?.message || 'Hiba történt a módosítás során.');
@@ -171,7 +172,7 @@ export default function AdminProductsPage() {
           <p className="text-gray-500 text-sm">A platformon árult termékek áttekintése és kezelése.</p>
         </div>
         <div className="px-4 py-2 bg-indigo-900/30 border border-indigo-500/30 rounded-xl text-indigo-300 text-xs font-black uppercase tracking-widest">
-          {products.length} termék
+          {total} termék
         </div>
       </div>
 
@@ -198,6 +199,7 @@ export default function AdminProductsPage() {
                 setSearchTerm('');
                 const currentQuery = new URLSearchParams(Array.from(searchParams.entries()));
                 currentQuery.delete('search');
+                currentQuery.delete('page');
                 router.push(`${pathname}?${currentQuery.toString()}`);
               }}
               className="px-4 py-3 bg-red-900/30 hover:bg-red-900/50 text-red-400 border border-red-500/30 text-xs font-black rounded-xl uppercase tracking-widest transition-colors"
@@ -337,6 +339,8 @@ export default function AdminProductsPage() {
       </div>
 
       {/* SZERKESZTŐ MODÁL */}
+      <ListPagination page={page} limit={limit} total={total} changePage={changePage} />
+
       {editingProduct && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
           <div className="bg-[#000b1a] border border-indigo-500/30 p-8 rounded-2xl shadow-2xl w-full max-w-lg animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">

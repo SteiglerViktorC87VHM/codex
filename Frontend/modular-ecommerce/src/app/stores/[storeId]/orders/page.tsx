@@ -3,6 +3,7 @@ import { API_URL } from "../../../../lib/api-base";
 import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
+import ListPagination from '../../../../components/ListPagination';
 import ForbiddenAccess from '../../../../components/ForbiddenAccess'; // Állítsd be a helyes import útvonalat, ha máshol van!
 
 interface Order {
@@ -12,11 +13,18 @@ interface Order {
   total: number;
   status: 'PENDING' | 'PROCESSING' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
   created_at: string; 
-  items: any[];
 }
 
 export default function StoreOrdersPage() {
   const { storeId } = useParams();
+  return <StoreOrderList key={String(storeId)} storeId={String(storeId)} />;
+}
+
+function StoreOrderList({ storeId }: { storeId: string }) {
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const limit = 30;
+  const [loadError, setLoadError] = useState(false);
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   
@@ -24,10 +32,14 @@ export default function StoreOrdersPage() {
   const [hasAccess, setHasAccess] = useState<boolean | null>(null);
 
   useEffect(() => {
+    const abort = new AbortController();
+    setIsLoading(true);
+    setLoadError(false);
     const fetchOrders = async () => {
       try {
         const token = localStorage.getItem('token');
-        const res = await fetch(`${API_URL}/order/store/${storeId}`, {
+        const res = await fetch(`${API_URL}/order/store/${storeId}?page=${page}&limit=${limit}`, {
+          signal: abort.signal,
           headers: { 'Authorization': `Bearer ${token}` }
         });
         
@@ -40,22 +52,26 @@ export default function StoreOrdersPage() {
 
         if (res.ok) {
           const data = await res.json();
-          setOrders(Array.isArray(data) ? data : []);
+          if (abort.signal.aborted) return;
+          setOrders(data.items);
+          setTotal(data.total);
           setHasAccess(true); // Sikeres lekérés esetén van joga
         } else {
           console.error("Hiba a rendelések lekérésekor a szerverről.");
-          setOrders([]);
+          setLoadError(true);
         }
       } catch (err) {
+        if (abort.signal.aborted) return;
         console.error("Hálózati hiba a rendelések lekérésekor:", err);
-        setOrders([]); 
+        setLoadError(true);
       } finally {
-        setIsLoading(false);
+        if (!abort.signal.aborted) setIsLoading(false);
       }
     };
     
     fetchOrders();
-  }, [storeId]);
+    return () => abort.abort();
+  }, [storeId, page]);
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -80,6 +96,8 @@ export default function StoreOrdersPage() {
   };
 
   if (isLoading) return <div className="text-blue-500 font-black italic">Rendelések betöltése...</div>;
+
+  if (loadError) return <div role="alert">A rendelések betöltése sikertelen.</div>;
 
   // ÚJ: Ha kiderült, hogy nincs joga, a ForbiddenAccess képernyőt mutatjuk a táblázat helyett!
   if (hasAccess === false) {
@@ -147,6 +165,7 @@ export default function StoreOrdersPage() {
           </table>
         </div>
       </div>
+      <ListPagination page={page} limit={limit} total={total} changePage={setPage} />
     </div>
   );
 }

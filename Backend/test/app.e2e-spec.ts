@@ -751,6 +751,80 @@ describe('Store and authentication HTTP contracts', () => {
     }
   });
 
+  it('limits management pages without truncating the legacy arrays', async () => {
+    const orderRepo = dataSource.getRepository(Order);
+    const productRepo = dataSource.getRepository(Product);
+    const categoryRepo = dataSource.getRepository(Category);
+    const notifications = dataSource.getRepository(Notification);
+    const users = dataSource.getRepository(User);
+    const key = randomUUID();
+    const admin = await users.save({ email: `paging-${key}@example.test`, password: 'unused', role: Role.ADMIN });
+    const adminToken = app.get(JwtService).sign({ sub: admin.id, role: admin.role, pv: 0 });
+    const [localCategory, foreignCategory] = await categoryRepo.save([
+      { store, name: key, slug: key }, { store: foreignStore, name: key, slug: key },
+    ]);
+    const date = new Date('2030-01-01T12:00:00Z');
+    const savedOrders = await orderRepo.save([store.id, store.id, foreignStore.id].map(store_id => ({
+      store_id, total: 500, paymentMethod: 'cash', created_at: date,
+    })));
+    const savedProducts = await productRepo.save([
+      { storeId: store.id, categoryId: localCategory.id },
+      { storeId: store.id, categoryId: localCategory.id },
+      { storeId: foreignStore.id, categoryId: foreignCategory.id },
+    ].map((product, index) => ({
+      ...product, name: `${key}-${index}`, price: 500, stock: 1, createdAt: date,
+    })));
+    const savedNotices = await notifications.save([
+      { store_id: store.id, user_id: owner.id, message: 'Own unread', created_at: date },
+      { store_id: store.id, user_id: owner.id, message: 'Own read', created_at: date, is_read: true },
+      { store_id: store.id, user_id: foreignOwner.id, message: 'Another user', created_at: date },
+      { store_id: foreignStore.id, user_id: owner.id, message: 'Other shop', created_at: date },
+    ]);
+    const http = request(app.getHttpServer());
+    const idList = (rows: { id: string }[]) => rows.map(row => row.id);
+    const shopOrders = `/order/store/${store.id}`;
+    const shopProducts = `/product/manage/store/${store.id}`;
+    try {
+      for (const [path, fixtures] of [[shopOrders, savedOrders], [shopProducts, savedProducts]] as const) {
+        const get = (access = token) => http.get(path).auth(access, { type: 'bearer' });
+        const legacy = await get().expect(200);
+        const first = await get().query({ page: 1, limit: 1 }).expect(200);
+        const second = await get().query({ page: 2, limit: 1 }).expect(200);
+        expect(first.body).toMatchObject({ page: 1, limit: 1, total: legacy.body.length });
+        expect(first.body.items).toHaveLength(1);
+        expect(second.body.items).toHaveLength(1);
+        expect(idList([...first.body.items, ...second.body.items])).toEqual(idList(fixtures.slice(0, 2)).sort().reverse());
+        expect(idList(legacy.body)).not.toContain(fixtures[2].id);
+        await get().query({ page: 0 }).expect(400);
+        await get().query({ page: 1, limit: 101 }).expect(400);
+      }
+      await http.get(`${shopProducts}/${savedProducts[0].id}`).auth(token, { type: 'bearer' }).expect(200);
+      await http.get(`${shopProducts}/${savedProducts[2].id}`).auth(token, { type: 'bearer' }).expect(404);
+      await http.get(`/product/manage/store/${foreignStore.id}/${savedProducts[2].id}`).auth(token, { type: 'bearer' }).expect(403);
+      const adminProducts = await http.get('/product').query({ search: key, storeId: store.id, page: 1, limit: 1 })
+        .auth(adminToken, { type: 'bearer' }).expect(200);
+      expect(adminProducts.body.total).toBe(2);
+      expect(adminProducts.body.items[0].id).toBe(idList(savedProducts.slice(0, 2)).sort().reverse()[0]);
+      const adminUsers = await http.get('/user').query({ search: owner.email, storeId: store.id, page: 1, limit: 1 })
+        .auth(adminToken, { type: 'bearer' }).expect(200);
+      expect(adminUsers.body).toMatchObject({ page: 1, total: 1, items: [{ id: owner.id }] });
+      expect(adminUsers.body.items[0]).not.toHaveProperty('password');
+      const notices = await http.get(`/notifications/store/${store.id}/page`).query({ limit: 100 })
+        .auth(token, { type: 'bearer' }).expect(200);
+      const noticeIds = idList(notices.body.items);
+      expect(noticeIds).toEqual(expect.arrayContaining(savedNotices.slice(0, 2).map(row => row.id)));
+      expect(noticeIds).not.toContain(savedNotices[2].id);
+      expect(noticeIds).not.toContain(savedNotices[3].id);
+      expect(notices.body.unreadCount).toBe(notices.body.items.filter((row: Notification) => !row.is_read).length);
+    } finally {
+      await notifications.delete(savedNotices.map(row => row.id!));
+      await productRepo.delete(idList(savedProducts));
+      await categoryRepo.delete(idList([localCategory, foreignCategory]));
+      await orderRepo.delete(idList(savedOrders));
+      await users.delete(admin.id);
+    }
+  });
+
   it('persists profile preferences and scopes notification mutations to the actor', async () => {
     const http = request(app.getHttpServer());
     await http.patch('/user/preferences').send({ preferences: { language: 'hu' } }).expect(401);

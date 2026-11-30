@@ -1,3 +1,4 @@
+import { ListPage, paginated } from '../../config/list-page';
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException, ConflictException, Inject } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import type { Cache } from 'cache-manager';
@@ -239,7 +240,23 @@ export class ProductService {
     });
   }
 
-  async findAll(currentUser: any, query: any) {
+  async findManagedProductPage(storeId: string, page: ListPage) {
+    return paginated(await this.productRepository.findAndCount({
+      where: { storeId },
+      relations: ['category'],
+      order: { createdAt: 'DESC', id: 'DESC' },
+      skip: page.offset,
+      take: page.limit,
+    }), page);
+  }
+
+  async findManagedProduct(storeId: string, id: string) {
+    const product = await this.productRepository.findOne({ where: { storeId, id }, relations: ['category'] });
+    if (!product) throw new NotFoundException('Termék nem található');
+    return product;
+  }
+
+  async findAll(currentUser: any, query: any, page?: ListPage) {
     const { storeId, search, minPrice, maxPrice } = query;
 
     // Biztonságos admin ellenőrzés (kezeli a stringet, tömböt, kis/nagybetűt)
@@ -272,6 +289,10 @@ export class ProductService {
     if (minPrice) qb.andWhere('product.price >= :minPrice', { minPrice });
     if (maxPrice) qb.andWhere('product.price <= :maxPrice', { maxPrice });
 
+    if (page) {
+      return paginated(await qb.orderBy('product.createdAt', 'DESC').addOrderBy('product.id', 'DESC')
+        .skip(page.offset).take(page.limit).getManyAndCount(), page);
+    }
     return await qb.getMany();
   }
 

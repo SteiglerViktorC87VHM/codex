@@ -301,6 +301,21 @@ async function run() {
     const mine = await api.get('/order/my-orders', { headers: headers(member) });
     const orderId = (await order.json()).id;
     assert.ok((await mine.json()).some(item => item.id === orderId));
+    for (let count = 1; count <= 31; count++) {
+      await fixture(`/product/store/${foreign.id}`, {
+        name: `Lapozási próba ${count}`, price: 500, stock: 1, categoryName: 'Lapozási kategória',
+      }, owner);
+    }
+    await goto(page, `/stores/${foreign.id}/products`);
+    const pagination = page.getByRole('navigation', { name: 'Lapozás' });
+    await pagination.getByText('1. oldal / 2', { exact: true }).waitFor();
+    await pagination.getByRole('button', { name: 'Következő' }).click();
+    await pagination.getByText('2. oldal / 2', { exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'Lapozási próba 1', exact: true }).waitFor();
+    assert.equal(await page.getByRole('heading', { name: 'Lapozási próba 31', exact: true }).count(), 0);
+    await pagination.getByRole('button', { name: 'Előző' }).click();
+    await page.getByRole('heading', { name: 'Lapozási próba 31', exact: true }).waitFor();
+    console.log('Product management fetched and navigated two server pages.');
     assert.deepEqual(pageErrors, []);
     console.log('Cart focus and signed-in cash checkout verified against the real order API.');
   } finally {

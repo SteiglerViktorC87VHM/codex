@@ -1,3 +1,4 @@
+import { listPage } from '../../config/list-page';
 import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Request, Query, UseInterceptors, Header, ParseUUIDPipe } from '@nestjs/common';
 import { ProductService } from './product.service';
 import { CatalogCacheInterceptor } from '../catalog-cache.interceptor';
@@ -28,8 +29,21 @@ export class ProductController {
   @Get('manage/store/:storeId')
   @RequireStorePermission('canManageProducts')
   @Header('Cache-Control', 'no-store')
-  async getManagedStoreProducts(@Param('storeId', ParseUUIDPipe) storeId: string) {
+  async getManagedStoreProducts(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    const pagination = listPage(page, limit);
+    if (pagination) return this.productService.findManagedProductPage(storeId, pagination);
     return this.productService.findAllByStore(storeId);
+  }
+
+  @Get('manage/store/:storeId/:id')
+  @RequireStorePermission('canManageProducts')
+  @Header('Cache-Control', 'no-store')
+  getManagedStoreProduct(@Param('storeId', ParseUUIDPipe) storeId: string, @Param('id', ParseUUIDPipe) id: string) {
+    return this.productService.findManagedProduct(storeId, id);
   }
 
   @Post('store/:storeId')
@@ -46,9 +60,11 @@ export class ProductController {
   @Roles(Role.ADMIN, Role.STORE_OWNER) // Ez a platform szintű globális lista, itt marad a régi!
   async findAll(
     @Request() req,
-    @Query() query: { storeId?: string; search?: string; minPrice?: number; maxPrice?: number }
+    @Query() query: { storeId?: string; search?: string; minPrice?: number; maxPrice?: number; page?: string; limit?: string }
   ) {
-    return await this.productService.findAll(req.user, query);
+    const pagination = listPage(query.page, query.limit);
+    if (pagination) return this.productService.findAll(req.user, query, pagination);
+    return this.productService.findAll(req.user, query);
   }
 
   @Get(':id')

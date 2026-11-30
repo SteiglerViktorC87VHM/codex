@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { fetchWithAuth } from '../lib/api';
+import ListPagination from './ListPagination';
 import ForbiddenAccess from './ForbiddenAccess';
 
 export default function ProductList() {
@@ -14,6 +15,10 @@ export default function ProductList() {
 function ProductListContent({ storeId }: { storeId?: string }) {
   const router = useRouter();
   const [products, setProducts] = useState<any[]>([]);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [revision, setRevision] = useState(0);
+  const limit = 30;
   const [loading, setLoading] = useState(true);
   const [forbidden, setForbidden] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -25,25 +30,29 @@ function ProductListContent({ storeId }: { storeId?: string }) {
       return;
     }
 
-    let active = true;
+    const abort = new AbortController();
+    setLoading(true);
+    setLoadError(false);
     const loadProducts = async () => {
       try {
-        const data = await fetchWithAuth(`/product/manage/store/${storeId}`, { cache: "no-store" });
-        if (!Array.isArray(data)) throw new Error("Érvénytelen terméklista.");
-        if (active) setProducts(data);
+        const data = await fetchWithAuth(`/product/manage/store/${storeId}?page=${page}&limit=${limit}`, { cache: "no-store", signal: abort.signal });
+        if (!Array.isArray(data.items)) throw new Error("Érvénytelen terméklista.");
+        if (abort.signal.aborted) return;
+        setProducts(data.items);
+        setTotal(data.total);
       } catch (error: any) {
-        if (!active) return;
+        if (abort.signal.aborted) return;
         if (error?.statusCode === 403 || error?.status === 403) setForbidden(true);
         else setLoadError(true);
         setProducts([]);
       } finally {
-        if (active) setLoading(false);
+        if (!abort.signal.aborted) setLoading(false);
       }
     };
 
     loadProducts();
-    return () => { active = false; };
-  }, [storeId]);
+    return () => abort.abort();
+  }, [storeId, page, revision]);
 
   const handleDelete = async (e: React.MouseEvent, productId: string, productName: string) => {
     e.stopPropagation();
@@ -53,7 +62,8 @@ function ProductListContent({ storeId }: { storeId?: string }) {
       await fetchWithAuth(`/product/${productId}?storeId=${storeId}`, {
         method: 'DELETE',
       });
-      setProducts((prev) => prev.filter((p) => p.id !== productId));
+      if (products.length === 1 && page > 1) setPage(page - 1);
+      else setRevision(value => value + 1);
       alert('Termék törölve!');
     } catch (err: any) {
       if (err?.statusCode === 403 || err?.status === 403) { setProducts([]); setForbidden(true); return; }
@@ -223,6 +233,7 @@ function ProductListContent({ storeId }: { storeId?: string }) {
           </div>
         )}
       </div>
+      <ListPagination page={page} limit={limit} total={total} changePage={setPage} />
     </div>
   );
 }

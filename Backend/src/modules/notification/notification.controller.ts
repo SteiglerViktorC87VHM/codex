@@ -43,6 +43,20 @@ export class NotificationController {
     @Query('offset') offset?: string,
     @Query('limit') limit?: string,
   ) {
+    return this.notificationPage(req.user.userId, offset, limit);
+  }
+
+  @Get('store/:storeId/page')
+  getStoreNotificationPage(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Request() req: { user: { userId: string } },
+    @Query('offset') offset?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.notificationPage(req.user.userId, offset, limit, storeId);
+  }
+
+  private notificationPage(userId: string, offset?: string, limit?: string, storeId?: string) {
     const start = Number(offset ?? '0');
     const count = Number(limit ?? '30');
     if ((offset !== undefined && (typeof offset !== 'string' || !/^(0|[1-9][0-9]{0,9})$/.test(offset))) ||
@@ -50,7 +64,7 @@ export class NotificationController {
         start > 2_147_483_647 || count > 100) {
       throw new BadRequestException('Érvénytelen lapozási paraméter.');
     }
-    return this.notificationService.findPageByUser(req.user.userId, start, count);
+    return this.notificationService.findPageByUser(userId, start, count, storeId);
   }
 
   @Patch('read-all')

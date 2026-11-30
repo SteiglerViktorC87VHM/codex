@@ -1,3 +1,4 @@
+import { ListPage, paginated } from '../../config/list-page';
 import { validateOrderUpdate } from './order-update';
 import { Injectable, BadRequestException, NotFoundException, ForbiddenException, ConflictException, ServiceUnavailableException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -569,7 +570,7 @@ export class OrderService {
     return orders.map(order => this.sanitizeOrder(order));
   }
 
-  async findOrdersByStore(storeId: string, user: any) {
+  private async assertStoreOrderListAccess(storeId: string, user: any) {
     this.requireOrderActor(user);
     if (typeof storeId !== 'string' || !storeId.trim()) {
       throw new BadRequestException('Hiányzik a bolt azonosítója!');
@@ -577,6 +578,21 @@ export class OrderService {
     if (!this.isOrderAdmin(user)) {
       await this.storeTeamService.validateStoreAccess(storeId, user, 'canManageOrders');
     }
+  }
+
+  async findStoreOrderPage(storeId: string, user: any, page: ListPage) {
+    await this.assertStoreOrderListAccess(storeId, user);
+    return paginated(await this.orderRepository.findAndCount({
+      where: { store_id: storeId },
+      select: { id: true, customerName: true, customerEmail: true, total: true, status: true, created_at: true },
+      order: { created_at: 'DESC', id: 'DESC' },
+      skip: page.offset,
+      take: page.limit,
+    }), page);
+  }
+
+  async findOrdersByStore(storeId: string, user: any) {
+    await this.assertStoreOrderListAccess(storeId, user);
     const orders = await this.orderRepository.find({
       where: { store: { id: storeId } },
       order: { created_at: 'DESC' },

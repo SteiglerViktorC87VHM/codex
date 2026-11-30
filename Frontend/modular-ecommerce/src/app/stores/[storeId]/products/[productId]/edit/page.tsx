@@ -44,12 +44,10 @@ function EditProductPageContent({ storeId, productId }: { storeId: string; produ
 
   useEffect(() => {
     let active = true;
-    fetchWithAuth(`/product/manage/store/${storeId}`, { cache: 'no-store' })
-      .then((products) => {
+    fetchWithAuth(`/product/manage/store/${storeId}/${productId}`, { cache: 'no-store' })
+      .then((product) => {
         if (!active) return;
-        if (!Array.isArray(products)) throw new Error('A terméklista betöltése sikertelen.');
-        const product = products.find(p => p.id === productId);
-        if (!product) { setIsForbidden(true); return; }
+        if (product?.id !== productId) throw new Error('A termék betöltése sikertelen.');
         setOriginalStock(Number(product.stock ?? 0));
         setFormData({
           name: product.name || '',

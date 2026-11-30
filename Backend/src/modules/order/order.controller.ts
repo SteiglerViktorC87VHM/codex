@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Body, Param, Patch, Delete, ParseUUIDPipe, Request, UseGuards, BadRequestException, Header, Headers } from '@nestjs/common';
+import { listPage } from '../../config/list-page';
+import { Controller, Get, Post, Body, Param, Patch, Delete, ParseUUIDPipe, Request, UseGuards, BadRequestException, Header, Headers, Query } from '@nestjs/common';
 import { OrderService } from './order.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderDto } from './dto/update-order.dto';
@@ -83,7 +84,15 @@ export class OrderController {
   @UseGuards(JwtAuthGuard, RolesGuard, StorePermissionGuard)
   @RequireStorePermission('canManageOrders')
   @Get('store/:storeId')
-  findStoreOrders(@Param('storeId', ParseUUIDPipe) storeId: string, @Request() req) {
+  @Header('Cache-Control', 'no-store')
+  findStoreOrders(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Request() req,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    const pagination = listPage(page, limit);
+    if (pagination) return this.orderService.findStoreOrderPage(storeId, req.user, pagination);
     return this.orderService.findOrdersByStore(storeId, req.user);
   }
 

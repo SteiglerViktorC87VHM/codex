@@ -38,15 +38,16 @@ export class NotificationService {
     });
   }
 
-  async findPageByUser(userId: string, offset: number, limit: number) {
+  async findPageByUser(userId: string, offset: number, limit: number, storeId?: string) {
+    const where = { user_id: userId, ...(storeId ? { store_id: storeId } : {}) };
     const [page, unreadCount] = await Promise.all([
       this.notificationRepository.findAndCount({
-        where: { user_id: userId },
+        where,
         order: { created_at: 'DESC', id: 'DESC' },
         skip: offset,
         take: limit,
       }),
-      this.notificationRepository.countBy({ user_id: userId, is_read: false }),
+      this.notificationRepository.countBy({ ...where, is_read: false }),
     ]);
     const [items, total] = page;
     const end = offset + items.length;
