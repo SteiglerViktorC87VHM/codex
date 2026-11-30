@@ -1,3 +1,7 @@
+import { JwtService } from '@nestjs/jwt';
+import { AuditLog } from '../src/modules/audit-log/entities/audit-log.entity';
+import { InstalledPlugin } from '../src/modules/installed-plugin/entities/installed-plugin.entity';
+import { Plugin } from '../src/modules/plugin/entities/plugin.entity';
 import { WebhookEvent } from '../src/modules/webhook-event/entities/webhook-event.entity';
 import { StoreMember } from '../src/modules/store-team/entities/store-member.entity';
 import { StoreRole } from '../src/modules/store-team/entities/store-role.entity';
@@ -498,6 +502,148 @@ describe('Store and authentication HTTP contracts', () => {
     await createRole(foreignStore.id).expect(403);
     await createRole(store.id).expect(201);
 
+  });
+
+  it('enforces the PostgreSQL management matrix for both tenants and revoked grants', async () => {
+    const users = dataSource.getRepository(User);
+    const members = dataSource.getRepository(StoreMember);
+    const roles = dataSource.getRepository(StoreRole);
+    const orders = dataSource.getRepository(Order);
+    const plugins = dataSource.getRepository(Plugin);
+    const installations = dataSource.getRepository(InstalledPlugin);
+    const notifications = dataSource.getRepository(Notification);
+    const audits = dataSource.getRepository(AuditLog);
+    const key = randomUUID();
+    const accounts = await users.save([Role.ADMIN, Role.USER, Role.USER].map((role, index) => ({
+      email: `matrix-${index}-${key}@example.test`, password: 'unused-synthetic-hash', role,
+    })));
+    const [admin, staff, buyer] = accounts;
+    const jwt = app.get(JwtService);
+    const bearer = (account: User) => jwt.sign({ sub: account.id, role: account.role, pv: 0 });
+    const role = await roles.save({
+      store, name: 'Matrix manager', canManageOrders: true, canManagePlugins: true,
+      canManageTeam: true, canViewAuditLogs: true, canManageCustomers: true,
+    });
+    const otherRole = await roles.save({ store: foreignStore, name: 'Other matrix manager' });
+    const staffMembership = await members.save({ store, user: staff, role });
+    const [ownOrder, otherOrder] = await orders.save([store, foreignStore].map(shop => ({
+      store_id: shop.id, user_id: buyer.id, total: 500, status: 'PROCESSING',
+      paymentMethod: 'cash', invoiceAttemptState: 'RECONCILIATION_REQUIRED' as const,
+    })));
+    const plugin = await plugins.save({ name: key, identifier: key, version: '1', sdk_version: '1' });
+    const [ownPlugin, otherPlugin] = await installations.save([store, foreignStore].map(shop => ({
+      store_id: shop.id, plugin_id: plugin.id, config: { apiKey: 'local-fixture-only' },
+    })));
+    const log = await audits.save({
+      storeId: store.id, action: 'MATRIX_FIXTURE', entityType: 'INSTALLED_PLUGIN',
+      metadata: { config: { apiKey: 'local-fixture-only' }, retained: true },
+    });
+    const fixtureNotice = await notifications.save({
+      store_id: foreignStore.id, user_id: buyer.id, message: 'Autonomous personal notification',
+    });
+    type Actor = 'admin' | 'owner' | 'otherOwner' | 'staff' | 'buyer' | 'guest';
+    const tokens: Record<Actor, string | undefined> = {
+      admin: bearer(admin), owner: bearer(owner), otherOwner: bearer(foreignOwner),
+      staff: bearer(staff), buyer: bearer(buyer), guest: undefined,
+    };
+    type Method = 'get' | 'post' | 'patch' | 'delete';
+    const http = request(app.getHttpServer());
+    const call = (actor: Actor, method: Method, path: string, body?: Record<string, unknown>) => {
+      const req = http[method](path);
+      const accessToken = tokens[actor];
+      if (accessToken) req.auth(accessToken, { type: 'bearer' });
+      if (body) req.send(body);
+      return req;
+    };
+    const managementReads = [
+      `/order/store/${store.id}`, `/order/${ownOrder.id}/invoice-status`,
+      `/order/${ownOrder.id}/invoice-billing-details`, `/installed-plugins/store/${store.id}`,
+      `/installed-plugins/${ownPlugin.id}`, `/audit-logs/store/${store.id}`,
+      `/store-team/store/${store.id}/roles`, `/store-team/store/${store.id}/members`,
+      `/notifications/store/${store.id}/marketing-status`,
+    ];
+    const adminReads = ['/order', '/installed-plugins', '/audit-logs/admin', '/auth/login-logs'];
+    try {
+      for (const path of managementReads) {
+        for (const actor of ['owner', 'staff', 'admin'] as const) await call(actor, 'get', path).expect(200);
+        for (const actor of ['buyer', 'otherOwner'] as const) await call(actor, 'get', path).expect(403);
+        await call('guest', 'get', path).expect(401);
+      }
+      for (const path of adminReads) {
+        await call('admin', 'get', path).expect(200);
+        for (const actor of ['buyer', 'staff', 'owner'] as const) await call(actor, 'get', path).expect(403);
+        await call('guest', 'get', path).expect(401);
+      }
+      const viewed = await call('buyer', 'get', `/order/${ownOrder.id}`).expect(200);
+      expect(viewed.body.store).toEqual({ id: store.id, name: store.name, slug: store.slug });
+      const history = await call('buyer', 'get', '/order/my-orders').expect(200);
+      expect(history.body.find((entry: Order) => entry.id === ownOrder.id).store).toEqual(viewed.body.store);
+      await call('otherOwner', 'get', `/order/${ownOrder.id}`).expect(403);
+      const { body: audit } = await call('staff', 'get', `/audit-logs/store/${store.id}`).expect(200);
+      const masked = audit.logs.find((entry: AuditLog) => entry.id === log.id);
+      expect(masked.metadata).toEqual({ config: { redacted: true }, retained: true });
+      const paymentRequest = { orderId: ownOrder.id, storeId: store.id, amount: 500 };
+      for (const actor of ['owner', 'staff', 'admin', 'guest'] as const) {
+        await call(actor, 'post', '/order/create-payment-intent', paymentRequest).expect(403);
+      }
+      await call('buyer', 'post', '/order/create-payment-intent', paymentRequest).expect(400);
+      await call('admin', 'post', `/order/${ownOrder.id}/retry-invoice`).expect(409);
+      const mutations: { method: Method; path: string; body?: Record<string, unknown> }[] = [
+        { method: 'patch', path: `/order/${otherOrder.id}?storeId=${store.id}`, body: { phone: 'fixture' } },
+        { method: 'delete', path: `/order/${otherOrder.id}?storeId=${store.id}` },
+        { method: 'post', path: `/order/${otherOrder.id}/reconcile-payment?storeId=${store.id}` },
+        { method: 'post', path: `/order/${otherOrder.id}/retry-invoice` },
+        { method: 'post', path: `/order/${otherOrder.id}/reconcile-invoice`, body: { documentId: '1' } },
+        { method: 'patch', path: `/order/${otherOrder.id}/invoice-billing-details`, body: {} },
+        { method: 'post', path: `/order/${otherOrder.id}/confirm-delivery`, body: { paymentCollected: true, paymentMethod: 'cash' } },
+        { method: 'patch', path: `/installed-plugins/${otherPlugin.id}`, body: { enabled: false } },
+        { method: 'delete', path: `/installed-plugins/${otherPlugin.id}` },
+        { method: 'post', path: `/notifications/store/${foreignStore.id}/marketing`, body: { message: 'Fixture' } },
+      ];
+      for (const { method, path, body } of mutations) {
+        for (const actor of ['owner', 'staff', 'buyer'] as const) {
+          const response = await call(actor, method, path, body);
+          expect({ method, path, actor, status: response.status }).toEqual({ method, path, actor, status: 403 });
+        }
+        await call('guest', method, path, body).expect(401);
+      }
+      expect((await orders.findOneByOrFail({ id: otherOrder.id })).status).toBe('PROCESSING');
+      expect((await installations.findOneByOrFail({ id: otherPlugin.id })).enabled).toBe(true);
+      await call('staff', 'delete', `/store-team/store/${store.id}/roles/${otherRole.id}`).expect(404);
+      await call('staff', 'get', '/store-team/store/invalid/roles').expect(400);
+      await call('admin', 'delete', `/store-team/store/${store.id}/roles/invalid`).expect(400);
+      const membersPath = `/store-team/store/${store.id}/members`;
+      await call('staff', 'post', membersPath, { email: buyer.email, roleId: otherRole.id }).expect(404);
+      await call('owner', 'post', membersPath, { email: buyer.email, roleId: role.id }).expect(201);
+      await call('owner', 'post', membersPath, { email: buyer.email, roleId: role.id }).expect(400);
+      const personal = await call('buyer', 'get', `/notifications/store/${foreignStore.id}`).expect(200);
+      expect(personal.body.map((row: Notification) => row.id)).toContain(fixtureNotice.id);
+      await call('owner', 'delete', `/notifications/store/${foreignStore.id}/delete-all`).expect(200);
+      expect(await notifications.existsBy({ id: fixtureNotice.id })).toBe(true);
+      for (const actor of ['owner', 'staff', 'buyer'] as const) {
+        await call(actor, 'post', '/notifications/send-user', { user_id: buyer.id, message: 'Fixture' }).expect(403);
+        await call(actor, 'patch', `/user/${buyer.id}/admin-update`, { role: Role.ADMIN }).expect(403);
+        await call(actor, 'delete', `/user/${buyer.id}/admin-delete`).expect(403);
+      }
+      await call('admin', 'post', '/notifications/send-user', { user_id: buyer.id, message: 'Matrix notice' }).expect(201);
+      expect(await notifications.existsBy({ user_id: buyer.id, message: 'Matrix notice' })).toBe(true);
+      await members.delete(staffMembership.id);
+      for (const path of managementReads) await call('staff', 'get', path).expect(403);
+      await call('admin', 'patch', `/user/${buyer.id}/admin-update`, { role: Role.STORE_OWNER }).expect(200);
+      await call('buyer', 'get', `/user/${buyer.id}`).expect(401);
+      await call('admin', 'delete', `/user/${buyer.id}/admin-delete`).expect(200);
+      expect(await users.existsBy({ id: buyer.id })).toBe(false);
+    } finally {
+      await notifications.delete({ user_id: In(accounts.map(account => account.id)) });
+      await audits.delete(log.id);
+      await audits.delete({ actorUserId: In([admin.id, staff.id]), storeId: store.id });
+      await installations.delete([ownPlugin.id, otherPlugin.id]);
+      await plugins.delete(plugin.id);
+      await orders.delete([ownOrder.id, otherOrder.id]);
+      await members.delete(staffMembership.id);
+      await roles.delete([role.id, otherRole.id]);
+      await users.delete(accounts.map(account => account.id));
+    }
   });
 
   it('enforces and revokes delegated permissions independently of the bearer lifetime', async () => {

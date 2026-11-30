@@ -53,7 +53,7 @@ describe('Order access control (mock persistence)', () => {
     const result = await service.findOne(source.id, customer);
     expect(result.id).toBe(source.id);
     expect(result.items).toEqual(source.items);
-    expect(result.store.owner).not.toHaveProperty('password');
+    expect(result.store).toEqual({ id: 'store-a', name: 'Test store' });
     expect(source.store.owner.password).toBe('synthetic-test-hash');
     expect(team.validateStoreAccess).not.toHaveBeenCalled();
   });

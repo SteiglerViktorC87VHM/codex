@@ -39,7 +39,7 @@ export class OrderService {
     private readonly auditLogService: AuditLogService,
   ) {}
 
-  private extractOrderSnapshot(order: Order) {
+  private extractOrderSnapshot(order: Omit<Order, "store">) {
     const plain = { ...(order as unknown as Record<string, any>) };
     delete plain.items;
     delete plain.store;
@@ -529,6 +529,14 @@ export class OrderService {
     return { ...order, store: { ...order.store, owner } };
   }
 
+  private customerOrderView(order: Order) {
+    const { store, ...details } = order;
+    return {
+      ...details,
+      store: store ? { id: store.id, name: store.name, slug: store.slug } : store,
+    };
+  }
+
   private async loadOrder(id: string): Promise<Order> {
     const order = await this.orderRepository.findOne({
       where: { id },
@@ -584,7 +592,7 @@ export class OrderService {
       order: { created_at: 'DESC' },
       relations: ['items', 'store'],
     });
-    return orders.map(order => this.sanitizeOrder(order));
+    return orders.map(order => this.customerOrderView(order));
   }
 
   async findOne(id: string, user: any) {
@@ -592,7 +600,8 @@ export class OrderService {
     const order = await this.loadOrder(id);
     // A vendégrendelés null azonosítója soha nem jelent tulajdonosi jogot.
     const isCustomer = !!order.user_id && order.user_id === user.userId;
-    if (!isCustomer) await this.requireOrderStoreAccess(order, user);
+    if (isCustomer && !this.isOrderAdmin(user)) return this.customerOrderView(order);
+    await this.requireOrderStoreAccess(order, user);
     return this.sanitizeOrder(order);
   }
 

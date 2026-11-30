@@ -38,8 +38,8 @@ describe('HTTP security integration (mock persistence)', () => {
   let jwt: JwtService;
   let debugLog: jest.SpyInstance;
 
-  const storeId = 'store-1';
-  const foreignStoreId = 'store-2';
+  const storeId = 'a11a0000-0000-4000-8000-000000000001';
+  const foreignStoreId = 'a11a0000-0000-4000-8000-000000000002';
   const ownerId = 'owner-1';
   const memberId = 'member-1';
   const deniedId = 'member-2';
@@ -164,7 +164,7 @@ describe('HTTP security integration (mock persistence)', () => {
     expect(productMock.create).not.toHaveBeenCalled();
   });
   it('HTTP-11: nonexistent store returns 404', async () => {
-    await createProduct(ownerToken(), 'unknown-store').expect(404);
+    await createProduct(ownerToken(), 'a11a0000-0000-4000-8000-000000000003').expect(404);
     expect(productMock.create).not.toHaveBeenCalled();
   });
   it('HTTP-12: invalid price returns 400 before product service', async () => {

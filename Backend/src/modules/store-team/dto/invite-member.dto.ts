@@ -1,10 +1,10 @@
-import { IsEmail, IsString, IsOptional } from 'class-validator';
+import { IsEmail, IsUUID, IsOptional } from 'class-validator';
 
 export class InviteMemberDto {
   @IsEmail()
   email: string;
 
-  @IsString()
+  @IsUUID()
   @IsOptional()
   roleId?: string; // Opcionális, ha nem ad rangot elsőre
 }

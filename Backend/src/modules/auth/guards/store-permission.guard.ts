@@ -1,4 +1,5 @@
 import { Injectable, CanActivate, ExecutionContext, BadRequestException } from '@nestjs/common';
+import { isUUID } from 'class-validator';
 import { Reflector } from '@nestjs/core';
 import { STORE_PERMISSION_KEY } from '../decorators/require-store-permission.decorator';
 import { StoreTeamService } from '../../store-team/store-team.service';
@@ -30,16 +31,11 @@ export class StorePermissionGuard implements CanActivate {
     const userRoles = Array.isArray(rawRoles) ? rawRoles : [rawRoles];
     const isAdmin = userRoles.some(r => typeof r === 'string' && r.toUpperCase() === 'ADMIN');
 
-    // Ha a felhasználó platform szintű ADMIN, azonnal átengedjük!
-    // Nincs szükség bolti tagság ellenőrzésre egy globális admin esetében.
-    if (isAdmin) {
-      return true;
+    const storeId = request.params.storeId ?? request.body?.storeId ?? request.query?.storeId;
+    if (storeId !== undefined && (typeof storeId !== 'string' || !isUUID(storeId))) {
+      throw new BadRequestException('Érvénytelen boltazonosító!');
     }
-    // ------------------------------------
-
-    // Kinyerjük a storeId-t az URL paraméterekből (:storeId), a body-ból vagy query-ből
-    const storeId = request.params.storeId || request.body?.storeId || request.query?.storeId;
-
+    if (isAdmin) return true;
     if (!storeId) {
       throw new BadRequestException('A kérésből hiányzik a bolt azonosítója (storeId)!');
     }

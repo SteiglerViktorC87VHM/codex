@@ -47,7 +47,7 @@ export class StoreTeamController {
   @RequireStorePermission('canManageTeam')
   deleteRole(
     @Param('storeId') storeId: string,
-    @Param('roleId') roleId: string,
+    @Param('roleId', ParseUUIDPipe) roleId: string,
     @Request() req,
   ) {
     return this.storeTeamService.deleteRole(storeId, roleId, req.user);
@@ -74,7 +74,7 @@ export class StoreTeamController {
   @RequireStorePermission('canManageTeam')
   removeMember(
     @Param('storeId') storeId: string,
-    @Param('memberId') memberId: string,
+    @Param('memberId', ParseUUIDPipe) memberId: string,
     @Request() req,
   ) {
     return this.storeTeamService.removeMember(storeId, memberId, req.user);

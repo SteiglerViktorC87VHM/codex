@@ -30,7 +30,7 @@ import { AuditLogService } from '../audit-log/audit-log.service';
 describe('Product tenant isolation over HTTP (mock persistence)', () => {
   let app: INestApplication;
   let jwt: JwtService;
-  const storeA = 'store-a', storeB = 'store-b';
+  const storeA = 'a11a0000-0000-4000-8000-000000000001', storeB = 'a11a0000-0000-4000-8000-000000000002';
   const ownerA = 'owner-a', ownerB = 'owner-b';
   const productA = 'product-a', productB = 'product-b';
   const member = 'member-a', denied = 'denied-a', admin = 'admin';
