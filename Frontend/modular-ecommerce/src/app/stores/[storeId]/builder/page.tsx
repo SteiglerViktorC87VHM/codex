@@ -5,6 +5,8 @@ import { StorefrontTitle } from "../../../../components/StorefrontTitle";
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams } from 'next/navigation';
 import ForbiddenAccess from '../../../../components/ForbiddenAccess';
+import { blockToComponentPayload, builderBlockLabel, componentToBlock, isBuilderBlockType, syncBlockDimensions } from '@/src/lib/builder-blocks';
+import type { BuilderBlockType, PageBlock, StoredComponent } from '@/src/lib/builder-blocks';
 
 
 interface StoreConfig {
@@ -17,18 +19,6 @@ interface StoreConfig {
 interface PageSettings {
   backgroundColor?: string;
   seoDescription?: string;
-}
-
-const blockLabels = { HERO: 'Főcím', PRODUCT_GRID: 'Termékrács', TEXT: 'Szöveg', NAV: 'Menü', IMAGE: 'Kép', BUTTON: 'Gomb', VIDEO: 'Videó', REVIEWS: 'Értékelések', LOGO: 'Logó', EMPTY_BOX: 'Doboz' };
-
-type BlockType = 'HERO' | 'PRODUCT_GRID' | 'TEXT' | 'NAV' | 'IMAGE' | 'BUTTON' | 'VIDEO' | 'REVIEWS' | 'LOGO' | 'EMPTY_BOX';
-
-interface PageBlock {
-  id: string;
-  type: BlockType;
-  content: Record<string, any>; 
-  styles: Record<string, any>;
-  children?: PageBlock[]; 
 }
 
 interface Page {
@@ -121,38 +111,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   const totalPages = pages.length;
   const currentGroup = Math.floor(currentPageIndex / pagesPerPage);
 
-  // --- ÁTALAKÍTÓ FÜGGVÉNYEK (Frontend PageBlock <-> Backend Component) ---
-  const componentToBlock = (comp: any): PageBlock => {
-    const cfg = comp.config || {};
-    const block: PageBlock = {
-      id: comp.id,
-      type: comp.type as BlockType,
-      content: cfg.content || {},
-      styles: cfg.styles || { backgroundColor: 'transparent', textAlign: 'center' },
-      children: cfg.children || (comp.type === 'EMPTY_BOX' ? [] : undefined),
-    };
-
-    // Régi NAV linkek migrációja, ha szükséges
-    if (block.type === 'NAV' && !block.content.links) {
-      block.content.links = [];
-      if (block.content.link1) block.content.links.push({ id: `link-${Date.now()}-1`, text: block.content.link1, targetPageId: null });
-      if (block.content.link2) block.content.links.push({ id: `link-${Date.now()}-2`, text: block.content.link2, targetPageId: null });
-      if (block.content.link3) block.content.links.push({ id: `link-${Date.now()}-3`, text: block.content.link3, targetPageId: null });
-    }
-    return block;
-  };
-
-  const blockToComponentPayload = (block: PageBlock, index: number, pageId: string) => ({
-    id: block.id,
-    type: block.type,
-    order: index,
-    pageId: pageId,
-    config: {
-      content: block.content,
-      styles: block.styles,
-      children: block.children,
-    },
-  });
+  const readBlockDimensions = (id: string) => document.getElementById(id)?.style;
 
   const slugify = (text: string) =>
     text
@@ -376,24 +335,9 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     saving.current = true;
     setIsSaving(true);
 
-    // Végigszkenneli a HTML-t, és kiolvassa az összes aktuális képernyőméretet mentés előtt
-    const forceSyncDOMToState = (): Page[] => {
-      const syncBlocks = (blocks: PageBlock[]): PageBlock[] => blocks.map(b => {
-        const el = document.getElementById(b.id);
-        const newStyles = { ...b.styles };
-        if (el) {
-          if (el.style.width) newStyles.width = el.style.width;
-          if (el.style.height) newStyles.height = el.style.height;
-        }
-        return { ...b, styles: newStyles, children: b.children ? syncBlocks(b.children) : undefined };
-      });
-      return pages.map((p, idx) => {
-        if (idx === currentPageIndex) return { ...p, blocks: syncBlocks(p.blocks) };
-        return p;
-      });
-    };
-
-    const pagesToSave = forceSyncDOMToState();
+    const pagesToSave = pages.map((page, index) => index === currentPageIndex
+      ? { ...page, blocks: syncBlockDimensions(page.blocks, readBlockDimensions) }
+      : page);
     setPages(pagesToSave);
 
     const token = localStorage.getItem('token');
@@ -423,7 +367,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
           : 'Nem sikerült menteni a boltot. A módosítások megtartásával újrapróbálhatod.');
       }
 
-      const result = await response.json() as { pages: { id: string; components: any[] }[] };
+      const result = await response.json() as { pages: { id: string; components: StoredComponent[] }[] };
       const savedPages = new Map(result.pages.map(page => [page.id, page.components]));
       const updatedPagesState = pagesToSave.map(page => {
         const components = savedPages.get(page.id);
@@ -547,7 +491,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     ));
   };
 
-  const handleDragStart = (e: React.DragEvent, blockType: BlockType) => e.dataTransfer.setData('blockType', blockType);
+  const handleDragStart = (e: React.DragEvent, blockType: BuilderBlockType) => e.dataTransfer.setData('blockType', blockType);
   const handleDragOverCanvas = (e: React.DragEvent) => { e.preventDefault(); setIsHoveringCanvas(true); };
   const handleDragLeaveCanvas = () => setIsHoveringCanvas(false);
 
@@ -570,20 +514,10 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   const handleDrop = (e: React.DragEvent, parentId: string | null = null) => {
     e.preventDefault(); e.stopPropagation(); 
     setIsHoveringCanvas(false); setHoveredBoxId(null);
-    const blockType = e.dataTransfer.getData('blockType') as BlockType;
+    const blockType = e.dataTransfer.getData('blockType');
     const existingBlockId = e.dataTransfer.getData('existingBlockId');
 
-    const forceSyncBlocks = (blocks: PageBlock[]): PageBlock[] => blocks.map(b => {
-      const domEl = document.getElementById(b.id);
-      const newStyles = { ...b.styles };
-      if (domEl) {
-        if (domEl.style.width) newStyles.width = domEl.style.width;
-        if (domEl.style.height) newStyles.height = domEl.style.height;
-      }
-      return { ...b, styles: newStyles, children: b.children ? forceSyncBlocks(b.children) : undefined };
-    });
-    
-    let syncedBlocks = forceSyncBlocks(pageBlocks);
+    const syncedBlocks = syncBlockDimensions(pageBlocks, readBlockDimensions);
     let dropLeft = 0; let dropTop = 0;
 
     if (parentId) {
@@ -621,12 +555,12 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
       return;
     }
     
-    if (blockType) addBlock(blockType, syncedBlocks, parentId, dropLeft, dropTop);
+    if (isBuilderBlockType(blockType)) addBlock(blockType, syncedBlocks, parentId, dropLeft, dropTop);
   };
 
   const newBlockId = () => `block-${Date.now()}-${blockSequence.current++}`;
 
-  const addBlock = (blockType: BlockType, syncedBlocks = pageBlocks, parentId: string | null = null,
+  const addBlock = (blockType: BuilderBlockType, syncedBlocks = pageBlocks, parentId: string | null = null,
     dropLeft = 0, dropTop = 0) => {
     if (!activePageLoaded || saving.current) return;
     const newId = newBlockId();
@@ -648,8 +582,6 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         break;
       case 'LOGO': newBlock.content = { url: '', text: 'MYSTORE' }; break;
       case 'BUTTON': newBlock.content = { text: 'Kattints Rám' }; break;
-      case 'VIDEO': newBlock.content = { title: 'Videó címe' }; break;
-      case 'REVIEWS': newBlock.content = { title: 'Értékelések' }; break;
       case 'EMPTY_BOX':
         newBlock.content = { placeholder: '' };
         newBlock.styles.height = '300px';
@@ -668,7 +600,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     setActiveTab('settings');
   };
 
-  const addBlockFromPalette = (event: React.MouseEvent<HTMLButtonElement>, type: BlockType) => {
+  const addBlockFromPalette = (event: React.MouseEvent<HTMLButtonElement>, type: BuilderBlockType) => {
     focusBlockSettings.current = event.detail === 0;
     const parent = containerTarget && findBlockById(pageBlocks, containerTarget)?.type === 'EMPTY_BOX' ? containerTarget : null;
     addBlock(type, pageBlocks, parent, 12, 12);
@@ -722,7 +654,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   };
 
   const nudgeBlock = (block: PageBlock, coordinate: 'left' | 'top', step: number) => {
-    const current = Number.parseFloat(block.styles[coordinate]) || 0;
+    const current = Number.parseFloat(String(block.styles[coordinate] ?? 0)) || 0;
     updateSelectedBlock(coordinate, `${Math.max(0, current + step)}px`, true);
   };
 
@@ -742,7 +674,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     setSelectedBlockId(duplicate.id);
   };
 
-  const updateSelectedBlock = (key: string, value: any, isStyle = false) => {
+  const updateSelectedBlock = (key: string, value: unknown, isStyle = false) => {
     setPageBlocks(prevBlocks => prevBlocks.map(b => {
       if (b.id === selectedBlockId) return isStyle ? { ...b, styles: { ...b.styles, [key]: value } } : { ...b, content: { ...b.content, [key]: value } };
       if (b.children) {
@@ -798,8 +730,8 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   const getRouteableItems = () => {
     const items: { id: string, type: string, label: string, target: string | null }[] = [];
     pageBlocks.flatMap(b => [b, ...(b.children || [])]).forEach(b => {
-      if (b.type === 'BUTTON') items.push({ id: b.id, type: 'BUTTON', label: b.content.text || 'Gomb', target: b.content.targetPageId });
-      else if (b.type === 'IMAGE') items.push({ id: b.id, type: 'IMAGE', label: b.content.caption || 'Kép', target: b.content.targetPageId });
+      if (b.type === 'BUTTON') items.push({ id: b.id, type: 'BUTTON', label: b.content.text || 'Gomb', target: b.content.targetPageId ?? null });
+      else if (b.type === 'IMAGE') items.push({ id: b.id, type: 'IMAGE', label: b.content.caption || 'Kép', target: b.content.targetPageId ?? null });
       else if (b.type === 'NAV' && b.content.links) {
         b.content.links.forEach((link: any) => {
           items.push({ id: link.id, type: 'NAV_LINK', label: link.text || 'Link', target: link.targetPageId });
@@ -825,7 +757,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         id={block.id}
         data-block-type={block.type}
         data-nested={isNested}
-        role="group" aria-label={`Blokk: ${blockLabels[block.type] || block.type}`}
+        role="group" aria-label={`Blokk: ${builderBlockLabel(block.type)}`}
         tabIndex={block.id === (selectedBlockId || pageBlocks[0]?.id) ? 0 : -1}
         onKeyDown={event => handleBlockKey(event, block)}
         key={block.id} 
@@ -845,7 +777,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         style={{ 
           backgroundColor: bgStyle, color: automaticText, resize: isNested ? 'both' : 'vertical', overflow: 'hidden',
           width: block.styles.width || (isNested ? 'auto' : '100%'), height: block.styles.height || 'auto', minHeight: isNested ? '50px' : '100px',
-          position: block.styles.position as any || 'relative', left: block.styles.left, top: block.styles.top, margin: block.styles.position === 'absolute' ? '0' : undefined
+          position: block.styles.position || 'relative', left: block.styles.left, top: block.styles.top, margin: block.styles.position === 'absolute' ? '0' : undefined
         }}
       >
         {block.type === 'HERO' && (
@@ -1277,7 +1209,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
           ) : (
             <div className="animate-in fade-in duration-300">
               <div className="flex justify-between items-center mb-6 border-b border-white/10 pb-4">
-                 <p className="text-xs font-semibold text-blue-200">{selectedBlock ? blockLabels[selectedBlock.type] : ''} komponens</p>
+                 <p className="text-xs font-semibold text-blue-200">{selectedBlock ? builderBlockLabel(selectedBlock.type) : ''} komponens</p>
                  <button onClick={deselectAll} className="text-xs text-slate-300 hover:text-white">✕ Vissza</button>
               </div>
 
@@ -1420,22 +1352,23 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
                   </div>
 
                   <div className="space-y-2">
-                    {(selectedBlock.content.links || []).map((link: any, index: number) => (
+                    {(selectedBlock.content.links ?? []).map((link, index) => (
                       <div key={link.id} className="flex gap-2 items-center bg-slate-800/40 p-2 rounded-lg border border-white/5">
                         <span className="text-[10px] text-slate-300 w-4 text-center">{index + 1}.</span>
                         <input
                           type="text"
                           value={link.text || ''}
                           onChange={(e) => {
-                            const newLinks = [...selectedBlock.content.links];
-                            newLinks[index].text = e.target.value;
+                            const newLinks = (selectedBlock.content.links ?? []).map(item =>
+                              item.id === link.id ? { ...item, text: e.target.value } : item
+                            );
                             updateSelectedBlock('links', newLinks);
                           }}
                           className="flex-1 bg-transparent border-none focus:outline-none text-xs text-white"
                         />
                         <button
                           onClick={() => {
-                            const newLinks = selectedBlock.content.links.filter((l: any) => l.id !== link.id);
+                            const newLinks = (selectedBlock.content.links ?? []).filter(item => item.id !== link.id);
                             updateSelectedBlock('links', newLinks);
                           }}
                           className="text-slate-300 hover:text-red-500 px-2 text-xs transition"
