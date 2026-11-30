@@ -13,6 +13,28 @@ import { StoreTeamService } from '../store-team/store-team.service';
 import { NotificationService } from '../notification/notification.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 
+const credentialKeys = new Set([
+  'apikey', 'secretkey', 'accesstoken', 'refreshtoken', 'clientsecret',
+  'password', 'privatekey', 'webhooksecret', 'token', 'secret',
+]);
+
+function isCredentialKey(key: string): boolean {
+  return credentialKeys.has(key.toLowerCase().replace(/[-_]/g, ''));
+}
+
+function containsCredential(value: unknown): boolean {
+  const pending = [value];
+  while (pending.length > 0) {
+    const entry = pending.pop();
+    if (entry === null || typeof entry !== 'object') continue;
+    for (const [key, child] of Object.entries(entry)) {
+      if (isCredentialKey(key)) return true;
+      pending.push(child);
+    }
+  }
+  return false;
+}
+
 @Injectable()
 export class InstalledPluginService {
   constructor(
@@ -46,11 +68,11 @@ export class InstalledPluginService {
   }
 
   private credentialNames(config: Record<string, unknown>, manifest: Plugin['ui_manifest']): Set<string> {
-    const credentialKeys = new Set([
-      'apikey', 'secretkey', 'accesstoken', 'refreshtoken', 'clientsecret',
-      'password', 'privatekey', 'webhooksecret', 'token', 'secret',
-    ]);
-    const names = Object.keys(config).filter(key => credentialKeys.has(key.toLowerCase().replace(/[-_]/g, '')));
+    // Keep a credential-bearing object or array together so public edits cannot
+    // drop credentials or move them to a different array element.
+    const names = Object.entries(config)
+      .filter(([key, value]) => isCredentialKey(key) || containsCredential(value))
+      .map(([key]) => key);
     const fields = manifest?.authType === 'API_KEY' && Array.isArray(manifest.fields) ? manifest.fields : [];
     for (const field of fields) {
       if (field?.type === 'password' && typeof field.name === 'string') names.push(field.name);

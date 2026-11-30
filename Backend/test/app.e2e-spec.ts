@@ -873,6 +873,8 @@ describe('Store and authentication HTTP contracts', () => {
     const actor = (user: User) => jwt.sign({ sub: user.id, role: user.role, pv: 0 });
     const install = { store_id: store.id, plugin_id: plugin.id, config: {
       apiKey: 'synthetic-api-key', credential: 'synthetic-manifest-value', blockId: 17,
+      provider: { sessions: [{ refresh_token: 'synthetic-refresh-value', region: 'test' }] },
+      display: { labels: ['fixture'] },
     } };
     try {
       await http.post('/installed-plugins').send(install).expect(401);
@@ -881,8 +883,8 @@ describe('Store and authentication HTTP contracts', () => {
       const created = await http.post('/installed-plugins').auth(actor(delegate), bearer).send(install).expect(201);
       const id = created.body.id;
       const checkProjection = (row: { config: unknown; configuredSecrets: string[] }, blockId: number) => {
-        expect(row.config).toEqual({ blockId });
-        expect(new Set(row.configuredSecrets)).toEqual(new Set(['apiKey', 'credential']));
+        expect(row.config).toEqual({ blockId, display: install.config.display });
+        expect(new Set(row.configuredSecrets)).toEqual(new Set(['apiKey', 'credential', 'provider']));
       };
       checkProjection(created.body, 17);
       const read = await http.get(`/installed-plugins/${id}`).auth(actor(admin), bearer).expect(200);
@@ -893,9 +895,14 @@ describe('Store and authentication HTTP contracts', () => {
       const global = await http.get('/installed-plugins').auth(actor(admin), bearer).expect(200);
       checkProjection(global.body.find((entry: InstalledPlugin) => entry.id === id), 17);
       const updated = await http.patch(`/installed-plugins/${id}`).auth(actor(delegate), bearer)
-        .send({ config: { blockId: 23 } }).expect(200);
+        .send({ config: { blockId: 23, display: install.config.display } }).expect(200);
       checkProjection(updated.body, 23);
       expect((await installations.findOneByOrFail({ id })).config).toEqual({ ...install.config, blockId: 23 });
+      const provider = { sessions: [{ refresh_token: 'synthetic-replacement', region: 'test' }] };
+      const rotated = await http.patch(`/installed-plugins/${id}`).auth(actor(delegate), bearer)
+        .send({ config: { blockId: 23, display: install.config.display, provider } }).expect(200);
+      checkProjection(rotated.body, 23);
+      expect((await installations.findOneByOrFail({ id })).config).toEqual({ ...install.config, blockId: 23, provider });
       await members.delete(membership.id);
       await http.get(`/installed-plugins/${id}`).auth(actor(delegate), bearer).expect(403);
       await http.post('/installed-plugins').auth(actor(delegate), bearer).send(install).expect(403);
