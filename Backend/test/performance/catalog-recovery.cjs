@@ -78,7 +78,12 @@ async function run() {
     const oldKeys = await redis.keys(`catalog:v2:*:${scope}:*`);
     assert.equal(oldKeys.length, 1);
     assert.equal((await read(1)).cache, 'HIT');
-    const bearer = jwt.sign({ sub: owner, role: 'store_owner', pv: 0 }, process.env.JWT_SECRET);
+    await pg.query('BEGIN');
+    await pg.query('UPDATE components SET config = $2 WHERE "pageId" = $1', [page, { content: { text: 'rolled-back' } }]);
+    await pg.query('ROLLBACK');
+    assert.deepEqual(await read(0), await read(1));
+    assert.equal((await read(0)).items[0].config.content.text, 'first-1');
+    const bearer = jwt.sign({ sub: owner, role: 'store_owner', pv: 0 }, process.env.JWT_SECRET, { expiresIn: '10m' });
     await redis.sendCommand(['CLIENT', 'PAUSE', '2200', 'ALL']);
     try {
       const saved = await fetch(addresses[0] + `/component/store/${first}/builder`, {
@@ -140,6 +145,8 @@ async function run() {
     const productRead = async index => {
       const response = await fetch(addresses[index] + path, { headers: { Authorization: 'Bearer ' + bearer } });
       assert.equal(response.status, 200);
+      assert.equal(response.headers.get('x-cache'), null);
+      assert.equal(response.headers.get('cache-control'), 'no-store');
       return response.json();
     };
     assert.ok((await productRead(0)).every(product => product.category.name === suffix));
@@ -161,25 +168,47 @@ async function run() {
     assert.ok((await productRead(1)).every(product => product.stock === 2));
     assert.equal((await pg.query('SELECT count(*)::int AS count FROM catalog_cache_pending')).rows[0].count, 0);
 
-    const warmed = await fetch(addresses[1] + path, { headers: { Authorization: 'Bearer ' + bearer } });
-    assert.equal(warmed.headers.get('x-cache'), 'HIT');
     assert.equal((await fetch(addresses[1] + path)).status, 401);
     const clearCache = (index, token) => fetch(addresses[index] + '/system-settings/cache/clear', {
       method: 'POST', headers: { Authorization: 'Bearer ' + token },
     });
     assert.equal((await clearCache(1, bearer)).status, 403);
-    const adminToken = jwt.sign({ sub: admin, role: 'admin', pv: 0 }, process.env.JWT_SECRET);
+    const adminToken = jwt.sign({ sub: admin, role: 'admin', pv: 0 }, process.env.JWT_SECRET, { expiresIn: '10m' });
     assert.equal((await clearCache(0, adminToken)).status, 201);
     assert.equal((await read(1)).cache, 'MISS');
-    const reloaded = await fetch(addresses[0] + path, { headers: { Authorization: 'Bearer ' + bearer } });
-    assert.equal(reloaded.headers.get('x-cache'), 'MISS');
-    await pg.query('UPDATE users SET "passwordVersion" = 1 WHERE id = $1', [owner]);
+    assert.equal((await read(0)).cache, 'HIT');
+    const readSettings = async index => {
+      const response = await fetch(addresses[index] + '/system-settings');
+      assert.equal(response.status, 200);
+      return response.json();
+    };
+    const updateSettings = async (index, message) => {
+      const response = await fetch(addresses[index] + '/system-settings', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + adminToken },
+        body: JSON.stringify({ maintenance_message: message }),
+      });
+      assert.equal(response.status, 200);
+      return response.json();
+    };
+    const settings = await readSettings(0);
+    assert.deepEqual(await readSettings(1), settings);
+    try {
+      await updateSettings(0, suffix);
+      assert.equal((await readSettings(1)).maintenance_message, suffix);
+    } finally { await updateSettings(1, settings.maintenance_message); }
+
+    const logout = (index, token) => fetch(addresses[index] + '/auth/logout', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + token },
+    });
+    assert.equal((await logout(0, bearer)).status, 204);
     for (const address of addresses) {
       const denied = await fetch(address + path, { headers: { Authorization: 'Bearer ' + bearer } });
       assert.equal(denied.status, 401);
     }
+    assert.equal((await logout(0, adminToken)).status, 204);
+    assert.equal((await clearCache(1, adminToken)).status, 401);
 
-    console.log('Two replicas: exactly one cold fill, tenant isolation, outage write and retained stale key, overlapping fill isolated by revision, category invalidation, concurrent independent product updates, admin-only invalidation, and warm-cache authentication.');
+    console.log('Two replicas: one cold fill, tenant isolation, rollback, outage write with retained keys, overlapping fill, uncached stock and settings, protected invalidation, and token revocation.');
   } finally {
     for (const [replica] of replicas) replica.kill('SIGTERM');
     await Promise.all(replicas.map(([, done]) => done));

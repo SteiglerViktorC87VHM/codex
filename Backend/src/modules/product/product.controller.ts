@@ -1,7 +1,6 @@
 import { listPage } from '../../config/list-page';
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Request, Query, UseInterceptors, Header, ParseUUIDPipe } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Request, Query, Header, ParseUUIDPipe } from '@nestjs/common';
 import { ProductService } from './product.service';
-import { CatalogCacheInterceptor } from '../catalog-cache.interceptor';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -19,8 +18,8 @@ import { RequireStorePermission } from '../auth/decorators/require-store-permiss
 export class ProductController {
   constructor(private readonly productService: ProductService) {}
 
-  @UseInterceptors(CatalogCacheInterceptor)
   @Get('store/:storeId')
+  @Header('Cache-Control', 'no-store')
   // A termékek listáját általában minden csapattag (pl. pénztáros) láthatja, így ide nem teszünk szigorú RequireStorePermission-t
   async getStoreProducts(@Param('storeId', ParseUUIDPipe) storeId: string) {
     return this.productService.findAllByStore(storeId);
@@ -68,6 +67,7 @@ export class ProductController {
   }
 
   @Get(':id')
+  @Header('Cache-Control', 'no-store')
   async findOne(@Param('id', ParseUUIDPipe) id: string) {
     return await this.productService.findOne(id);
   }

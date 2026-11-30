@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Request, UseGuards, Patch, Param, Delete, ParseUUIDPipe, Query } from '@nestjs/common';
+import { Controller, Get, Post, Body, Request, UseGuards, Patch, Param, Delete, ParseUUIDPipe, Query, Header } from '@nestjs/common';
 import { StoreService } from './store.service';
 import { CreateStoreDto } from './dto/create-store.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -24,6 +24,7 @@ export class StoreController {
   }
 
   @Get(':id')
+  @Header('Cache-Control', 'no-store')
   findOne(
     @Param('id', ParseUUIDPipe) id: string,
     @Query('includeProducts') includeProducts?: string,
@@ -34,6 +35,7 @@ export class StoreController {
 
   // PUBLIKUS VÉGPONT: Bárki lekérheti a boltot a link alapján
   @Get('by-slug/:slug')
+  @Header('Cache-Control', 'no-store')
   findOneBySlug(
     @Param('slug') slug: string,
     @Query('includeProducts') includeProducts?: string,

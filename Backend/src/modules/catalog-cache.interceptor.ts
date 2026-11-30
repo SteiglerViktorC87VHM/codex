@@ -4,7 +4,7 @@ import { defer, firstValueFrom } from 'rxjs';
 import { catalogRedisEnabled } from '../config/runtime-config';
 import { CatalogCache } from './catalog-cache';
 
-const catalogScope = /^\/(?:product\/store|page\/store|component\/page)\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+const catalogScope = /^\/(?:page\/store|component\/page)\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 
 @Injectable()
 export class CatalogCacheInterceptor implements NestInterceptor {

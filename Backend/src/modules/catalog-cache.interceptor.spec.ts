@@ -21,6 +21,8 @@ it('uses only catalog UUID scopes and invokes the original handler through the c
     expect(cache.read).toHaveBeenCalledWith(scope, expect.any(Function), expect.any(Function));
     const unrelated = await interceptor.intercept(context('/audit-logs'), next);
     expect(await lastValueFrom(unrelated)).toEqual(['database']);
+    const stockList = await interceptor.intercept(context(scope.replace('component/page', 'product/store')), next);
+    expect(await lastValueFrom(stockList)).toEqual(['database']);
     expect(cache.read).toHaveBeenCalledTimes(1);
   } finally {
     env.restore();
