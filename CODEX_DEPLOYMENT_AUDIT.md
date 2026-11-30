@@ -62,3 +62,7 @@ A történeti auditadatok előnézetes maszkolásának helyi restore-próbája e
 ## 13. fázis
 
 A helyi Chromium enforcement-próba elkészült. A hosztolt CSP, Stripe-kártyás teszt, egress-szabályok és az ügyféltémák ellenőrzése nyitott. A tokenenkénti kijelentkezés verziózott migrációt és minden API-példány frissítését igényli. [Emelt szintű alkalmazásbiztonsági audit](CODEX_ADVANCED_SECURITY_AUDIT.md)
+
+## 14. fázis
+
+A katalóguscache és a lokális réteg külön kapcsolóval engedélyezhető. Az opcionális diagnosztikai összesítés, a mérési feltételek és a visszaállítási eljárás dokumentált. [Gyorsítótárazási audit](CODEX_CACHE_OPTIMIZATION_AUDIT.md)

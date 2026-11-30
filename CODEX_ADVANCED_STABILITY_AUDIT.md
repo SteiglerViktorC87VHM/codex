@@ -68,3 +68,7 @@ Mindkét build és TypeScript-ellenőrzés, a 67 backend egységtesztcsomag (171
 ## 13. fázis
 
 A 13. fázis az AUD-063 kategóriaprojekciót kiterjeszti a nyilvános bolti és az általános kezelői listára. A plugintelepítés, kupon, terméktörlés, értékelés és callback helyi bizonyítékát a következő fázis jelentése tartalmazza. [Emelt szintű alkalmazásbiztonsági audit](CODEX_ADVANCED_SECURITY_AUDIT.md)
+
+## 14. fázis
+
+A kétpéldányos kiesési próba a lokális réteggel, rollbackkel és tokenenkénti kijelentkezéssel bővült. Az aktuális készletet és a platformbeállítást a PostgreSQL szolgálja ki. [Gyorsítótárazási audit](CODEX_CACHE_OPTIMIZATION_AUDIT.md)

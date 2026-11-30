@@ -105,3 +105,7 @@ Az AUD-057 a kezelői rendelés-, termék- és felhasználófelületet korlátoz
 ## 12. fázis
 
 Az opt-in katalóguscache két helyi példányon Redis-kiesés és átfedő írás mellett is konzisztens. A vásárlási boltok lekérdezése és a tömeges értesítés SQL-projekciót használ. A katalógusterhelés és az 50–500 blokkos Builder alapmérése az AUD-064–067 pontokban szerepel. [12. fázis](CODEX_ADVANCED_STABILITY_AUDIT.md)
+
+## 14. fázis
+
+Az AUD-077 az egyetlen célzott SQL-re csökkentett termékrészlet, az AUD-078 a Redis és a lokális verziózott cache ismételt méréseit rögzíti. Az olvasási előny és az eltérő vegyes terhelési eredmények alapján a két production cache-kapcsoló alapból kikapcsolt. [Gyorsítótárazási audit](CODEX_CACHE_OPTIMIZATION_AUDIT.md)

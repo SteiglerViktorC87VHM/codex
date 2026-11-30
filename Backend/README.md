@@ -49,7 +49,9 @@ Frontend: `http://localhost:3001`. API: `http://localhost:3000`. Swagger: `http:
 | `DATABASE_SSL_MODE`, `DATABASE_SSL_CA` | Productionben ellenőrzött TLS. `require`, `verify-ca` és `verify-full` egyaránt ellenőrzi a tanúsítványt és a szervernevet. `disable` helyi fejlesztéshez. Egyedi CA PEM opcionális. |
 | `DATABASE_SYNCHRONIZE` | Alapérték `false`. `true` kizárólag eldobható fejlesztői adatbázishoz. Hagyományos migráció kell a perzisztens környezetekben. A szinkronizáláshoz szükséges `uuid-ossp` bővítményt előre hozd létre. |
 | `REDIS_URL` | Titkos, hitelesített `rediss://` URI productionben. Helyi alternatíva `REDIS_HOST` (localhost), `REDIS_PORT` (6379). |
-| `CATALOG_CACHE_ENABLED` | Production alapérték `false`, helyben `true`. Productionben maradjon `false`, amíg a cache visszakapcsolási feltételei nyitottak. |
+| `CATALOG_CACHE_ENABLED` | Production alapérték `false`, helyben `true`. A verziózott Redis cache az oldallistát és a Builder-komponenseket kezeli. |
+| `CATALOG_LOCAL_CACHE_ENABLED` | Alapérték `false`. A Redisszel együtt 3 másodpercig tárolja az érvényes payloadot példányonként, maximum 128 elem vagy 8 MiB UTF-8 payload. |
+| `CATALOG_CACHE_METRICS` | Alapérték `false`. Bekapcsolva 60 másodpercenként példányonkénti kumulatív, azonosítómentes cache-összesítés. |
 | `JWT_SECRET` | Kötelező titok, legalább 32 karakter. Környezetenként külön véletlen érték. |
 | `INITIAL_ADMIN_PASSWORD` | Opcionális titok az első adminhoz. Legalább 16 karakter, legfeljebb 72 UTF-8 bájt. A létrehozás után távolítsd el a konfigurációból. |
 | `STRIPE_SECRET_KEY` | Kötelező titok, a környezethez tartozó Stripe szerverkulcs. Helyi mockhoz elegendő a mintaérték. |
@@ -198,3 +200,7 @@ A `GET /notifications/store/:storeId/page?offset=0&limit=30` az adott fiók adot
 ## Katalóguscache és adatbázisszerepek
 
 Futtasd a migrációkat az API frissítése előtt. A termék-, kategória-, oldal- és komponensírások tranzakciós triggerei a cache alapbeállításától függetlenül működnek. Külön migrációs szerep esetén a futtató szerepnek a `public` sémán a meglévő hozzáférésen felül `SELECT, INSERT, UPDATE` jog kell a `public.catalog_cache_revisions` táblára, és `SELECT, INSERT, DELETE` jog a `public.catalog_cache_pending` táblára. Ezeken a táblákon kívül a meglévő migrációs és futtatási jogosultságok érvényesek. A Redis cache engedélyezésekor a kliensnek a verziózott érték- és lease-kulcsok olvasásához, írásához és az atomi Lua-művelethez kell hozzáférés. A production alapérték kikapcsolt. A visszakapcsolási feltételek a [kiadási ellenőrzőlistán](../CODEX_RELEASE_CHECKLIST.md) vannak.
+
+A két publikus boltlekérdezés `productId` UUID-t is elfogad. A válasz ugyanazt a publikus termékprojekciót tartalmazza a kért termékre, ha az az adott bolthoz tartozik, egyébként a `products` üres. Szűrő nélkül megmarad a teljes lista. Az `includeProducts=false` mindkét esetben kihagyja a termékeket.
+
+A production opt-in és a visszaállítás feltételeit a [cache-audit](../CODEX_CACHE_OPTIMIZATION_AUDIT.md) rögzíti. A Redis limiter tárolójára a cache méretezése miatt se alkalmazz a limiterállapotot idő előtt kilakoltató közös memóriapolitikát.
