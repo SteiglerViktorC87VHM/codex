@@ -1,3 +1,4 @@
+import { validateOrderUpdate } from './order-update';
 import { Injectable, BadRequestException, NotFoundException, ForbiddenException, ConflictException, ServiceUnavailableException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, Or, IsNull, Equal, FindOptionsWhere } from 'typeorm';
@@ -595,55 +596,6 @@ export class OrderService {
     return this.sanitizeOrder(order);
   }
 
-  private validateOrderUpdate(dto: UpdateOrderDto, order: Order): UpdateOrderDto {
-    if (!dto || typeof dto !== 'object' || Array.isArray(dto)) {
-      throw new BadRequestException('Érvénytelen rendelésmódosítás!');
-    }
-    // Csak a kapcsolattartási adatok és az állapot szerkeszthetők ezen a végponton.
-    // Az örökölt DTO többi mezőjét nem adjuk tovább a repository-nak.
-    const allowed = new Set(['customerName', 'customerEmail', 'city', 'address', 'phone', 'status']);
-    const changes: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(dto)) {
-      if (value === undefined) continue;
-      if (!allowed.has(key)) {
-        throw new BadRequestException('A rendelés ezen mezője nem módosítható: ' + key);
-      }
-      changes[key] = value;
-    }
-    if (Object.keys(changes).length === 0) {
-      throw new BadRequestException('Nincs módosítható adat!');
-    }
-    if (Object.prototype.hasOwnProperty.call(changes, 'status')) {
-      const next = changes.status === 'FELDOLGOZAS_ALATT' ? 'PROCESSING' : changes.status;
-      const valid = ['PENDING', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'];
-      if (typeof next !== 'string' || !valid.includes(next)) {
-        throw new BadRequestException('Érvénytelen rendelési állapot!');
-      }
-      changes.status = next;
-      if (next !== order.status) {
-        if (next === 'DELIVERED' && ['cash','cod'].includes(order.paymentMethod)) {
-          throw new ConflictException('Utánvétes kézbesítéshez a fizetés igazolása szükséges.');
-        }
-        // Fizetetlen kártyás rendelést csak a hiteles fizetési esemény léptethet tovább.
-        // A kártyás törléshez külön fizetési/visszatérítési folyamat szükséges.
-        if (order.paymentMethod === 'card' && (order.status === 'PENDING' || next === 'CANCELLED')) {
-          throw new BadRequestException('A kártyás rendelés állapotát a fizetési folyamat kezeli!');
-        }
-        const transitions: Record<string, readonly string[]> = {
-          PENDING: ['PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'],
-          PROCESSING: ['SHIPPED', 'DELIVERED', 'CANCELLED'],
-          SHIPPED: ['DELIVERED'],
-          DELIVERED: [],
-          CANCELLED: [],
-        };
-        if (!transitions[order.status]?.includes(next)) {
-          throw new BadRequestException('Nem megengedett rendelési állapotátmenet!');
-        }
-      }
-    }
-    return changes as UpdateOrderDto;
-  }
-
   async update(id: string, updateOrderDto: UpdateOrderDto, user: any) {
     this.requireOrderActor(user);
     const order = await this.loadOrder(id);
@@ -659,7 +611,7 @@ export class OrderService {
       );
     }
 
-    const changesToSave = this.validateOrderUpdate(updateOrderDto, order);
+    const changesToSave = validateOrderUpdate(updateOrderDto, order);
     const isStatusChanging =
       changesToSave.status && changesToSave.status !== order.status;
 

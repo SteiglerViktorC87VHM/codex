@@ -24,8 +24,9 @@ export class InvoiceService {
   // Csak a tranzakcióban előkészített, ismert állapotú rendelést számlázzuk.
   // A korábbi argumentumokat megtartjuk a hívók kompatibilitása miatt, de
   // a számlázási adatok kizárólag a mentett rendelésből származnak.
-  async processInvoicingForOrder(storeId: string, orderData: any, _customerData: any): Promise<InvoiceResult | null> {
-    const id = orderData?.id;
+  async processInvoicingForOrder(storeId: string, orderData: unknown, _customerData: unknown): Promise<InvoiceResult | null> {
+    const id = orderData !== null && typeof orderData === 'object' && 'id' in orderData
+      ? orderData.id : undefined;
     if (typeof id !== 'string' || !id || typeof storeId !== 'string' || !storeId) return null;
     const order = await this.orders.manager.transaction(async manager => {
       const locked = await manager.findOne(Order, { where: { id }, lock: { mode: 'pessimistic_write' } });

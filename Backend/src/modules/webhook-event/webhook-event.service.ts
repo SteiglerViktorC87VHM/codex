@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, ILike, FindOptionsWhere, Brackets, Raw } from 'typeorm';
+import { Repository, Brackets, Raw } from 'typeorm';
 import { WebhookEvent } from './entities/webhook-event.entity'; 
 import { CreateWebhookEventDto } from './dto/create-webhook-event.dto';
 import { Order } from 'src/modules/order/entities/order.entity';
@@ -8,7 +8,7 @@ import { ProductReservation } from '../product/entities/product-reservation.enti
 import { Product } from '../product/entities/product.entity'; 
 import { InvoiceService } from '../billing/invoice.service';
 import { InvoiceAttemptError } from '../billing/invoice.interface';
-import { UnifiedWebhookEvent } from './dto/unified-webhook.dto';
+import { webhookAuditPayload, webhookAuditView } from './webhook-audit';
 import { PaymentFactory } from '../payment/payment.factory';
 import { NotificationService } from '../notification/notification.service';
 import { releaseOrderCoupon } from '../coupon/coupon-release';
@@ -29,41 +29,6 @@ export class WebhookEventService {
     private readonly notificationService: NotificationService,
   ) {}
 
-  private auditFields(value: unknown, names: string[]) {
-    if (!value || typeof value !== 'object') return {};
-    const input = value as Record<string, unknown>;
-    return Object.fromEntries(names.flatMap<[string, string | number | boolean]>(name => {
-      const entry = input[name];
-      return typeof entry === 'string' ? [[name, entry.slice(0, 255)]]
-        : typeof entry === 'number' || typeof entry === 'boolean' ? [[name, entry]] : [];
-    }));
-  }
-
-  private auditPayload(payload: any) {
-    const event = this.auditFields(payload, [
-      'id', 'type', 'order_id', 'status', 'payment_method', 'payment_collected', 'alert_claimed',
-    ]);
-    const intent = payload?.data?.object;
-    if (!intent) return event;
-    return {
-      ...event,
-      data: { object: {
-        ...this.auditFields(intent, ['id', 'object', 'status', 'amount', 'amount_received', 'currency']),
-        metadata: this.auditFields(intent.metadata, ['order_id', 'session_id']),
-      } },
-    };
-  }
-
-  private auditView(event: WebhookEvent) {
-    const { order, plugin, ...fields } = event;
-    return {
-      ...fields,
-      payload: this.auditPayload(event.payload),
-      order: order ? { id: order.id } : null,
-      plugin: plugin ? { id: plugin.id, name: plugin.name } : null,
-    };
-  }
-
   private isAdmin(user: any) {
     return typeof user?.role === 'string' && user.role.toLowerCase() === 'admin';
   }
@@ -72,47 +37,6 @@ export class WebhookEventService {
   private async saveAuditLog(createDto: CreateWebhookEventDto) {
     const newEvent = this.webhookRepository.create(createDto);
     return await this.webhookRepository.save(newEvent);
-  }
-
-  // --- FORDÍTÓ (MAPPER) A FIZETÉSI WEBHOOKOKHOZ ---
-  private mapToUnifiedEvent(createDto: any): UnifiedWebhookEvent | null {
-    const rawData = createDto as any;
-
-    // 1. STRIPE felismerése
-    if (rawData.type && rawData.data?.object?.object === 'payment_intent') {
-      const intent = rawData.data.object;
-      let unifiedStatus: 'SUCCEEDED' | 'FAILED' | 'PENDING' | 'CANCELLED' = 'PENDING';
-
-      if (rawData.type === 'payment_intent.succeeded') unifiedStatus = 'SUCCEEDED';
-      else if (rawData.type === 'payment_intent.payment_failed') unifiedStatus = 'FAILED';
-      else if (rawData.type === 'payment_intent.canceled') unifiedStatus = 'CANCELLED';
-
-      return {
-        provider: 'STRIPE',
-        orderId: intent.metadata?.order_id,
-        sessionId: intent.metadata?.session_id,
-        status: unifiedStatus,
-        rawPayload: rawData
-      };
-    }
-
-    // 2. PAYPAL felismerése (PÉLDA)
-    if (rawData.event_type && rawData.resource?.id && rawData.summary) {
-      let unifiedStatus: 'SUCCEEDED' | 'FAILED' | 'PENDING' | 'CANCELLED' = 'PENDING';
-      
-      if (rawData.event_type === 'PAYMENT.CAPTURE.COMPLETED') unifiedStatus = 'SUCCEEDED';
-      else if (rawData.event_type === 'PAYMENT.CAPTURE.DENIED') unifiedStatus = 'FAILED';
-
-      return {
-        provider: 'PAYPAL',
-        orderId: rawData.resource?.custom_id,
-        sessionId: rawData.resource?.supplementary_data?.related_ids?.session_id,
-        status: unifiedStatus,
-        rawPayload: rawData
-      };
-    }
-
-    return null;
   }
 
   async findAll(currentUser?: any, filters?: { search?: string; page?: string; limit?: string }) {
@@ -149,7 +73,7 @@ export class WebhookEventService {
     qb.orderBy('webhook.created_at', 'DESC').addOrderBy('webhook.id', 'DESC')
       .skip((page - 1) * limit).take(limit + Number(paginated));
     const rows = await qb.getMany();
-    const items = rows.slice(0, limit).map(event => this.auditView(event));
+    const items = rows.slice(0, limit).map(event => webhookAuditView(event));
     return paginated ? { items, page, limit, hasNext: rows.length > limit && page < 1000 } : items;
   }
   
@@ -171,7 +95,7 @@ export class WebhookEventService {
     if (!user?.userId || (!this.isAdmin(user) && storeOwnerId !== user.userId)) {
       throw new ForbiddenException('Nincs jogosultságod megtekinteni ezt a webhook eseményt!');
     }
-    return this.auditView(event);
+    return webhookAuditView(event);
   }
 
   // --- 3. PUBLIKUS: EGYSÉGESÍTETT FIZETÉSI WEBHOOK FELDOLGOZÓ ---
@@ -179,7 +103,7 @@ async processPaymentWebhook(providerName: string, createDto: CreateWebhookEventD
     // A külső eseményazonosító nem a helyi UUID elsődleges kulcs.
     const savedEvent = await this.saveAuditLog({
       event_type: createDto.type ?? createDto.event_type ?? 'unknown',
-      payload: this.auditPayload(createDto),
+      payload: webhookAuditPayload(createDto),
     });
 
     const paymentProvider = PaymentFactory.getProvider(`${providerName}-payment`);
