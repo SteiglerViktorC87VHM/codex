@@ -38,7 +38,11 @@ export class NotificationController {
   }
 
   @Get('my-notifications/page')
-  getMyNotificationPage(@Request() req, @Query('offset') offset?: string, @Query('limit') limit?: string) {
+  getMyNotificationPage(
+    @Request() req: { user: { userId: string } },
+    @Query('offset') offset?: string,
+    @Query('limit') limit?: string,
+  ) {
     const start = Number(offset ?? '0');
     const count = Number(limit ?? '30');
     if ((offset !== undefined && (typeof offset !== 'string' || !/^(0|[1-9][0-9]{0,9})$/.test(offset))) ||

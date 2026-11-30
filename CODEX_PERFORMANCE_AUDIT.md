@@ -93,3 +93,7 @@ A `NotificationAndWebhookIndexes1764100000003` migráció üres, adatokkal felt�
 ## 7. fázis – Böngészős folytatás
 
 A 200 blokkos Builder, a storefront LCP, a kezdeti JavaScript és a képkérések böngészős mérései elkészültek. A rövid helyi minta és a tartós memória- illetve renderprofil eltérő kérdésekre ad bizonyítékot. [UI/UX audit](CODEX_UI_UX_AUDIT.md)
+
+## 8. fázis – AUD-031 és AUD-032
+
+A katalógus olvasása elérhetetlen Redis mellett a 200 ms-os adapterhatár után az adatbázison folytatódik. A helyi próba 231 ms-os első választ, gyorsabb következő olvasásokat és a Redis visszaállása után találatot mutatott. Az egész postaládát betöltő frontend az első 30 értesítést kéri és továbblépést kínál. A többpéldányos cache- és az egyéb listázási esetek állapota nyitott. [Mérések és korlátok](CODEX_CODE_QUALITY_AUDIT.md)

@@ -65,3 +65,7 @@ SMOKE_SYNTHETIC_DB=yes node test/browser-ui.cjs
 ## Nyitott
 
 A böngésző vissza gombján végzett kliensoldali útvonalváltás és az automatikus draftmentés külön feladat. A hosszú szerkesztői munkamenet memóriája, az egyedi témák képernyőolvasós próbája, a teljes checkout kártyás szolgáltatói sandbox és a piactéri import ellenőrzése nyitott. Az érintett szolgáltatói próbák helyi tesztadatot és blokkolt külső böngészőkéréseket használtak.
+
+## 8. fázis – AUD-039
+
+A boltnyitás, valamint az admin kategória-, webhook- és pluginlista korábbi 10 kontrasztjelzése 0-ra csökkent az ismételt, 390 px-es axe-core próbában. A képernyőolvasós és egyedi témás vizsgálat, valamint a tartós profilozás hátravan. [Kódminőségi audit](CODEX_CODE_QUALITY_AUDIT.md)

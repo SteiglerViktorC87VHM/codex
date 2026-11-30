@@ -321,3 +321,11 @@ A reprodukció, a késleltetési és memóriamérések, valamint a teljes teszte
 - **AUD-039, nyitott.** További kontraszt- és képernyőolvasós ellenőrzés, egyedi bolttémák, valamint nagy Builder-oldalak és a storefront betöltésének további profilozása.
 
 A böngészős hatókör, a mérések és a regressziók a fázis jelentésében szerepelnek. [UI/UX audit](CODEX_UI_UX_AUDIT.md)
+
+## 8. fázis – Kódminőség
+
+- **AUD-040–AUD-046.** Típusos rendelési szabály, külön webhook-auditnézet, közös Builder- és kosármodell, lapozott értesítési fejléc, célzott kontrasztjavítás és helyes modulregisztráció.
+- **AUD-031 és AUD-032 részben javítva.** A katalógusolvasás Redis-kieséskor határidővel adatbázisra esik vissza. Az értesítési fejléc lapozott válaszra váltott. A többpéldányos cache-írás és a többi korlátlan lista nyitott.
+- **AUD-039 mért kontrasztesetei lezárva.** A képernyőolvasós és egyedi témás ellenőrzés nyitott.
+
+A regresszió, az architekturális adósság és a mérési hatókör a fázis jelentésében szerepel. [Kódminőségi audit](CODEX_CODE_QUALITY_AUDIT.md)

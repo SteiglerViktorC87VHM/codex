@@ -43,3 +43,7 @@ A táblázat üzleti műveleteket csoportosít. **Chromium** a tényleges kliens
 - A delegált munkatárs az engedélyezett bolt terméklistáját látja. A másik bolt, a csapatkezelés és a tulajdonosokra vagy adminokra korlátozott Builder megfelelően elutasítja a hozzáférést.
 - A böngészőben ellenőriztük a termék létrehozását, kategóriába sorolását, módosítását és törlését, a kategória szerkesztését és törlését, valamint a szintetikus plugin telepítését és a beállítás visszaolvasását.
 - A nyolc Builder-típus, a beágyazás, a mozgatás, a duplikálás, a törlés és a mentett storefront megjelenése lefedett. A vendég és a bejelentkezett vásárló utánvétes rendelése Chromiumban megtörtént. A szolgáltatói sandboxok korábbi státusza nyitott. [UI/UX audit](CODEX_UI_UX_AUDIT.md)
+
+## 8. fázis – Kódminőségi regresszió
+
+A PostgreSQL–Redis E2E igazolta a régi értesítési tömböt és az új lapozott választ, a sorrendet és a felhasználói elkülönítést. A Chromium-próba lefedte az első 30 tételt, a régebbi értesítések betöltését, az olvasottnak jelölés hibája utáni helyreállást és az egyedi törlést. A Builder és mindkét checkout útvonal meglévő böngészős regressziója újrafutott. [Kódminőségi audit](CODEX_CODE_QUALITY_AUDIT.md)
