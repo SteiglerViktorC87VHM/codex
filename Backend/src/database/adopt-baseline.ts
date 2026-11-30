@@ -1,5 +1,6 @@
 import { DataSource } from 'typeorm';
 import source from './migration-data-source';
+import { withMigrationLock } from './migration-lock';
 import { InitialSchema1764100000000 } from './migrations/1764100000000-initial-schema';
 import { passwordResetQueries } from './migrations/1764100000001-password-reset';
 
@@ -8,9 +9,8 @@ import { notificationAndWebhookIndexes } from './migrations/1764100000003-notifi
 
 async function adoptBaseline() {
   const baseline = new DataSource({ ...source.options, migrations: [InitialSchema1764100000000] });
-  await baseline.initialize();
-  try {
-    if (!(await baseline.showMigrations())) {
+  return withMigrationLock(baseline, async executor => {
+    if (!(await executor.showMigrations())) {
       console.log('The initial migration is already recorded.');
       return;
     }
@@ -22,11 +22,10 @@ async function adoptBaseline() {
       throw new Error('The database differs from the supported baseline. Review the schema before adopting it.');
     }
 
-    await baseline.runMigrations({ fake: true });
+    executor.fake = true;
+    await executor.executePendingMigrations();
     console.log('The verified baseline was recorded. Run npm run db:migrate to apply pending migrations.');
-  } finally {
-    await baseline.destroy();
-  }
+  });
 }
 
 adoptBaseline().catch((error: Error) => {

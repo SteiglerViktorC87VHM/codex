@@ -4,17 +4,19 @@
   "description": "",
   "author": "",
   "private": true,
+  "engines": { "node": "24.x" },
   "license": "UNLICENSED",
   "scripts": {
     "build": "nest build",
-    "db:migrate": "node --env-file-if-exists=.env ./node_modules/typeorm/cli.js migration:run -d ./dist/database/migration-data-source.js",
+    "db:migrate": "node --env-file-if-exists=.env dist/database/run-migrations.js",
+    "db:check-schema": "node --env-file-if-exists=.env dist/database/check-schema.js",
     "db:adopt-baseline": "node --env-file-if-exists=.env ./dist/database/adopt-baseline.js",
     "db:status": "node --env-file-if-exists=.env ./node_modules/typeorm/cli.js migration:show -d ./dist/database/migration-data-source.js",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
-    "start:prod": "node dist/main",
+    "start:prod": "node --env-file-if-exists=.env dist/main",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "test": "jest",
     "test:watch": "jest --watch",
@@ -51,7 +53,12 @@
     "rxjs": "^7.8.1",
     "stripe": "^22.1.0",
     "swagger-ui-express": "^5.0.1",
-    "typeorm": "^0.3.28"
+    "typeorm": "^0.3.31"
+  },
+  "overrides": {
+    "@nestjs-modules/mailer": { "glob": "14.0.2" },
+    "@nestjs/swagger": { "js-yaml": "4.3.2" },
+    "typeorm": { "glob": "14.0.2" }
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.2.0",

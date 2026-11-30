@@ -1,3 +1,4 @@
+import { environmentUrl, positivePort } from '../config/runtime-config';
 import { DataSourceOptions } from 'typeorm';
 import { InitialSchema1764100000000 } from './migrations/1764100000000-initial-schema';
 import { PasswordReset1764100000001 } from './migrations/1764100000001-password-reset';
@@ -12,15 +13,38 @@ export const databaseMigrations = [
   NotificationAndWebhookIndexes1764100000003,
 ];
 
-export function databaseOptions(get: (key: string) => string): DataSourceOptions {
+export function databaseOptions(get: (key: string) => string | undefined, migration = false): DataSourceOptions {
+  const production = get('NODE_ENV') === 'production';
+  const rawUrl = (migration ? get('DATABASE_MIGRATION_URL') : undefined) || get('DATABASE_URL');
+  const url = rawUrl ? environmentUrl(rawUrl, 'DATABASE_URL', ['postgres:', 'postgresql:']) : undefined;
+  const mode = get('DATABASE_SSL_MODE') ?? url?.searchParams.get('sslmode') ?? (production ? 'verify-full' : 'disable');
+  if (!['disable', 'require', 'verify-ca', 'verify-full'].includes(mode) || (production && mode === 'disable')) {
+    throw new Error('DATABASE_SSL_MODE must enable verified TLS in production');
+  }
+  const ca = get('DATABASE_SSL_CA');
+  if (url) {
+    if (url.port) positivePort(url.port, 'DATABASE_URL port', 5432);
+    if (!url.pathname || url.pathname === '/' || url.hash) throw new Error('DATABASE_URL must name the database');
+    // pg-connection-string can replace the supplied SSL object when these are in the URL.
+    for (const parameter of ['sslmode', 'ssl', 'sslcert', 'sslkey', 'sslrootcert']) url.searchParams.delete(parameter);
+  }
+  const required = (name: string) => {
+    const value = get(name);
+    if (!value) throw new Error(`${name} is required when DATABASE_URL is absent`);
+    return value;
+  };
   return {
     type: 'postgres',
-    host: get('DATABASE_HOST'),
-    port: Number(get('DATABASE_PORT')),
-    username: get('DATABASE_USER'),
-    password: get('DATABASE_PASS'),
-    database: get('DATABASE_NAME'),
+    installExtensions: false,
+    ...(url ? { url: url.href } : {
+      host: required('DATABASE_HOST'),
+      port: positivePort(get('DATABASE_PORT'), 'DATABASE_PORT', 5432),
+      username: required('DATABASE_USER'),
+      password: required('DATABASE_PASS'),
+      database: required('DATABASE_NAME'),
+    }),
     migrations: databaseMigrations,
-    ssl: false,
+    ssl: mode === 'disable' ? false : { rejectUnauthorized: true, ...(ca ? { ca } : {}) },
+    connectTimeoutMS: 5000,
   };
 }
