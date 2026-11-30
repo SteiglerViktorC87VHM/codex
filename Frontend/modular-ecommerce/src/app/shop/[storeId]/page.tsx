@@ -1,4 +1,5 @@
 'use client';
+import { builderImageUrl, componentToBlock, type PageBlock, type StoredComponent } from '@/src/lib/builder-blocks';
 import { contrastingText } from '@/src/lib/contrast';
 import { addCartProduct, cartStorageKey, readCart, type CartItem, type CartProduct } from '@/src/lib/cart-storage';
 import CartDrawer from '@/src/components/CartDrawer';
@@ -19,7 +20,7 @@ interface Page {
   slug: string;
   isHome: boolean;
   settings: PageSettings;
-  blocks: any[];
+  blocks: PageBlock[];
   isLoaded: boolean;
 }
 
@@ -97,13 +98,7 @@ export default function PublicShopPage() {
         if (!response.ok) throw new Error('Az oldal tartalma nem érhető el.');
         const rows = await response.json();
         if (signal.aborted) return;
-        const blocks = rows.map((component: any) => ({
-          id: component.id,
-          type: component.type,
-          content: component.config?.content || {},
-          styles: component.config?.styles || {},
-          children: component.config?.children || (component.type === 'EMPTY_BOX' ? [] : undefined),
-        }));
+        const blocks = (rows as StoredComponent[]).map(componentToBlock);
         setPages(previous => previous.map(page =>
           page.id === activePageId ? { ...page, blocks, isLoaded: true } : page
         ));
@@ -132,8 +127,8 @@ export default function PublicShopPage() {
 
   const cartItemsCount = cart.reduce((count, item) => count + item.quantity, 0);
 
-  const handleNavClick = (targetPageId: string | null) => {
-    if (targetPageId) {
+  const handleNavClick = (targetPageId?: string | null) => {
+    if (targetPageId && pages.some(page => page.id === targetPageId)) {
       setCurrentPageId(targetPageId);
       window.scrollTo({ top: 0 });
     }
@@ -157,6 +152,9 @@ export default function PublicShopPage() {
   const accent = config.primaryColor || '#2563eb';
   const accentText = contrastingText(accent);
   
+  const secondaryColor = typeof config.secondaryColor === 'string' && globalThis.CSS?.supports('color', config.secondaryColor)
+    ? config.secondaryColor : '#001529';
+  const logoUrl = builderImageUrl(config.logoUrl);
   const pageBlocks = activePage?.blocks || [];
   const activeBgColor = activePage?.settings?.backgroundColor || config.backgroundColor || '#000b1a';
 
@@ -166,8 +164,8 @@ export default function PublicShopPage() {
   const currentIndex = pages.findIndex(p => p.id === currentPageId);
   const currentGroup = Math.floor(currentIndex / pagesPerPage);
 
-  const renderBlock = (block: any, isNested = false) => {
-    if (!block) return null;
+  const renderBlock = (block: PageBlock, isNested = false) => {
+    const imageUrl = builderImageUrl(block.content.url);
     const bgStyle = block.styles?.backgroundColor === 'transparent' ? 'transparent' : block.styles?.backgroundColor;
     const alignClass = block.styles?.textAlign === 'left' ? 'justify-start items-start text-left' : block.styles?.textAlign === 'right' ? 'justify-end items-end text-right' : 'justify-center items-center text-center';
     const automaticText = contrastingText(bgStyle && bgStyle !== 'transparent' ? bgStyle : activeBgColor);
@@ -188,7 +186,7 @@ export default function PublicShopPage() {
       <div key={block.id} style={{ ...blockStyle, color: automaticText }} className={`${isNested ? 'relative m-1 rounded-xl flex flex-col bg-white/5' : 'relative rounded-[2rem] flex flex-col w-full'}`}>
         {block.type === 'HERO' && (
           <header className={`relative py-12 px-4 sm:px-8 rounded-[2rem] w-full flex flex-col h-full ${alignClass}`}>
-            {block.styles?.backgroundColor === 'transparent' && <div className="absolute inset-0" style={{ background: `linear-gradient(to bottom right, ${config.secondaryColor || '#001529'}, transparent)` }}></div>}
+            {block.styles?.backgroundColor === 'transparent' && <div className="absolute inset-0" style={{ background: `linear-gradient(to bottom right, ${secondaryColor}, transparent)` }}></div>}
             <div className="absolute top-0 right-0 w-2/3 h-full blur-[120px] rounded-full opacity-20 pointer-events-none" style={{ backgroundColor: accent, color: accentText }}></div>
             <div className="relative z-10 w-full h-full flex flex-col justify-inherit">
               <StorefrontTitle className="break-words text-3xl sm:text-5xl lg:text-7xl font-black mb-6 leading-[1.1] w-full" title={block.content?.title} />
@@ -205,7 +203,7 @@ export default function PublicShopPage() {
 
         {block.type === 'LOGO' && (
           <button type="button" aria-label="Ugrás a bolt kezdőoldalára" className={`p-4 w-full h-full flex ${alignClass}`} onClick={() => setCurrentPageId(pages[0]?.id)}>
-             {block.content?.url ? <img src={block.content.url} alt="Logo" className="h-full w-full object-contain" /> : <h2 className="font-black text-4xl tracking-tighter">{block.content?.text}</h2>}
+             {imageUrl ? <img src={imageUrl} alt="Logo" className="h-full w-full object-contain" /> : <h2 className="font-black text-4xl tracking-tighter">{block.content?.text}</h2>}
           </button>
         )}
 
@@ -230,9 +228,9 @@ export default function PublicShopPage() {
         {/* KÉP (IMAGE) KOMPONENS STABIL MEGJELENÍTÉSE */}
         {block.type === 'IMAGE' && (
           <div className={`p-4 w-full h-full min-h-[200px] flex flex-col ${alignClass}`}>
-            {block.content?.url ? (
+            {imageUrl ? (
               <img 
-                src={block.content.url} 
+                src={imageUrl}
                 alt={block.content?.caption || 'Kép'} 
                 className={`w-full flex-1 min-h-[150px] object-cover rounded-xl mb-3 ${block.styles?.textAlign === 'center' ? 'mx-auto' : block.styles?.textAlign === 'right' ? 'ml-auto' : ''}`} 
               />
@@ -318,7 +316,7 @@ export default function PublicShopPage() {
       <div className="bg-black/60 text-white backdrop-blur-md border-b border-white/5 px-3 md:px-12 py-3 flex gap-3 justify-between items-center sticky top-0 z-40 shadow-md">
         <div className="flex min-w-0 items-center gap-2 sm:gap-4">
            <button type="button" aria-label={`${storeData.name} kezdőlap`} className="min-h-11 text-left" onClick={() => setCurrentPageId(pages[0]?.id)}>
-             {config.logoUrl ? <img src={config.logoUrl} alt="" className="h-8 object-contain" /> : <span className="text-xl font-black tracking-tighter uppercase">{storeData.name}</span>}
+             {logoUrl ? <img src={logoUrl} alt="" className="h-8 object-contain" /> : <span className="text-xl font-black tracking-tighter uppercase">{storeData.name}</span>}
            </button>
         </div>
         

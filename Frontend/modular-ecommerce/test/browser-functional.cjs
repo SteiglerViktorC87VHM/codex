@@ -22,7 +22,12 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
   const password = 'Local-browser-password';
   try {
     const page = await openPage({ viewport: { width: 1280, height: 900 } });
-    await page.goto(webURL);
+    const home = await page.goto(webURL);
+    if (process.env.SMOKE_CSP_ENFORCE === 'yes') {
+      const csp = await home.headerValue('Content-Security-Policy');
+      assert.ok(csp?.includes("script-src-attr 'none'"));
+      assert.ok(csp?.includes("object-src 'none'"));
+    }
     await page.getByRole('link', { name: 'Regisztráció' }).click();
     await page.getByRole('button', { name: 'Fiók létrehozása' }).waitFor();
     console.log('Registration entry opens the existing form');
@@ -202,7 +207,15 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
     await buyer.getByLabel('Jelszó', { exact: true }).fill(newPassword);
     await buyer.getByRole('button', { name: 'Bejelentkezés', exact: true }).click();
     await buyer.waitForURL('**/customer/dashboard');
+    const previousSession = await buyer.evaluate(() => localStorage.getItem('token'));
+    const signedOut = buyer.waitForResponse(response =>
+      new URL(response.url()).pathname === '/auth/logout' && response.request().method() === 'POST');
     await buyer.getByRole('button', { name: 'Kijelentkezés' }).click();
+    assert.equal((await signedOut).status(), 204);
+    const denied = await buyer.request.get(`${apiURL}/user/purchased-stores`, {
+      headers: { Authorization: `Bearer ${previousSession}` },
+    });
+    assert.equal(denied.status(), 401);
     await buyer.waitForURL('**/login');
     assert.equal(await buyer.evaluate(() => localStorage.getItem('token')), null);
     await buyer.goto(`${webURL}/customer/profile`);

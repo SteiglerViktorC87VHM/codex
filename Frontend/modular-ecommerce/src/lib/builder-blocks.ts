@@ -62,24 +62,67 @@ export interface StoredComponent {
   config?: Partial<Pick<PageBlock, 'content' | 'styles' | 'children'>> | null;
 }
 
-export function componentToBlock(component: StoredComponent): PageBlock {
-  const { id, type, config } = component;
-  const content = { ...config?.content };
-  if (type === 'NAV' && !content.links) {
-    // The component ID keeps legacy links distinct even when loaded together.
-    const oldLinks = ['link1', 'link2', 'link3'] as const;
-    content.links = oldLinks.flatMap(field => {
-      const text = content[field];
-      return text ? [{ id: `${id}-legacy-${field}`, text, targetPageId: null }] : [];
-    });
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+function normalizeBlock(id: string, type: string, config: unknown, depth: number): PageBlock {
+  const original = record(config);
+  const content: BlockContent = { ...record(original.content) };
+  const styles: BlockStyles = { ...record(original.styles) };
+  for (const field of ['title', 'subtitle', 'text', 'url', 'caption', 'targetPageId'] as const) {
+    if (content[field] != null && typeof content[field] !== 'string') delete content[field];
   }
+  for (const field of ['backgroundColor', 'textColor', 'fontFamily', 'fontStyle', 'fontWeight', 'width', 'height', 'left', 'top', 'position', 'textAlign'] as const) {
+    if (styles[field] != null && !['string', 'number'].includes(typeof styles[field])) delete styles[field];
+  }
+  if (type === 'PRODUCT_GRID' && !Array.isArray(content.productIds)) delete content.productIds;
+  if (type === 'NAV') {
+    if (Array.isArray(content.links)) {
+      content.links = content.links.flatMap((raw, index) => {
+        const link = record(raw);
+        return typeof link.text === 'string' ? [{
+          id: typeof link.id === 'string' ? link.id : `${id}-link-${index}`,
+          text: link.text,
+          targetPageId: typeof link.targetPageId === 'string' ? link.targetPageId : null,
+        }] : [];
+      });
+    } else {
+      const oldLinks = ['link1', 'link2', 'link3'] as const;
+      content.links = oldLinks.flatMap(field => {
+        const text = content[field];
+        return typeof text === 'string' && text ? [{ id: `${id}-legacy-${field}`, text, targetPageId: null }] : [];
+      });
+    }
+  }
+  const children = depth < 32 && Array.isArray(original.children)
+    ? original.children.flatMap(raw => {
+      const child = record(raw);
+      return typeof child.id === 'string' && typeof child.type === 'string'
+        ? [normalizeBlock(child.id, child.type, child, depth + 1)]
+        : [];
+    })
+    : type === 'EMPTY_BOX' ? [] : undefined;
   return {
-    id,
-    type,
-    content,
-    styles: config?.styles || { backgroundColor: 'transparent', textAlign: 'center' },
-    children: config?.children || (type === 'EMPTY_BOX' ? [] : undefined),
+    id, type, content, children,
+    styles: original.styles == null && depth === 0 ? { backgroundColor: 'transparent', textAlign: 'center' } : styles,
   };
+}
+
+export function componentToBlock(component: StoredComponent): PageBlock {
+  return normalizeBlock(component.id, component.type, component.config, 0);
+}
+
+export function builderImageUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string' || !value.trim() || /[\u0000-\u001f\u007f]/.test(value.trim())) return undefined;
+  const source = value.trim();
+  if (/^data:image\/[a-z0-9+.-]+(?:;[^,]*)?,/i.test(source)) return source;
+  try {
+    const url = new URL(source, 'https://example.invalid');
+    if ((['https:', 'http:', 'blob:'].includes(url.protocol)) && !url.username && !url.password) return source;
+  } catch {
+    return undefined;
+  }
 }
 
 export function blockToComponentPayload(block: PageBlock, order: number, pageId: string) {

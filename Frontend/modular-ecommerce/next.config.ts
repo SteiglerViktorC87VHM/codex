@@ -38,12 +38,14 @@ const nextConfig: NextConfig = {
     if (process.env.VERCEL === '1') {
       headers.push({ key: 'Strict-Transport-Security', value: 'max-age=31536000' });
     }
-    if (process.env.CSP_REPORT_ONLY === 'true') {
+    const enforce = process.env.CSP_ENFORCE === 'true';
+    if (enforce || process.env.CSP_REPORT_ONLY === 'true') {
       headers.push({
-        key: 'Content-Security-Policy-Report-Only',
+        key: enforce ? 'Content-Security-Policy' : 'Content-Security-Policy-Report-Only',
         value: [
           "default-src 'self'",
           "script-src 'self' 'unsafe-inline' https://js.stripe.com",
+          "script-src-attr 'none'",
           "style-src 'self' 'unsafe-inline'",
           "img-src 'self' https: data: blob:",
           "font-src 'self' data:",

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { blockToComponentPayload, componentToBlock, isBuilderBlockType, syncBlockDimensions } from '../src/lib/builder-blocks.ts';
+import { blockToComponentPayload, componentToBlock, builderImageUrl, isBuilderBlockType, syncBlockDimensions } from '../src/lib/builder-blocks.ts';
 
 test('legacy navigation links have distinct IDs and leave the received payload intact', () => {
   const config = { content: { link1: 'Kezdőlap', link3: 'Kapcsolat' } };
@@ -29,4 +29,23 @@ test('synchronizing nested dimensions preserves stored values missing in the can
   const [updated] = syncBlockDimensions([box], id => id === 'leaf' ? { width: '', height: '12px' } : undefined);
   assert.deepEqual(updated.children[0].styles, { width: '30px', height: '12px' });
   assert.equal(leaf.styles.height, '9px');
+});
+
+test('Builder ignores malformed text and navigation records, including nested content', () => {
+  const block = componentToBlock({ id: 'root', type: 'EMPTY_BOX', config: {
+    children: [null, { id: 'nav', type: 'NAV', content: { links: [null, { text: 'Kezdőlap', targetPageId: 'home' }] } },
+      { id: 'text', type: 'TEXT', content: { text: { unexpected: true } } }],
+  } });
+  assert.equal(block.children.length, 2);
+  assert.deepEqual(block.children[0].content.links, [{ id: 'nav-link-1', text: 'Kezdőlap', targetPageId: 'home' }]);
+  assert.equal(block.children[1].content.text, undefined);
+});
+
+test('Builder images accept relative URLs, HTTPS and uploaded images', () => {
+  for (const url of ['/media/logo.png', 'https://example.invalid/picture.png', 'data:image/png;base64,AAAA']) {
+    assert.equal(builderImageUrl(url), url);
+  }
+  for (const url of ['mailto:fixture@example.invalid', 'data:text/plain,fixture', 'https://user@example.invalid/file', {}]) {
+    assert.equal(builderImageUrl(url), undefined);
+  }
 });

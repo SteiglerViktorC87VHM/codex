@@ -10,13 +10,15 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource, In, Repository } from 'typeorm';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import * as bcrypt from 'bcrypt';
 import Stripe from 'stripe';
 import { ProductReservation } from '../src/modules/product/entities/product-reservation.entity';
 import { OrderItem } from '../src/modules/order/entities/order-item.entity';
 import { InvoiceService } from '../src/modules/billing/invoice.service';
 import { AppModule } from '../src/app.module';
+import { StripeController } from '../src/modules/payment/stripe.controller';
+import { StripeConnectAttempt } from '../src/modules/payment/entities/stripe-connect-attempt.entity';
 import { NotificationService } from '../src/modules/notification/notification.service';
 import { StoreConfig } from '../src/modules/store/entities/store-config';
 import { Store } from '../src/modules/store/entities/store.entity';
@@ -237,6 +239,33 @@ describe('Store and authentication HTTP contracts', () => {
     expect(await origin.countBy({ pageId: second.id })).toBe(1);
   });
 
+  it('bounds Builder nesting and preserves the last saved components on rejected input', async () => {
+    const pages = dataSource.getRepository(Page);
+    const page = await pages.save({ storeId: store.id, title: 'Nested tree', slug: 'nested-tree' });
+    const http = request(app.getHttpServer());
+    const bearer = { type: 'bearer' as const };
+    const child = { id: 'nested-text', type: 'TEXT', content: { text: 'Valid nested content' }, styles: {} };
+    const config = { children: [child] };
+    try {
+      const created = await http.post('/component').auth(token, bearer)
+        .send({ pageId: page.id, type: 'EMPTY_BOX', order: 0, config }).expect(201);
+      const update = `/component/${created.body.id}`;
+      await http.patch(update).auth(token, bearer).send({ config: { children: {} } }).expect(400);
+      let branch: object = child;
+      for (let depth = 0; depth < 33; depth++) {
+        branch = { id: `container-${depth}`, type: 'EMPTY_BOX', children: [branch] };
+      }
+      await http.put(`/component/store/${store.id}/builder`).auth(token, bearer)
+        .send({ config: {}, pages: [{ id: page.id, title: page.title, slug: page.slug,
+          components: [{ type: 'EMPTY_BOX', config: { children: [branch] } }],
+        }] }).expect(400);
+      const saved = await http.get(`/component/page/${page.id}`).expect(200);
+      expect(saved.body.map(({ config }: Component) => config)).toEqual([config]);
+    } finally {
+      await pages.delete(page.id);
+    }
+  });
+
   it('limits marketplace feeds to their requested tenant and emits a working product URL', async () => {
     const seller = await dataSource.getRepository(Category).save({ store, name: 'Own', slug: 'own' });
     const foreign = await dataSource.getRepository(Category).save({ store: foreignStore, name: 'Private-filename', slug: 'foreign' });
@@ -358,6 +387,102 @@ describe('Store and authentication HTTP contracts', () => {
       invoice.mockRestore();
       if (previousSecret === undefined) delete process.env.STRIPE_WEBHOOK_SECRET;
       else process.env.STRIPE_WEBHOOK_SECRET = previousSecret;
+    }
+  });
+
+  it('authenticates logistics events and settles a delivery only once for its tenant', async () => {
+    const http = request(app.getHttpServer());
+    const orders = dataSource.getRepository(Order);
+    const events = dataSource.getRepository(WebhookEvent);
+    const notices = dataSource.getRepository(Notification);
+    const [local, foreign] = await orders.save([store, foreignStore].map(shop => ({
+      store_id: shop.id, user_id: shop.owner.id, paymentMethod: 'cash', status: 'PROCESSING', total: 500,
+    })));
+    const path = '/webhook-events/logistics';
+    const localKey = randomBytes(32);
+    const foreignKey = randomBytes(32);
+    const previous = process.env.LOGISTICS_WEBHOOK_SECRETS;
+    process.env.LOGISTICS_WEBHOOK_SECRETS = JSON.stringify({
+      [store.id]: localKey.toString('hex'), [foreignStore.id]: foreignKey.toString('hex'),
+    });
+    const invoice = jest.spyOn(app.get(InvoiceService), 'processInvoicingForOrder').mockResolvedValue(null);
+    const send = (body: object, signedBy: Buffer = localKey) => {
+      const json = JSON.stringify(body);
+      const timestamp = String(Math.floor(Date.now() / 1000));
+      const signature = createHmac('sha256', signedBy).update(`logistics:v1\n${store.id}\n${timestamp}\n`)
+        .update(json).digest('hex');
+      return http.post(path).set('Content-Type', 'application/json')
+        .set('x-logistics-store-id', store.id).set('x-logistics-timestamp', timestamp)
+        .set('x-logistics-signature', signature).send(json);
+    };
+    try {
+      await http.post(path).send({ order_id: local.id, status: 'SHIPPED' }).expect(401);
+      await send({ order_id: local.id, status: 'SHIPPED' }, foreignKey).expect(401);
+      await send({ order_id: foreign.id, status: 'SHIPPED' }).expect(404);
+      await send({ order_id: local.id, status: 'DELIVERED' }).expect(400);
+      expect(await events.countBy({ order_id: In([local.id, foreign.id]) })).toBe(0);
+      await send({ order_id: local.id, status: 'SHIPPED' }).expect(201);
+      const delivery = { order_id: local.id, status: 'DELIVERED', payment_method: 'cash', payment_collected: true };
+      const results = await Promise.all([send(delivery).expect(201), send(delivery).expect(201)]);
+      expect(results[0].body.payload).toEqual({ order_id: local.id, status: 'DELIVERED', payment_method: 'cash', payment_collected: true });
+      await send({ order_id: local.id, status: 'SHIPPED' }).expect(201);
+      expect((await orders.findOneByOrFail({ id: local.id })).status).toBe('DELIVERED');
+      expect((await orders.findOneByOrFail({ id: foreign.id })).status).toBe('PROCESSING');
+      expect(invoice).toHaveBeenCalledTimes(1);
+    } finally {
+      invoice.mockRestore();
+      if (previous === undefined) delete process.env.LOGISTICS_WEBHOOK_SECRETS;
+      else process.env.LOGISTICS_WEBHOOK_SECRETS = previous;
+      await events.delete({ order_id: In([local.id, foreign.id]) });
+      await notices.delete({ store_id: store.id, message: In([
+        `🚚 A(z) ${local.id.substring(0, 8)}... rendelésedet átadtuk a futárszolgálatnak.`,
+        `✅ A(z) ${local.id.substring(0, 8)}... rendelésedet sikeresen kézbesítettük.`,
+      ]) });
+      await orders.delete([local.id, foreign.id]);
+    }
+  });
+
+  it('binds a verified Stripe callback to its original installation and consumes the state', async () => {
+    const http = request(app.getHttpServer());
+    const plugins = dataSource.getRepository(Plugin);
+    const installs = dataSource.getRepository(InstalledPlugin);
+    const attempts = dataSource.getRepository(StripeConnectAttempt);
+    const plugin = await plugins.save({
+      identifier: 'stripe-payment', name: 'Synthetic Stripe onboarding', sdk_version: '1', version: '1', category: 'payment',
+    });
+    const installation = await installs.save({ store_id: store.id, plugin_id: plugin.id, enabled: true, config: {} });
+    const secret = randomBytes(32).toString('hex');
+    const attempt = await attempts.save({
+      storeId: store.id, actorId: owner.id, installationId: installation.id, attemptId: randomUUID(),
+      accountId: 'acct_LocalFixture', stateHash: createHash('sha256').update(secret).digest('hex'),
+      expiresAt: new Date(Date.now() + 120_000),
+    });
+    const controller = app.get(StripeController) as unknown as {
+      stripe: { accounts: { retrieve: (accountId: string) => Promise<unknown> } };
+    };
+    const retrieve = jest.spyOn(controller.stripe.accounts, 'retrieve').mockResolvedValue({
+      id: attempt.accountId, type: 'standard', details_submitted: true, payouts_enabled: true,
+      capabilities: { transfers: 'active' }, metadata: {
+        platform_store_id: store.id, platform_connect_attempt: attempt.attemptId,
+      },
+    });
+    const path = '/stripe/callback';
+    try {
+      await http.get(path).expect(400);
+      await http.get(path).query({ state: randomBytes(32).toString('hex') }).expect(400);
+      expect(retrieve).not.toHaveBeenCalled();
+      const response = await http.get(path).query({ state: secret }).expect(302);
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.headers['referrer-policy']).toBe('no-referrer');
+      expect(response.headers.location).toBe(`${new URL(process.env.FRONTEND_URL!).origin}/stores/${store.id}/plugins?stripe=success`);
+      expect((await installs.findOneByOrFail({ id: installation.id })).config.destinationAccountId).toBe(attempt.accountId);
+      await http.get(path).query({ state: secret }).expect(400);
+      expect(retrieve).toHaveBeenCalledTimes(1);
+    } finally {
+      retrieve.mockRestore();
+      await attempts.delete({ storeId: store.id });
+      await installs.delete(installation.id);
+      await plugins.delete(plugin.id);
     }
   });
 
@@ -794,11 +919,23 @@ describe('Store and authentication HTTP contracts', () => {
       { store: foreignStore, name: title, slug: title },
     ]);
     const fixtureAccount = 'acct_synthetic_category_projection';
+    const users = dataSource.getRepository(User);
+    const admin = await users.save({ email: `${title}@example.test`, password: 'unused', role: Role.ADMIN });
+    const adminToken = app.get(JwtService).sign({ sub: admin.id, role: admin.role, pv: 0 });
     await dataSource.getRepository(Store).update(foreignStore.id, { stripe_account_id: fixtureAccount });
     try {
       const publicCategory = await http.get(`/categories/${other.id}`).expect(200);
       expect(publicCategory.body.store).toMatchObject({ id: foreignStore.id, name: foreignStore.name, slug: foreignStore.slug });
       expect(publicCategory.body.store).not.toHaveProperty('stripe_account_id');
+      const byStore = await http.get(`/categories/store/${foreignStore.id}`).expect(200);
+      const adminList = await http.get('/categories').auth(adminToken, { type: 'bearer' })
+        .query({ search: title, storeId: foreignStore.id }).expect(200);
+      expect(adminList.body.map(({ id }: Category) => id)).toEqual([other.id]);
+      expect(byStore.body.map(({ id }: Category) => id)).toContain(other.id);
+      for (const category of [...byStore.body, ...adminList.body]) {
+        expect(category.store).toEqual(publicCategory.body.store);
+        expect(category.store).not.toHaveProperty('owner');
+      }
       const list = await http.get('/categories').query({ search: title, storeId: foreignStore.id })
         .auth(token, { type: 'bearer' }).expect(200);
       expect(list.body.map((row: Category) => row.id)).toEqual([local.id]);
@@ -810,6 +947,7 @@ describe('Store and authentication HTTP contracts', () => {
     } finally {
       await dataSource.getRepository(Store).update(foreignStore.id, { stripe_account_id: () => 'NULL' });
       await categories.delete([local.id, other.id]);
+      await users.delete(admin.id);
     }
   });
 
@@ -1238,6 +1376,10 @@ describe('Store and authentication HTTP contracts', () => {
         .send({ code: 'FIXTURE10', discountType: 'PERCENTAGE', discountValue: 5 }).expect(201);
       const couponPath = `/coupon/${coupon.body.id}`;
       const localList = `/coupon/store/${shop.id}`;
+      const preview = { storeId: shop.id, code: 'FIXTURE10', items: [{ productId: product.id, quantity: 1, unitPrice: 1 }], subtotal: 1 };
+      const discount = await http.post('/coupon/validate').send(preview).expect(201);
+      expect(discount.body).toMatchObject({ subtotal: 500, discountAmount: 25, finalTotal: 475 });
+      await http.post('/coupon/validate').send({ ...preview, items: [{ productId: product.id, quantity: -1 }] }).expect(400);
       await http.get(localList).expect(401);
       await http.get(localList).auth(foreignToken, bearer).expect(403);
       const delegateCoupons = await http.get(localList).auth(staffToken, bearer).expect(200);
@@ -1263,9 +1405,20 @@ describe('Store and authentication HTTP contracts', () => {
       const review = await http.post(`/reviews/product/${product.id}`).auth(staffToken, { type: 'bearer' })
         .send({ rating: 4, comment: 'Synthetic review' }).expect(201);
       const reviewPath = `/reviews/${review.body.id}`;
+      await http.patch(reviewPath).auth(foreignToken, bearer).send({ rating: 5 }).expect(403);
+      await http.patch(reviewPath).auth(staffToken, bearer).send({ rating: 5 }).expect(200);
       await http.post(reviewPath + '/reply').auth(staffToken, { type: 'bearer' }).send({ reply: 'Fixture' }).expect(403);
       await http.post(reviewPath + '/reply').auth(token, { type: 'bearer' }).send({ reply: 'Fixture' }).expect(201);
       await http.post(reviewPath + '/flag').auth(token, { type: 'bearer' }).send({ reason: 'Synthetic review' }).expect(201);
+      const publicReviews = await http.get(`/reviews/product/${product.id}`).expect(200);
+      expect(publicReviews.body).toHaveLength(1);
+      expect(publicReviews.body[0]).toMatchObject({ id: review.body.id, rating: 5, storeReply: 'Fixture' });
+      for (const field of ['user', 'userId', 'flagReason', 'flaggedByUserId', 'isFlagged', 'storeReplyByUserId']) {
+        expect(publicReviews.body[0]).not.toHaveProperty(field);
+      }
+      await http.get(`/reviews/store/${shop.id}`).auth(foreignToken, bearer).expect(403);
+      const storeReviews = await http.get(`/reviews/store/${shop.id}`).auth(token, bearer).expect(200);
+      expect(storeReviews.body[0]).toMatchObject({ id: review.body.id, isFlagged: true, flagReason: 'Synthetic review' });
       await http.get('/reviews/admin/all').auth(token, bearer).expect(403);
       await http.get('/reviews/admin/all').auth(adminToken, bearer).query({ storeId: 'invalid' }).expect(400);
       await http.get('/reviews/admin/all').auth(adminToken, bearer).query({ onlyFlagged: 'invalid' }).expect(400);
@@ -1277,6 +1430,14 @@ describe('Store and authentication HTTP contracts', () => {
       await http.post(reviewPath + '/resolve-flag').auth(token, { type: 'bearer' }).send({ deleteReview: false }).expect(403);
       await http.post(reviewPath + '/resolve-flag').auth(adminToken, { type: 'bearer' }).send({ deleteReview: false }).expect(201);
       await http.delete(reviewPath).auth(staffToken, { type: 'bearer' }).expect(200);
+      const insertedProduct = { categoryName: category.name, name: 'Numeric bounds', price: 200, stock: 1 };
+      const insertPath = `/product/store/${shop.id}`;
+      await http.post(insertPath).auth(foreignToken, bearer).send(insertedProduct).expect(403);
+      for (const rejected of [{ price: -1 }, { price: 100_000_000 }, { stock: -1 }, { weight: 100_000 }]) {
+        await http.post(insertPath).auth(token, bearer).send({ ...insertedProduct, ...rejected }).expect(400);
+      }
+      const createdProduct = await http.post(insertPath).auth(token, bearer).send(insertedProduct).expect(201);
+      await http.delete(`/product/${createdProduct.body.id}`).auth(token, bearer).query({ storeId: shop.id }).expect(200);
       const deleteProduct = `/product/${product.id}`;
       await http.delete('/product/invalid').auth(token, bearer).query({ storeId: shop.id }).expect(400);
       await http.delete(deleteProduct).auth(staffToken, bearer).query({ storeId: shop.id }).expect(403);
@@ -1288,6 +1449,13 @@ describe('Store and authentication HTTP contracts', () => {
 
       const page = await http.post('/page').auth(token, { type: 'bearer' })
         .send({ storeId: shop.id, slug: key, title: 'Temporary page' }).expect(201);
+      await http.get('/page').expect(401);
+      await http.get('/page').auth(adminToken, bearer).query({ storeId: 'invalid' }).expect(400);
+      const ownerPages = await http.get('/page').auth(token, bearer).query({ storeId: shop.id }).expect(200);
+      expect(ownerPages.body.map(({ id }: Page) => id)).toEqual([page.body.id]);
+      await http.get('/page').auth(foreignToken, bearer).query({ storeId: shop.id }).expect(200).expect([]);
+      await http.get('/component').auth(token, bearer).expect(403);
+      await http.get('/component').auth(adminToken, bearer).expect(200);
       await http.delete(`/page/${page.body.id}`).auth(staffToken, { type: 'bearer' }).expect(403);
       await http.delete(`/page/${page.body.id}`).auth(token, { type: 'bearer' }).expect(200);
       expect(await dataSource.getRepository(Page).existsBy({ id: page.body.id })).toBe(false);

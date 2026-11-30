@@ -65,7 +65,7 @@ export class PageController {
   @Get()
   findAll(
     @Request() req,
-    @Query('storeId') storeId?: string,
+    @Query('storeId', new ParseUUIDPipe({ optional: true })) storeId?: string,
     @Query('search') search?: string
   ) {
     // Átadjuk a currentUser-t és a szűrőket a Service-nek

@@ -123,7 +123,7 @@ export class ReviewService {
     const qb = this.reviewRepository
       .createQueryBuilder('review')
       .leftJoin('review.user', 'user')
-      .addSelect(['user.id', 'user.username', 'user.email'])
+      .addSelect(['user.id', 'user.username'])
       .where('review.productId = :productId', { productId })
       .andWhere('review.deletedAt IS NULL')
       .orderBy('review.createdAt', 'DESC');
@@ -134,9 +134,18 @@ export class ReviewService {
 
     const reviews = await qb.getMany();
     return reviews.map((r) => ({
-      ...r,
+      id: r.id,
+      productId: r.productId,
+      storeId: r.storeId,
+      rating: r.rating,
+      title: r.title,
+      comment: r.comment,
+      isVerifiedPurchase: r.isVerifiedPurchase,
+      storeReply: r.storeReply,
+      storeReplyAt: r.storeReplyAt,
+      createdAt: r.createdAt,
+      updatedAt: r.updatedAt,
       authorName: r.user?.username || 'Vásárló',
-      user: undefined,
     }));
   }
 

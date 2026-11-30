@@ -50,6 +50,20 @@ export class ComponentService {
     return component;
   }
 
+  private validateComponentTree(config: any, depth = 0): void {
+    if (!config || typeof config !== 'object' || Array.isArray(config) || depth > 32) {
+      throw new BadRequestException('Érvénytelen vagy túl mély komponensbeállítás!');
+    }
+    if (config.children == null) return;
+    if (!Array.isArray(config.children)) throw new BadRequestException('A beágyazott komponenseket listában kell megadni!');
+    for (const child of config.children) {
+      if (!child || typeof child.id !== 'string' || !child.id || typeof child.type !== 'string' || !child.type.trim()) {
+        throw new BadRequestException('Érvénytelen beágyazott komponens!');
+      }
+      this.validateComponentTree(child, depth + 1);
+    }
+  }
+
   private componentRows(pageId: string, componentsData: unknown) {
     if (!Array.isArray(componentsData)) {
       throw new BadRequestException('A komponenseket listában kell megadni!');
@@ -64,10 +78,10 @@ export class ComponentService {
         styles: component.styles ?? {},
         children: component.children ?? [],
       };
-      if (!Number.isSafeInteger(order) || order < -2147483648 || order > 2147483647 ||
-          typeof config !== 'object' || Array.isArray(config)) {
+      if (!Number.isSafeInteger(order) || order < -2147483648 || order > 2147483647) {
         throw new BadRequestException('Érvénytelen komponensbeállítás!');
       }
+      this.validateComponentTree(config);
       return { type: component.type, order, pageId, config };
     });
   }
@@ -141,6 +155,7 @@ export class ComponentService {
   async create(createComponentDto: CreateComponentDto, user: any) {
     await this.assertCanEditPage(createComponentDto.pageId, user);
 
+    this.validateComponentTree(createComponentDto.config);
     const savedComponent = await this.componentRepository.save(createComponentDto);
     await this.cacheManager.del(`/component/page/${savedComponent.pageId}`);
     return savedComponent;
@@ -165,6 +180,7 @@ export class ComponentService {
       await this.assertCanEditPage(targetPageId, user);
     }
 
+    if (updateComponentDto.config !== undefined) this.validateComponentTree(updateComponentDto.config);
     await this.componentRepository.update(id, updateComponentDto);
     await this.cacheManager.del(`/component/page/${component.pageId}`);
     if (targetPageId !== undefined && targetPageId !== component.pageId) {

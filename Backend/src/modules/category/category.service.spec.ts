@@ -122,6 +122,7 @@ describe('CategoryService', () => {
         store: { id: 'store-1' },
       },
       relations: ['store'],
+      select: { store: { id: true, name: true, slug: true, description: true } },
     });
 
     expect(result).toEqual(categories);

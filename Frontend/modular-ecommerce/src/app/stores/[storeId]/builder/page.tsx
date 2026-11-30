@@ -5,7 +5,7 @@ import { StorefrontTitle } from "../../../../components/StorefrontTitle";
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams } from 'next/navigation';
 import ForbiddenAccess from '../../../../components/ForbiddenAccess';
-import { blockToComponentPayload, builderBlockLabel, componentToBlock, isBuilderBlockType, syncBlockDimensions } from '@/src/lib/builder-blocks';
+import { builderImageUrl, blockToComponentPayload, builderBlockLabel, componentToBlock, isBuilderBlockType, syncBlockDimensions } from '@/src/lib/builder-blocks';
 import type { BuilderBlockType, PageBlock, StoredComponent } from '@/src/lib/builder-blocks';
 
 
@@ -743,6 +743,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   const routeableItems = getRouteableItems();
 
   const renderBlock = (block: PageBlock, isNested = false) => {
+    const imageUrl = builderImageUrl(block.content.url);
     const isSelected = block.id === selectedBlockId;
     const isHoveringThisBox = hoveredBoxId === block.id;
     const bgStyle = block.styles.backgroundColor === 'transparent' ? 'transparent' : block.styles.backgroundColor;
@@ -799,8 +800,8 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
 
         {block.type === 'LOGO' && (
           <div className={`p-4 w-full h-full flex ${alignClass}`}>
-             {block.content.url ? (
-               <img src={block.content.url} alt="Logo" className="h-full w-full object-contain pointer-events-none" />
+             {imageUrl ? (
+               <img src={imageUrl} alt="Logo" className="h-full w-full object-contain pointer-events-none" />
              ) : (
                <h2 className="font-black text-4xl tracking-tighter text-white">{block.content.text}</h2>
              )}
@@ -881,9 +882,9 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         
         {block.type === 'IMAGE' && (
           <div className={`p-4 w-full h-full min-h-[200px] flex flex-col ${alignClass}`}>
-            {block.content?.url ? (
+            {imageUrl ? (
               <img 
-                src={block.content.url} 
+                src={imageUrl}
                 alt={block.content?.caption || 'User Upload'} 
                 className={`w-full flex-1 min-h-[150px] object-cover rounded-xl mb-3 pointer-events-none ${block.styles?.textAlign === 'center' ? 'mx-auto' : block.styles?.textAlign === 'right' ? 'ml-auto' : ''}`} 
               />

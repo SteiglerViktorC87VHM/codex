@@ -7,6 +7,8 @@ import { Category } from './entities/category.entity';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 
+const categoryStoreFields = { id: true, name: true, slug: true, description: true } as const;
+
 @Injectable()
 export class CategoryService {
   constructor(
@@ -57,8 +59,9 @@ export class CategoryService {
 // --- ÚJ: KATEGÓRIÁK LEKÉRÉSE BOLTONKÉNT ---
   async findAllByStore(storeId: string) {
     return await this.categoryRepository.find({
-      where: { store: { id: storeId } }, // Csak az adott bolt kategóriáit hozza!
+      where: { store: { id: storeId } },
       relations: ['store'],
+      select: { store: categoryStoreFields },
     });
   }
 
@@ -71,6 +74,8 @@ async findAllGlobal(currentUser: any, filters?: { storeId?: string; search?: str
     const rawRoles = currentUser?.role || currentUser?.roles;
     const userRoles = Array.isArray(rawRoles) ? rawRoles : [rawRoles];
     const isAdmin = userRoles.some(r => typeof r === 'string' && r.toUpperCase() === 'ADMIN');
+
+    if (!isAdmin && !currentUser?.userId) throw new ForbiddenException('Hiányzó felhasználói kontextus.');
 
     let enforcedStoreId = filters?.storeId;
 
@@ -101,7 +106,8 @@ async findAllGlobal(currentUser: any, filters?: { storeId?: string; search?: str
 
     return await this.categoryRepository.find({
       where: finalWhere,
-      relations: ['store', 'store.owner'], // Behozzuk a store.owner-t is a biztonság kedvéért
+      relations: ['store'],
+      select: { store: categoryStoreFields },
     });
   }
 
@@ -109,7 +115,7 @@ async findAllGlobal(currentUser: any, filters?: { storeId?: string; search?: str
     const category = await this.categoryRepository.findOne({
       where: { id },
       relations: ['store'],
-      select: { store: { id: true, name: true, slug: true, description: true } },
+      select: { store: categoryStoreFields },
     });
 
     if (!category) {

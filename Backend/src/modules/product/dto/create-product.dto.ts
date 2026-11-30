@@ -18,11 +18,13 @@ export class CreateProductDto {
 
   @IsNumber()
   @Min(0)
+  @Max(99_999_999.99)
   price: number;
 
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(99_999_999.99)
   compareAtPrice?: number | null;
 
   @IsInt()
@@ -69,6 +71,7 @@ export class CreateProductDto {
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(99_999.999)
   weight?: number | null;
 
   @IsOptional()
