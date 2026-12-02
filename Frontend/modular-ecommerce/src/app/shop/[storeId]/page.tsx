@@ -197,6 +197,7 @@ function PublicShop({ storeId }: { storeId: string }) {
 
   const renderBlock = (block: PageBlock, isNested = false) => {
     const imageUrl = builderImageUrl(block.content.url);
+    const leadingImage = !isNested && pageBlocks[0]?.id === block.id;
     const bgStyle = block.styles?.backgroundColor === 'transparent' ? 'transparent' : block.styles?.backgroundColor;
     const alignClass = block.styles?.textAlign === 'left' ? 'justify-start items-start text-left' : block.styles?.textAlign === 'right' ? 'justify-end items-end text-right' : 'justify-center items-center text-center';
     const automaticText = contrastingText(bgStyle && bgStyle !== 'transparent' ? bgStyle : activeBgColor);
@@ -262,7 +263,10 @@ function PublicShop({ storeId }: { storeId: string }) {
             {imageUrl ? (
               <img 
                 src={imageUrl}
-                alt={block.content?.caption || 'Kép'} 
+                alt={block.content?.caption || 'Kép'}
+                loading={leadingImage ? 'eager' : 'lazy'}
+                fetchPriority={leadingImage ? 'high' : undefined}
+                decoding={leadingImage ? undefined : 'async'}
                 className={`w-full flex-1 min-h-[150px] object-cover rounded-xl mb-3 ${block.styles?.textAlign === 'center' ? 'mx-auto' : block.styles?.textAlign === 'right' ? 'ml-auto' : ''}`} 
               />
             ) : (
@@ -385,7 +389,7 @@ function PublicShop({ storeId }: { storeId: string }) {
             <p className="text-xl font-black" style={{ color: contrastingText(activeBgColor) }}>Az oldal jelenleg üres.</p>
           </div>
         ) : (
-          pageBlocks.map((block: any) => renderBlock(block, false))
+          pageBlocks.map(block => renderBlock(block))
         )}
       </main>
 
