@@ -83,7 +83,31 @@ jobs:
       - name: PostgreSQL HTTP regression
         shell: bash
         working-directory: Backend
-        run: E2E_ROUTE_REPORT=1 npm run test:e2e -- --runInBand 2>&1 | tee "$RUNNER_TEMP/backend-coverage/http-regression.log"
+        run: |
+          report="$RUNNER_TEMP/backend-coverage/http-regression.json"
+          set +e
+          E2E_ROUTE_REPORT=1 npm run test:e2e -- --runInBand --json --outputFile "$report" 2>&1 | tee "$RUNNER_TEMP/backend-coverage/http-regression.log"
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -ne 0 ] && [ -s "$report" ]; then
+            node - "$report" <<'JS'
+            const report = JSON.parse(require('node:fs').readFileSync(process.argv[2], 'utf8'));
+            const escape = value => String(value).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
+            for (const suite of report.testResults) {
+              if (suite.status !== 'failed') continue;
+              const failures = suite.assertionResults.filter(test => test.status === 'failed');
+              for (const failure of failures) {
+                const expected = failure.failureMessages.find(message => message.includes('expected'));
+                const codes = expected?.match(/expected ([1-5]\d{2}) [^\n]{0,80}, got ([1-5]\d{2})/);
+                const timedOut = failure.failureMessages.some(message => /Exceeded timeout/.test(message));
+                const details = codes ? `Expected HTTP ${codes[1]}, got ${codes[2]}` : timedOut ? 'Timed out' : 'Assertion failed';
+                console.log(`::error title=PostgreSQL HTTP regression::${escape(failure.fullName)}. ${escape(details)}`);
+              }
+              if (!failures.length) console.log('::error title=PostgreSQL HTTP regression::Suite setup or teardown failed.');
+            }
+          JS
+          fi
+          exit "$status"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
