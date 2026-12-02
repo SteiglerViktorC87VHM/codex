@@ -10,6 +10,7 @@
     "build": "nest build",
     "db:migrate": "node --env-file-if-exists=.env dist/database/run-migrations.js",
     "db:rekey-plugin-configs": "node --env-file-if-exists=.env dist/database/run-plugin-config-rekey.js",
+    "db:prune-expired-auth": "node --env-file-if-exists=.env dist/database/run-prune-expired-auth.js",
     "db:check-schema": "node --env-file-if-exists=.env dist/database/check-schema.js",
     "db:adopt-baseline": "node --env-file-if-exists=.env ./dist/database/adopt-baseline.js",
     "db:redact-audits": "node --env-file-if-exists=.env dist/database/redact-historical-audits.js",
