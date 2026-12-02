@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
+import { CouponProductPicker } from '@/src/components/CouponProductPicker';
 import { fetchWithAuth } from '../../../lib/api';
 
 type CouponScope = 'ALL_PRODUCTS' | 'CATEGORY' | 'SPECIFIC_PRODUCTS';
@@ -32,13 +33,6 @@ interface StoreOption {
 interface CategoryOption {
   id: string;
   name: string;
-  storeId?: string;
-}
-
-interface ProductOption {
-  id: string;
-  name: string;
-  price: number;
   storeId?: string;
 }
 
@@ -74,7 +68,6 @@ export default function AdminCouponsPage() {
   const [stores, setStores] = useState<StoreOption[]>([]);
   const [coupons, setCoupons] = useState<CouponItem[]>([]);
   const [categories, setCategories] = useState<CategoryOption[]>([]);
-  const [products, setProducts] = useState<ProductOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [editingCouponId, setEditingCouponId] = useState<string | null>(null);
@@ -119,19 +112,15 @@ export default function AdminCouponsPage() {
   }, [loadCoupons]);
 
   useEffect(() => {
-    if (!activeStoreIdForForm) {
-      setCategories([]);
-      setProducts([]);
-      return;
-    }
-    Promise.all([
-      fetchWithAuth(`/categories/store/${activeStoreIdForForm}`).catch(() => []),
-      fetchWithAuth(`/product/store/${activeStoreIdForForm}`).catch(() => []),
-    ]).then(([catRes, prodRes]) => {
-      setCategories(Array.isArray(catRes) ? catRes : []);
-      setProducts(Array.isArray(prodRes) ? prodRes : []);
-    });
-  }, [activeStoreIdForForm]);
+    setCategories([]);
+    if (!activeStoreIdForForm || form.scope !== 'CATEGORY') return;
+    const controller = new AbortController();
+    fetchWithAuth(`/categories/store/${activeStoreIdForForm}`, { signal: controller.signal })
+      .then(rows => {
+        if (!controller.signal.aborted && Array.isArray(rows)) setCategories(rows);
+      }).catch(() => undefined);
+    return () => controller.abort();
+  }, [activeStoreIdForForm, form.scope]);
 
   const toggleProductSelection = (productId: string) => {
     setForm((prev) => {
@@ -438,34 +427,8 @@ export default function AdminCouponsPage() {
         )}
 
         {form.scope === 'SPECIFIC_PRODUCTS' && (
-          <div>
-            <label className="text-[10px] text-gray-400 font-bold uppercase block mb-2">
-              Válassz termékeket ({form.productIds.length} kiválasztva)
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-48 overflow-y-auto p-3 bg-[#000b1a] rounded-xl border border-indigo-900/30">
-              {products.map((prod) => {
-                const checked = form.productIds.includes(prod.id);
-                return (
-                  <label
-                    key={prod.id}
-                    className={`flex items-center gap-2.5 p-2.5 rounded-lg border cursor-pointer text-xs transition ${
-                      checked
-                        ? 'bg-indigo-600/20 border-indigo-500 text-white'
-                        : 'bg-white/5 border-white/5 text-gray-300 hover:bg-white/10'
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => toggleProductSelection(prod.id)}
-                      className="w-4 h-4 accent-indigo-600"
-                    />
-                    <span className="truncate flex-1 font-semibold">{prod.name}</span>
-                  </label>
-                );
-              })}
-            </div>
-          </div>
+          <CouponProductPicker key={activeStoreIdForForm} storeId={activeStoreIdForForm}
+            selectedIds={form.productIds} onToggle={toggleProductSelection} admin />
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">

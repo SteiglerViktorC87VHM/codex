@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import { CouponProductPicker } from '@/src/components/CouponProductPicker';
 import { fetchWithAuth } from '../../../../lib/api';
 
 type CouponScope = 'ALL_PRODUCTS' | 'CATEGORY' | 'SPECIFIC_PRODUCTS';
@@ -25,12 +26,6 @@ interface CouponItem {
 interface CategoryOption {
   id: string;
   name: string;
-}
-
-interface ProductOption {
-  id: string;
-  name: string;
-  price: number;
 }
 
 const emptyForm = {
@@ -63,7 +58,6 @@ export default function StoreCouponsPage() {
 
   const [coupons, setCoupons] = useState<CouponItem[]>([]);
   const [categories, setCategories] = useState<CategoryOption[]>([]);
-  const [products, setProducts] = useState<ProductOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [editingCouponId, setEditingCouponId] = useState<string | null>(null);
@@ -73,15 +67,9 @@ export default function StoreCouponsPage() {
     if (!storeId) return;
     setLoading(true);
     try {
-      const [couponRes, catRes, prodRes] = await Promise.all([
-        fetchWithAuth(`/coupon/store/${storeId}`).catch(() => []),
-        fetchWithAuth(`/categories/store/${storeId}`).catch(() => []),
-        fetchWithAuth(`/product/store/${storeId}`).catch(() => []),
-      ]);
+      const couponRes = await fetchWithAuth(`/coupon/store/${storeId}`).catch(() => []);
 
       setCoupons(Array.isArray(couponRes) ? couponRes : []);
-      setCategories(Array.isArray(catRes) ? catRes : []);
-      setProducts(Array.isArray(prodRes) ? prodRes : []);
     } finally {
       setLoading(false);
     }
@@ -90,6 +78,17 @@ export default function StoreCouponsPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    setCategories([]);
+    if (!storeId || form.scope !== 'CATEGORY') return;
+    const controller = new AbortController();
+    fetchWithAuth(`/categories/store/${storeId}`, { signal: controller.signal })
+      .then(rows => {
+        if (!controller.signal.aborted && Array.isArray(rows)) setCategories(rows);
+      }).catch(() => undefined);
+    return () => controller.abort();
+  }, [storeId, form.scope]);
 
   const toggleProductSelection = (productId: string) => {
     setForm((prev) => {
@@ -361,34 +360,8 @@ export default function StoreCouponsPage() {
         )}
 
         {form.scope === 'SPECIFIC_PRODUCTS' && (
-          <div>
-            <label className="text-[10px] text-gray-400 font-bold uppercase block mb-2">
-              Válassz termékeket ({form.productIds.length} kiválasztva)
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-48 overflow-y-auto p-3 bg-[#000b1a] rounded-xl border border-blue-900/30">
-              {products.map((prod) => {
-                const checked = form.productIds.includes(prod.id);
-                return (
-                  <label
-                    key={prod.id}
-                    className={`flex items-center gap-2.5 p-2.5 rounded-lg border cursor-pointer text-xs transition ${
-                      checked
-                        ? 'bg-blue-600/20 border-blue-500 text-white'
-                        : 'bg-white/5 border-white/5 text-gray-300 hover:bg-white/10'
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => toggleProductSelection(prod.id)}
-                      className="w-4 h-4 accent-blue-600"
-                    />
-                    <span className="truncate flex-1 font-semibold">{prod.name}</span>
-                  </label>
-                );
-              })}
-            </div>
-          </div>
+          <CouponProductPicker key={storeId || ''} storeId={storeId || ''}
+            selectedIds={form.productIds} onToggle={toggleProductSelection} />
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
