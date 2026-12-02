@@ -14,6 +14,7 @@ import { Store } from 'src/modules/store/entities/store.entity';
 
 @Entity('products')
 @Index('IDX_products_store_id', ['storeId'])
+@Index('IDX_products_store_name_id', ['storeId', 'name', 'id'])
 export class Product {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
