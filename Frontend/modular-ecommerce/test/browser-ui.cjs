@@ -57,9 +57,24 @@ async function run() {
     const role = await fixture(`/store-team/store/${store.id}/roles`, {
       name: 'Delegált szerkesztő', canEditBuilder: true, canManageProducts: true,
     }, owner);
-    await fixture(`/store-team/store/${store.id}/members`, { email: memberEmail, roleId: role.id }, owner);
-
     const page = await browserPage(owner);
+    const membersPath = `/store-team/store/${store.id}/members`;
+    await goto(page, `${storePath}/team`);
+    await page.getByLabel('Tag Email címe (már regisztrált)').fill(memberEmail);
+    await page.getByLabel('Szerepkör (Opcionális)').selectOption(role.id);
+    const invitation = page.waitForResponse(response => response.request().method() === 'POST' &&
+      new URL(response.url()).pathname === membersPath);
+    const accepted = page.waitForEvent('dialog');
+    await page.getByRole('button', { name: /Meghívás/ }).click();
+    const invitationDialog = await accepted;
+    assert.equal(invitationDialog.message(), 'Sikeres meghívás!');
+    await invitationDialog.accept();
+    const invitationResponse = await invitation;
+    assert.equal(invitationResponse.status(), 201);
+    const membership = await invitationResponse.json();
+    const invitedRow = page.getByRole('row').filter({ hasText: memberEmail });
+    await invitedRow.getByText('Delegált szerkesztő').waitFor();
+
     await goto(page, builderPath);
     const menu = page.getByRole('button', { name: 'Menü', exact: true });
     await menu.focus();
@@ -368,6 +383,17 @@ async function run() {
     ), [store.slug, foreign.slug]);
     assert.deepEqual(baskets, [[product.id], [foreignProduct.id]]);
     console.log('Two storefront baskets remain independent after navigation and reload.');
+    await goto(page, `${storePath}/team`);
+    await invitedRow.waitFor();
+    const removed = page.waitForResponse(response => response.request().method() === 'DELETE' &&
+      new URL(response.url()).pathname === `${membersPath}/${membership.id}`);
+    page.once('dialog', dialog => dialog.accept());
+    await invitedRow.getByRole('button', { name: 'Törlés' }).click();
+    assert.ok((await removed).ok());
+    await invitedRow.waitFor({ state: 'detached' });
+    await goto(delegate, `${storePath}/products`);
+    await delegate.getByText('Termékkezelés zárolva').waitFor();
+    console.log('The owner invited and removed a team member through the UI; the existing member token lost access.');
     assert.deepEqual(pageErrors, []);
     console.log('Cart focus and signed-in cash checkout verified against the real order API.');
   } finally {
