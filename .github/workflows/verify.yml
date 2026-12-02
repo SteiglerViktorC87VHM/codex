@@ -51,7 +51,7 @@ jobs:
       FRONTEND_URL: http://localhost:3601
       BACKEND_URL: http://localhost:3600
       NEXT_PUBLIC_API_URL: http://localhost:3600
-      CSP_REPORT_ONLY: 'true'
+      CSP_ENFORCE: 'true'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -68,16 +68,23 @@ jobs:
           echo "INITIAL_ADMIN_PASSWORD=$fixture" >> "$GITHUB_ENV"
           echo "SMOKE_ADMIN_PASSWORD=$fixture" >> "$GITHUB_ENV"
       - name: Backend unit, migrations and HTTP regression
+        shell: bash
         working-directory: Backend
         run: |
           npm ci
           npx --no-install tsc --noEmit --incremental false
-          npm test -- --maxWorkers=2
+          npm test -- --maxWorkers=2 --coverage --coverageReporters=text-summary --coverageReporters=json-summary --coverageDirectory="$RUNNER_TEMP/backend-coverage"
           npm run build
           npm run db:migrate
           npm run db:migrate
           npm run db:check-schema
-          npm run test:e2e -- --runInBand
+          E2E_ROUTE_REPORT=1 npm run test:e2e -- --runInBand | tee "$RUNNER_TEMP/backend-coverage/http-regression.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-regression
+          path: ${{ runner.temp }}/backend-coverage/
+          if-no-files-found: ignore
       - name: Frontend build and unit regression
         working-directory: Frontend/modular-ecommerce
         run: |
@@ -87,7 +94,7 @@ jobs:
           node --test test/*.test.mjs
       - name: Chromium regression
         run: |
-          npm install --prefix "$RUNNER_TEMP/browser" --no-save playwright@1.65.1
+          npm install --prefix "$RUNNER_TEMP/browser" --no-save playwright@1.65.1 axe-core@4.11.2
           "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
           (cd Backend && PORT=3600 node dist/main.js) > "$RUNNER_TEMP/backend.log" 2>&1 &
           api_pid=$!
@@ -97,11 +104,14 @@ jobs:
           curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://localhost:3600/health/ready
           curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://localhost:3601/ > /dev/null
           export PLAYWRIGHT_PACKAGE="$RUNNER_TEMP/browser/node_modules/playwright"
+          export AXE_SCRIPT="$RUNNER_TEMP/browser/node_modules/axe-core/axe.min.js"
           export SMOKE_API_URL=http://localhost:3600 SMOKE_WEB_URL=http://localhost:3601
-          export SMOKE_SYNTHETIC_DB=yes SMOKE_MAILPIT_URL=http://localhost:8025
+          export SMOKE_SYNTHETIC_DB=yes SMOKE_MAILPIT_URL=http://localhost:8025 SMOKE_CSP_ENFORCE=yes
           cd Frontend/modular-ecommerce
           node test/browser-functional.cjs
           node test/browser-ui.cjs
+          node test/builder-drafts.cjs
+          node test/browser-accessibility.cjs
       - name: Production dependency security check
         run: |
           (cd Backend && npm audit --omit=dev --audit-level=high)
