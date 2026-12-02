@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import type { FindOptionsWhere, Repository } from 'typeorm';
 import { isUUID } from 'class-validator';
 import { Notification } from './notification.entity';
 import { Store } from '../store/entities/store.entity';
@@ -33,7 +33,7 @@ export class NotificationService {
 
   // 1. Lekéri az értesítéseket (Ha van storeId, csak az adott boltét, ha nincs, a felhasználó összesét)
   async findAllByUser(userId: string, storeId?: string): Promise<Notification[]> {
-    const whereCondition: any = { user_id: userId };
+    const whereCondition: FindOptionsWhere<Notification> = { user_id: userId };
     if (storeId) {
       whereCondition.store_id = storeId;
     }
@@ -62,7 +62,7 @@ export class NotificationService {
 
   // 2. Beállítja a SAJÁT értesítéseket olvasottra (Globális vagy bolti)
   async markAllAsRead(userId: string, storeId?: string): Promise<{ affected: number }> {
-    const whereCondition: any = { user_id: userId, is_read: false };
+    const whereCondition: FindOptionsWhere<Notification> = { user_id: userId, is_read: false };
     if (storeId) {
       whereCondition.store_id = storeId;
     }
@@ -81,7 +81,7 @@ export class NotificationService {
 
   // 4. Összes értesítés törlése az adott felhasználónak (Globális vagy bolti)
   async removeAllByUser(userId: string, storeId?: string): Promise<{ deleted: number }> {
-    const whereCondition: any = { user_id: userId };
+    const whereCondition: FindOptionsWhere<Notification> = { user_id: userId };
     if (storeId) {
       whereCondition.store_id = storeId;
     }
