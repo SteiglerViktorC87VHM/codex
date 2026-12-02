@@ -4,12 +4,17 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { fetchWithAuth } from '../lib/api';
 import ForbiddenAccess from './ForbiddenAccess'; // Ellenőrizd az elérési utat a komponens mappádhoz!
-import { 
-  LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer 
-} from 'recharts';
+import dynamic from 'next/dynamic';
+
+const StoreSalesChart = dynamic(() => import('./AnalyticsCharts').then(module => module.StoreSalesChart));
+const StoreCategoryChart = dynamic(() => import('./AnalyticsCharts').then(module => module.StoreCategoryChart));
 
 export default function StoreOverview() {
-  const { storeId } = useParams();
+  const { storeId } = useParams<{ storeId: string }>();
+  return <StoreOverviewContent key={storeId} storeId={storeId} />;
+}
+
+function StoreOverviewContent({ storeId }: { storeId: string }) {
   const [loading, setLoading] = useState(true);
   const [hasAccess, setHasAccess] = useState<boolean | null>(null);
   
@@ -24,11 +29,14 @@ export default function StoreOverview() {
   const [categoryData, setCategoryData] = useState<any[]>([]);
 
   useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
     const fetchAnalytics = async () => {
       if (!storeId || storeId === 'undefined') return;
 
       try {
-        const data = await fetchWithAuth(`/analytics/store/${storeId}`);
+        const data = await fetchWithAuth(`/analytics/store/${storeId}`, { signal });
+        if (signal.aborted) return;
         setHasAccess(true);
         
         if (data && Object.keys(data).length > 0) {
@@ -56,6 +64,7 @@ export default function StoreOverview() {
           ]);
         }
       } catch (error: any) {
+        if (signal.aborted) return;
         // Ha 403 Forbidden hiba érkezik, elkapjuk, és nem logoljuk pirossal a konzolba
         if (error?.status === 403 || error?.message?.includes('Forbidden') || error?.message?.includes('jogosultságod')) {
           setHasAccess(false);
@@ -63,11 +72,12 @@ export default function StoreOverview() {
           console.error('Hiba az analitika betöltésekor', error);
         }
       } finally {
-        setLoading(false);
+        if (!signal.aborted) setLoading(false);
       }
     };
 
-    fetchAnalytics();
+    void fetchAnalytics();
+    return () => controller.abort();
   }, [storeId]);
 
   if (loading) return <div className="p-8 text-blue-400 font-bold animate-pulse">Analitika betöltése...</div>;
@@ -105,18 +115,7 @@ export default function StoreOverview() {
         <div className="bg-slate-800/40 border border-slate-700 p-8 rounded-3xl h-96 flex flex-col">
           <h3 className="text-lg font-bold text-gray-300 mb-6 uppercase tracking-widest text-sm">Bevétel alakulása (Ft)</h3>
           <div className="flex-1 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={salesData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#374151" vertical={false} />
-                <XAxis dataKey="date" stroke="#9ca3af" fontSize={12} tickLine={false} axisLine={false} />
-                <YAxis stroke="#9ca3af" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(val) => `${val / 1000}k`} />
-                <Tooltip 
-                  contentStyle={{ backgroundColor: '#0f172a', borderColor: '#1e293b', borderRadius: '0.5rem', color: '#fff' }}
-                  itemStyle={{ color: '#3b82f6' }}
-                />
-                <Line type="monotone" dataKey="sales" stroke="#3b82f6" strokeWidth={3} dot={{ r: 4, fill: '#3b82f6', strokeWidth: 0 }} activeDot={{ r: 6 }} />
-              </LineChart>
-            </ResponsiveContainer>
+            <StoreSalesChart salesData={salesData} />
           </div>
         </div>
 
@@ -124,18 +123,7 @@ export default function StoreOverview() {
         <div className="bg-slate-800/40 border border-slate-700 p-8 rounded-3xl h-96 flex flex-col">
           <h3 className="text-lg font-bold text-gray-300 mb-6 uppercase tracking-widest text-sm">Eladások kategóriánként</h3>
           <div className="flex-1 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={categoryData} layout="vertical" margin={{ top: 0, right: 0, left: 30, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#374151" horizontal={false} />
-                <XAxis type="number" stroke="#9ca3af" fontSize={12} tickLine={false} axisLine={false} />
-                <YAxis dataKey="name" type="category" stroke="#9ca3af" fontSize={12} tickLine={false} axisLine={false} />
-                <Tooltip 
-                  contentStyle={{ backgroundColor: '#0f172a', borderColor: '#1e293b', borderRadius: '0.5rem', color: '#fff' }}
-                  cursor={{ fill: '#1e293b' }}
-                />
-                <Bar dataKey="count" fill="#8b5cf6" radius={[0, 4, 4, 0]} barSize={24} />
-              </BarChart>
-            </ResponsiveContainer>
+            <StoreCategoryChart categoryData={categoryData} />
           </div>
         </div>
       </div>

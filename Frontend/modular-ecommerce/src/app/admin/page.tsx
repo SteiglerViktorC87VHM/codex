@@ -1,7 +1,9 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { fetchWithAuth } from '../../lib/api';
-import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import dynamic from 'next/dynamic';
+
+const PlatformGrowthChart = dynamic(() => import('@/src/components/AnalyticsCharts').then(module => module.PlatformGrowthChart));
 
 export default function PlatformDashboard() {
   const [loading, setLoading] = useState(true);
@@ -9,10 +11,13 @@ export default function PlatformDashboard() {
   const [platformGrowth, setPlatformGrowth] = useState<any[]>([]);
 
   useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
     const loadPlatformData = async () => {
       try {
         // ÉLŐ ADAT: Meghívjuk az új Szuperadmin végpontot
-        const data = await fetchWithAuth('/analytics/platform');
+        const data = await fetchWithAuth('/analytics/platform', { signal });
+        if (signal.aborted) return;
         
         if (data && data.globalStats) {
           setGlobalStats(data.globalStats);
@@ -28,12 +33,13 @@ export default function PlatformDashboard() {
           setPlatformGrowth([{ date: 'Nincs adat', users: 0, stores: 0 }]);
         }
       } catch (error) {
-        console.error("Hiba az adatok lekérésekor:", error);
+        if (!signal.aborted) console.error("Hiba az adatok lekérésekor:", error);
       } finally {
-        setLoading(false);
+        if (!signal.aborted) setLoading(false);
       }
     };
-    loadPlatformData();
+    void loadPlatformData();
+    return () => controller.abort();
   }, []);
 
   if (loading) return <div className="p-8 text-indigo-400 font-bold animate-pulse text-xl">Platform adatok betöltése...</div>;
@@ -63,20 +69,7 @@ export default function PlatformDashboard() {
           <h3 className="text-sm font-black text-indigo-500 uppercase tracking-widest border-b border-indigo-900/30 pb-2">Platform Növekedés</h3>
         </div>
         <div className="flex-1 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={platformGrowth}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
-              <XAxis dataKey="date" stroke="#64748b" fontSize={10} tickLine={false} axisLine={false} />
-              <YAxis yAxisId="left" stroke="#64748b" fontSize={10} tickLine={false} axisLine={false} />
-              <YAxis yAxisId="right" orientation="right" stroke="#64748b" fontSize={10} tickLine={false} axisLine={false} />
-              <Tooltip 
-                contentStyle={{ backgroundColor: '#0f172a', borderColor: '#1e293b', borderRadius: '1rem', color: '#fff', fontSize: '12px' }}
-                itemStyle={{ fontWeight: 'bold' }}
-              />
-              <Line yAxisId="left" type="monotone" name="Felhasználók" dataKey="users" stroke="#6366f1" strokeWidth={4} dot={{ r: 4, fill: '#6366f1', strokeWidth: 0 }} activeDot={{ r: 8 }} />
-              <Line yAxisId="right" type="monotone" name="Boltok" dataKey="stores" stroke="#10b981" strokeWidth={4} dot={{ r: 4, fill: '#10b981', strokeWidth: 0 }} activeDot={{ r: 8 }} />
-            </LineChart>
-          </ResponsiveContainer>
+          <PlatformGrowthChart platformGrowth={platformGrowth} />
         </div>
       </div>
     </div>
