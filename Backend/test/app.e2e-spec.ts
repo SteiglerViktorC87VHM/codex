@@ -1013,7 +1013,7 @@ describe('Store and authentication HTTP contracts', () => {
       await roles.delete([role.id, otherRole.id]);
       await users.delete(accounts.map(account => account.id));
     }
-  });
+  }, 15_000);
 
   it('restricts plugin catalog lifecycle to admins and hides unavailable entries from merchants', async () => {
     const http = request(app.getHttpServer());

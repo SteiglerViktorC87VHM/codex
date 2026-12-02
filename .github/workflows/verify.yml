@@ -67,18 +67,23 @@ jobs:
           fixture=$(openssl rand -hex 24)
           echo "INITIAL_ADMIN_PASSWORD=$fixture" >> "$GITHUB_ENV"
           echo "SMOKE_ADMIN_PASSWORD=$fixture" >> "$GITHUB_ENV"
-      - name: Backend unit, migrations and HTTP regression
-        shell: bash
+      - name: Backend unit coverage and build
         working-directory: Backend
         run: |
           npm ci
           npx --no-install tsc --noEmit --incremental false
           npm test -- --maxWorkers=2 --coverage --coverageReporters=text-summary --coverageReporters=json-summary --coverageDirectory="$RUNNER_TEMP/backend-coverage"
           npm run build
+      - name: Verify PostgreSQL migrations
+        working-directory: Backend
+        run: |
           npm run db:migrate
           npm run db:migrate
           npm run db:check-schema
-          E2E_ROUTE_REPORT=1 npm run test:e2e -- --runInBand | tee "$RUNNER_TEMP/backend-coverage/http-regression.log"
+      - name: PostgreSQL HTTP regression
+        shell: bash
+        working-directory: Backend
+        run: E2E_ROUTE_REPORT=1 npm run test:e2e -- --runInBand 2>&1 | tee "$RUNNER_TEMP/backend-coverage/http-regression.log"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
