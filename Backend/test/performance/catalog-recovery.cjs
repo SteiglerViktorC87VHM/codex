@@ -146,6 +146,19 @@ async function run() {
       `INSERT INTO products (name,price,"storeId","categoryId") VALUES ('A',10,$1,$2),('B',10,$1,$2) RETURNING id`,
       [first, category],
     )).rows;
+    const readCard = async (index, store) => {
+      const response = await fetch(addresses[index] + `/store/${store}/catalog-cards`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: [products[0].id] }),
+      });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('cache-control'), 'no-store');
+      return response.json();
+    };
+    assert.equal((await readCard(0, first))[0].price, '10.00');
+    assert.deepEqual(await readCard(1, second), []);
+    await pg.query('UPDATE products SET price = 12 WHERE id = $1', [products[0].id]);
+    for (const index of [0, 1]) assert.equal((await readCard(index, first))[0].price, '12.00');
     const path = `/product/store/${first}`;
     const productRead = async index => {
       const response = await fetch(addresses[index] + path, { headers: { Authorization: 'Bearer ' + bearer } });
@@ -213,7 +226,7 @@ async function run() {
     assert.equal((await logout(0, adminToken)).status, 204);
     assert.equal((await clearCache(1, adminToken)).status, 401);
 
-    console.log('Two replicas: one cold fill, tenant isolation, rollback, outage write with retained keys, overlapping fill, uncached stock and settings, protected invalidation, and token revocation.');
+    console.log('Two replicas: one cold fill, tenant isolation, rollback, outage write with retained keys, overlapping fill, uncached cards, stock and settings, protected invalidation, and token revocation.');
   } finally {
     for (const [replica] of replicas) replica.kill('SIGTERM');
     await Promise.all(replicas.map(([, done]) => done));

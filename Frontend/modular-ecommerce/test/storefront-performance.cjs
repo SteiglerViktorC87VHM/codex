@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
+const { readFileSync } = require('node:fs');
 const { chromium, request } = require(process.env.PLAYWRIGHT_PACKAGE || 'playwright');
 const { Client } = require('../../../Backend/node_modules/pg');
 
@@ -60,7 +61,158 @@ async function seed(api, db) {
     ] },
   });
   assert.equal(builder.status(), 200);
-  return { slug: store.slug, storeId: store.id, productId: id };
+  return { slug: store.slug, storeId: store.id, productId: id, homeId, token };
+}
+
+async function profileManagement(browser, fixture, api, db) {
+  const { storeId, token, slug, productId, homeId } = fixture;
+  const current = process.env.SMOKE_EXPECT_PRODUCT_OPTIONS === 'yes';
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  try {
+    const page = await context.newPage();
+    await page.addInitScript(value => localStorage.setItem('token', value), token);
+    const route = path => new URL(path, webUrl).href;
+    const couponsPath = `/stores/${storeId}/coupons`;
+    const legacy = `/product/store/${storeId}`;
+    const calls = [];
+    page.on('response', response => {
+      if (new URL(response.url()).origin === apiUrl.origin && response.request().method() === 'GET') calls.push(response);
+    });
+    await page.goto(route(couponsPath));
+    const scope = page.locator('select').filter({ has: page.locator('option[value="SPECIFIC_PRODUCTS"]') });
+    await scope.waitFor();
+    if (!current && !calls.some(response => new URL(response.url()).pathname === legacy)) {
+      await page.waitForResponse(response => new URL(response.url()).pathname === legacy);
+    }
+    const listCall = calls.find(response => new URL(response.url()).pathname === legacy);
+    const initialBytes = listCall ? (await listCall.body()).length : 0;
+    if (current) assert.equal(initialBytes, 0);
+    const productResponse = current ? page.waitForResponse(response =>
+      new URL(response.url()).pathname === `${legacy}/options`) : null;
+    await scope.selectOption('SPECIFIC_PRODUCTS');
+    let firstPageBytes = initialBytes;
+    if (current) {
+      const firstPage = await productResponse;
+      assert.equal(firstPage.status(), 200);
+      firstPageBytes = (await firstPage.body()).length;
+      await page.getByRole('checkbox', { name: 'Additional product 1', exact: true }).waitFor();
+      await page.getByRole('button', { name: 'Következő', exact: true }).click();
+      await page.getByText('2. oldal', { exact: true }).waitFor();
+      await page.getByRole('searchbox', { name: 'Termék keresése' }).fill('Selected catalog');
+    }
+    const selection = page.getByRole('checkbox', { name: 'Selected catalog product' });
+    await selection.check();
+    await page.getByText(/1 kiválasztva/).waitFor();
+    if (current) {
+      await page.getByRole('searchbox', { name: 'Termék keresése' }).fill('missing fixture');
+      await page.getByText('Nincs találat.', { exact: true }).waitFor();
+      await page.getByText(/1 kiválasztva/).waitFor();
+      await page.getByRole('searchbox', { name: 'Termék keresése' }).fill('Selected catalog');
+      await selection.waitFor();
+      assert.equal(await selection.isChecked(), true);
+    }
+    await page.goto(route(`/stores/${storeId}`));
+    await page.getByRole('heading', { name: /Bolt Analitika/ }).waitFor();
+    await page.locator('.recharts-wrapper').nth(1).waitFor();
+    const profileRequest = page.waitForResponse(response => /^\/user\/[\da-f-]{36}$/.test(new URL(response.url()).pathname));
+    const purchasedRequest = page.waitForResponse(response => new URL(response.url()).pathname === '/user/purchased-stores');
+    await page.goto(route('/settings'));
+    const [profile, purchased] = await Promise.all([profileRequest, purchasedRequest]);
+    assert.ok(profile.ok() && purchased.ok());
+    const settingsStartGapMs = Math.round(purchased.request().timing().startTime - profile.request().timing().startTime);
+    const savedSettings = page.waitForResponse(response => new URL(response.url()).pathname === '/user/preferences'
+      && response.request().method() === 'PATCH');
+    await page.getByRole('button', { name: 'Változások Mentése' }).click();
+    assert.ok((await savedSettings).ok());
+    await page.getByText(/Beállítások sikeresen mentve!/).waitFor();
+    if (process.env.SMOKE_ADMIN_PASSWORD) {
+      const adminApi = await request.newContext({ baseURL: apiUrl.href });
+      try {
+        const login = await adminApi.post('/auth/login', {
+          data: { email: 'admin@platform.hu', password: process.env.SMOKE_ADMIN_PASSWORD },
+        });
+        assert.equal(login.status(), 201);
+        const admin = (await login.json()).access_token;
+        const adminPage = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+        try {
+          await adminPage.addInitScript(value => localStorage.setItem('token', value), admin);
+          await adminPage.goto(route('/admin'));
+          await adminPage.getByRole('heading', { name: 'Platform Áttekintés' }).waitFor();
+          await adminPage.locator('.recharts-wrapper').waitFor();
+          if (current) {
+            await adminPage.goto(route(`/admin/coupons?storeId=${encodeURIComponent(storeId)}`));
+            const adminScope = adminPage.locator('select').filter({ has: adminPage.locator('option[value="SPECIFIC_PRODUCTS"]') });
+            await adminScope.selectOption('SPECIFIC_PRODUCTS');
+            await adminPage.getByRole('searchbox', { name: 'Termék keresése' }).fill('Selected catalog');
+            await adminPage.getByRole('checkbox', { name: 'Selected catalog product' }).check();
+            await adminPage.getByText(/1 kiválasztva/).waitFor();
+          }
+        } finally { await adminPage.close(); }
+      } finally { await adminApi.dispose(); }
+    }
+    const axe = {};
+    if (process.env.SMOKE_AXE === 'yes') {
+      await page.goto(route(couponsPath));
+      await scope.selectOption('SPECIFIC_PRODUCTS');
+      if (current) await page.getByRole('checkbox', { name: 'Additional product 1', exact: true }).waitFor();
+      const axeRules = async () => {
+        if (!await page.evaluate(() => Boolean(window.axe))) {
+          await page.evaluate(readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8'));
+        }
+        return page.evaluate(async () => (await axe.run({ runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }))
+          .violations.map(rule => ({ id: rule.id, nodes: rule.nodes.length })));
+      };
+      axe.coupons = await axeRules();
+      await page.goto(route(`/shop/${slug}`));
+      await page.getByRole('heading', { name: 'Selected catalog product' }).nth(1).waitFor();
+      axe.storefront = await axeRules();
+      await page.getByRole('button', { name: 'Kosárba', exact: true }).first().click();
+      const drawer = page.getByRole('dialog');
+      await drawer.waitFor();
+      axe.cart = await axeRules();
+      await drawer.getByRole('link', { name: /Tovább a pénztárhoz/ }).click();
+      await page.getByRole('heading', { name: 'Pénztár', exact: true }).waitFor();
+      axe.checkout = await axeRules();
+      await page.goto(route(`/shop/${slug}/product/${productId}`));
+      await page.getByRole('heading', { name: 'Selected catalog product' }).waitFor();
+      axe.product = await axeRules();
+      await page.goto(route(`/stores/${storeId}/builder`));
+      await page.getByRole('region', { name: 'Szerkesztővászon' }).getByText('Storefront fixture').waitFor();
+      axe.builder = await axeRules();
+    }
+    let wideGrid;
+    if (current && process.env.SMOKE_CHECK_WIDE_GRID === 'yes') {
+      const { rows } = await db.query(
+        'SELECT id FROM products WHERE "storeId" = $1 ORDER BY name, id LIMIT 101', [storeId],
+      );
+      assert.equal(rows.length, 101);
+      const saved = await api.put(`/component/store/${storeId}/builder`, {
+        headers: { Authorization: 'Bearer ' + token },
+        data: { config: {}, pages: [
+          { id: homeId, title: 'Catalog with products', slug: 'home', components: [
+            { type: 'PRODUCT_GRID', config: { content: { title: 'Wide product grid', productIds: rows.map(row => row.id) } } },
+          ] },
+        ] },
+      });
+      assert.ok(saved.ok());
+      const cardPath = `/store/${storeId}/catalog-cards`;
+      const batches = [];
+      const collectBatch = request => {
+        if (new URL(request.url()).pathname === cardPath && request.method() === 'POST') {
+          batches.push(request.postDataJSON().ids.length);
+        }
+      };
+      page.on('request', collectBatch);
+      await page.goto(route(`/shop/${slug}`));
+      const products = page.getByRole('heading', { level: 4 });
+      await products.nth(100).waitFor();
+      page.off('request', collectBatch);
+      assert.equal(await products.count(), 101);
+      assert.deepEqual(batches, [100, 1]);
+      wideGrid = { cards: await products.count(), batches };
+    }
+    console.log(JSON.stringify({ initialBytes, firstPageBytes, settingsStartGapMs, axe, wideGrid }));
+  } finally { await context.close(); }
 }
 
 async function run() {
@@ -75,7 +227,12 @@ async function run() {
     args: ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1'],
   });
   try {
-    const { slug, storeId, productId } = await seed(api, db);
+    const fixture = await seed(api, db);
+    if (process.env.SMOKE_MANAGEMENT_PROFILE === 'yes') {
+      await profileManagement(browser, fixture, api, db);
+      return;
+    }
+    const { slug, storeId, productId } = fixture;
     const storefront = new URL(`/shop/${slug}`, webUrl).href;
     for (const mobile of [false, true]) {
       const rounds = Number(process.env.SMOKE_STOREFRONT_ROUNDS ?? 2);
