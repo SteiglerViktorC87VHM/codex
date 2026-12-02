@@ -11,6 +11,7 @@ import { Component } from './entities/component.entity';
 import { EntityManager, Repository } from 'typeorm';
 import { Page } from '../page/entities/page.entity';
 import { PageService } from '../page/page.service'; // Behozzuk a PageService-t!
+import { assertBuilderRevision, finishBuilderRevision, readBuilderRevision } from './builder-revision';
 
 @Injectable()
 export class ComponentService {
@@ -108,7 +109,17 @@ export class ComponentService {
     return saved;
   }
 
-  async saveBuilder(storeId: string, input: SaveBuilderDto, actor: { userId?: string; role?: string }) {
+  async getBuilderRevision(storeId: string, actor: { userId: string; role: string }) {
+    const manager = this.componentRepository.manager;
+    const store = await manager.findOne(Store, { where: { id: storeId }, relations: ['owner'] });
+    if (!store) throw new NotFoundException('A bolt nem található.');
+    if (!this.isAdmin(actor) && store.owner?.id !== actor.userId) {
+      throw new ForbiddenException('Nincs jogosultságod a bolt szerkesztéséhez.');
+    }
+    return { actorId: actor.userId, revision: await readBuilderRevision(manager, storeId) };
+  }
+
+  async saveBuilder(storeId: string, input: SaveBuilderDto, actor: { userId?: string; role?: string }, expected?: string) {
     const pending = input.pages.map(page => {
       const { components, ...settings } = page;
       return { ...settings, rows: this.componentRows(page.id, components) };
@@ -117,13 +128,14 @@ export class ComponentService {
       throw new BadRequestException('Egy oldal csak egyszer adható meg.');
     }
 
-    const pages = await this.componentRepository.manager.transaction(async manager => {
+    const result = await this.componentRepository.manager.transaction(async manager => {
       const lockedStore = await manager.findOne(Store, { where: { id: storeId }, lock: { mode: 'pessimistic_write' } });
       if (!lockedStore) throw new NotFoundException('A bolt nem található.');
       const store = await manager.findOneOrFail(Store, { where: { id: storeId }, relations: ['owner', 'config'] });
-      if (!this.isAdmin(actor) && (!actor?.userId || store.owner.id !== actor.userId)) {
+      if (!this.isAdmin(actor) && (!actor?.userId || store.owner?.id !== actor.userId)) {
         throw new ForbiddenException('Nincs jogosultságod a bolt szerkesztéséhez.');
       }
+      if (expected !== undefined) await assertBuilderRevision(manager, storeId, expected);
 
       for (const page of pending) {
         const lockedPage = await manager.findOne(Page, {
@@ -142,13 +154,15 @@ export class ComponentService {
         await manager.update(Page, { id, storeId }, { title, slug, settings: settings ?? undefined });
         saved.push({ id, components: await this.replaceComponents(manager, id, rows) });
       }
-      return saved;
+      return expected === undefined
+        ? { pages: saved }
+        : { pages: saved, revision: await finishBuilderRevision(manager, storeId, expected) };
     });
     await Promise.all([
       this.cacheManager.del(`/page/store/${storeId}`),
-      ...pages.map(page => this.cacheManager.del(`/component/page/${page.id}`)),
+      ...result.pages.map(page => this.cacheManager.del(`/component/page/${page.id}`)),
     ]);
-    return { pages };
+    return result;
   }
 
   // --- VÉDETT: Új komponens létrehozása ---

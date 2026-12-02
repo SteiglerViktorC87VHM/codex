@@ -296,6 +296,48 @@ describe('Store and authentication HTTP contracts', () => {
     }
   });
 
+  it('rejects a stale Builder write and returns the revision of the committed write', async () => {
+    const http = request(app.getHttpServer());
+    const bearer = { type: 'bearer' as const };
+    const root = `/component/store/${store.id}/builder`;
+    const foreignToken = app.get(JwtService).sign({ sub: foreignOwner.id, role: foreignOwner.role, pv: 0 });
+    await http.get(`${root}-revision`).expect(401);
+    await http.get(`${root}-revision`).auth(foreignToken, bearer).expect(403);
+    const getRevision = async () => {
+      const current = await http.get(`${root}-revision`).auth(token, bearer).expect(200).expect('Cache-Control', 'no-store');
+      expect(current.body.actorId).toBe(owner.id);
+      return current.body.revision as string;
+    };
+    const initial = await getRevision();
+    const created = await http.post('/page').auth(token, bearer).set('X-Builder-Revision', initial)
+      .send({ storeId: store.id, title: 'Versioned fixture', slug: 'fixture-version' }).expect(201);
+    const { id, revision } = created.body;
+    const payload = (text: string) => ({
+      config: {}, pages: [{ id, title: 'Versioned fixture', slug: 'fixture-version',
+        components: [{ type: 'TEXT', config: { content: { text } } }] }],
+    });
+    const write = (base: string, value: string) => http.put(root).auth(token, bearer)
+      .set('X-Builder-Revision', base).send(payload(value));
+    try {
+      expect(revision).not.toBe(initial);
+      await write(initial, 'Stale content').expect(409);
+      const concurrent = await Promise.all(['One editor', 'Another editor'].map(text => write(revision, text)));
+      expect(concurrent.map(response => response.status).sort()).toEqual([200, 409]);
+      const success = concurrent.find(response => response.status === 200)!;
+      expect(success.body.revision).toBe(await getRevision());
+      const saved = await http.get(`/component/page/${id}`).expect(200);
+      expect(saved.body).toEqual(success.body.pages[0].components);
+      await http.patch(`/component/${saved.body[0].id}`).auth(token, bearer)
+        .send({ config: { content: { text: 'Previous client' } } }).expect(200);
+      await write(success.body.revision, 'Outdated draft').expect(409);
+      expect((await http.get(`/component/page/${id}`).expect(200)).body[0].config.content.text).toBe('Previous client');
+      const beforeDelete = await getRevision();
+      const deletion = await http.delete(`/page/${id}`).auth(token, bearer).set('X-Builder-Revision', beforeDelete).expect(200);
+      expect(deletion.body.revision).not.toBe(beforeDelete);
+      await write(beforeDelete, 'Deleted page draft').expect(409);
+    } finally { await dataSource.getRepository(Page).delete(id); }
+  });
+
   it('bounds Builder nesting and preserves the last saved components on rejected input', async () => {
     const pages = dataSource.getRepository(Page);
     const page = await pages.save({ storeId: store.id, title: 'Nested tree', slug: 'nested-tree' });

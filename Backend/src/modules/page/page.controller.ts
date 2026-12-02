@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseInterceptors, UseGuards, Request, Query, ParseUUIDPipe } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseInterceptors, UseGuards, Request, Query, ParseUUIDPipe, Headers } from '@nestjs/common';
+import { parseBuilderRevision } from '../component/builder-revision';
 import { CatalogCacheInterceptor } from '../catalog-cache.interceptor';
 import { PageService } from './page.service';
 import { CreatePageDto } from './dto/create-page.dto';
@@ -33,8 +34,9 @@ export class PageController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.STORE_OWNER, Role.ADMIN)
   @Post()
-  create(@Body() createPageDto: CreatePageDto, @Request() req) {
-    return this.pageService.create(createPageDto, req.user); // Átadjuk a usert
+  create(@Body() createPageDto: CreatePageDto, @Request() req, @Headers('x-builder-revision') revision?: string) {
+    return revision === undefined ? this.pageService.create(createPageDto, req.user)
+      : this.pageService.create(createPageDto, req.user, parseBuilderRevision(revision));
   }
 
   @ApiBearerAuth()
@@ -53,8 +55,9 @@ export class PageController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.STORE_OWNER, Role.ADMIN)
   @Delete(':id')
-  remove(@Param('id', ParseUUIDPipe) id: string, @Request() req) {
-    return this.pageService.remove(id, req.user); // Átadjuk a usert
+  remove(@Param('id', ParseUUIDPipe) id: string, @Request() req, @Headers('x-builder-revision') revision?: string) {
+    return revision === undefined ? this.pageService.remove(id, req.user)
+      : this.pageService.remove(id, req.user, parseBuilderRevision(revision));
   }
 
   // --- GLOBÁLIS VÉGPONT (Kizárólag Szuperadmin) ---

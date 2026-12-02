@@ -9,6 +9,7 @@ import { NotificationAndWebhookIndexes1764100000003 } from './migrations/1764100
 import { CatalogCacheRevisions1764100000004 } from './migrations/1764100000004-catalog-cache-revisions';
 
 import { RevokedAccessTokens1764100000005 } from './migrations/1764100000005-revoked-access-tokens';
+import { BuilderRevisions1764100000006 } from './migrations/1764100000006-builder-revisions';
 
 export const databaseMigrations = [
   InitialSchema1764100000000,
@@ -17,6 +18,7 @@ export const databaseMigrations = [
   NotificationAndWebhookIndexes1764100000003,
   CatalogCacheRevisions1764100000004,
   RevokedAccessTokens1764100000005,
+  BuilderRevisions1764100000006,
 ];
 
 export function databaseOptions(get: (key: string) => string | undefined, migration = false): DataSourceOptions {

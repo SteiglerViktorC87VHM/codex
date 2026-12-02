@@ -1,5 +1,6 @@
 import { SaveBuilderDto } from './dto/save-builder.dto';
-import { Controller, Get, Post, Put, Body, Patch, Param, Delete, UseInterceptors, UseGuards, Request, ParseUUIDPipe } from '@nestjs/common';
+import { Controller, Get, Post, Put, Body, Patch, Param, Delete, UseInterceptors, UseGuards, Request, ParseUUIDPipe, Header, Headers } from '@nestjs/common';
+import { parseBuilderRevision } from './builder-revision';
 import { CatalogCacheInterceptor } from '../catalog-cache.interceptor';
 import { ComponentService } from './component.service';
 import { CreateComponentDto } from './dto/create-component.dto';
@@ -44,13 +45,25 @@ export class ComponentController {
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.STORE_OWNER, Role.ADMIN)
+  @Get('store/:storeId/builder-revision')
+  @Header('Cache-Control', 'no-store')
+  getBuilderRevision(@Param('storeId', ParseUUIDPipe) storeId: string, @Request() req) {
+    return this.componentService.getBuilderRevision(storeId, req.user);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.STORE_OWNER, Role.ADMIN)
   @Put('store/:storeId/builder')
   saveBuilder(
     @Param('storeId', ParseUUIDPipe) storeId: string,
     @Body() payload: SaveBuilderDto,
     @Request() req,
+    @Headers('x-builder-revision') revision?: string,
   ) {
-    return this.componentService.saveBuilder(storeId, payload, req.user);
+    return revision === undefined
+      ? this.componentService.saveBuilder(storeId, payload, req.user)
+      : this.componentService.saveBuilder(storeId, payload, req.user, parseBuilderRevision(revision));
   }
 
   // --- VÉDETT: Új komponens létrehozása ---

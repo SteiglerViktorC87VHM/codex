@@ -5,8 +5,10 @@ import { CreatePageDto } from './dto/create-page.dto';
 import { UpdatePageDto } from './dto/update-page.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Page } from './entities/page.entity';
-import { Repository, ILike, FindOptionsWhere } from 'typeorm';
+import { Repository, ILike, FindOptionsWhere, EntityManager } from 'typeorm';
 import { StoreService } from '../store/store.service'; // Ezt be kell húznunk a tulajdonos ellenőrzéséhez!
+import { Store } from '../store/entities/store.entity';
+import { assertBuilderRevision, finishBuilderRevision } from '../component/builder-revision';
 
 @Injectable()
 export class PageService {
@@ -46,7 +48,25 @@ export class PageService {
   }
 
   // --- VÉDETT: Oldal létrehozása ---
-  async create(createPageDto: CreatePageDto, user: any) {
+  private async editBuilderPage<T extends object>(
+    storeId: string, user: any, revision: string, write: (manager: EntityManager) => Promise<T>,
+  ) {
+    const result = await this.repository.manager.transaction(async manager => {
+      const store = await manager.findOne(Store, { where: { id: storeId }, lock: { mode: 'pessimistic_write' } });
+      if (!store) throw new NotFoundException('A bolt nem található!');
+      this.assertStoreOwner(await manager.findOne(Store, { where: { id: storeId }, relations: ['owner'] }), user);
+      await assertBuilderRevision(manager, storeId, revision);
+      const written = await write(manager);
+      return { ...written, revision: await finishBuilderRevision(manager, storeId, revision) };
+    });
+    await this.cacheManager.del(`/page/store/${storeId}`);
+    return result;
+  }
+
+  async create(createPageDto: CreatePageDto, user: any, revision?: string) {
+    if (revision !== undefined) {
+      return this.editBuilderPage(createPageDto.storeId, user, revision, manager => manager.save(Page, createPageDto));
+    }
     const store = await this.storeService.findOne(createPageDto.storeId);
     if (!store) throw new NotFoundException('A bolt nem található!');
 
@@ -117,7 +137,7 @@ export class PageService {
   }
 
   // --- VÉDETT: Oldal törlése ---
-  async remove(id: string, user: any) {
+  async remove(id: string, user: any, revision?: string) {
     const page = await this.repository.findOne({
       where: { id },
       relations: ['store', 'store.owner'],
@@ -128,6 +148,13 @@ export class PageService {
     // 2. Jogosultság ellenőrzés KÖZVETLENÜL a relációból
     this.assertStoreOwner(page.store, user);
 
+    if (revision !== undefined) {
+      return this.editBuilderPage(page.storeId, user, revision, async manager => {
+        const deleted = await manager.delete(Page, { id, storeId: page.storeId });
+        if (deleted.affected !== 1) throw new NotFoundException('Az oldal nem található!');
+        return deleted;
+      });
+    }
     const result = await this.repository.delete(id);
     await this.cacheManager.del(`/page/store/${page.storeId}`);
 
