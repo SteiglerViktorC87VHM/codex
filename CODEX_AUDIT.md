@@ -376,3 +376,7 @@ Az AUD-081–085 követi az elakadt readiness miatt megmaradó Promise-reakciók
 ## 16. fázis
 
 Az AUD-086–089 a helyi Builder-vázlatot, a jogosultságvédett visszaállítást, a tranzakciós konfliktuskezelést és a korlátos undo/redo történetet követi. [Builder-audit](CODEX_BUILDER_ENHANCEMENT_AUDIT.md)
+
+## 17. fázis
+
+Az AUD-090–093 a Builder újrarenderelését és húzását, a storefront vetített termékadatait, a lapozott kuponválasztást és az analitika JavaScript-betöltését követi. A célzott regressziók és a fennmaradó mérések szerepelnek a jelentésben. [Frontend teljesítményaudit](CODEX_FRONTEND_PERFORMANCE_AUDIT.md)

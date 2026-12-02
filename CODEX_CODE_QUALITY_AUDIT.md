@@ -52,3 +52,7 @@ A rendelési tranzakció és a perzisztált készlet- és fizetési állapot az 
 A lefedettség a Jest egységcsomagból származik. Az értesítési szolgáltatás egységsorainak 8,39%-a, a cache-interceptor ágainak 50%-a futott. Az új lapozást a PostgreSQL és a Chromium is lefedi. További célzott ág a tömeges címzettképzés, az invalidálással egyidejű Redis-visszatérés és a szolgáltatói egyeztetés.
 
 A frontend ESLint a teljes `src` fán 178 → 160 hibát és 56 → 55 figyelmeztetést jelzett. Az explicit `any` jelzéseinek száma 129 → 112. A backend teljes `src` fáján 9 315 → 9 257 hiba volt, 760 figyelmeztetés mellett. Az új rendelési szabály, webhook-audit és cache-fájlok célzott ESLint-futtatáson hibamentesek. A projekt meglévő ESLint-beállításai és a TypeScript szigorúsági beállításai megmaradtak. A fennmaradó repószintű jelzések között backend formázás és típus nélküli adatút, frontend `any` és effektusállapot szerepel.
+
+## 17. fázis
+
+A Builder blokkjainak megjelenítése, az analitikai grafikonok és a két kuponűrlap termékválasztója célzott modulokba került. Az új kártya- és termékválasztó-válaszok az eredeti API-válaszok mellett érhetők el. [Frontend teljesítményaudit](CODEX_FRONTEND_PERFORMANCE_AUDIT.md)

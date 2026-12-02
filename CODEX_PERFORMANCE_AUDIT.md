@@ -113,3 +113,7 @@ Az AUD-077 az egyetlen célzott SQL-re csökkentett termékrészlet, az AUD-078 
 ## 15. fázis
 
 A kétpéldányos vegyes terheléshez tartozó időbélyegzett mérés, a PostgreSQL-readiness javítása és a triggerköltség összevetése az AUD-081–085 pontokban szerepel. [Tartós stabilitási audit](CODEX_LONG_TERM_STABILITY_AUDIT.md)
+
+## 17. fázis
+
+A 17. fázis a Builder- és storefront-jelölteket 50, 200 és 500 blokkon és 500 termékes bolttal mérte. A storefront az aktív oldalon kiválasztott termékek kártyamezőit kéri. A nagy Builder-mentések PostgreSQL-zárvárakozása külön vizsgálandó. [Frontend teljesítményaudit](CODEX_FRONTEND_PERFORMANCE_AUDIT.md)

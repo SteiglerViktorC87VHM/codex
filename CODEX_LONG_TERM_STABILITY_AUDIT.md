@@ -80,3 +80,7 @@ node --expose-gc test/performance/cache-lru-memory.cjs
 A triggerpróba konkrétan a `codex_phase15triggerperf` adatbázist igényli. A frontend könyvtárban a production build és a Chromium előkészítése után `SMOKE_SYNTHETIC_DB=yes SMOKE_BUILDER_NAVIGATION=yes SMOKE_BUILDER_ROUNDS=4 SMOKE_EXPECT_TIMER_CLEANUP=yes node test/builder-performance.cjs` futtatandó.
 
 Átment 1717 backend egységteszt, 39 PostgreSQL–Redis E2E teszt 128/133 megfigyelt HTTP-útvonallal, 11 frontend Node teszt, mindkét production build és TypeScript-ellenőrzés, mindkét Chromium-csomag, valamint a friss és ismételt migráció és sémaellenőrzés. Új séma nem készült. Az aktuális frontend production dependency audit 0, a backend audit 4 közepes bejegyzést jelzett ugyanazon tranzitív `glob@14.0.2` advisory láncában. Az npm automatikus javítást nem jelzett. [Advisory](https://github.com/advisories/GHSA-qxr8-q827-836c)
+
+## 17. fázis
+
+A Builder ismételt szerkesztési, mentési és kliensoldali navigációs próbája nem talált visszamaradt mentési időzítőt. Az új kártyavégpont mellett a kétpéldányos Redis-kiesési teszt sikerült. A hosszú, több útvonalat váltó böngészős terhelés külön mérésre vár. [Frontend teljesítményaudit](CODEX_FRONTEND_PERFORMANCE_AUDIT.md)

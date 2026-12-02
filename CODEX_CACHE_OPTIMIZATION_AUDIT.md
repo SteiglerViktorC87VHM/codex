@@ -86,3 +86,7 @@ A három mód időbélyegzett vegyes profilja, a V8 LRU-telítési próba és a 
 ## 16. fázis
 
 A Builder-vázlat tárolása IndexedDB-ben történik. A kézi publikálás PostgreSQL-revízióval védi a mentést, a storefront cache továbbra is a commitolt adatok szerint frissül. [Builder-audit](CODEX_BUILDER_ENHANCEMENT_AUDIT.md)
+
+## 17. fázis
+
+A storefront célzott, uncached kártyavégpontja megtartja a 14. fázis egytermékes részletlekérését. A kétpéldányos vizsgálat igazolta a friss árat, a tenantelkülönítést és a régi cache érvénytelenítését. [Frontend teljesítményaudit](CODEX_FRONTEND_PERFORMANCE_AUDIT.md)

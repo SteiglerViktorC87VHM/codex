@@ -55,3 +55,7 @@ Az ellenőrzésben 68 backend egységteszt-csomag (1717 teszt), 40 PostgreSQL–
 A helyi vázlat és a visszaállítás offline szerkesztéssel, lapbezárással, újratöltéssel, eltérő fiókkal és bolttal, két párhuzamos böngészőlappal, visszavont tokennel és időközben törölt bolttal ellenőrzött. Az egyik korábbi Chromium-csomag a kvótahibát és a valódi adatvesztési figyelmeztetést szimulálja. A 409-es PostgreSQL HTTP-próba ugyanazon alapverzióról indít két írást, és az egyik elutasításával együtt ellenőrzi a megmaradó tartalmat, a régebbi API írását és a törölt oldalt. A kétpéldányos helyreállítási program verziózott publikálást futtatott megmaradó Redis-kulcsok és átmeneti Redis-kiesés mellett.
 
 Külön profil szükséges a hosszú folyamatos munkamenethez, az egyedi React-komponensek rendereléséhez, a húzás közbeni képkockaidőhöz, az operációs rendszer által megszakított íráshoz és a hosztolt környezetben alkalmazott valós kvótákhoz. A felhasználó által szabad szövegként bevitt üzleti tartalomra a böngésző helyi tárolási szabályai vonatkoznak.
+
+## 17. fázis
+
+Az egyedi blokkok renderprofilja, a húzási képkockaidő és a vázlat részidői az AUD-090–091 alatt követhetők. A Chromium-vázlatpróba megtartotta az offline helyreállítás, undo/redo és a konkurens mentés HTTP 409-es konfliktusának ellenőrzését. [Frontend teljesítményaudit](CODEX_FRONTEND_PERFORMANCE_AUDIT.md)

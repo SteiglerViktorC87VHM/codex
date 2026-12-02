@@ -77,3 +77,7 @@ A Chromium-szkript tényleges API-válaszokkal két termékoldal között lép e
 ## 16. fázis
 
 A Builder helyi vázlatot, egyértelmű helyreállítási döntést, elkülönült tárolási és szerverállapotot és billentyűzetes undo/redo műveletet kapott. [Builder-audit](CODEX_BUILDER_ENHANCEMENT_AUDIT.md)
+
+## 17. fázis
+
+A Builder, storefront, kosár és checkout 390 px-es axe-core vizsgálata nem talált sértést az ellenőrzött mintán. A termékrészlet meglévő kontrasztjelzése és a kuponűrlap meglévő címkejelzései nyitottak. A beágyazott Builder-blokk pozíciója és méretei a mentési payloadban is igazoltak. [Frontend teljesítményaudit](CODEX_FRONTEND_PERFORMANCE_AUDIT.md)
