@@ -1,3 +1,4 @@
+import type { StoreActor } from '../store-team/store-access.service';
 // src/modules/audit-log/audit-log.controller.ts
 import {
   Controller,
@@ -35,7 +36,7 @@ export class AuditLogController {
     @Query('action') action?: string,
     @Query('entityType') entityType?: string,
     @Query('limit') limit?: string,
-    @Request() req?: any,
+    @Request() req?: { user?: StoreActor },
   ) {
     return this.auditLogService.findByStore(storeId, req?.user, {
       actorUserId,

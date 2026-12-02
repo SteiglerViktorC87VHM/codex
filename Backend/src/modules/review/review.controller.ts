@@ -1,3 +1,4 @@
+import type { StoreActor } from '../store-team/store-access.service';
 import {
   Controller,
   Get,
@@ -60,7 +61,7 @@ export class ReviewController {
   create(
     @Param('productId', ParseUUIDPipe) productId: string,
     @Body() dto: CreateReviewDto,
-    @Request() req,
+    @Request() req: { user?: StoreActor },
   ) {
     return this.reviewService.create(productId, dto, req.user);
   }
@@ -72,7 +73,7 @@ export class ReviewController {
   updateOwn(
     @Param('reviewId', ParseUUIDPipe) reviewId: string,
     @Body() dto: UpdateReviewDto,
-    @Request() req,
+    @Request() req: { user?: StoreActor },
   ) {
     return this.reviewService.updateOwn(reviewId, dto, req.user);
   }
@@ -81,7 +82,7 @@ export class ReviewController {
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Delete(':reviewId')
-  remove(@Param('reviewId', ParseUUIDPipe) reviewId: string, @Request() req) {
+  remove(@Param('reviewId', ParseUUIDPipe) reviewId: string, @Request() req: { user?: StoreActor }) {
     return this.reviewService.removeReview(reviewId, req.user);
   }
 
@@ -93,7 +94,7 @@ export class ReviewController {
   findByStore(
     @Param('storeId', ParseUUIDPipe) storeId: string,
     @Query('onlyFlagged') onlyFlagged: string,
-    @Request() req,
+    @Request() req: { user?: StoreActor },
   ) {
     return this.reviewService.findByStore(storeId, req.user, onlyFlagged === 'true');
   }
@@ -106,7 +107,7 @@ export class ReviewController {
   replyAsStore(
     @Param('reviewId', ParseUUIDPipe) reviewId: string,
     @Body() dto: StoreReplyReviewDto,
-    @Request() req,
+    @Request() req: { user?: StoreActor },
   ) {
     return this.reviewService.replyAsStore(reviewId, dto, req.user);
   }
@@ -119,7 +120,7 @@ export class ReviewController {
   flagReview(
     @Param('reviewId', ParseUUIDPipe) reviewId: string,
     @Body() dto: FlagReviewDto,
-    @Request() req,
+    @Request() req: { user?: StoreActor },
   ) {
     return this.reviewService.flagReview(reviewId, dto, req.user);
   }
@@ -145,7 +146,7 @@ export class ReviewController {
   resolveFlag(
     @Param('reviewId', ParseUUIDPipe) reviewId: string,
     @Body() dto: ResolveFlagDto,
-    @Request() req,
+    @Request() req: { user?: StoreActor },
   ) {
     return this.reviewService.resolveFlag(reviewId, dto.deleteReview, req.user);
   }

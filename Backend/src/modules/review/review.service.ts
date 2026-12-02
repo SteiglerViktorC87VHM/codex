@@ -16,8 +16,16 @@ import {
   StoreReplyReviewDto,
   FlagReviewDto,
 } from './dto/review.dto';
-import { StoreAccessService } from '../store-team/store-access.service';
+import { StoreAccessService, type StoreActor } from '../store-team/store-access.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+
+type ReviewActor = Omit<StoreActor, 'role'> & {
+  role?: unknown; roles?: unknown; sub?: string; id?: string;
+};
+
+function reviewStoreActor(user: ReviewActor | undefined): StoreActor {
+  return { userId: user?.userId, role: typeof user?.role === 'string' ? user.role : undefined };
+}
 
 @Injectable()
 export class ReviewService {
@@ -35,13 +43,13 @@ export class ReviewService {
     private readonly auditLogService: AuditLogService,
   ) {}
 
-  private extractUserId(user: any): string {
+  private extractUserId(user: ReviewActor | undefined): string {
     const id = user?.userId || user?.sub || user?.id;
-    if (!id) throw new ForbiddenException('Érvénytelen felhasználói azonosító.');
+    if (typeof id !== 'string' || !id) throw new ForbiddenException('Érvénytelen felhasználói azonosító.');
     return id;
   }
 
-  private isAdmin(user: any): boolean {
+  private isAdmin(user: ReviewActor | undefined): boolean {
     const rawRoles = user?.role || user?.roles;
     const roles = Array.isArray(rawRoles) ? rawRoles : [rawRoles];
     return roles.some((r) => typeof r === 'string' && r.toUpperCase() === 'ADMIN');
@@ -149,9 +157,9 @@ export class ReviewService {
     }));
   }
 
-  async findByStore(storeId: string, user: any, onlyFlagged = false) {
+  async findByStore(storeId: string, user: ReviewActor | undefined, onlyFlagged = false) {
     if (!this.isAdmin(user)) {
-      await this.storeAccess.validateStoreAccess(storeId, user, 'canManageReviews');
+      await this.storeAccess.validateStoreAccess(storeId, reviewStoreActor(user), 'canManageReviews');
     }
 
     const qb = this.reviewRepository
@@ -205,7 +213,7 @@ export class ReviewService {
     }));
   }
 
-  async create(productId: string, dto: CreateReviewDto, user: any) {
+  async create(productId: string, dto: CreateReviewDto, user: ReviewActor | undefined) {
     const userId = this.extractUserId(user);
 
     const saved = await this.dataSource.transaction(async (manager) => {
@@ -263,7 +271,7 @@ export class ReviewService {
     return saved;
   }
 
-  async updateOwn(reviewId: string, dto: UpdateReviewDto, user: any) {
+  async updateOwn(reviewId: string, dto: UpdateReviewDto, user: ReviewActor | undefined) {
     const userId = this.extractUserId(user);
 
     const { saved, changes } = await this.dataSource.transaction(async (manager) => {
@@ -314,7 +322,7 @@ export class ReviewService {
     return saved;
   }
 
-  async removeReview(reviewId: string, user: any) {
+  async removeReview(reviewId: string, user: ReviewActor | undefined) {
     const userId = this.extractUserId(user);
     const admin = this.isAdmin(user);
 
@@ -369,7 +377,7 @@ export class ReviewService {
     return { message: 'Értékelés eltávolítva.' };
   }
 
-  async replyAsStore(reviewId: string, dto: StoreReplyReviewDto, user: any) {
+  async replyAsStore(reviewId: string, dto: StoreReplyReviewDto, user: ReviewActor | undefined) {
     const userId = this.extractUserId(user);
     const review = await this.reviewRepository.findOne({ where: { id: reviewId } });
     if (!review) {
@@ -377,7 +385,7 @@ export class ReviewService {
     }
 
     if (!this.isAdmin(user)) {
-      await this.storeAccess.validateStoreAccess(review.storeId, user, 'canManageReviews');
+      await this.storeAccess.validateStoreAccess(review.storeId, reviewStoreActor(user), 'canManageReviews');
     }
 
     if (!dto.reply || !dto.reply.trim()) {
@@ -407,7 +415,7 @@ export class ReviewService {
     return saved;
   }
 
-  async flagReview(reviewId: string, dto: FlagReviewDto, user: any) {
+  async flagReview(reviewId: string, dto: FlagReviewDto, user: ReviewActor | undefined) {
     const userId = this.extractUserId(user);
     const review = await this.reviewRepository.findOne({ where: { id: reviewId } });
     if (!review) {
@@ -415,7 +423,7 @@ export class ReviewService {
     }
 
     if (!this.isAdmin(user)) {
-      await this.storeAccess.validateStoreAccess(review.storeId, user, 'canManageReviews');
+      await this.storeAccess.validateStoreAccess(review.storeId, reviewStoreActor(user), 'canManageReviews');
     }
 
     if (!dto.reason || !dto.reason.trim()) {
@@ -444,7 +452,7 @@ export class ReviewService {
     return saved;
   }
 
-  async resolveFlag(reviewId: string, deleteReview: boolean, user: any) {
+  async resolveFlag(reviewId: string, deleteReview: boolean, user: ReviewActor | undefined) {
     const review = await this.reviewRepository.findOne({ where: { id: reviewId } });
     if (!review) {
       throw new NotFoundException('Az értékelés nem található.');

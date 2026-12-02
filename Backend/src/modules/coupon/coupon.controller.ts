@@ -1,3 +1,4 @@
+import type { StoreActor } from '../store-team/store-access.service';
 import {
   Controller,
   Get,
@@ -54,7 +55,7 @@ export class CouponController {
   @UseGuards(JwtAuthGuard)
   @Header('Cache-Control', 'no-store')
   @Get('store/:storeId')
-  findAllByStore(@Param('storeId', ParseUUIDPipe) storeId: string, @Request() req) {
+  findAllByStore(@Param('storeId', ParseUUIDPipe) storeId: string, @Request() req: { user?: StoreActor }) {
     return this.couponService.findAllByStore(storeId, req.user);
   }
 
@@ -65,7 +66,7 @@ export class CouponController {
   create(
     @Param('storeId', ParseUUIDPipe) storeId: string,
     @Body() dto: CreateCouponDto,
-    @Request() req,
+    @Request() req: { user?: StoreActor },
   ) {
     return this.couponService.create(storeId, dto, req.user);
   }
@@ -78,7 +79,7 @@ export class CouponController {
     @Param('couponId', ParseUUIDPipe) couponId: string,
     @Query('storeId', ParseUUIDPipe) storeId: string,
     @Body() dto: UpdateCouponDto,
-    @Request() req,
+    @Request() req: { user?: StoreActor },
   ) {
     return this.couponService.update(storeId, couponId, dto, req.user);
   }
@@ -90,7 +91,7 @@ export class CouponController {
   remove(
     @Param('couponId', ParseUUIDPipe) couponId: string,
     @Query('storeId', ParseUUIDPipe) storeId: string,
-    @Request() req,
+    @Request() req: { user?: StoreActor },
   ) {
     return this.couponService.remove(storeId, couponId, req.user);
   }
@@ -100,7 +101,7 @@ export class CouponController {
   @Roles(Role.ADMIN)
   @Header('Cache-Control', 'no-store')
   @Get('admin/all')
-  findAllForAdmin(@Request() req, @Query('storeId') storeId?: string) {
+  findAllForAdmin(@Request() req: { user?: StoreActor }, @Query('storeId') storeId?: string) {
     return this.couponService.findAllForAdmin(storeId, req.user);
   }
 

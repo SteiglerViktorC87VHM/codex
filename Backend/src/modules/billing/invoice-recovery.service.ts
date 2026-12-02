@@ -4,7 +4,7 @@ import { Injectable, ForbiddenException, NotFoundException, ConflictException, S
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Order } from '../order/entities/order.entity';
-import { StoreAccessService } from '../store-team/store-access.service';
+import { StoreAccessService, type StoreActor } from '../store-team/store-access.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { InvoiceService } from './invoice.service';
 import { InvoiceAttemptError, canDispatchInvoice } from './invoice.interface';
@@ -21,7 +21,7 @@ export class InvoiceRecoveryService {
   ) {}
 
   // Neither customer ownership nor a client-supplied storeId grants invoice permissions.
-  private async authorizedOrder(id: string, actor: any): Promise<Order> {
+  private async authorizedOrder(id: string, actor: StoreActor | undefined) {
     if (typeof actor?.userId !== 'string' || !actor.userId.trim()) {
       throw new ForbiddenException('A számlázási művelethez hitelesített felhasználó szükséges.');
     }
@@ -43,7 +43,7 @@ export class InvoiceRecoveryService {
         throw new ForbiddenException('Nincs jogosultságod a rendelés számlázásához.');
       }
     }
-    return order;
+    return { order, actorId: actor.userId, actorRole: actor.role };
   }
 
   private view(order: Order) {
@@ -66,12 +66,13 @@ export class InvoiceRecoveryService {
     };
   }
 
-  async getStatus(id: string, actor: any) {
-    return this.view(await this.authorizedOrder(id, actor));
+  async getStatus(id: string, actor: StoreActor | undefined) {
+    const { order } = await this.authorizedOrder(id, actor);
+    return this.view(order);
   }
 
-  async retry(id: string, actor: any) {
-    const order = await this.authorizedOrder(id, actor);
+  async retry(id: string, actor: StoreActor | undefined) {
+    const { order } = await this.authorizedOrder(id, actor);
     const before = this.view(order);
     if (before.state === 'ISSUED' && !before.requiresReconciliation) return before;
     if (!before.retryAllowed) {
@@ -96,8 +97,8 @@ export class InvoiceRecoveryService {
     return this.getStatus(id, actor);
   }
 
-  async reconcile(id: string, actor: any, documentId?: unknown) {
-    const order = await this.authorizedOrder(id, actor);
+  async reconcile(id: string, actor: StoreActor | undefined, documentId?: unknown) {
+    const { order } = await this.authorizedOrder(id, actor);
     try {
       await this.audit.record({ user: actor, storeId: order.store_id, action: 'INVOICE_RECONCILIATION_REQUESTED',
         entityType: 'order', entityId: order.id, metadata: { previousState: order.invoiceAttemptState } });
@@ -106,13 +107,13 @@ export class InvoiceRecoveryService {
     return this.getStatus(id, actor);
   }
 
-  async getBillingDetails(id: string, actor: any) {
-    const order = await this.authorizedOrder(id, actor);
+  async getBillingDetails(id: string, actor: StoreActor | undefined) {
+    const { order } = await this.authorizedOrder(id, actor);
     return { orderId: order.id, canEdit: canDispatchInvoice(order), details: effectiveBillingDetails(order) };
   }
 
-  async correctBillingDetails(id: string, actor: any, body: unknown) {
-    const order = await this.authorizedOrder(id, actor);
+  async correctBillingDetails(id: string, actor: StoreActor | undefined, body: unknown) {
+    const { order, actorId, actorRole } = await this.authorizedOrder(id, actor);
     const input = parseBillingCorrection(body);
     if (!canDispatchInvoice(order)) throw new ConflictException('A számlázási adatok ebben az állapotban nem javíthatók.');
     try {
@@ -128,7 +129,7 @@ export class InvoiceRecoveryService {
           const saved = await manager.update(Order, id, { invoiceBillingDetails: input.details });
           if (saved.affected !== 1) throw new Error('A módosítás nem rögzíthető.');
           // Mandatory, same-transaction audit: no raw personal values or free-text reason.
-          await manager.insert(AuditLog, { actorUserId: actor.userId, actorRole: typeof actor.role === 'string' ? actor.role.slice(0,32) : null,
+          await manager.insert(AuditLog, { actorUserId: actorId, actorRole: typeof actorRole === 'string' ? actorRole.slice(0,32) : null,
             storeId: locked.store_id, action: 'INVOICE_BILLING_DETAILS_CORRECTED', entityType: 'order', entityId: id,
             metadata: { fields: changed, reason: input.reason, previousState: locked.invoiceAttemptState } as AuditLog['metadata'], ipAddress: null });
         }

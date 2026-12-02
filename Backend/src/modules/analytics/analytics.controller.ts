@@ -1,3 +1,4 @@
+import type { StoreActor } from '../store-team/store-access.service';
 import { Controller, Get, Param, UseGuards, ParseUUIDPipe, Request } from '@nestjs/common';
 import { AnalyticsService } from './analytics.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -19,7 +20,7 @@ export class AnalyticsController {
   @RequireStorePermission('canManageAnalytics')
   async getStoreAnalytics(
     @Param('storeId', ParseUUIDPipe) storeId: string,
-    @Request() req,
+    @Request() req: { user?: StoreActor },
   ) {
     return this.analyticsService.getStoreAnalytics(storeId, req.user);
   }

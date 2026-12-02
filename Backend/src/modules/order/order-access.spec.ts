@@ -78,7 +78,8 @@ describe('Order access control (mock persistence)', () => {
   });
   it('OA-06: permission is checked against actual stored tenant, not actor context', async () => {
     orders.findOne.mockResolvedValue(makeOrder({ store_id: 'store-b', store: { id: 'store-b' } }));
-    await expect(service.update('order-a', { phone: 'changed' }, { ...owner, storeId: 'store-a' })).rejects.toBeInstanceOf(ForbiddenException);
+    const actorWithForgedStore = { ...owner, storeId: 'store-a' };
+    await expect(service.update('order-a', { phone: 'changed' }, actorWithForgedStore)).rejects.toBeInstanceOf(ForbiddenException);
     expect(team.validateStoreAccess).toHaveBeenCalledWith('store-b', expect.anything(), 'canManageOrders');
     noWrites();
   });

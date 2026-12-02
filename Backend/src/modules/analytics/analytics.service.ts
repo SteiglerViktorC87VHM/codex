@@ -6,7 +6,7 @@ import { Product } from '../product/entities/product.entity';
 import { Store } from '../store/entities/store.entity'; 
 import { User } from '../user/entities/user.entity';   
 import { WebhookEvent } from '../webhook-event/entities/webhook-event.entity';
-import { StoreAccessService } from '../store-team/store-access.service';
+import { StoreAccessService, type StoreActor } from '../store-team/store-access.service';
 
 
 @Injectable()
@@ -21,7 +21,7 @@ export class AnalyticsService {
     private storeAccess: StoreAccessService,
   ) {}
 
-  async getStoreAnalytics(storeId: string, user: any) {
+  async getStoreAnalytics(storeId: string, user: StoreActor | undefined) {
     if (await this.storeAccess.validateStoreAccess(storeId, user, 'canManageAnalytics') !== true) {
       throw new ForbiddenException();
     }

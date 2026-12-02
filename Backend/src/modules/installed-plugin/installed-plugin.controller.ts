@@ -1,3 +1,4 @@
+import type { StoreActor } from '../store-team/store-access.service';
 import { Controller, Get, Post, Body, Patch, Param, Delete, ParseUUIDPipe, UseGuards, Request, Header } from '@nestjs/common';
 import { InstalledPluginService } from './installed-plugin.service';
 import { CreateInstalledPluginDto } from './dto/create-installed-plugin.dto';
@@ -19,20 +20,20 @@ export class InstalledPluginController {
   // A service ellenőrzi a canManagePlugins jogot a tényleges bolthoz.
   @Post()
   @Header('Cache-Control', 'no-store')
-  create(@Body() createDto: CreateInstalledPluginDto, @Request() req) {
+  create(@Body() createDto: CreateInstalledPluginDto, @Request() req: { user: StoreActor & { email?: string } }) {
     return this.installedPluginService.create(createDto, req.user);
   }
 
   @Roles(Role.ADMIN)
   @Get()
   @Header('Cache-Control', 'no-store')
-  findAll(@Request() req) {
+  findAll(@Request() req: { user: StoreActor & { email?: string } }) {
     return this.installedPluginService.findAll(req.user);
   }
 
   @Get('store/:storeId')
   @Header('Cache-Control', 'no-store')
-  findAllByStore(@Param('storeId', new ParseUUIDPipe()) storeId: string, @Request() req) {
+  findAllByStore(@Param('storeId', new ParseUUIDPipe()) storeId: string, @Request() req: { user: StoreActor & { email?: string } }) {
     return this.installedPluginService.findAllByStoreForActor(storeId, req.user);
   }
 
@@ -40,20 +41,20 @@ export class InstalledPluginController {
   // A régi frontend ?storeId= paramétere elfogadható, de nem hiteles kontextus.
   @Get(':id')
   @Header('Cache-Control', 'no-store')
-  findOne(@Param('id', new ParseUUIDPipe()) id: string, @Request() req) {
+  findOne(@Param('id', new ParseUUIDPipe()) id: string, @Request() req: { user: StoreActor & { email?: string } }) {
     return this.installedPluginService.findOne(id, req.user);
   }
 
   @Patch(':id')
   @Header('Cache-Control', 'no-store')
   update(@Param('id', new ParseUUIDPipe()) id: string,
-         @Body() updateDto: UpdateInstalledPluginDto, @Request() req) {
+         @Body() updateDto: UpdateInstalledPluginDto, @Request() req: { user: StoreActor & { email?: string } }) {
     return this.installedPluginService.update(id, updateDto, req.user);
   }
 
   @Delete(':id')
   @Header('Cache-Control', 'no-store')
-  remove(@Param('id', new ParseUUIDPipe()) id: string, @Request() req) {
+  remove(@Param('id', new ParseUUIDPipe()) id: string, @Request() req: { user: StoreActor & { email?: string } }) {
     return this.installedPluginService.remove(id, req.user);
   }
 }

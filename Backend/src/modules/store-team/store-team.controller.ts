@@ -1,3 +1,4 @@
+import type { StoreActor } from './store-access.service';
 import { Controller, Get, Post, Body, Param, Delete, UseGuards, Request, ParseUUIDPipe, Header, HttpCode } from '@nestjs/common';
 import { StoreTeamService } from './store-team.service';
 import { StoreAccessService } from './store-access.service';
@@ -25,7 +26,7 @@ export class StoreTeamController {
   async checkManagementAccess(
     @Param('storeId', ParseUUIDPipe) storeId: string,
     @Param('section') section: string,
-    @Request() req,
+    @Request() req: { user?: StoreActor },
   ): Promise<void> {
     await this.storeAccess.assertManagementAccess(storeId, section, req.user);
   }
@@ -33,7 +34,7 @@ export class StoreTeamController {
   // --- SZEREPKÖRÖK VÉGPONTJAI ---
   @Get('roles')
   @RequireStorePermission('canManageTeam')
-  getRoles(@Param('storeId') storeId: string, @Request() req) {
+  getRoles(@Param('storeId') storeId: string) {
     return this.storeTeamService.getRoles(storeId);
   }
 
@@ -42,7 +43,7 @@ export class StoreTeamController {
   createRole(
     @Param('storeId') storeId: string,
     @Body() dto: CreateStoreRoleDto,
-    @Request() req,
+    @Request() req: { user?: StoreActor },
   ) {
     return this.storeTeamService.createRole(storeId, dto, req.user);
   }
@@ -52,7 +53,7 @@ export class StoreTeamController {
   deleteRole(
     @Param('storeId') storeId: string,
     @Param('roleId', ParseUUIDPipe) roleId: string,
-    @Request() req,
+    @Request() req: { user?: StoreActor },
   ) {
     return this.storeTeamService.deleteRole(storeId, roleId, req.user);
   }
@@ -60,7 +61,7 @@ export class StoreTeamController {
   // --- CSAPATTAGOK VÉGPONTJAI ---
   @Get('members')
   @RequireStorePermission('canManageTeam')
-  getMembers(@Param('storeId') storeId: string, @Request() req) {
+  getMembers(@Param('storeId') storeId: string) {
     return this.storeTeamService.getMembers(storeId);
   }
 
@@ -69,7 +70,7 @@ export class StoreTeamController {
   inviteMember(
     @Param('storeId') storeId: string,
     @Body() dto: InviteMemberDto,
-    @Request() req,
+    @Request() req: { user?: StoreActor },
   ) {
     return this.storeTeamService.inviteMember(storeId, dto, req.user);
   }
@@ -79,7 +80,7 @@ export class StoreTeamController {
   removeMember(
     @Param('storeId') storeId: string,
     @Param('memberId', ParseUUIDPipe) memberId: string,
-    @Request() req,
+    @Request() req: { user?: StoreActor },
   ) {
     return this.storeTeamService.removeMember(storeId, memberId, req.user);
   }

@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Order } from '../order/entities/order.entity';
 import { AuditLog } from '../audit-log/entities/audit-log.entity';
-import { StoreAccessService } from '../store-team/store-access.service';
+import { StoreAccessService, type StoreActor } from '../store-team/store-access.service';
 import { NotificationService } from '../notification/notification.service';
 import { InvoiceService } from './invoice.service';
 import { InvoiceAttemptError } from './invoice.interface';
@@ -14,7 +14,7 @@ export class ManualDeliveryService {
   constructor(@InjectRepository(Order) private readonly orders: Repository<Order>, private readonly team: StoreAccessService,
     private readonly invoices: InvoiceService, private readonly notifications: NotificationService) {}
 
-  async confirm(id: string, actor: any, body: unknown) {
+  async confirm(id: string, actor: StoreActor | undefined, body: unknown) {
     if (typeof actor?.userId !== 'string' || !actor.userId.trim()) throw new ForbiddenException('Hitelesítés szükséges.');
     const input = body as Record<string, unknown>;
     if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).some(k => !['paymentCollected','paymentMethod'].includes(k)) ||

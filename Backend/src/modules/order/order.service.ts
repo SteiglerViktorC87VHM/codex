@@ -16,7 +16,7 @@ import { InstalledPluginService } from '../installed-plugin/installed-plugin.ser
 import { Product } from '../product/entities/product.entity';
 import { ProductReservation } from '../product/entities/product-reservation.entity';
 import { ProductService } from '../product/product.service';
-import { StoreAccessService } from '../store-team/store-access.service';
+import { StoreAccessService, type StoreActor } from '../store-team/store-access.service';
 import { NotificationService } from '../notification/notification.service';
 import { User } from '../user/entities/user.entity';
 import { CouponService } from '../coupon/coupon.service';
@@ -81,7 +81,7 @@ export class OrderService {
     _storeId: string,
     _cartItems?: any[],
     _sessionId?: string,
-    actor?: any,
+    actor?: StoreActor,
     guestCheckoutToken?: unknown,
   ) {
     // A kliens régi paramétereit kompatibilitási okból megtartjuk,
@@ -240,7 +240,7 @@ export class OrderService {
     return { clientSecret: result.clientSecret };
   }
 
-  async create(createOrderDto: CreateOrderDto, actor?: any, idempotencyKey?: unknown) {
+  async create(createOrderDto: CreateOrderDto, actor?: StoreActor, idempotencyKey?: unknown) {
     if (actor != null) this.requireOrderActor(actor);
     const requestedUserId = createOrderDto.user_id;
     if (requestedUserId != null && (!actor || requestedUserId !== actor.userId)) {
@@ -512,13 +512,13 @@ export class OrderService {
     return savedOrder;
   }
 
-  private requireOrderActor(user: any): void {
+  private requireOrderActor(user: StoreActor | undefined): asserts user is StoreActor & { userId: string } {
     if (typeof user?.userId !== 'string' || !user.userId.trim()) {
       throw new ForbiddenException('A rendeléshez hitelesített felhasználó szükséges!');
     }
   }
 
-  private isOrderAdmin(user: any): boolean {
+  private isOrderAdmin(user: StoreActor | undefined): boolean {
     return typeof user?.role === 'string' && user.role.toLowerCase() === 'admin';
   }
 
@@ -531,7 +531,7 @@ export class OrderService {
     return order;
   }
 
-  private async requireOrderStoreAccess(order: Order, user: any): Promise<void> {
+  private async requireOrderStoreAccess(order: Order, user: StoreActor | undefined): Promise<void> {
     if (this.isOrderAdmin(user)) return;
     // A tényleges, tárolt bolthoz ellenőrzünk, nem a kliens által küldött storeId-hoz.
     const storeId = order.store_id || order.store?.id;
@@ -543,7 +543,7 @@ export class OrderService {
     }
   }
 
-  async findAll(user?: any) {
+  async findAll(user?: StoreActor) {
     this.requireOrderActor(user);
     if (!this.isOrderAdmin(user)) {
       throw new ForbiddenException('A globális rendeléslista csak adminisztrátor számára elérhető!');
@@ -554,7 +554,7 @@ export class OrderService {
     return orders.map(orderForManagement);
   }
 
-  private async assertStoreOrderListAccess(storeId: string, user: any) {
+  private async assertStoreOrderListAccess(storeId: string, user: StoreActor | undefined) {
     this.requireOrderActor(user);
     if (typeof storeId !== 'string' || !storeId.trim()) {
       throw new BadRequestException('Hiányzik a bolt azonosítója!');
@@ -564,7 +564,7 @@ export class OrderService {
     }
   }
 
-  async findStoreOrderPage(storeId: string, user: any, page: ListPage) {
+  async findStoreOrderPage(storeId: string, user: StoreActor | undefined, page: ListPage) {
     await this.assertStoreOrderListAccess(storeId, user);
     return paginated(await this.orderRepository.findAndCount({
       where: { store_id: storeId },
@@ -575,7 +575,7 @@ export class OrderService {
     }), page);
   }
 
-  async findOrdersByStore(storeId: string, user: any) {
+  async findOrdersByStore(storeId: string, user: StoreActor | undefined) {
     await this.assertStoreOrderListAccess(storeId, user);
     const orders = await this.orderRepository.find({
       where: { store: { id: storeId } },
@@ -585,7 +585,7 @@ export class OrderService {
     return orders.map(orderForManagement);
   }
 
-  async findOrdersByCustomer(userId: string) {
+  async findOrdersByCustomer(userId: string | undefined) {
     if (!userId) return [];
     const orders = await this.orderRepository.find({
       where: { user_id: userId },
@@ -595,7 +595,7 @@ export class OrderService {
     return orders.map(orderForCustomer);
   }
 
-  async findOne(id: string, user: any) {
+  async findOne(id: string, user: StoreActor | undefined) {
     this.requireOrderActor(user);
     const order = await this.loadOrder(id);
     // A vendégrendelés null azonosítója soha nem jelent tulajdonosi jogot.
@@ -605,7 +605,7 @@ export class OrderService {
     return orderForManagement(order);
   }
 
-  async update(id: string, updateOrderDto: UpdateOrderDto, user: any) {
+  async update(id: string, updateOrderDto: UpdateOrderDto, user: StoreActor | undefined) {
     this.requireOrderActor(user);
     const order = await this.loadOrder(id);
     await this.requireOrderStoreAccess(order, user);
@@ -708,7 +708,7 @@ export class OrderService {
 
   // Kizárólag a bolt rendeléskezelője vagy platformadmin indíthatja.
   // Lejárt, ismert PaymentIntent egyeztetése; nincs automatikus új fizetés.
-  async reconcilePayment(id: string, user: any) {
+  async reconcilePayment(id: string, user: StoreActor | undefined) {
     this.requireOrderActor(user);
     const order = await this.loadOrder(id);
     await this.requireOrderStoreAccess(order, user);
@@ -787,7 +787,7 @@ export class OrderService {
     return { orderId: id, state: 'CANCELLED' };
   }
 
-  async remove(id: string, user: any) {
+  async remove(id: string, user: StoreActor | undefined) {
     this.requireOrderActor(user);
     const order = await this.loadOrder(id);
     await this.requireOrderStoreAccess(order, user);

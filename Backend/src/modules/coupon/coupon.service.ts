@@ -14,7 +14,7 @@ import { isUUID, isISO8601 } from 'class-validator';
 import { Category } from '../category/entities/category.entity';
 import { Product } from '../product/entities/product.entity';
 import { StoreService } from '../store/store.service';
-import { StoreAccessService } from '../store-team/store-access.service';
+import { StoreAccessService, type StoreActor } from '../store-team/store-access.service';
 
 export interface CouponCalculationResult {
   coupon: Coupon;
@@ -26,6 +26,8 @@ export interface CouponCalculationResult {
   discountAmount: number;
   finalTotal: number;
 }
+
+type CouponActor = Omit<StoreActor, 'role'> & { role?: unknown };
 
 @Injectable()
 export class CouponService {
@@ -47,23 +49,25 @@ export class CouponService {
     return normalized;
   }
 
-  private requireActor(user: any): void {
+  private requireActor(user: CouponActor | undefined): asserts user is CouponActor & { userId: string } {
     if (typeof user?.userId !== 'string' || !user.userId.trim()) {
       throw new ForbiddenException('Hitelesített felhasználó szükséges.');
     }
   }
 
-  private isAdmin(user: any): boolean {
+  private isAdmin(user: CouponActor | undefined): boolean {
     return typeof user?.role === 'string' && user.role.toLowerCase() === 'admin';
   }
 
-  private async ensureStoreAccess(storeId: string, user: any) {
+  private async ensureStoreAccess(storeId: string, user: CouponActor | undefined) {
     this.requireActor(user);
     if (typeof storeId !== 'string' || !isUUID(storeId)) {
       throw new BadRequestException('Érvénytelen boltazonosító.');
     }
     if (!this.isAdmin(user) &&
-        await this.storeAccess.validateStoreAccess(storeId, user, 'canManageProducts') !== true) {
+        await this.storeAccess.validateStoreAccess(storeId, {
+          userId: user.userId, role: typeof user.role === 'string' ? user.role : undefined,
+        }, 'canManageProducts') !== true) {
       throw new ForbiddenException('Nincs megfelelő bolti jogosultság.');
     }
     const store = await this.storeService.findOne(storeId, user);
@@ -187,7 +191,7 @@ export class CouponService {
     }
   }
 
-  async create(storeId: string, dto: CreateCouponDto, user: any) {
+  async create(storeId: string, dto: CreateCouponDto, user: CouponActor | undefined) {
     await this.ensureStoreAccess(storeId, user);
 
     this.validateInput(dto);
@@ -224,7 +228,7 @@ export class CouponService {
     return this.saveCoupon(coupon);
   }
 
-  async findAllByStore(storeId: string, user: any) {
+  async findAllByStore(storeId: string, user: CouponActor | undefined) {
     await this.ensureStoreAccess(storeId, user);
     return await this.couponRepository.find({
       where: { storeId },
@@ -232,7 +236,7 @@ export class CouponService {
     });
   }
 
-  async update(storeId: string, couponId: string, dto: UpdateCouponDto, user: any) {
+  async update(storeId: string, couponId: string, dto: UpdateCouponDto, user: CouponActor | undefined) {
     await this.ensureStoreAccess(storeId, user);
 
     // A kupon felhasználása és konfigurációjának módosítása ugyanazt a sort zárolja.
@@ -288,7 +292,7 @@ export class CouponService {
     });
   }
 
-  async remove(storeId: string, couponId: string, user: any) {
+  async remove(storeId: string, couponId: string, user: CouponActor | undefined) {
     await this.ensureStoreAccess(storeId, user);
     return this.couponRepository.manager.transaction(async manager => {
       const repo = manager.getRepository(Coupon);
@@ -503,7 +507,7 @@ export class CouponService {
     };
   }
 
-  async findAllForAdmin(storeId?: string, user?: any) {
+  async findAllForAdmin(storeId?: string, user?: CouponActor) {
     this.requireActor(user);
     if (!this.isAdmin(user)) throw new ForbiddenException('Adminisztrátori jogosultság szükséges.');
     if (storeId !== undefined && (typeof storeId !== 'string' || !isUUID(storeId))) {

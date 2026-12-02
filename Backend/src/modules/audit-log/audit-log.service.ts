@@ -4,7 +4,7 @@ import { Repository, In } from 'typeorm';
 import { AuditLog } from './entities/audit-log.entity';
 import { User } from '../user/entities/user.entity';
 import { Store } from '../store/entities/store.entity';
-import { StoreAccessService } from '../store-team/store-access.service';
+import { StoreAccessService, type StoreActor } from '../store-team/store-access.service';
 import { auditMetadata } from './audit-metadata';
 import { Role } from '../user/enum/role.enum';
 
@@ -30,7 +30,7 @@ export class AuditLogService {
     private readonly storeAccess: StoreAccessService,
   ) {}
 
-  private isAdmin(user: any): boolean {
+  private isAdmin(user: StoreActor | undefined): boolean {
     return typeof user?.role === 'string' && user.role.toLowerCase() === 'admin';
   }
 
@@ -62,7 +62,7 @@ export class AuditLogService {
 
   async findByStore(
     storeId: string,
-    user: any,
+    user: StoreActor | undefined,
     filters?: {
       actorUserId?: string;
       action?: string;

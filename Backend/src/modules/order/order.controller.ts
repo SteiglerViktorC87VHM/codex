@@ -1,3 +1,4 @@
+import type { StoreActor } from '../store-team/store-access.service';
 import { listPage } from '../../config/list-page';
 import { Controller, Get, Post, Body, Param, Patch, Delete, ParseUUIDPipe, Request, UseGuards, BadRequestException, Header, Headers, Query } from '@nestjs/common';
 import { OrderService } from './order.service';
@@ -14,6 +15,8 @@ import { MaintenanceGuard } from '../auth/guards/maintenance.guard';
 import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard';
 import { issueGuestCheckoutToken } from './guest-checkout-token';
 
+type OrderRequestActor = StoreActor & { sub?: string; id?: string };
+
 @ApiTags('order')
 @Controller('order') 
 export class OrderController {
@@ -29,7 +32,7 @@ export class OrderController {
     @Body('storeId') storeId: string,
     @Body('cartItems') cartItems?: any[],
     @Body('sessionId') sessionId?: string,
-    @Request() req?: any,
+    @Request() req?: { user?: OrderRequestActor },
     @Body('guestCheckoutToken') guestCheckoutToken?: string,
   ) {
     if (!storeId) throw new BadRequestException('Hiányzik a bolt azonosítója (storeId) a kérésből!');
@@ -43,7 +46,7 @@ export class OrderController {
   @UseGuards(MaintenanceGuard, OptionalJwtAuthGuard)
   @Header('Cache-Control', 'no-store')
   @Post()
-  async create(@Body() createOrderDto: CreateOrderDto, @Request() req?: any,
+  async create(@Body() createOrderDto: CreateOrderDto, @Request() req?: { user?: OrderRequestActor },
     @Headers('idempotency-key') idempotencyKey?: string) {
     if (typeof idempotencyKey !== 'string' || !idempotencyKey) {
       throw new BadRequestException('Hiányzik az Idempotency-Key fejléc!');
@@ -61,7 +64,7 @@ export class OrderController {
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Get('my-orders')
-  findMyOrders(@Request() req) {
+  findMyOrders(@Request() req: { user?: OrderRequestActor }) {
     const userId = req.user?.sub || req.user?.id || req.user?.userId;
     return this.orderService.findOrdersByCustomer(userId);
   }
@@ -70,7 +73,7 @@ export class OrderController {
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Get(':id')
-  findOne(@Param('id', ParseUUIDPipe) id: string, @Request() req) {
+  findOne(@Param('id', ParseUUIDPipe) id: string, @Request() req: { user?: OrderRequestActor }) {
     // Ezt a Service-ben kezeljük, mert vagy a vásárlóé a rendelés, vagy egy bolti dolgozó nézi meg (storeId alapján)
     return this.orderService.findOne(id, req.user);
   }
@@ -87,7 +90,7 @@ export class OrderController {
   @Header('Cache-Control', 'no-store')
   findStoreOrders(
     @Param('storeId', ParseUUIDPipe) storeId: string,
-    @Request() req,
+    @Request() req: { user?: OrderRequestActor },
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
@@ -103,7 +106,7 @@ export class OrderController {
   update(
     @Param('id', ParseUUIDPipe) id: string, 
     @Body() updateOrderDto: UpdateOrderDto, 
-    @Request() req
+    @Request() req: { user?: OrderRequestActor }
     // Ne felejtsd: a frontendnek a Body-ban vagy a Query-ben kell küldenie a storeId-t a Guardnak!
   ) {
     return this.orderService.update(id, updateOrderDto, req.user);
@@ -114,7 +117,7 @@ export class OrderController {
   @RequireStorePermission('canManageOrders')
   @Header('Cache-Control', 'no-store')
   @Post(':id/reconcile-payment')
-  reconcilePayment(@Param('id', ParseUUIDPipe) id: string, @Request() req: any) {
+  reconcilePayment(@Param('id', ParseUUIDPipe) id: string, @Request() req: { user?: OrderRequestActor }) {
     return this.orderService.reconcilePayment(id, req.user);
   }
 
@@ -124,7 +127,7 @@ export class OrderController {
   @Delete(':id')
   remove(
     @Param('id', ParseUUIDPipe) id: string, 
-    @Request() req
+    @Request() req: { user?: OrderRequestActor }
     // Ne felejtsd: a frontendnek a Query-ben (pl. ?storeId=...) kell küldenie a storeId-t a Guardnak!
   ) {
     return this.orderService.remove(id, req.user);
@@ -136,7 +139,7 @@ export class OrderController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @Get()
-  findAll(@Request() req) {
+  findAll(@Request() req: { user?: OrderRequestActor }) {
     return this.orderService.findAll(req.user);
   }
 }
