@@ -1,6 +1,8 @@
 import type { NextFunction, Request, Response } from 'express';
 import { JwtService } from '@nestjs/jwt';
 import { AuditLog } from '../src/modules/audit-log/entities/audit-log.entity';
+import { readPluginConfig } from '../src/modules/installed-plugin/plugin-config-encryption';
+import { InstalledPluginService } from '../src/modules/installed-plugin/installed-plugin.service';
 import { InstalledPlugin } from '../src/modules/installed-plugin/entities/installed-plugin.entity';
 import { Plugin } from '../src/modules/plugin/entities/plugin.entity';
 import { WebhookEvent } from '../src/modules/webhook-event/entities/webhook-event.entity';
@@ -667,7 +669,7 @@ describe('Store and authentication HTTP contracts', () => {
       expect(response.headers['cache-control']).toBe('no-store');
       expect(response.headers['referrer-policy']).toBe('no-referrer');
       expect(response.headers.location).toBe(`${new URL(process.env.FRONTEND_URL!).origin}/stores/${store.id}/plugins?stripe=success`);
-      expect((await installs.findOneByOrFail({ id: installation.id })).config.destinationAccountId).toBe(attempt.accountId);
+      expect(readPluginConfig(await installs.findOneByOrFail({ id: installation.id }))).toMatchObject({ destinationAccountId: attempt.accountId });
       await http.get(path).query({ state: secret }).expect(400);
       expect(retrieve).toHaveBeenCalledTimes(1);
     } finally {
@@ -1077,12 +1079,25 @@ describe('Store and authentication HTTP contracts', () => {
       provider: { sessions: [{ refresh_token: 'synthetic-refresh-value', region: 'test' }] },
       display: { labels: ['fixture'] },
     } };
+    const previousKey = process.env.PLUGIN_CONFIG_ACTIVE_KEY;
+    const previousKeys = process.env.PLUGIN_CONFIG_KEYS;
+    const fixtureKey = randomBytes(32).toString('base64url');
+    process.env.PLUGIN_CONFIG_ACTIVE_KEY = 'e2e';
+    process.env.PLUGIN_CONFIG_KEYS = JSON.stringify({ e2e: fixtureKey });
     try {
       await http.post('/installed-plugins').send(install).expect(401);
       await http.post('/installed-plugins').auth(actor(foreignOwner), bearer).query({ storeId: foreignStore.id })
         .send(install).expect(403);
       const created = await http.post('/installed-plugins').auth(actor(delegate), bearer).send(install).expect(201);
-      const id = created.body.id;
+      const { id } = created.body as { id: string };
+      const runtime = app.get(InstalledPluginService);
+      const verifyStorage = async (config: unknown) => {
+        const stored = (await installations.findOneByOrFail({ id })).config;
+        expect(stored).toMatchObject({ __codexInstalledPluginConfig: 1, keyId: 'e2e' });
+        expect(JSON.stringify(stored)).not.toContain('synthetic-');
+        expect((await runtime.findAllByStore(store.id)).find(entry => entry.id === id)?.config).toEqual(config);
+      };
+      await verifyStorage(install.config);
       const checkProjection = (row: { config: unknown; configuredSecrets: string[] }, blockId: number) => {
         expect(row.config).toEqual({ blockId, display: install.config.display });
         expect(new Set(row.configuredSecrets)).toEqual(new Set(['apiKey', 'credential', 'provider']));
@@ -1098,18 +1113,33 @@ describe('Store and authentication HTTP contracts', () => {
       const updated = await http.patch(`/installed-plugins/${id}`).auth(actor(delegate), bearer)
         .send({ config: { blockId: 23, display: install.config.display } }).expect(200);
       checkProjection(updated.body, 23);
-      expect((await installations.findOneByOrFail({ id })).config).toEqual({ ...install.config, blockId: 23 });
+      await verifyStorage({ ...install.config, blockId: 23 });
       const provider = { sessions: [{ refresh_token: 'synthetic-replacement', region: 'test' }] };
       const rotated = await http.patch(`/installed-plugins/${id}`).auth(actor(delegate), bearer)
         .send({ config: { blockId: 23, display: install.config.display, provider } }).expect(200);
       checkProjection(rotated.body, 23);
-      expect((await installations.findOneByOrFail({ id })).config).toEqual({ ...install.config, blockId: 23, provider });
+      await verifyStorage({ ...install.config, blockId: 23, provider });
+      const logs = await dataSource.getRepository(AuditLog).findBy({ storeId: store.id, entityId: id });
+      expect(logs).toHaveLength(3);
+      expect(JSON.stringify(logs)).not.toContain('synthetic-');
+      process.env.PLUGIN_CONFIG_KEYS = JSON.stringify({ e2e: randomBytes(32).toString('base64url') });
+      await http.get(`/installed-plugins/${id}`).auth(actor(admin), bearer).expect(503);
+      process.env.PLUGIN_CONFIG_KEYS = JSON.stringify({ e2e: fixtureKey });
+      await http.patch(`/installed-plugins/${id}`).auth(actor(foreignOwner), bearer)
+        .send({ store_id: foreignStore.id, config: { blockId: 999 } }).expect(403);
       await members.delete(membership.id);
       await http.get(`/installed-plugins/${id}`).auth(actor(delegate), bearer).expect(403);
+      await http.patch(`/installed-plugins/${id}`).auth(actor(delegate), bearer)
+        .send({ config: { blockId: 999 } }).expect(403);
+      await verifyStorage({ ...install.config, blockId: 23, provider });
       await http.post('/installed-plugins').auth(actor(delegate), bearer).send(install).expect(403);
       await plugins.update(plugin.id, { is_active: false });
       await http.post('/installed-plugins').auth(actor(admin), bearer).send({ ...install, store_id: foreignStore.id }).expect(409);
     } finally {
+      if (previousKey === undefined) delete process.env.PLUGIN_CONFIG_ACTIVE_KEY;
+      else process.env.PLUGIN_CONFIG_ACTIVE_KEY = previousKey;
+      if (previousKeys === undefined) delete process.env.PLUGIN_CONFIG_KEYS;
+      else process.env.PLUGIN_CONFIG_KEYS = previousKeys;
       await installations.delete({ plugin_id: plugin.id });
       await dataSource.getRepository(AuditLog).delete({ storeId: store.id, actorUserId: delegate.id });
       await roles.delete(role.id);

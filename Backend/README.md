@@ -208,3 +208,15 @@ Futtasd a migrációkat az API frissítése előtt. A termék-, kategória-, old
 A két publikus boltlekérdezés `productId` UUID-t is elfogad. A válasz ugyanazt a publikus termékprojekciót tartalmazza a kért termékre, ha az az adott bolthoz tartozik, egyébként a `products` üres. Szűrő nélkül megmarad a teljes lista. Az `includeProducts=false` mindkét esetben kihagyja a termékeket.
 
 A production opt-in és a visszaállítás feltételeit a [cache-audit](../CODEX_CACHE_OPTIMIZATION_AUDIT.md) rögzíti. A Redis limiter tárolójára a cache méretezése miatt se alkalmazz a limiterállapotot idő előtt kilakoltató közös memóriapolitikát.
+
+## A plugintelepítési konfiguráció titkosítása
+
+A `PLUGIN_CONFIG_ACTIVE_KEY` az írókulcs azonosítója. A `PLUGIN_CONFIG_KEYS` JSON objektum a kulcsazonosítókat 32 véletlen bájt base64url kódolásához rendeli. Új kulcshoz használható a `node -p "require('node:crypto').randomBytes(32).toString('base64url')"` parancs egy védett helyi terminálban. A nyers kulcs titoktárolóba kerüljön. A konfiguráció ugyanabban a JSONB oszlopban marad. Az AES-256-GCM boríték verziót, kulcsazonosítót, nonce-ot és hitelesítési címkét tárol. A hitelesítés a telepítés, a bolt és a katalógusplugin azonosítójához kötött. Konfigurált kulcstár mellett az új írások már titkosítottak. A régi JSON konfigurációk az átállásig olvashatók.
+
+1. Készíts adatbázismentést. Ellenőrizd a visszaállítást elkülönített példányon. Az adatbázis-mentéstől elkülönítve mentsd és ellenőrizd az összes szükséges kulcsverziót.
+2. Ürítsd ki a forgalmat és állítsd le az összes régi backendpéldányt, illetve konfigurációt író háttérfolyamatot. A régi bináris a titkosított konfigurációt nem tudja értelmezni. Ugyanazt az új buildet és kulcstárat kapja minden új backend és az átállást végző folyamat.
+3. Build után futtasd az `npm run db:rekey-plugin-configs` próbaüzemet. Ellenőrizd a feldolgozandó sorok számát, majd futtasd az `npm run db:rekey-plugin-configs -- --apply` parancsot. A parancs sorzárakkal, legfeljebb 100 soros tranzakciókban dolgozik és csak összesített darabszámot ír ki. Hiba esetén az éppen futó köteg visszagörgethető, a korábban lezárt kötegek titkosítva maradnak. A javítás után futtasd újra az átállást.
+4. Ismételd meg a próbaüzemet. Az elvárt eredmény `pending: 0`. Újraindítás előtt külön teszteld a szolgáltatói konfiguráció olvasását egy helyi visszaállításon. A hiányzó vagy hibás kulcs miatt az érintett művelet zártan hibázik.
+5. Rotációhoz add hozzá az új kulcsot az olvasókulcsok listájához minden példányon, majd állítsd át az aktív kulcsazonosítót. Az összes író átállítása után ismételd meg a száraz és az író futást. A régi kulcsot csak az aktuális adatok és a megőrzött mentések hozzáférési igényének ellenőrzése után vedd ki az aktív környezetből. A régebbi mentésekhez szükséges kulcsot tartsd meg védett archívumban.
+
+Az átállás előtti mentések és a PostgreSQL fizikai előzményei tartalmazhatnak nyílt szöveget. A mentések retenciójáról és hozzáféréséről külön kell gondoskodni. A korábban kiszivárgott Stripe-kulcs visszavonása továbbra is kiadási feltétel. [Kiadási ellenőrzőlista](../CODEX_RELEASE_CHECKLIST.md)

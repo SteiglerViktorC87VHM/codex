@@ -4,11 +4,13 @@ import { randomUUID } from 'node:crypto';
 import type { Request, Response, NextFunction } from 'express';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { validateRuntimeEnvironment } from './config/runtime-config';
+import { pluginConfigKeyring } from './modules/installed-plugin/plugin-config-encryption';
 import { AppModule } from './app.module';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
 async function bootstrap() {
+  pluginConfigKeyring();
   const { port, trustedProxyHops, frontendOrigin } = validateRuntimeEnvironment();
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     rawBody: true, // Stripe verifies the original webhook body.

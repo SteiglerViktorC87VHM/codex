@@ -14,9 +14,9 @@ export class InstalledPlugin {
   @Column({ type: 'uuid' })
   plugin_id: string;
 
-  // Itt tároljuk a plugin egyedi beállításait (pl. Stripe titkos kulcs)
+  // Storage only. Use readPluginConfig and writePluginConfig at the runtime boundary.
   @Column({ type: 'jsonb', nullable: true })
-  config: any;
+  config: unknown;
 
   @Column({ default: true })
   enabled: boolean;

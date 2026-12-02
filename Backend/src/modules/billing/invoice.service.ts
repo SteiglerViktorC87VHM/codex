@@ -6,9 +6,16 @@ import { InvoiceFactory } from './invoice.factory';
 import { InstalledPluginService } from '../installed-plugin/installed-plugin.service';
 import { NotificationService } from '../notification/notification.service';
 import { Order } from '../order/entities/order.entity';
-import { InvoiceAttemptError, InvoiceResult, canDispatchInvoice } from './invoice.interface';
+import { InvoiceAttemptError, InvoiceConfig, InvoiceResult, canDispatchInvoice } from './invoice.interface';
 
 import { invoiceAttemptBinding, invoiceDocumentId } from './invoice-attempt-binding';
+
+function invoiceConfig(config: Record<string, unknown> | null): InvoiceConfig | undefined {
+  if (!config || typeof config.apiKey !== 'string' || !config.apiKey.trim()) return;
+  const { apiKey, blockId, ...options } = config;
+  if (blockId !== undefined && typeof blockId !== 'number' && typeof blockId !== 'string') return;
+  return { ...options, apiKey, blockId };
+}
 
 @Injectable()
 export class InvoiceService {
@@ -55,9 +62,9 @@ export class InvoiceService {
         await finish({ invoiceAttemptState: 'RETRYABLE' });
         return null;
       }
-      if (active.length !== 1 || !active[0].config) throw new InvoiceAttemptError('SAFE_TO_RETRY');
+      const config = active.length === 1 ? invoiceConfig(active[0].config) : undefined;
+      if (!config) throw new InvoiceAttemptError('SAFE_TO_RETRY');
       const identifier = active[0].plugin.identifier;
-      const config = { ...active[0].config };
       const provider = this.invoiceFactory.getProvider(identifier);
       const binding = invoiceAttemptBinding(storeId, identifier, config);
       // The provider credential is bound durably before any external request.
@@ -130,9 +137,9 @@ export class InvoiceService {
     let result: InvoiceResult | null;
     try {
       const active = (await this.pluginService.findAllByStore(storeId)).filter(ip => ip.enabled === true && ip.plugin?.category === 'invoice');
-      if (active.length !== 1 || !active[0].config) throw new ConflictException('A számlázó konfiguráció nem igazolható.');
+      const config = active.length === 1 ? invoiceConfig(active[0].config) : undefined;
+      if (!config) throw new ConflictException('A számlázó konfiguráció nem igazolható.');
       const identifier = active[0].plugin.identifier;
-      const config = { ...active[0].config };
       if (invoiceAttemptBinding(storeId, identifier, config) !== order.invoiceAttemptBinding) throw new ConflictException('A számlázó konfiguráció megváltozott.');
       const provider = this.invoiceFactory.getProvider(identifier);
       if (!provider.retrieveInvoice) throw new ConflictException('A számlázó egyeztetése nem támogatott.');

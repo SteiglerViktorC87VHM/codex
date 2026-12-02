@@ -103,6 +103,7 @@ describe('InstalledPluginService', () => {
     await service.upsertSystemPlugin(storeId, plugin.identifier, config);
     expect(repo.manager.findOne).toHaveBeenCalledWith(Plugin, { where: { identifier: plugin.identifier }, lock: { mode: 'pessimistic_write' } });
     expect(repo.create).toHaveBeenCalledWith({ store_id: storeId, plugin_id: plugin.id, config, enabled: true });
+    expect(repo.save).toHaveBeenCalledWith(expect.objectContaining({ store_id: storeId, plugin_id: plugin.id, config, enabled: true }));
     expect(repo.save).toHaveBeenCalledTimes(1);
   });
 

@@ -9,7 +9,7 @@ export class CreateInstalledPluginDto {
 
   @IsObject()
   @IsOptional()
-  config?: any;
+  config?: Record<string, unknown>;
 
   @IsBoolean()
   @IsOptional()

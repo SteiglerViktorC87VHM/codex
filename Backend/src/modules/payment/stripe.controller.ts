@@ -5,6 +5,7 @@ import { DataSource, EntityManager } from 'typeorm';
 import Stripe from 'stripe';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { InstalledPluginService } from '../installed-plugin/installed-plugin.service';
+import { pluginConfigObject, readPluginConfig, writePluginConfig } from '../installed-plugin/plugin-config-encryption';
 import { InstalledPlugin } from '../installed-plugin/entities/installed-plugin.entity';
 import { Plugin } from '../plugin/entities/plugin.entity';
 import { Store } from '../store/entities/store.entity';
@@ -68,13 +69,14 @@ export class StripeController {
       where: { id: rows[0].id, store_id: storeId, plugin_id: plugin.id }, lock: { mode: 'pessimistic_write' },
     });
     if (!install || install.enabled !== true) throw new ConflictException('A Stripe telepítés nem aktív.');
-    if (install.config != null && (typeof install.config !== 'object' || Array.isArray(install.config))) {
+    const config = readPluginConfig(install);
+    if (config != null && !pluginConfigObject(config)) {
       throw new ConflictException('A Stripe konfiguráció hibás.');
     }
-    if ((install.config?.destinationAccountId != null && install.config.destinationAccountId !== '') || store.stripe_account_id) {
+    if ((config?.destinationAccountId != null && config.destinationAccountId !== '') || store.stripe_account_id) {
       throw new ConflictException('Már létezik Stripe fiókkötés. A csere külön egyeztetést igényel.');
     }
-    return install;
+    return { install, config };
   }
 
   private validateAttempt(attempt: StripeConnectAttempt | null, hash: string): StripeConnectAttempt {
@@ -106,7 +108,7 @@ export class StripeController {
     const state = randomBytes(32).toString('hex');
     const stateHash = digest(state);
     const attempt = await this.dataSource.transaction(async manager => {
-      const install = await this.target(manager, storeId, actorId);
+      const { install } = await this.target(manager, storeId, actorId);
       const old = await manager.findOne(StripeConnectAttempt, { where: { storeId }, lock: { mode: 'pessimistic_write' } });
       if (old?.completedAt) throw new ConflictException('A Stripe fiók már csatlakoztatva volt.');
       const same = old && old.actorId === actorId && old.installationId === install.id;
@@ -130,7 +132,7 @@ export class StripeController {
     if (!accountId(bound)) throw new ConflictException('A Stripe fiókazonosító hibás.');
     const savedAccount = bound;
     await this.dataSource.transaction(async manager => {
-      const install = await this.target(manager, storeId, actorId);
+      const { install } = await this.target(manager, storeId, actorId);
       const current = this.validateAttempt(await manager.findOne(StripeConnectAttempt, { where: { storeId }, lock: { mode: 'pessimistic_write' } }), stateHash);
       if (current.attemptId !== attempt.attemptId || current.installationId !== install.id || current.actorId !== actorId ||
           (current.accountId !== null && current.accountId !== savedAccount)) throw new ConflictException('A Stripe csatlakoztatás megváltozott.');
@@ -169,24 +171,25 @@ export class StripeController {
     if (!accountId(attempt.accountId)) throw new BadRequestException('Nincs rögzített Stripe fiók.');
     await this.authorize(this.dataSource.manager, attempt.storeId, attempt.actorId);
     // No remote I/O under a database write lock. Recheck all local state before commit.
-    const account: any = await this.provider(() => this.stripe.accounts.retrieve(attempt.accountId!));
-    if (!account || account.deleted || account.id !== attempt.accountId || account.type !== 'standard' ||
-        account.metadata?.platform_store_id !== attempt.storeId || account.metadata?.platform_connect_attempt !== attempt.attemptId) {
+    const account: unknown = await this.provider(() => this.stripe.accounts.retrieve(attempt.accountId!));
+    if (!pluginConfigObject(account) || account.deleted || typeof account.id !== 'string' ||
+        account.id !== attempt.accountId || account.type !== 'standard' || !pluginConfigObject(account.metadata) ||
+        account.metadata.platform_store_id !== attempt.storeId || account.metadata.platform_connect_attempt !== attempt.attemptId) {
       throw new BadRequestException('A Stripe fiók nem egyezik a csatlakoztatási kéréssel.');
     }
     const redirect = `${frontend}/stores/${attempt.storeId}/plugins`;
-    if (account.details_submitted !== true || account.capabilities?.transfers !== 'active' || account.payouts_enabled !== true) {
+    if (account.details_submitted !== true || (!pluginConfigObject(account.capabilities) || account.capabilities.transfers !== 'active') || account.payouts_enabled !== true) {
       return res.redirect(`${redirect}?stripe=incomplete`);
     }
     await this.dataSource.transaction(async manager => {
-      const install = await this.target(manager, attempt.storeId, attempt.actorId);
+      const { install, config } = await this.target(manager, attempt.storeId, attempt.actorId);
       const current = this.validateAttempt(await manager.findOne(StripeConnectAttempt, { where: { storeId: attempt.storeId }, lock: { mode: 'pessimistic_write' } }), hash);
       if (current.attemptId !== attempt.attemptId || current.accountId !== account.id || current.actorId !== attempt.actorId ||
           current.installationId !== install.id || current.installationId !== attempt.installationId) {
         throw new ConflictException('A Stripe csatlakoztatás megváltozott.');
       }
       const updated = await manager.update(InstalledPlugin, { id: install.id, store_id: attempt.storeId, plugin_id: install.plugin_id, enabled: true }, {
-        config: { ...(install.config ?? {}), destinationAccountId: account.id },
+        config: writePluginConfig(install, { ...config, destinationAccountId: account.id }),
       });
       if (updated.affected !== 1) throw new ConflictException('A Stripe telepítés megváltozott.');
       current.completedAt = new Date();
