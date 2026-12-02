@@ -259,6 +259,28 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
       await pagination.getByText('2. oldal').waitFor();
       await pagination.getByRole('button', { name: 'Előző' }).click();
       await pagination.getByText('1. oldal').waitFor();
+      const webhookPageRequest = url => url.origin === new URL(apiURL).origin &&
+        url.pathname === '/webhook-events' && url.searchParams.get('page') === '1';
+      const release = Promise.withResolvers();
+      await admin.route(webhookPageRequest, async route => {
+        await release.promise;
+        await route.continue().catch(() => undefined);
+      }, { times: 1 });
+      try {
+        const started = admin.waitForRequest(req => webhookPageRequest(new URL(req.url())));
+        const cancelled = admin.waitForEvent('requestfailed', {
+          predicate: req => webhookPageRequest(new URL(req.url())),
+        });
+        await admin.getByRole('button', { name: /Frissítés/ }).click();
+        await started;
+        await admin.getByRole('button', { name: /Belépési napló/ }).click();
+        await cancelled;
+      } finally {
+        release.resolve();
+      }
+      await admin.getByRole('button', { name: 'Webhooks', exact: true }).click();
+      await admin.getByRole('table').waitFor();
+      await pagination.getByText('1. oldal').waitFor();
       console.log('The administrator can navigate webhook audit pages.');
     }
     assert.deepEqual(pageErrors, [], 'Unexpected browser page errors');

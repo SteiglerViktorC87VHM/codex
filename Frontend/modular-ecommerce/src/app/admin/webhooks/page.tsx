@@ -2,6 +2,8 @@
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { fetchWithAuth } from '../../../lib/api';
+import { readWebhookPage, type WebhookRow } from './webhook-page';
+import { WebhookTable } from './webhook-table';
 
 interface StoreOption {
   id: string;
@@ -134,10 +136,11 @@ export default function AdminWebhooksPage() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
+  const [refreshVersion, setRefreshVersion] = useState(0);
   const [activeTab, setActiveTab] = useState<'webhooks' | 'store-logs' | 'login-logs'>('webhooks');
 
   // --- 1. WEBHOOKS ÁLLAPOT ---
-  const [logs, setLogs] = useState<any[]>([]);
+  const [logs, setLogs] = useState<WebhookRow[]>([]);
   const [webhookPage, setWebhookPage] = useState(1);
   const [hasNextWebhookPage, setHasNextWebhookPage] = useState(false);
   const [webhookError, setWebhookError] = useState('');
@@ -165,15 +168,16 @@ export default function AdminWebhooksPage() {
   const [loginSearch, setLoginSearch] = useState('');
   const [expandedLoginLogId, setExpandedLoginLogId] = useState<string | null>(null);
 
-  const loadLogs = useCallback(async (signal?: AbortSignal) => {
+  const loadLogs = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
     setWebhookError('');
     try {
       const query = new URLSearchParams({ page: searchParams.get('page') || '1' });
       const search = searchParams.get('search');
       if (search) query.set('search', search);
-      const data = await fetchWithAuth(`/webhook-events?${query}`, { signal });
-      if (signal?.aborted || !data) return;
+      const response: unknown = await fetchWithAuth(`/webhook-events?${query}`, { signal });
+      if (signal.aborted) return;
+      const data = readWebhookPage(response);
       setLogs(data.items);
       setWebhookPage(data.page);
       setHasNextWebhookPage(data.hasNext);
@@ -190,7 +194,7 @@ export default function AdminWebhooksPage() {
     router.push(`${pathname}?${query}`);
   };
 
-  const loadStoreAuditLogs = useCallback(async () => {
+  const loadStoreAuditLogs = useCallback(async (signal: AbortSignal) => {
     setStoreLogsLoading(true);
     try {
       const query = new URLSearchParams();
@@ -199,7 +203,8 @@ export default function AdminWebhooksPage() {
       if (selectedEntityType) query.set('entityType', selectedEntityType);
       query.set('limit', '250');
 
-      const data = await fetchWithAuth(`/audit-logs/admin?${query.toString()}`);
+      const data = await fetchWithAuth(`/audit-logs/admin?${query.toString()}`, { signal });
+      if (signal.aborted) return;
       if (Array.isArray(data)) {
         setStoreLogs(data);
       } else {
@@ -208,13 +213,13 @@ export default function AdminWebhooksPage() {
         if (Array.isArray(data?.actors)) setActors(data.actors);
       }
     } catch (error) {
-      console.error('Hiba a boltok auditnaplóinak lekérésekor', error);
+      if (!signal.aborted) console.error('Hiba a boltok auditnaplóinak lekérésekor', error);
     } finally {
-      setStoreLogsLoading(false);
+      if (!signal.aborted) setStoreLogsLoading(false);
     }
   }, [selectedStoreId, selectedActorId, selectedEntityType]);
 
-  const loadLoginAuditLogs = useCallback(async () => {
+  const loadLoginAuditLogs = useCallback(async (signal: AbortSignal) => {
     setLoginLogsLoading(true);
     try {
       const query = new URLSearchParams();
@@ -224,28 +229,23 @@ export default function AdminWebhooksPage() {
       if (loginSearch.trim()) query.set('search', loginSearch.trim());
       query.set('limit', '200');
 
-      const data = await fetchWithAuth(`/auth/login-logs?${query.toString()}`);
+      const data = await fetchWithAuth(`/auth/login-logs?${query.toString()}`, { signal });
+      if (signal.aborted) return;
       setLoginLogs(Array.isArray(data) ? data : []);
     } catch (error) {
-      console.error('Hiba a belépési naplók lekérésekor', error);
+      if (!signal.aborted) console.error('Hiba a belépési naplók lekérésekor', error);
     } finally {
-      setLoginLogsLoading(false);
+      if (!signal.aborted) setLoginLogsLoading(false);
     }
   }, [loginSuccessFilter, loginCityFilter, loginIpFilter, loginSearch]);
 
   useEffect(() => {
     const controller = new AbortController();
-    void loadLogs(controller.signal);
+    const loadActiveTab = activeTab === 'webhooks' ? loadLogs
+      : activeTab === 'store-logs' ? loadStoreAuditLogs : loadLoginAuditLogs;
+    void loadActiveTab(controller.signal);
     return () => controller.abort();
-  }, [loadLogs]);
-
-  useEffect(() => {
-    if (activeTab === 'store-logs') {
-      loadStoreAuditLogs();
-    } else if (activeTab === 'login-logs') {
-      loadLoginAuditLogs();
-    }
-  }, [activeTab, loadStoreAuditLogs, loadLoginAuditLogs]);
+  }, [activeTab, refreshVersion, loadLogs, loadStoreAuditLogs, loadLoginAuditLogs]);
 
   const handleStoreChange = (newStoreId: string) => {
     setSelectedStoreId(newStoreId);
@@ -316,49 +316,6 @@ export default function AdminWebhooksPage() {
     router.push(`${pathname}?${currentQuery.toString()}`);
   };
 
-  const handleRefreshActiveTab = () => {
-    if (activeTab === 'webhooks') {
-      loadLogs();
-    } else if (activeTab === 'store-logs') {
-      loadStoreAuditLogs();
-    } else {
-      loadLoginAuditLogs();
-    }
-  };
-
-  const getStatusBadge = (status: string) => {
-    switch (status?.toUpperCase()) {
-      case 'SUCCESS':
-      case 'PROCESSED':
-      case 'SUCCEEDED':
-        return <span className="px-3 py-1 bg-emerald-900/40 text-emerald-400 border border-emerald-500/30 rounded-full text-[10px] font-black tracking-widest">SIKERES</span>;
-      case 'FAILED':
-      case 'ERROR':
-      case 'CANCELLED':
-        return <span className="px-3 py-1 bg-red-900/40 text-red-400 border border-red-500/30 rounded-full text-[10px] font-black tracking-widest">HIBA</span>;
-      default:
-        return <span className="px-3 py-1 bg-orange-900/40 text-orange-400 border border-orange-500/30 rounded-full text-[10px] font-black tracking-widest">FOLYAMATBAN</span>;
-    }
-  };
-
-  const getEventSource = (log: any) => {
-    if (log.order) {
-      return (
-        <div>
-          <span className="text-xs text-indigo-300 font-mono bg-indigo-900/20 px-2 py-1 rounded">Rendelés: {log.order.id.substring(0, 8)}</span>
-        </div>
-      );
-    }
-    if (log.plugin) {
-      return (
-        <div>
-          <span className="text-xs text-pink-300 font-mono bg-pink-900/20 px-2 py-1 rounded">Plugin: {log.plugin.name || log.plugin.id.substring(0, 8)}</span>
-        </div>
-      );
-    }
-    return <span className="text-xs text-slate-300 italic border border-gray-700/50 bg-gray-800/30 px-2 py-1 rounded-full">Rendszer szintű</span>;
-  };
-
   const formatLocation = (entry: LoginAuditEntry) => {
     const parts = [entry.city, entry.region, entry.country].filter(Boolean);
     return parts.length > 0 ? parts.join(', ') : 'Ismeretlen hely';
@@ -427,7 +384,7 @@ export default function AdminWebhooksPage() {
 
           <button
             type="button"
-            onClick={handleRefreshActiveTab}
+            onClick={() => setRefreshVersion(version => version + 1)}
             className="px-4 py-2 bg-indigo-600/10 text-indigo-400 hover:bg-indigo-600 hover:text-white rounded-xl text-xs font-black transition-all border border-indigo-500/30 uppercase tracking-widest flex items-center gap-2"
           >
             <span>↻ Frissítés</span>
@@ -471,65 +428,8 @@ export default function AdminWebhooksPage() {
             </form>
           </div>
 
-          <div className="bg-[#001529]/60 border border-indigo-900/30 rounded-[2rem] overflow-hidden shadow-2xl">
-            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Webhook események táblázata">
-              {loading ? (
-                <div className="p-12 text-center text-indigo-400 font-bold animate-pulse text-lg">Naplók frissítése...</div>
-              ) : (
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="bg-[#000b1a] text-[10px] text-indigo-300 font-black uppercase tracking-[0.2em] border-b border-indigo-900/30">
-                      <th className="p-6">Esemény Típusa</th>
-                      <th className="p-6">Státusz</th>
-                      <th className="p-6">Forrás</th>
-                      <th className="p-6">Dátum</th>
-                      <th className="p-6 text-right">Részletek</th>
-                    </tr>
-                  </thead>
-                  <tbody className="text-sm">
-                    {logs.map((log) => (
-                      <tr key={log.id} className="border-b border-white/5 hover:bg-white/5 transition-colors group">
-                        <td className="p-6">
-                          <p className="font-bold text-white text-md">{log.eventType || 'Ismeretlen Esemény'}</p>
-                          <p className="text-[10px] text-slate-300 font-mono mt-1">ID: {log.id}</p>
-                        </td>
-                        <td className="p-6">
-                          {getStatusBadge(log.status)}
-                        </td>
-                        <td className="p-6">
-                          {getEventSource(log)}
-                        </td>
-                        <td className="p-6 text-gray-400 text-xs font-bold">
-                          {log.created_at ? new Date(log.created_at).toLocaleString('hu-HU') : '-'}
-                        </td>
-                        <td className="p-6 text-right">
-                          <button
-                            onClick={() => alert(`Nyers Payload:\n\n${JSON.stringify(log.payload, null, 2)}`)}
-                            className="px-4 py-2 bg-slate-800/50 text-gray-300 hover:bg-slate-700 hover:text-white rounded-lg text-xs font-bold transition-all border border-slate-600/50 uppercase"
-                          >
-                            JSON
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                    {logs.length === 0 && (
-                      <tr>
-                        <td colSpan={5} className="p-12 text-center text-slate-300 italic">Nincsenek rögzített események a megadott szűrésekkel.</td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              )}
-            </div>
-            {webhookError && <p role="alert" className="p-4 text-red-300">{webhookError}</p>}
-            <nav aria-label="Webhooknapló lapozása" className="flex items-center justify-between gap-4 border-t border-white/10 p-4">
-              <button type="button" className="disabled:opacity-40" disabled={loading || webhookPage <= 1}
-                onClick={() => goToWebhookPage(webhookPage - 1)}>Előző</button>
-              <span aria-live="polite">{webhookPage}. oldal</span>
-              <button type="button" className="disabled:opacity-40" disabled={loading || !hasNextWebhookPage}
-                onClick={() => goToWebhookPage(webhookPage + 1)}>Következő</button>
-            </nav>
-          </div>
+          <WebhookTable logs={logs} loading={loading} webhookError={webhookError} webhookPage={webhookPage}
+            hasNextWebhookPage={hasNextWebhookPage} goToWebhookPage={goToWebhookPage} />
         </>
       )}
 
