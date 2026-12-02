@@ -82,3 +82,7 @@ Sikeres a backend 68 egységtesztcsomagja (1717 teszt), 39 PostgreSQL–Redis E2
 ## 15. fázis
 
 A három mód időbélyegzett vegyes profilja, a V8 LRU-telítési próba és a meglévő termék-UPDATE trigger költsége külön mérést kapott. Mindkét production cache-kapcsoló alapból kikapcsolt. [Tartós stabilitási audit](CODEX_LONG_TERM_STABILITY_AUDIT.md)
+
+## 16. fázis
+
+A Builder-vázlat tárolása IndexedDB-ben történik. A kézi publikálás PostgreSQL-revízióval védi a mentést, a storefront cache továbbra is a commitolt adatok szerint frissül. [Builder-audit](CODEX_BUILDER_ENHANCEMENT_AUDIT.md)

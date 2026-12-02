@@ -73,3 +73,7 @@ A boltnyitás, valamint az admin kategória-, webhook- és pluginlista korábbi 
 ## 10. fázis – Kezelői listák és munkamenet
 
 A Chromium-szkript tényleges API-válaszokkal két termékoldal között lép előre és vissza, külön ellenőrzi a kijelentkezéskor eltávolított tokent és a védett profil betöltését. A teljes képernyőolvasós és egyedi bolt-témás vizsgálat nyitott. [Funkcionális bizonyíték](CODEX_FINAL_FIXES.md)
+
+## 16. fázis
+
+A Builder helyi vázlatot, egyértelmű helyreállítási döntést, elkülönült tárolási és szerverállapotot és billentyűzetes undo/redo műveletet kapott. [Builder-audit](CODEX_BUILDER_ENHANCEMENT_AUDIT.md)

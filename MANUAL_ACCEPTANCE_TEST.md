@@ -25,6 +25,15 @@ Indíts szintetikus helyi környezetet a [helyi útmutató](LOCAL_SETUP.md) szer
 | ☐ | Admin, helyi fixture fiókok | Ellenőrizd a platformanalitikát, szűrd a fiók- és terméklistát, lapozz, változtasd meg egy tesztfiók szerepét. | A keresés és a teljes találatszám egyezik. A módosított fiók korábbi munkamenete érvénytelenné válik. |
 | ☐ | Üzemeltető, kizárólag helyi tesztkonténerek | Állítsd le a Redis konténert, majd indítsd vissza. Ismételd meg az adatbázissal. Ezután indítsd újra az API-t. | A liveness 200, a readiness kiesésben 503. Redis nélkül a belépés zárva marad. Visszaállás és API-újraindítás után a korábban mentett adatok olvashatók. |
 
+## Builder-vázlat kézi elfogadása
+
+1. Nyisd meg tulajdonosként a Buildert. Módosíts két külön oldalt. Várd meg a „Helyi vázlat elmentve” állapotot, majd frissítsd az oldalt. Válaszd a vázlat folytatását, és ellenőrizd a korábbi sorrendet, a beágyazott elemet és a megjelenést.
+2. Nyiss külön lapot a storefrontnak. Ellenőrizd, hogy a kézi adatbázismentés előtt a publikus tartalom a korábbi változatot adja. Publikálj, majd nyisd újra a Buildert, és ellenőrizd a sikeresen mentett vázlat takarítását.
+3. Válaszd le a hálózatot nyitott Builder mellett. Módosíts egy blokkot, várd meg a helyi mentést, zárd be a lapot, majd hálózattal nyisd újra. Válaszd a szerverállapot használatát, utána frissíts, és ellenőrizd, hogy ugyanaz a vázlat ismét megnyitható.
+4. Nyisd meg ugyanazt a boltot két lapon. Az egyiken publikálj, a másikon kíséreld meg a korábbi verzió mentését. Ellenőrizd a konfliktusüzenetet, a megmaradó vázlatot és azt, hogy az újabb módosítás csak a kézi megerősítések után írható felül.
+5. Ellenőrizd, hogy másik fiók vagy bolt vázlatai nem jelennek meg. Vond vissza a munkamenetet, és ellenőrizd, hogy a vázlat folytatása újbóli hitelesítést kér.
+6. Próbáld a visszavonást és az újraalkalmazást gombbal és billentyűzettel. Szövegmezőben ellenőrizd a natív szerkesztési visszavonást. Újratöltés előtt próbáld ki az elvetést és a tárolási hiba esetére megjelenő letöltést.
+
 ## Külső szolgáltatók és kiadási feltételek
 
 A következő eseteket elkülönített szolgáltatói tesztfiókokkal és szintetikus adatokkal végezd. [Kiadási ellenőrzőlista](CODEX_RELEASE_CHECKLIST.md)

@@ -76,3 +76,7 @@ A kétpéldányos kiesési próba a lokális réteggel, rollbackkel és tokenenk
 ## 15. fázis
 
 A három cache-módot többtenantos vegyes terhelés, a Builder 50–500 blokkos tesztjét oldalváltás utáni memória- és időzítőmérés egészíti ki. [Tartós stabilitási audit](CODEX_LONG_TERM_STABILITY_AUDIT.md)
+
+## 16. fázis
+
+A kétpéldányos recovery próba most verziózott Builder-publikálást is ellenőriz megmaradt Redis-kulcsok mellett. [Builder-audit](CODEX_BUILDER_ENHANCEMENT_AUDIT.md)

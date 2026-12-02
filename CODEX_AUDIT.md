@@ -372,3 +372,7 @@ Az AUD-077–080 a célzott termékrészlet, az opcionális lokális katalógusc
 ## 15. fázis
 
 Az AUD-081–085 követi az elakadt readiness miatt megmaradó Promise-reakciókat, a Builder-időzítők felszabadítását, a két tenant vegyes terhelését és a függőségek helyreállását. A PostgreSQL HTTP-próba aktuális lefedettsége 128/133. [Tartós stabilitási audit](CODEX_LONG_TERM_STABILITY_AUDIT.md)
+
+## 16. fázis
+
+Az AUD-086–089 a helyi Builder-vázlatot, a jogosultságvédett visszaállítást, a tranzakciós konfliktuskezelést és a korlátos undo/redo történetet követi. [Builder-audit](CODEX_BUILDER_ENHANCEMENT_AUDIT.md)
