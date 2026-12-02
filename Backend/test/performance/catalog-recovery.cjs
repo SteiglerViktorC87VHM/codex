@@ -84,11 +84,16 @@ async function run() {
     assert.deepEqual(await read(0), await read(1));
     assert.equal((await read(0)).items[0].config.content.text, 'first-1');
     const bearer = jwt.sign({ sub: owner, role: 'store_owner', pv: 0 }, process.env.JWT_SECRET, { expiresIn: '10m' });
+    const admission = await fetch(addresses[0] + `/component/store/${first}/builder-revision`, {
+      headers: { Authorization: 'Bearer ' + bearer },
+    });
+    assert.equal(admission.status, 200);
+    const { revision } = await admission.json();
     await redis.sendCommand(['CLIENT', 'PAUSE', '2200', 'ALL']);
     try {
       const saved = await fetch(addresses[0] + `/component/store/${first}/builder`, {
         method: 'PUT', signal: AbortSignal.timeout(1200),
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + bearer },
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + bearer, 'X-Builder-Revision': revision },
         body: JSON.stringify({ config: {}, pages: [{
           id: page, title: 'One', slug: 'one',
           components: [{ type: 'TEXT', config: { content: { text: 'saved-in-outage' } } }],
