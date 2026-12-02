@@ -92,7 +92,13 @@ export default function GlobalSettingsPage() {
 
   const [isSaving, setIsSaving] = useState(false);
   const [isClearingCache, setIsClearingCache] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string; dismiss?: boolean } | null>(null);
+
+  useEffect(() => {
+    if (!feedback?.dismiss) return;
+    const timer = setTimeout(() => setFeedback(null), 3000);
+    return () => clearTimeout(timer);
+  }, [feedback]);
 
   const normalizedRole = role.toLowerCase();
   const isAdmin = normalizedRole === 'admin';
@@ -117,40 +123,38 @@ export default function GlobalSettingsPage() {
       console.error('Token dekódolási hiba', e);
     }
 
-    const fetchData = async () => {
-      if (!id) return;
-      try {
-        // 1. Felhasználói adatok és preferenciák lekérése
-        const userData = await fetchWithAuth(`/user/${id}`);
-        if (userData && userData.preferences) {
-          setPreferences(prev => ({ ...prev, ...userData.preferences }));
+    if (!id) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const requests = [
+      fetchWithAuth(`/user/${id}`, { signal }).then(userData => {
+        if (userData?.preferences) setPreferences(prev => ({ ...prev, ...userData.preferences }));
+      }),
+      fetchWithAuth('/user/purchased-stores', { signal }).then(storesData => {
+        if (Array.isArray(storesData)) setPurchasedStores(storesData);
+      }),
+    ];
+    if (userRole.toLowerCase() === 'admin') {
+      requests.push(fetchWithAuth('/system-settings', { signal }).then(sysData => {
+        if (sysData) {
+          setSystemSettings(prev => ({
+            ...prev,
+            maintenance_mode: Boolean(sysData.maintenance_mode),
+            maintenance_message: sysData.maintenance_message ?? prev.maintenance_message,
+            allow_new_stores: sysData.allow_new_stores !== false,
+            cart_reservation_minutes: Number(sysData.cart_reservation_minutes ?? 15),
+            marketing_cooldown_days: Number(sysData.marketing_cooldown_days ?? 7),
+          }));
         }
-
-        // 2. Azon boltok lekérése, ahol a felhasználó vásárolt
-        const storesData = await fetchWithAuth('/user/purchased-stores');
-        if (Array.isArray(storesData)) {
-          setPurchasedStores(storesData);
-        }
-
-        // 3. Globális rendszerbeállítások lekérése (Admin esetén)
-        if (String(userRole).toLowerCase() === 'admin') {
-          const sysData = await fetchWithAuth('/system-settings');
-          if (sysData) {
-            setSystemSettings(prev => ({
-              ...prev,
-              maintenance_mode: Boolean(sysData.maintenance_mode),
-              maintenance_message: sysData.maintenance_message ?? prev.maintenance_message,
-              allow_new_stores: sysData.allow_new_stores !== false,
-              cart_reservation_minutes: Number(sysData.cart_reservation_minutes ?? 15),
-              marketing_cooldown_days: Number(sysData.marketing_cooldown_days ?? 7),
-            }));
-          }
-        }
-      } catch (err) {
-        console.error('Hiba az adatok lekérésekor', err);
+      }));
+    }
+    void Promise.allSettled(requests).then(results => {
+      if (signal.aborted) return;
+      for (const result of results) {
+        if (result.status === 'rejected') console.error('Hiba az adatok lekérésekor', result.reason);
       }
-    };
-    fetchData();
+    });
+    return () => controller.abort();
   }, [router]);
 
   // Kezeli az alapértelmezetten bekapcsolt (undefined -> true) kapcsolókat is
@@ -209,12 +213,11 @@ export default function GlobalSettingsPage() {
         });
       }
 
-      setFeedback({ type: 'success', text: 'Beállítások sikeresen mentve!' });
+      setFeedback({ type: 'success', text: 'Beállítások sikeresen mentve!', dismiss: true });
     } catch (error: any) {
-      setFeedback({ type: 'error', text: error?.message || 'Hiba történt a mentés során.' });
+      setFeedback({ type: 'error', text: error?.message || 'Hiba történt a mentés során.', dismiss: true });
     } finally {
       setIsSaving(false);
-      setTimeout(() => setFeedback(null), 3000);
     }
   };
 
@@ -230,15 +233,16 @@ export default function GlobalSettingsPage() {
       setFeedback({
         type: 'success',
         text: res?.message || 'A rendszer gyorsítótára sikeresen kiürítve!',
+        dismiss: true,
       });
     } catch (error: any) {
       setFeedback({
         type: 'error',
         text: error?.message || 'Hiba történt a gyorsítótár ürítésekor.',
+        dismiss: true,
       });
     } finally {
       setIsClearingCache(false);
-      setTimeout(() => setFeedback(null), 3000);
     }
   };
 

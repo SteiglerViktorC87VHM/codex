@@ -8,11 +8,15 @@ export const fetchWithAuth = async (endpoint: string, options: RequestInit = {})
   if (token) headers.set('Authorization', `Bearer ${token}`);
 
   const response = await fetch(`${API_URL}${endpoint}`, { ...options, headers });
+  options.signal?.throwIfAborted();
+  if (localStorage.getItem('token') !== token) throw new DOMException('Session changed', 'AbortError');
   if (response.status === 401) {
     localStorage.removeItem('token');
     window.location.href = '/login';
   }
-  return readApiResponse(response);
+  const result = await readApiResponse(response);
+  if (localStorage.getItem('token') !== token) throw new DOMException('Session changed', 'AbortError');
+  return result;
 };
 
 export async function signOut(): Promise<void> {
