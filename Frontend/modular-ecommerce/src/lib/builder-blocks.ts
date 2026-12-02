@@ -139,13 +139,20 @@ export function syncBlockDimensions(
   blocks: PageBlock[],
   readStyle: (id: string) => { width: string; height: string } | undefined,
 ): PageBlock[] {
-  return blocks.map(block => {
+  let changed = false;
+  const updated = blocks.map(block => {
     const dimensions = readStyle(block.id);
+    const children = block.children && syncBlockDimensions(block.children, readStyle);
+    const width = dimensions?.width || block.styles.width;
+    const height = dimensions?.height || block.styles.height;
+    if (width === block.styles.width && height === block.styles.height && children === block.children) return block;
+    changed = true;
     const styles = {
       ...block.styles,
-      ...(dimensions?.width ? { width: dimensions.width } : {}),
-      ...(dimensions?.height ? { height: dimensions.height } : {}),
+      ...(width !== undefined ? { width } : {}),
+      ...(height !== undefined ? { height } : {}),
     };
-    return { ...block, styles, children: block.children ? syncBlockDimensions(block.children, readStyle) : undefined };
+    return { ...block, styles, children };
   });
+  return changed ? updated : blocks;
 }

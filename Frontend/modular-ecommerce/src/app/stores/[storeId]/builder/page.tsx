@@ -1,27 +1,25 @@
 'use client';
 import { contrastingText } from "@/src/lib/contrast";
 import { API_URL } from "../../../../lib/api-base";
-import { StorefrontTitle } from "../../../../components/StorefrontTitle";
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { BuilderBlock, noBuilderSelection, type BuilderBlockActions, type BuilderPreviewProduct } from "@/src/components/BuilderBlock";
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useParams } from 'next/navigation';
 import ForbiddenAccess from '../../../../components/ForbiddenAccess';
-import { builderImageUrl, blockToComponentPayload, builderBlockLabel, componentToBlock, isBuilderBlockType, syncBlockDimensions } from '@/src/lib/builder-blocks';
+import { blockToComponentPayload, builderBlockLabel, componentToBlock, isBuilderBlockType, syncBlockDimensions } from '@/src/lib/builder-blocks';
 import type { BuilderBlockType, PageBlock, StoredComponent } from '@/src/lib/builder-blocks';
 
 import { discardBuilderDraft, listBuilderDrafts, readBuilderDraft, type BuilderStoreConfig as StoreConfig, type BuilderPage as Page, type BuilderPageSettings as PageSettings, type DraftContent, type DraftInfo } from '@/src/lib/builder-drafts';
 import { BuilderHistory } from '@/src/lib/builder-history';
 import { useBuilderDraft } from '@/src/lib/use-builder-draft';
 
-interface Product {
-  id: string;
-  name: string;
-  price: number;
-  compareAtPrice?: number | null;
-  imageUrl?: string | null;
-  images?: string[];
-  brand?: string | null;
-  sku?: string | null;
-  category?: string | { name?: string };
+
+
+function findSelectionPath(blocks: PageBlock[], id: string): string[] | undefined {
+  for (const block of blocks) {
+    if (block.id === id) return [id];
+    const nested = block.children && findSelectionPath(block.children, id);
+    if (nested) return [block.id, ...nested];
+  }
 }
 
 export default function StoreBuilderPage() {
@@ -43,7 +41,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     logoUrl: '',
   });
   
-  const [products, setProducts] = useState<Product[]>([]);
+  const [products, setProducts] = useState<BuilderPreviewProduct[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isForbidden, setIsForbidden] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -90,7 +88,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   const canvas = useRef<HTMLDivElement>(null);
   const settingsPanel = useRef<HTMLDivElement>(null);
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
-  const [hoveredBoxId, setHoveredBoxId] = useState<string | null>(null);
+  const dragTarget = useRef<HTMLElement | null>(null);
   const saving = useRef(false);
   const focusBlockSettings = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -147,7 +145,6 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   }, []);
 
 
-  const [isHoveringCanvas, setIsHoveringCanvas] = useState(false);
   const [navSourceId, setNavSourceId] = useState<string | null>(null);
 
   // --- LAPOZÓ LOGIKA (PAGINATION) ---
@@ -230,7 +227,10 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         let revision = admitted.revision;
         admittedToken.current = token;
 
-        const storeRes = await fetchBuilder(`${API_URL}/store/${currentStoreId}`, { headers, signal });
+        const [storeRes, pagesRes] = await Promise.all([
+          fetchBuilder(`${API_URL}/store/${currentStoreId}`, { headers, signal }),
+          fetchBuilder(`${API_URL}/page/store/${currentStoreId}`, { headers, signal }),
+        ]);
         if (!storeRes.ok) throw new Error('A bolt betöltése sikertelen.');
         const activeStore = await storeRes.json();
         if (!active) return;
@@ -258,7 +258,6 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         }
 
         // 1/B: Bolt oldalainak lekérése a külön Page végpontról
-        const pagesRes = await fetchBuilder(`${API_URL}/page/store/${activeStore.id}`, { headers, signal });
         if (!pagesRes.ok) throw new Error("Az oldalak betöltése sikertelen.");
         if (pagesRes.ok) {
           const dbPages = await pagesRes.json();
@@ -705,8 +704,22 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   };
 
   const handleDragStart = (e: React.DragEvent, blockType: BuilderBlockType) => e.dataTransfer.setData('blockType', blockType);
-  const handleDragOverCanvas = (e: React.DragEvent) => { e.preventDefault(); setIsHoveringCanvas(true); };
-  const handleDragLeaveCanvas = () => setIsHoveringCanvas(false);
+  const setDragTarget = (target: HTMLElement | null) => {
+    if (dragTarget.current === target) return;
+    dragTarget.current?.removeAttribute('data-drag-over');
+    target?.setAttribute('data-drag-over', '');
+    dragTarget.current = target;
+  };
+
+  const handleDragOverCanvas = (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const box = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-builder-dropbox]') : null;
+    setDragTarget(box ?? event.currentTarget);
+  };
+
+  const handleDragLeaveCanvas = (event: React.DragEvent<HTMLDivElement>) => {
+    if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDragTarget(null);
+  };
 
   function findBlockById(blocks: PageBlock[], id: string): PageBlock | undefined {
     for (const block of blocks) {
@@ -718,15 +731,13 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   }
 
   const insertInContainer = (blocks: PageBlock[], parentId: string, child: PageBlock): PageBlock[] =>
-    blocks.map(block => {
-      if (block.id === parentId) return { ...block, children: [...(block.children ?? []), child] };
-      return block.children ? { ...block, children: insertInContainer(block.children, parentId, child) } : block;
-    });
+    editSiblings(blocks, parentId, (items, index) => items.map((item, position) =>
+      position === index ? { ...item, children: [...(item.children ?? []), child] } : item));
 
   // --- DROP LOGIKA BEÉPÍTETT DOM SZKENNERREL ---
   const handleDrop = (e: React.DragEvent, parentId: string | null = null) => {
     e.preventDefault(); e.stopPropagation(); 
-    setIsHoveringCanvas(false); setHoveredBoxId(null);
+    setDragTarget(null);
     const blockType = e.dataTransfer.getData('blockType');
     const existingBlockId = e.dataTransfer.getData('existingBlockId');
 
@@ -745,26 +756,18 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     }
 
     if (existingBlockId) {
-      let foundBlock: PageBlock | undefined = undefined;
-      const removeRecursive = (blocks: PageBlock[]): PageBlock[] => blocks.filter(b => {
-        if (b.id === existingBlockId) { foundBlock = b; return false; }
-        if (b.children) b.children = removeRecursive(b.children);
-        return true;
-      });
-      let newBlocks = removeRecursive(syncedBlocks);
-      
-      if (foundBlock) {
-        const blockToMove = foundBlock as PageBlock;
-        if (parentId) {
-          if (findBlockById(newBlocks, parentId)?.type !== 'EMPTY_BOX') return;
-          blockToMove.styles = { ...blockToMove.styles, position: 'absolute', left: `${dropLeft}px`, top: `${dropTop}px`, margin: '0' };
-          newBlocks = insertInContainer(newBlocks, parentId, blockToMove);
-        } else {
-          blockToMove.styles = { ...blockToMove.styles, position: 'relative', left: undefined, top: undefined, margin: undefined };
-          newBlocks = [...newBlocks, blockToMove];
-        }
+      const block = findBlockById(syncedBlocks, existingBlockId);
+      if (!block) return;
+      const remaining = editSiblings(syncedBlocks, existingBlockId, (items, index) =>
+        items.filter((_, position) => position !== index));
+      if (parentId) {
+        if (findBlockById(remaining, parentId)?.type !== 'EMPTY_BOX') return;
+        const styles = { ...block.styles, position: 'absolute' as const, left: `${dropLeft}px`, top: `${dropTop}px`, margin: '0' };
+        setPageBlocks(insertInContainer(remaining, parentId, { ...block, styles }));
+      } else {
+        const styles = { ...block.styles, position: 'relative' as const, left: undefined, top: undefined, margin: undefined };
+        setPageBlocks([...remaining, { ...block, styles }]);
       }
-      setPageBlocks(newBlocks);
       return;
     }
     
@@ -846,8 +849,12 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   const editSiblings = (blocks: PageBlock[], id: string, edit: (items: PageBlock[], index: number) => PageBlock[]): PageBlock[] => {
     const index = blocks.findIndex(block => block.id === id);
     if (index !== -1) return edit(blocks, index);
-    return blocks.map(block => block.children
-      ? { ...block, children: editSiblings(block.children, id, edit) } : block);
+    for (const [position, block] of blocks.entries()) {
+      if (!block.children?.length) continue;
+      const children = editSiblings(block.children, id, edit);
+      if (children !== block.children) return blocks.with(position, { ...block, children });
+    }
+    return blocks;
   };
 
   const removeBlock = (id: string) => {
@@ -888,18 +895,12 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   };
 
   const updateSelectedBlock = (key: string, value: unknown, isStyle = false) => {
-    setPageBlocks(prevBlocks => prevBlocks.map(b => {
-      if (b.id === selectedBlockId) return isStyle ? { ...b, styles: { ...b.styles, [key]: value } } : { ...b, content: { ...b.content, [key]: value } };
-      if (b.children) {
-        const updateRecursive = (children: PageBlock[]): PageBlock[] => children.map(c => {
-          if (c.id === selectedBlockId) return isStyle ? { ...c, styles: { ...c.styles, [key]: value } } : { ...c, content: { ...c.content, [key]: value } };
-          if (c.children) return { ...c, children: updateRecursive(c.children) };
-          return c;
-        });
-        return { ...b, children: updateRecursive(b.children) };
-      }
-      return b;
-    }), `${selectedBlockId}:${isStyle ? 'style' : 'content'}:${key}`);
+    if (!selectedBlockId) return;
+    const field = isStyle ? 'styles' : 'content';
+    setPageBlocks(prevBlocks => editSiblings(prevBlocks, selectedBlockId, (items, index) => {
+      const block = items[index];
+      return items.with(index, { ...block, [field]: { ...block[field], [key]: value } });
+    }), `${selectedBlockId}:${field}:${key}`);
   };
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>, key: string) => {
@@ -928,21 +929,10 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     if (!block || ((block.styles.width || (el.dataset.nested === 'true' ? 'auto' : '100%')) === newWidth
       && (block.styles.height || 'auto') === newHeight)) return;
 
-    setPageBlocks(prevBlocks => {
-      let changed = false;
-      const updateRecursive = (blocks: PageBlock[]): PageBlock[] => blocks.map(b => {
-        if (b.id === id) {
-          if (b.styles.width !== newWidth || b.styles.height !== newHeight) {
-            changed = true;
-            return { ...b, styles: { ...b.styles, width: newWidth, height: newHeight } };
-          }
-        }
-        if (b.children) return { ...b, children: updateRecursive(b.children) };
-        return b;
-      });
-      const nextBlocks = updateRecursive(prevBlocks);
-      return changed ? nextBlocks : prevBlocks;
-    });
+    setPageBlocks(prevBlocks => editSiblings(prevBlocks, id, (items, index) => {
+      const current = items[index];
+      return items.with(index, { ...current, styles: { ...current.styles, width: newWidth, height: newHeight } });
+    }));
   };
 
   const getRouteableItems = () => {
@@ -958,166 +948,28 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     });
     return items;
   };
-  const routeableItems = getRouteableItems();
+  const routeableItems = useMemo(() => activeTab === 'navigation' ? getRouteableItems() : [], [activeTab, pageBlocks]);
 
-  const renderBlock = (block: PageBlock, isNested = false) => {
-    const imageUrl = builderImageUrl(block.content.url);
-    const isSelected = block.id === selectedBlockId;
-    const isHoveringThisBox = hoveredBoxId === block.id;
-    const bgStyle = block.styles.backgroundColor === 'transparent' ? 'transparent' : block.styles.backgroundColor;
-    const alignClass = block.styles.textAlign === 'left' ? 'justify-start items-start text-left' : block.styles.textAlign === 'right' ? 'justify-end items-end text-right' : 'justify-center items-center text-center';
-    
-    const automaticText = bgStyle && bgStyle !== 'transparent' ? contrastingText(bgStyle) : canvasTextColor;
-    const textColorStyle = block.styles.textColor || automaticText;
-    const fontFamilyStyle = block.styles.fontFamily || 'sans-serif';
-
-    return (
-      <div 
-        id={block.id}
-        data-block-type={block.type}
-        data-nested={isNested}
-        role="group" aria-label={`Blokk: ${builderBlockLabel(block.type)}`}
-        tabIndex={block.id === (selectedBlockId || pageBlocks[0]?.id) ? 0 : -1}
-        onKeyDown={event => handleBlockKey(event, block)}
-        key={block.id} 
-        draggable={isNested}
-        onDragStart={(e) => {
-          if (isNested) {
-            e.stopPropagation(); e.dataTransfer.setData('existingBlockId', block.id);
-            const rect = e.currentTarget.getBoundingClientRect();
-            e.dataTransfer.setData('offsetX', (e.clientX - rect.left).toString());
-            e.dataTransfer.setData('offsetY', (e.clientY - rect.top).toString());
-          }
-        }}
-        onClick={event => { event.stopPropagation(); selectBlock(block.id, window.matchMedia('(pointer: coarse)').matches); }}
-        onPointerUp={(e) => { e.stopPropagation(); handleResizeEnd(block.id); }}
-        onPointerLeave={(e) => { e.stopPropagation(); handleResizeEnd(block.id); }}
-        className={`${isNested ? 'relative m-1 group cursor-pointer transition-colors duration-300 rounded-xl border-2 flex flex-col bg-white/5' : 'relative group cursor-pointer transition-colors duration-300 rounded-[2rem] border-2 flex flex-col w-full'} ${isSelected ? 'ring-4 ring-blue-500 shadow-2xl z-20' : 'border-transparent hover:border-white/10'}`} 
-        style={{ 
-          backgroundColor: bgStyle, color: automaticText, resize: isNested ? 'both' : 'vertical', overflow: 'hidden',
-          width: block.styles.width || (isNested ? 'auto' : '100%'), height: block.styles.height || 'auto', minHeight: isNested ? '50px' : '100px',
-          position: block.styles.position || 'relative', left: block.styles.left, top: block.styles.top, margin: block.styles.position === 'absolute' ? '0' : undefined
-        }}
-      >
-        {block.type === 'HERO' && (
-          <header className={`relative py-12 px-4 sm:px-8 rounded-2xl w-full flex flex-col h-full ${alignClass}`}>
-            {block.styles.backgroundColor === 'transparent' && <div className="absolute inset-0" style={{ background: `linear-gradient(to bottom right, ${config.secondaryColor}, transparent)` }}></div>}
-            <div className="absolute top-0 right-0 w-2/3 h-full blur-[120px] rounded-full opacity-20 pointer-events-none" style={{ backgroundColor: config.primaryColor, color: accentText }}></div>
-            <div className="relative z-10 w-full h-full flex flex-col justify-inherit">
-              <StorefrontTitle className="break-words text-3xl md:text-5xl font-black mb-6 leading-[1.1] w-full" title={block.content.title} />
-              <p className="text-xl whitespace-pre-wrap w-full" style={{ color: textColorStyle, fontFamily: fontFamilyStyle }}>{block.content.subtitle}</p>
-            </div>
-          </header>
-        )}
-
-        {block.type === 'TEXT' && (
-          <div className={`p-8 w-full flex flex-col h-full ${alignClass}`}>
-            <p className="text-lg whitespace-pre-wrap w-full" style={{ fontWeight: block.styles.fontWeight, fontStyle: block.styles.fontStyle, color: textColorStyle, fontFamily: fontFamilyStyle }}>{block.content.text}</p>
-          </div>
-        )}
-
-        {block.type === 'LOGO' && (
-          <div className={`p-4 w-full h-full flex ${alignClass}`}>
-             {imageUrl ? (
-               <img src={imageUrl} alt="Logo" className="h-full w-full object-contain pointer-events-none" />
-             ) : (
-               <h2 className="font-black text-4xl tracking-tighter text-white">{block.content.text}</h2>
-             )}
-          </div>
-        )}
-
-        {block.type === 'BUTTON' && (
-          <div className={`p-6 w-full h-full flex ${alignClass}`}>
-            <button type="button" tabIndex={-1} className="px-8 py-4 text-white rounded-xl font-black shadow-lg hover:scale-105 transition w-auto pointer-events-none" style={{ backgroundColor: config.primaryColor, color: accentText }}>{block.content.text}</button>
-          </div>
-        )}
-
-        {block.type === 'NAV' && (
-          <nav className={`p-6 w-full flex flex-col md:flex-row gap-6 border-b border-white/5 flex-wrap h-full ${alignClass}`}>
-            <div className={`flex gap-8 text-sm font-bold text-gray-400 w-full ${alignClass}`}>
-               {(block.content.links || []).map((link: any, index: number) => (
-                 <span key={link.id} className={index === 0 ? "text-white transition" : "hover:text-white transition"}>{link.text}</span>
-               ))}
-            </div>
-          </nav>
-        )}
-
-        {block.type === 'EMPTY_BOX' && (
-          <div 
-            className={`w-full h-full p-6 rounded-[2rem] transition-all relative ${isHoveringThisBox ? 'bg-blue-500/20 border-2 border-dashed border-blue-400' : 'border border-dashed border-white/20'}`}
-            onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setHoveredBoxId(block.id); }}
-            onDragLeave={(e) => { e.stopPropagation(); setHoveredBoxId(null); }}
-            onDrop={(e) => handleDrop(e, block.id)}
-          >
-            {(!block.children || block.children.length === 0) && (
-              <p className="text-blue-500 font-mono text-sm opacity-50 w-full text-center mt-10 pointer-events-none">Húzz ide Képet, Szöveget vagy Gombot!</p>
-            )}
-            {block.children?.map(child => renderBlock(child, true))}
-          </div>
-        )}
-
-        {block.type === 'PRODUCT_GRID' && (
-          <div className={`p-4 sm:p-6 w-full h-full ${alignClass}`}>
-            <h3 className="text-4xl font-black mb-2 w-full">{block.content.title}</h3>
-            <div className={`h-1.5 w-16 mb-8 rounded-full ${block.styles.textAlign === 'center' ? 'mx-auto' : block.styles.textAlign === 'right' ? 'ml-auto' : ''}`} style={{ backgroundColor: config.primaryColor, color: accentText }}></div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-6 pointer-events-none w-full">
-              {(() => {
-                const selectedIds = block.content.productIds || [];
-                if (selectedIds.length === 0) return <p className="text-slate-300 col-span-full text-center py-10 border border-dashed border-white/10 rounded-2xl">Még nem adtál hozzá terméket ehhez a rácshoz. Válaszd ki őket a Beállításoknál!</p>;
-                
-                const displayProducts = products.filter(p => selectedIds.includes(p.id));
-                return displayProducts.map((p) => {
-                  const thumb = p.imageUrl || p.images?.[0];
-                  const priceNum = Number(p.price);
-                  const compareNum = p.compareAtPrice ? Number(p.compareAtPrice) : null;
-                  const hasDiscount = compareNum !== null && compareNum > priceNum;
-                  const categoryLabel = typeof p.category === 'object' ? p.category?.name : p.category;
-
-                  return (
-                    <div key={p.id} className="bg-white/5 border border-white/5 rounded-2xl p-5 flex flex-col h-full text-left">
-                      <div className="aspect-[4/5] bg-black/40 rounded-xl mb-4 flex items-center justify-center text-5xl overflow-hidden">
-                        {thumb ? <img src={thumb} alt={p.name} className="w-full h-full object-cover" /> : '📦'}
-                      </div>
-                      <p className="text-[10px] tracking-[0.2em] uppercase mb-1">{categoryLabel || 'ÁLTALÁNOS'}</p>
-                      <h4 className="font-bold text-lg mb-2">{p.name}</h4>
-                      <div className="flex items-baseline gap-2 mb-6">
-                        <p className="text-xl font-black">{priceNum.toLocaleString('hu-HU')} Ft</p>
-                        {hasDiscount && (
-                          <p className="text-slate-300 text-xs line-through">{compareNum!.toLocaleString('hu-HU')} Ft</p>
-                        )}
-                      </div>
-                      <div className="mt-auto space-y-2">
-                        <button type="button" tabIndex={-1} className="w-full py-2 text-sm border border-current rounded-lg">Részletek</button>
-                        <button type="button" tabIndex={-1} className="w-full py-2 text-sm text-white rounded-lg font-bold" style={{ backgroundColor: config.primaryColor, color: accentText }}>Kosárba</button>
-                      </div>
-                    </div>
-                  );
-                });
-              })()}
-            </div>
-          </div>
-        )}
-        
-        {block.type === 'IMAGE' && (
-          <div className={`p-4 w-full h-full min-h-[200px] flex flex-col ${alignClass}`}>
-            {imageUrl ? (
-              <img 
-                src={imageUrl}
-                alt={block.content?.caption || 'User Upload'} 
-                className={`w-full flex-1 min-h-[150px] object-cover rounded-xl mb-3 pointer-events-none ${block.styles?.textAlign === 'center' ? 'mx-auto' : block.styles?.textAlign === 'right' ? 'ml-auto' : ''}`} 
-              />
-            ) : (
-               <div className="w-full min-h-[200px] h-full bg-white/5 border border-dashed border-slate-500 rounded-xl flex items-center justify-center pointer-events-none">Tölts fel egy képet!</div>
-            )}
-            {block.content?.caption && (
-              <p className="text-sm w-full pointer-events-none shrink-0">{block.content.caption}</p>
-            )}
-          </div>
-        )}
-
-      </div>
-    );
-  };
+  const blockActionsRef = useRef<BuilderBlockActions>({
+    keyDown: handleBlockKey, select: selectBlock, resizeEnd: handleResizeEnd, drop: handleDrop,
+  });
+  // Memoized blocks dispatch against the latest committed editor state.
+  useLayoutEffect(() => {
+    blockActionsRef.current = {
+      keyDown: handleBlockKey, select: selectBlock, resizeEnd: handleResizeEnd, drop: handleDrop,
+    };
+  });
+  const blockActions = useMemo<BuilderBlockActions>(() => ({
+    keyDown: (event, block) => blockActionsRef.current.keyDown(event, block),
+    select: (id, focus) => blockActionsRef.current.select(id, focus),
+    resizeEnd: id => blockActionsRef.current.resizeEnd(id),
+    drop: (event, parentId) => blockActionsRef.current.drop(event, parentId),
+  }), []);
+  const selectedPath = useMemo(() => selectedBlockId
+    ? findSelectionPath(pageBlocks, selectedBlockId) ?? noBuilderSelection
+    : noBuilderSelection, [pageBlocks, selectedBlockId]);
+  const childSelection = useMemo(() => selectedPath.length > 1
+    ? selectedPath.slice(1) : noBuilderSelection, [selectedPath]);
 
   if (isForbidden) return <ForbiddenAccess title="Boltszerkesztő zárolva" message="Nincs jogosultságod a bolt megjelenésének szerkesztéséhez." />;
   if (loadError) return <div role="alert" className="p-10 text-red-400">Nem sikerült betölteni a boltszerkesztőt. Frissítsd az oldalt!</div>;
@@ -1128,7 +980,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   const accentText = contrastingText(config.primaryColor);
 
   return (
-    <div className="flex min-h-[65dvh] xl:h-[calc(100dvh-7.5rem)] flex-col xl:grid xl:grid-cols-[13rem_minmax(0,1fr)_15rem] 2xl:grid-cols-[15rem_minmax(0,1fr)_18rem] bg-[#000b1a] text-white xl:overflow-hidden rounded-xl border border-blue-900/30 relative">
+    <div onDragEnd={() => setDragTarget(null)} className="flex min-h-[65dvh] xl:h-[calc(100dvh-7.5rem)] flex-col xl:grid xl:grid-cols-[13rem_minmax(0,1fr)_15rem] 2xl:grid-cols-[15rem_minmax(0,1fr)_18rem] bg-[#000b1a] text-white xl:overflow-hidden rounded-xl border border-blue-900/30 relative">
       
       {toastState && (
         <div role={toastState.type === 'error' ? 'alert' : 'status'} className={`absolute top-6 left-1/2 -translate-x-1/2 z-[200] backdrop-blur-md text-white px-6 py-3 rounded-full shadow-2xl font-bold animate-in slide-in-from-top-4 flex items-center gap-2 border ${toastState.type === 'success' ? 'bg-green-600/90 shadow-green-500/20 border-green-400/30' : 'bg-red-600/90 shadow-red-500/20 border-red-400/30'}`}>
@@ -1333,7 +1185,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         </div>
 
         <div ref={canvas} tabIndex={-1} aria-label="Oldal tartalma" aria-describedby={pageBlocks.length > 0 ? "builder-canvas-help" : undefined}
-          className={`flex-1 min-w-0 p-3 sm:p-6 max-w-7xl mx-auto w-full space-y-4 transition-all duration-300 pb-32 ${isHoveringCanvas && !hoveredBoxId ? 'bg-blue-500/10 border-4 border-dashed border-blue-500/50' : 'border-4 border-transparent'}`}
+          className="flex-1 min-w-0 p-3 sm:p-6 max-w-7xl mx-auto w-full space-y-4 transition-all duration-300 pb-32 border-4 border-transparent data-[drag-over]:bg-blue-500/10 data-[drag-over]:border-dashed data-[drag-over]:border-blue-500/50"
           onDragOver={handleDragOverCanvas}
           onDragLeave={handleDragLeaveCanvas}
           onDrop={(e) => handleDrop(e, null)}
@@ -1355,7 +1207,15 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
               <p>Válassz blokkot a katalógusból, vagy húzd a vászonra.</p>
             </div>
           ) : (
-            pageBlocks.map((block) => renderBlock(block, false))
+            pageBlocks.map((block, index) => {
+              const onSelectedPath = block.id === selectedPath[0];
+              return <BuilderBlock key={block.id} block={block}
+                isSelected={onSelectedPath && selectedPath.length === 1}
+                isTabStop={selectedPath.length ? onSelectedPath && selectedPath.length === 1 : index === 0}
+                selectedPath={onSelectedPath ? childSelection : noBuilderSelection}
+                actions={blockActions} products={products} config={config}
+                accentText={accentText} canvasTextColor={canvasTextColor} />;
+            })
           )}
         </div>
         

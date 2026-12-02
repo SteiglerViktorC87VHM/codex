@@ -21,23 +21,81 @@ async function run() {
     const headers = { Authorization: 'Bearer ' + token };
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
     const interactionProbe = process.env.SMOKE_BUILDER_INTERACTIONS === 'yes';
+    const renderProbe = process.env.SMOKE_BUILDER_RENDER_PROFILE === 'yes';
     await page.route('**/*', route => local.includes(new URL(route.request().url()).hostname) ? route.continue() : route.abort());
-    await page.addInitScript(({ token, interactionProbe }) => {
+    await page.addInitScript(({ token, interactionProbe, renderProbe }) => {
       localStorage.setItem('token', token);
-      if (interactionProbe) {
+      if (interactionProbe || renderProbe) {
         window.profileReactCommits = 0;
+        window.profileBlockUpdates = 0;
+        const scanBlocks = root => {
+          const blocks = new Map();
+          const pending = [root?.current];
+          while (pending.length) {
+            const fiber = pending.pop();
+            if (!fiber) continue;
+            if (fiber.child) pending.push(fiber.child);
+            if (fiber.sibling) pending.push(fiber.sibling);
+            const props = fiber.memoizedProps;
+            if (props?.['data-block-type']) blocks.set(props.id, props.onClick);
+          }
+          return blocks;
+        };
+        let lastRoot;
+        let lastBlocks;
+        window.startBlockProfile = () => {
+          window.profileBlockUpdates = 0;
+          lastBlocks = scanBlocks(lastRoot);
+        };
         window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
           supportsFiber: true,
           inject: () => 1,
-          onCommitFiberRoot: () => { window.profileReactCommits++; },
+          onCommitFiberRoot: (_renderer, root) => {
+            window.profileReactCommits++;
+            lastRoot = root;
+            if (renderProbe && window.profileTrackBlocks) {
+              const next = scanBlocks(root);
+              for (const [id, handler] of next) {
+                if (handler !== lastBlocks.get(id)) window.profileBlockUpdates++;
+              }
+              lastBlocks = next;
+            }
+          },
           onCommitFiberUnmount: () => {},
+        };
+      }
+      if (renderProbe) {
+        window.profileLongTasks = [];
+        window.profileDraftWrites = [];
+        window.profileDraftSerialization = [];
+        new PerformanceObserver(list => {
+          window.profileLongTasks.push(...list.getEntries().map(entry => entry.duration));
+        }).observe({ type: 'longtask', buffered: true });
+        const stringify = JSON.stringify;
+        JSON.stringify = function (value, ...args) {
+          if (!value || typeof value.revision !== 'string' || !Array.isArray(value.pages)) {
+            return stringify.call(this, value, ...args);
+          }
+          const started = performance.now();
+          const result = stringify.call(this, value, ...args);
+          window.profileDraftSerialization.push(performance.now() - started);
+          return result;
+        };
+        const transaction = IDBDatabase.prototype.transaction;
+        IDBDatabase.prototype.transaction = function (...args) {
+          const started = performance.now();
+          const result = transaction.apply(this, args);
+          if (this.name === 'store-builder-drafts' && args[1] === 'readwrite') {
+            result.addEventListener('complete', () => window.profileDraftWrites.push(performance.now() - started));
+          }
+          return result;
         };
       }
       window.profileLcp = 0;
       new PerformanceObserver(list => {
         for (const entry of list.getEntries()) window.profileLcp = entry.startTime;
       }).observe({ type: 'largest-contentful-paint', buffered: true });
-    }, { token, interactionProbe });
+    }, { token, interactionProbe, renderProbe });
     const navigationProbe = process.env.SMOKE_BUILDER_NAVIGATION === 'yes';
     const pendingRequests = new Set();
     if (navigationProbe) {
@@ -66,6 +124,105 @@ async function run() {
     }
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Performance.enable');
+    const cpuRate = Number(process.env.SMOKE_BUILDER_CPU_RATE ?? 1);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpuRate });
+    const measureInteraction = async (probe) => {
+      const read = async () => {
+        const { metrics } = await cdp.send('Performance.getMetrics');
+        return Object.fromEntries(metrics.filter(metric => [
+          'LayoutCount', 'RecalcStyleCount', 'LayoutDuration', 'ScriptDuration', 'TaskDuration',
+        ].includes(metric.name)).map(metric => [metric.name, metric.value]));
+      };
+      const before = await read();
+      await page.evaluate(() => {
+        window.startBlockProfile();
+        window.profileReactCommits = 0;
+        window.profileLongTasks = [];
+        window.profileTrackBlocks = true;
+      });
+      const details = await probe();
+      const measures = await page.evaluate(() => {
+        window.profileTrackBlocks = false;
+        return { blocks: window.profileBlockUpdates, commits: window.profileReactCommits, longTasks: window.profileLongTasks };
+      });
+      const after = await read();
+      return { ...details, ...measures, ...Object.fromEntries(Object.keys(after).map(name => [name, after[name] - before[name]])) };
+    };
+
+    const measureDrag = canvas => canvas.getByLabel('Oldal tartalma').evaluate(async target => {
+      const box = target.querySelector('[data-block-type="EMPTY_BOX"] > div');
+      const source = box?.querySelector('[data-nested=true]');
+      if (!box || !source) throw new Error('Missing draggable nested fixture');
+      const transfer = new DataTransfer();
+      const rect = source.getBoundingClientRect();
+      source.dispatchEvent(new DragEvent('dragstart', {
+        bubbles: true, cancelable: true, dataTransfer: transfer, clientX: rect.x + 8, clientY: rect.y + 8,
+      }));
+      const frameMs = [];
+      let previous = await new Promise(requestAnimationFrame);
+      let activeTarget = box;
+      for (let frame = 0; frame < 36; frame++) {
+        const nextTarget = frame % 12 < 6 ? box : target;
+        if (nextTarget !== activeTarget) activeTarget.dispatchEvent(new DragEvent('dragleave', {
+          bubbles: true, dataTransfer: transfer, relatedTarget: nextTarget,
+        }));
+        nextTarget.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: transfer }));
+        activeTarget = nextTarget;
+        const now = await new Promise(requestAnimationFrame);
+        frameMs.push(now - previous);
+        previous = now;
+      }
+      source.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: transfer }));
+      target.dispatchEvent(new DragEvent('dragleave', { bubbles: true, dataTransfer: transfer }));
+      return { frameMs };
+    });
+    const traceDrag = process.env.SMOKE_BUILDER_TRACE === 'yes' ? async (canvas) => {
+      const events = [];
+      const collect = ({ value }) => events.push(...value);
+      cdp.on('Tracing.dataCollected', collect);
+      try {
+        await cdp.send('Tracing.start', { categories: 'devtools.timeline', transferMode: 'ReportEvents' });
+        const drag = await measureInteraction(() => measureDrag(canvas));
+        const complete = new Promise(resolve => cdp.once('Tracing.tracingComplete', resolve));
+        await cdp.send('Tracing.end');
+        await complete;
+        const paint = events.filter(event => event.name === 'Paint' && typeof event.dur === 'number');
+        return { ...drag, paintCount: paint.length, paintMs: paint.reduce((sum, event) => sum + event.dur / 1000, 0) };
+      } finally { cdp.off('Tracing.dataCollected', collect); }
+    } : undefined;
+    const measureGeometry = (canvas, round) => canvas.getByLabel('Oldal tartalma').evaluate(async (target, round) => {
+      const box = target.querySelector('[data-block-type="EMPTY_BOX"] > div');
+      const source = box?.querySelector('[data-nested=true]');
+      if (!box || !source) throw new Error('Missing nested geometry fixture');
+      const offset = 34 + round;
+      const width = `${133 + round}px`;
+      const position = source.getBoundingClientRect();
+      const destination = box.getBoundingClientRect();
+      const dataTransfer = new DataTransfer();
+      source.dispatchEvent(new DragEvent('dragstart', {
+        bubbles: true, cancelable: true, dataTransfer, clientX: position.x + 8, clientY: position.y + 8,
+      }));
+      const dropStarted = performance.now();
+      box.dispatchEvent(new DragEvent('drop', {
+        bubbles: true, cancelable: true, dataTransfer, clientX: destination.x + offset + 8, clientY: destination.y + 32,
+      }));
+      let updated;
+      for (let frame = 0; frame < 12; frame++) {
+        await new Promise(requestAnimationFrame);
+        updated = document.getElementById(source.id);
+        if (updated && Math.abs(parseFloat(updated.style.left) - offset) <= 2) break;
+      }
+      if (!updated || !(Math.abs(parseFloat(updated.style.left) - offset) <= 2)) {
+        throw new Error(`Nested drop applied ${updated?.style.left ?? 'no position'} instead of ${offset}px (source ${dataTransfer.getData('existingBlockId') === source.id})`);
+      }
+      const dropMs = performance.now() - dropStarted;
+      const resizeStarted = performance.now();
+      updated.style.width = width;
+      updated.style.height = '76px';
+      updated.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+      await new Promise(requestAnimationFrame);
+      return { dropMs, resizeMs: performance.now() - resizeStarted, width, offset };
+    }, round);
     const measureMemory = async () => {
       await cdp.send('HeapProfiler.collectGarbage');
       const heap = await cdp.send('Runtime.getHeapUsage');
@@ -115,12 +272,18 @@ async function run() {
         const canvas = page.getByRole('region', { name: 'Szerkesztővászon' });
         await canvas.getByText(`Block ${size - 1}`, { exact: true }).waitFor();
         const loaded = performance.now();
-        await canvas.getByText(round === 0 ? 'Block 0' : `Edited ${round - 1}`, { exact: true }).click();
         const input = page.getByLabel('SZÖVEG TARTALMA');
-        if (interactionProbe) await input.waitFor();
+        const selection = async () => {
+          await canvas.getByText(round === 0 ? 'Block 0' : `Edited ${round - 1}`, { exact: true }).click();
+          if (interactionProbe || renderProbe) await input.waitFor();
+        };
+        const edit = async () => {
+          await input.fill(`Edited ${round}`);
+          await canvas.getByText(`Edited ${round}`, { exact: true }).waitFor();
+        };
+        const selectionProfile = renderProbe ? await measureInteraction(selection) : await selection();
         const selected = performance.now();
-        await input.fill(`Edited ${round}`);
-        await canvas.getByText(`Edited ${round}`, { exact: true }).waitFor();
+        const editProfile = renderProbe ? await measureInteraction(edit) : await edit();
         const edited = performance.now();
         let draft;
         if (process.env.SMOKE_EXPECT_DRAFT === 'yes') {
@@ -138,8 +301,16 @@ async function run() {
               rows.onerror = () => reject(rows.error);
             };
           }));
-          draft = { draftMs, payloadBytes };
+          const draftProcessing = renderProbe ? await page.evaluate(() => ({
+            serializeMs: window.profileDraftSerialization,
+            transactionMs: window.profileDraftWrites.at(-1),
+          })) : undefined;
+          draft = { draftMs, payloadBytes, draftProcessing };
         }
+        const dragProfile = renderProbe
+          ? await (traceDrag ? traceDrag(canvas) : measureInteraction(() => measureDrag(canvas)))
+          : undefined;
+        const geometry = renderProbe ? await measureInteraction(() => measureGeometry(canvas, round)) : undefined;
         let interactions;
         if (interactionProbe) {
           const textBlocks = canvas.locator('[data-block-type="TEXT"][data-nested=false]');
@@ -180,6 +351,13 @@ async function run() {
         await page.getByRole('button', { name: 'MENTÉS ADATBÁZISBA' }).click();
         const result = await save;
         assert.ok(result.ok());
+        if (geometry) {
+          const nested = result.request().postDataJSON().pages
+            .flatMap(row => row.components).find(row => row.type === 'EMPTY_BOX').config.children[0];
+          assert.equal(nested.styles.width, geometry.width);
+          assert.equal(nested.styles.height, '76px');
+          assert.ok(Math.abs(parseFloat(nested.styles.left) - geometry.offset) <= 2);
+        }
         const saved = performance.now();
         let lifecycle;
         if (navigationProbe) {
@@ -209,7 +387,7 @@ async function run() {
           loadMs: Math.round(loaded - start), selectEditMs: Math.round(edited - loaded),
           saveMs: Math.round(saved - saveStarted), saveBytes: result.request().postDataBuffer().length,
           builder, storefront: await measureMemory(), storefrontLcpMs: Math.round(lcp), ...transferred, lifecycle,
-          draft, interactions,
+          draft, interactions, profile: renderProbe ? { selection: selectionProfile, edit: editProfile, drag: dragProfile, geometry } : undefined,
         });
       }
       console.log(JSON.stringify({ size, samples }));
