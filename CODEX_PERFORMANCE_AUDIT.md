@@ -109,3 +109,7 @@ Az opt-in katalóguscache két helyi példányon Redis-kiesés és átfedő ír�
 ## 14. fázis
 
 Az AUD-077 az egyetlen célzott SQL-re csökkentett termékrészlet, az AUD-078 a Redis és a lokális verziózott cache ismételt méréseit rögzíti. Az olvasási előny és az eltérő vegyes terhelési eredmények alapján a két production cache-kapcsoló alapból kikapcsolt. [Gyorsítótárazási audit](CODEX_CACHE_OPTIMIZATION_AUDIT.md)
+
+## 15. fázis
+
+A kétpéldányos vegyes terheléshez tartozó időbélyegzett mérés, a PostgreSQL-readiness javítása és a triggerköltség összevetése az AUD-081–085 pontokban szerepel. [Tartós stabilitási audit](CODEX_LONG_TERM_STABILITY_AUDIT.md)

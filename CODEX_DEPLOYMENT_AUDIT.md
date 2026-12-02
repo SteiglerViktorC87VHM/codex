@@ -66,3 +66,7 @@ A helyi Chromium enforcement-próba elkészült. A hosztolt CSP, Stripe-kártyá
 ## 14. fázis
 
 A katalóguscache és a lokális réteg külön kapcsolóval engedélyezhető. Az opcionális diagnosztikai összesítés, a mérési feltételek és a visszaállítási eljárás dokumentált. [Gyorsítótárazási audit](CODEX_CACHE_OPTIMIZATION_AUDIT.md)
+
+## 15. fázis
+
+A readiness függő PostgreSQL-lekérdezésnél egy közös határidőt használ. A helyi TCP-proxy, Redis-pause és API-újraindítás mérési eredményei az AUD-084 pontban szerepelnek. [Tartós stabilitási audit](CODEX_LONG_TERM_STABILITY_AUDIT.md)

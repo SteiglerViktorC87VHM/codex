@@ -72,3 +72,7 @@ A 13. fázis az AUD-063 kategóriaprojekciót kiterjeszti a nyilvános bolti és
 ## 14. fázis
 
 A kétpéldányos kiesési próba a lokális réteggel, rollbackkel és tokenenkénti kijelentkezéssel bővült. Az aktuális készletet és a platformbeállítást a PostgreSQL szolgálja ki. [Gyorsítótárazási audit](CODEX_CACHE_OPTIMIZATION_AUDIT.md)
+
+## 15. fázis
+
+A három cache-módot többtenantos vegyes terhelés, a Builder 50–500 blokkos tesztjét oldalváltás utáni memória- és időzítőmérés egészíti ki. [Tartós stabilitási audit](CODEX_LONG_TERM_STABILITY_AUDIT.md)

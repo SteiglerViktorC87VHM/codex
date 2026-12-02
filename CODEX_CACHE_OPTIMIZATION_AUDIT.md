@@ -78,3 +78,7 @@ Hosztolt engedélyezés előtt azonos fixture-rel, váltakozó sorrendben futtas
 ## Regresszió
 
 Sikeres a backend 68 egységtesztcsomagja (1717 teszt), 39 PostgreSQL–Redis E2E teszt 128/133 megfigyelt HTTP-útvonallal, 11 frontend Node-teszt, mindkét Chromium-csomag, mindkét production build és TypeScript-ellenőrzés. A két production függőségi audit nulla ismert jelzést adott. Új sémaváltozás nem készült. Friss adatbázison hat migráció futott le, ismétléskor nem volt függő migráció, a sémaellenőrzés mindkét szintetikus adatbázison sikerült. A kétpéldányos helyreállítási program Redis és Redis+lokális módban is sikeres.
+
+## 15. fázis
+
+A három mód időbélyegzett vegyes profilja, a V8 LRU-telítési próba és a meglévő termék-UPDATE trigger költsége külön mérést kapott. Mindkét production cache-kapcsoló alapból kikapcsolt. [Tartós stabilitási audit](CODEX_LONG_TERM_STABILITY_AUDIT.md)

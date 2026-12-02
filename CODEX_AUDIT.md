@@ -368,3 +368,7 @@ Az AUD-068–076 megállapításai lefedik a kategória-, kupon- és értékelé
 ## 14. fázis
 
 Az AUD-077–080 a célzott termékrészlet, az opcionális lokális katalóguscache és az élő készlet- és platformbeállítás-olvasás eredményeit követi. [Gyorsítótárazási audit](CODEX_CACHE_OPTIMIZATION_AUDIT.md)
+
+## 15. fázis
+
+Az AUD-081–085 követi az elakadt readiness miatt megmaradó Promise-reakciókat, a Builder-időzítők felszabadítását, a két tenant vegyes terhelését és a függőségek helyreállását. A PostgreSQL HTTP-próba aktuális lefedettsége 128/133. [Tartós stabilitási audit](CODEX_LONG_TERM_STABILITY_AUDIT.md)
