@@ -11,8 +11,30 @@ import type { BuilderBlockType, PageBlock, StoredComponent } from '@/src/lib/bui
 import { discardBuilderDraft, listBuilderDrafts, readBuilderDraft, type BuilderStoreConfig as StoreConfig, type BuilderPage as Page, type BuilderPageSettings as PageSettings, type DraftContent, type DraftInfo } from '@/src/lib/builder-drafts';
 import { BuilderHistory } from '@/src/lib/builder-history';
 import { useBuilderDraft } from '@/src/lib/use-builder-draft';
+import { ProductPicker } from '@/src/components/ProductPicker';
+import { catalogCardIds } from '@/src/lib/catalog-card-ids';
 
 
+
+function readPreviewCards(value: unknown): (BuilderPreviewProduct & { createdAt: string })[] {
+  if (!Array.isArray(value)) throw new Error('Érvénytelen termékkártya-adatok.');
+  const cards: unknown[] = value;
+  return cards.map(card => {
+    if (typeof card !== 'object' || card === null || !('id' in card) || typeof card.id !== 'string' ||
+        !('name' in card) || typeof card.name !== 'string' || !('price' in card) ||
+        (typeof card.price !== 'number' && typeof card.price !== 'string') ||
+        !('createdAt' in card) || typeof card.createdAt !== 'string') {
+      throw new Error('Érvénytelen termékkártya.');
+    }
+    const compareAtPrice = 'compareAtPrice' in card && (typeof card.compareAtPrice === 'number' ||
+      typeof card.compareAtPrice === 'string') ? card.compareAtPrice : null;
+    return {
+      id: card.id, name: card.name, price: card.price, compareAtPrice, createdAt: card.createdAt,
+      imageUrl: 'imageUrl' in card && typeof card.imageUrl === 'string' ? card.imageUrl : null,
+      category: 'categoryName' in card && typeof card.categoryName === 'string' ? card.categoryName : undefined,
+    };
+  });
+}
 
 function findSelectionPath(blocks: PageBlock[], id: string): string[] | undefined {
   for (const block of blocks) {
@@ -42,6 +64,8 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   });
   
   const [products, setProducts] = useState<BuilderPreviewProduct[]>([]);
+  const [previewError, setPreviewError] = useState('');
+  const [previewRetry, setPreviewRetry] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [isForbidden, setIsForbidden] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -107,6 +131,35 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   const pageBlocks = currentPage?.blocks || [];
   const activePageId = currentPage?.id;
   const activePageLoaded = currentPage?.isLoaded;
+  const previewKey = useMemo(() => catalogCardIds(currentPage?.blocks ?? []).sort().join(','), [currentPage?.blocks]);
+
+  useEffect(() => {
+    if (!activePageLoaded || !previewKey || !storeId || isForbidden) return;
+    const controller = new AbortController();
+    const ids = previewKey.split(',');
+    const load = async () => {
+      try {
+        const cards: ReturnType<typeof readPreviewCards> = [];
+        for (let offset = 0; offset < ids.length; offset += 100) {
+          const response = await fetch(`${API_URL}/store/${storeId}/catalog-cards?includeCategory=true`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ids: ids.slice(offset, offset + 100) }), signal: controller.signal,
+          });
+          if (!response.ok) throw new Error('A termékelőnézet nem elérhető.');
+          cards.push(...readPreviewCards(await response.json()));
+        }
+        if (controller.signal.aborted) return;
+        cards.sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id));
+        setProducts(cards);
+        setPreviewError('');
+      } catch {
+        if (!controller.signal.aborted) setPreviewError(previewKey);
+      }
+    };
+    void load();
+    return () => controller.abort();
+  }, [activePageLoaded, previewKey, storeId, previewRetry, isForbidden]);
+
   const isPageLoading = Boolean(activePageId && !activePageLoaded);
   const draftSnapshot = useMemo<DraftContent | null>(() => dirty ? {
     revision: baseRevision,
@@ -228,7 +281,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         admittedToken.current = token;
 
         const [storeRes, pagesRes] = await Promise.all([
-          fetchBuilder(`${API_URL}/store/${currentStoreId}`, { headers, signal }),
+          fetchBuilder(`${API_URL}/store/${currentStoreId}?includeProducts=false`, { headers, signal }),
           fetchBuilder(`${API_URL}/page/store/${currentStoreId}`, { headers, signal }),
         ]);
         if (!storeRes.ok) throw new Error('A bolt betöltése sikertelen.');
@@ -251,10 +304,6 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
             backgroundColor: dbBgColor,
             logoUrl: activeStore.config.logoUrl || '',
           });
-        }
-
-        if (activeStore.products && Array.isArray(activeStore.products)) {
-          setProducts(activeStore.products);
         }
 
         // 1/B: Bolt oldalainak lekérése a külön Page végpontról
@@ -1449,22 +1498,20 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
                 <div className="space-y-4">
                   <div><label htmlFor="builder-grid-title" className="text-[10px] text-slate-300 block mb-2 font-bold">SZEKCIÓ CÍME</label><input id="builder-grid-title" type="text" value={selectedBlock.content.title || ''} onChange={(e) => updateSelectedBlock('title', e.target.value)} className="w-full bg-slate-800/40 border-white/5 rounded-lg p-3 text-xs text-white" /></div>
                   <div>
-                    <label className="text-[10px] text-slate-300 block mb-2 font-bold uppercase">Megjelenítendő termékek</label>
-                    <div className="space-y-2 max-h-48 overflow-y-auto pr-2 custom-scrollbar">
-                      {products.length === 0 ? (
-                        <p className="text-xs text-slate-300 py-4 text-center border border-dashed border-white/10 rounded-lg">Még nincs termék a boltodban.</p>
-                      ) : (
-                        products.map(p => (
-                          <label key={p.id} className="flex items-center gap-3 p-2 bg-white/5 border border-white/5 rounded-lg cursor-pointer hover:bg-white/10 transition">
-                            <input type="checkbox" checked={(selectedBlock.content.productIds || []).includes(p.id)} onChange={(e) => {
-                              const current = selectedBlock.content.productIds || [];
-                              updateSelectedBlock('productIds', e.target.checked ? [...current, p.id] : current.filter((id: string) => id !== p.id));
-                            }} className="rounded bg-slate-900 w-4 h-4 cursor-pointer" />
-                            <span className="text-xs text-white truncate flex-1">{p.name}</span>
-                          </label>
-                        ))
-                      )}
-                    </div>
+                    <ProductPicker builder key={selectedBlock.id} storeId={currentStoreId}
+                      selectedIds={selectedBlock.content.productIds ?? []} onToggle={id => {
+                        const current = selectedBlock.content.productIds ?? [];
+                        updateSelectedBlock('productIds', current.includes(id)
+                          ? current.filter(selected => selected !== id) : [...current, id]);
+                      }} />
+                    {previewKey && previewError === previewKey && (
+                      <p role="alert" className="text-xs text-red-200">
+                        A termékelőnézet nem elérhető.
+                        <button type="button" className="ml-2 underline" onClick={() => setPreviewRetry(value => value + 1)}>
+                          Előnézet újratöltése
+                        </button>
+                      </p>
+                    )}
                   </div>
                 </div>
               )}

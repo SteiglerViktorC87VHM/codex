@@ -1,4 +1,5 @@
 'use client';
+import { catalogCardIds } from '@/src/lib/catalog-card-ids';
 import { builderImageUrl, componentToBlock, type PageBlock, type StoredComponent } from '@/src/lib/builder-blocks';
 import { contrastingText } from '@/src/lib/contrast';
 import { addCartProduct, cartStorageKey, readCart, type CartItem, type CartProduct } from '@/src/lib/cart-storage';
@@ -31,19 +32,7 @@ interface CatalogCard extends CartProduct {
 }
 
 async function loadCatalogCards(storeId: string, blocks: PageBlock[], signal: AbortSignal) {
-  const ids = new Set<string>();
-  const visit = (items: PageBlock[]) => {
-    for (const block of items) {
-      if (block.type === 'PRODUCT_GRID' && Array.isArray(block.content.productIds)) {
-        for (const id of block.content.productIds) {
-          if (typeof id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) ids.add(id);
-        }
-      }
-      if (block.children) visit(block.children);
-    }
-  };
-  visit(blocks);
-  const selectedIds = [...ids];
+  const selectedIds = catalogCardIds(blocks);
   const cards: CatalogCard[] = [];
   for (let offset = 0; offset < selectedIds.length; offset += 100) {
     const response = await fetch(`${API_URL}/store/${storeId}/catalog-cards`, {

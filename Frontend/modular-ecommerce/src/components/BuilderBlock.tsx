@@ -7,8 +7,8 @@ import { StorefrontTitle } from './StorefrontTitle';
 export interface BuilderPreviewProduct {
   id: string;
   name: string;
-  price: number;
-  compareAtPrice?: number | null;
+  price: number | string;
+  compareAtPrice?: number | string | null;
   imageUrl?: string | null;
   images?: string[];
   brand?: string | null;

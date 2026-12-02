@@ -6,18 +6,33 @@ import { fetchWithAuth } from '../lib/api';
 type ProductOption = { id: string; name: string };
 type Result = { items: ProductOption[]; total: number };
 
-export function CouponProductPicker({ storeId, selectedIds, onToggle, admin = false }: {
+function readOptions(value: unknown): Result {
+  if (typeof value !== 'object' || value === null || !('items' in value) || !Array.isArray(value.items) ||
+      !('total' in value) || typeof value.total !== 'number' || !Number.isSafeInteger(value.total) || value.total < 0) {
+    throw new Error('Érvénytelen terméklista.');
+  }
+  const items = (value.items as unknown[]).map(item => {
+    if (typeof item !== 'object' || item === null || !('id' in item) || typeof item.id !== 'string' ||
+        !('name' in item) || typeof item.name !== 'string') throw new Error('Érvénytelen termékadat.');
+    return { id: item.id, name: item.name };
+  });
+  return { items, total: value.total };
+}
+
+export function ProductPicker({ storeId, selectedIds, onToggle, admin = false, builder = false }: {
   storeId: string;
   selectedIds: string[];
   onToggle: (id: string) => void;
   admin?: boolean;
+  builder?: boolean;
 }) {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const [retry, setRetry] = useState(0);
   const [result, setResult] = useState<{ key: string; data?: Result } | null>(null);
   const limit = 30;
-  const key = JSON.stringify([storeId, query, page, retry]);
+  const scope = builder ? 'builder-options' : 'options';
+  const key = JSON.stringify([storeId, scope, query, page, retry]);
   const active = result?.key === key ? result : null;
   const selection = new Set(selectedIds);
 
@@ -27,14 +42,14 @@ export function CouponProductPicker({ storeId, selectedIds, onToggle, admin = fa
     const timer = setTimeout(async () => {
       const params = new URLSearchParams({ page: String(page), limit: String(limit), search: query });
       try {
-        const data = await fetchWithAuth(`/product/store/${storeId}/options?${params}`, { signal: controller.signal });
+        const data = readOptions(await fetchWithAuth(`/product/store/${storeId}/${scope}?${params}`, { signal: controller.signal }));
         if (!controller.signal.aborted) setResult({ key, data });
       } catch {
         if (!controller.signal.aborted) setResult({ key });
       }
     }, query ? 250 : 0);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [storeId, key, page, query]);
+  }, [storeId, key, page, query, scope]);
 
   const border = admin ? 'border-indigo-900/30' : 'border-blue-900/30';
   const selectedStyle = admin ? 'bg-indigo-600/20 border-indigo-500 text-white' : 'bg-blue-600/20 border-blue-500 text-white';
@@ -42,7 +57,7 @@ export function CouponProductPicker({ storeId, selectedIds, onToggle, admin = fa
   return (
     <fieldset className="space-y-2">
       <legend className="text-[10px] text-gray-400 font-bold uppercase">
-        Válassz termékeket ({selectedIds.length} kiválasztva)
+        {builder ? 'Megjelenítendő termékek' : 'Válassz termékeket'} ({selectedIds.length} kiválasztva)
       </legend>
       <input type="search" aria-label="Termék keresése" placeholder="Termék keresése" value={query} maxLength={120}
         onChange={event => { setQuery(event.target.value); setPage(1); }}

@@ -48,8 +48,12 @@ export class StoreController {
   @Post(':id/catalog-cards')
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
-  findCatalogCards(@Param('id', ParseUUIDPipe) id: string, @Body() { ids }: CatalogCardsDto) {
-    return this.storeService.findCatalogCards(id, ids);
+  findCatalogCards(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() { ids }: CatalogCardsDto,
+    @Query('includeCategory') includeCategory?: string,
+  ) {
+    return this.storeService.findCatalogCards(id, ids, includeCategory === 'true');
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)

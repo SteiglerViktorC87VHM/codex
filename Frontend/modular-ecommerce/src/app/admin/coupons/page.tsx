@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { CouponProductPicker } from '@/src/components/CouponProductPicker';
+import { ProductPicker } from '@/src/components/ProductPicker';
 import { fetchWithAuth } from '../../../lib/api';
 
 type CouponScope = 'ALL_PRODUCTS' | 'CATEGORY' | 'SPECIFIC_PRODUCTS';
@@ -434,7 +434,7 @@ export default function AdminCouponsPage() {
         )}
 
         {form.scope === 'SPECIFIC_PRODUCTS' && (
-          <CouponProductPicker key={activeStoreIdForForm} storeId={activeStoreIdForForm}
+          <ProductPicker key={activeStoreIdForForm} storeId={activeStoreIdForForm}
             selectedIds={form.productIds} onToggle={toggleProductSelection} admin />
         )}
 

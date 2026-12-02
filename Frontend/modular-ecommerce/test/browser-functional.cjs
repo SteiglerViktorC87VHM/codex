@@ -64,7 +64,13 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
     const product = await api.post(`/product/store/${store.id}`, { headers, data: { name: 'Browser Product', categoryName: 'Browser category', stock: 2, price: 1500 } });
     assert.equal(product.status(), 201);
     const item = await product.json();
+    const storeSummary = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return url.origin === new URL(apiURL).origin && url.pathname === `/store/${store.id}` &&
+        url.searchParams.get('includeProducts') === 'false';
+    });
     await page.goto(`${webURL}/stores/${store.id}/builder`);
+    assert.deepEqual((await (await storeSummary).json()).products, []);
     await page.getByRole('link', {name: 'Store Builder'}).waitFor();
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole('button', { name: 'Menü', exact: true }).click();
@@ -74,6 +80,17 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
     await addTitle.press('Enter');
     assert.equal(await page.getByRole('region', { name: 'Szerkesztési beállítások' }).evaluate(el => document.activeElement === el), true);
     await page.getByRole('heading', { name: 'Új Főcím' }).waitFor();
+    await page.getByRole("button", { name: /Blokkok/ }).click();
+    await page.getByRole('button', { name: /Termék ?[Rr]ács/ }).click();
+    const picker = page.getByRole('group', { name: /Megjelenítendő termékek/ });
+    await picker.getByRole('checkbox', { name: item.name, exact: true }).check();
+    await page.getByRole('heading', { name: item.name, exact: true }).waitFor();
+    await picker.getByRole('searchbox').fill('No such fixture product');
+    await picker.getByText('Nincs találat.').waitFor();
+    assert.match(await picker.locator('legend').textContent(), /1 kiválasztva/);
+    await page.getByRole('heading', { name: item.name, exact: true }).waitFor();
+    await picker.getByRole('searchbox').fill(item.name);
+    assert.equal(await picker.getByRole('checkbox', { name: item.name, exact: true }).isChecked(), true);
     const save = page.getByRole('button', { name: 'MENTÉS ADATBÁZISBA' });
     await page.route('**/component/store/*/builder', route => route.abort());
     await save.click();
@@ -84,7 +101,8 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
     await page.getByRole('status').filter({ hasText: 'sikeresen mentve' }).waitFor();
     await page.goto(`${webURL}/shop/${store.slug}`);
     await page.getByRole('heading', { name: 'Új Főcím' }).waitFor();
-    console.log('Mobile builder opened, added and saved a block by keyboard; storefront rendered it');
+    await page.getByRole('heading', { name: item.name, exact: true }).waitFor();
+    console.log('Mobile builder saved a keyboard-added block and a product selection that survived a different search.');
     const guest = await openPage({ viewport: { width: 390, height: 844 } });
     await guest.route("https://js.stripe.com/**", route => route.abort());
     const detailPaths = [];

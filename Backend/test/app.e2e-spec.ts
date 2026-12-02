@@ -1221,6 +1221,18 @@ describe('Store and authentication HTTP contracts', () => {
       await http.get('/stripe/connect').query({ storeId: shop.id }).auth(assignedToken, { type: 'bearer' }).expect(403);
       await http.patch('/system-settings').auth(assignedToken, { type: 'bearer' }).send({}).expect(403);
       await http.patch(localPage).auth(assignedToken, { type: 'bearer' }).send({ title: 'Fixture' }).expect(403);
+      const options = `/product/store/${shop.id}/builder-options`;
+      await http.get(options).auth(assignedToken, { type: 'bearer' }).expect(403);
+      await roles.update(role.id, { canEditBuilder: true });
+      await http.get(options).auth(assignedToken, { type: 'bearer' }).expect(200).expect(({ body }) => {
+        expect(body).toMatchObject({ items: [], total: 0 });
+      });
+      await http.get(`/product/store/${shop.id}/options`).auth(assignedToken, { type: 'bearer' }).expect(403);
+      await http.get(`/product/store/${foreignStore.id}/builder-options`).query({ storeId: shop.id })
+        .auth(assignedToken, { type: 'bearer' }).expect(403);
+      await roles.update(role.id, { canEditBuilder: false });
+      await http.get(options).auth(assignedToken, { type: 'bearer' }).expect(403);
+
       await http.patch(localPage).auth(token, { type: 'bearer' }).send({ storeId: foreignStore.id }).expect(403);
       await http.patch(localPage).auth(token, { type: 'bearer' }).send({ title: 'Updated fixture' }).expect(200);
       const component = await http.post('/component').auth(token, { type: 'bearer' })

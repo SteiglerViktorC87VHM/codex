@@ -114,9 +114,9 @@ export class StoreService {
     };
   }
 
-  async findCatalogCards(storeId: string, ids: string[]) {
+  async findCatalogCards(storeId: string, ids: string[], includeCategory = false) {
     if (!ids.length) return [];
-    return this.storeRepository.manager.getRepository(Product)
+    const query = this.storeRepository.manager.getRepository(Product)
       .createQueryBuilder('product')
       .select('product.id', 'id')
       .addSelect('product.name', 'name')
@@ -127,8 +127,9 @@ export class StoreService {
       .where('product.storeId = :storeId AND product.id IN (:...ids)', { storeId, ids: [...new Set(ids)] })
       .orderBy('product.createdAt', 'ASC')
       .addOrderBy('product.id', 'ASC')
-      .addSelect('product.createdAt', 'createdAt')
-      .getRawMany();
+      .addSelect('product.createdAt', 'createdAt');
+    if (includeCategory) query.leftJoin('product.category', 'category').addSelect('category.name', 'categoryName');
+    return query.getRawMany();
   }
 
   async create(createStoreDto: CreateStoreDto, user: any) {

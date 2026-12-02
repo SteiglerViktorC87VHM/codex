@@ -50,6 +50,18 @@ export class ProductController {
     return this.productService.findProductOptions(storeId, listPage(page ?? '1', limit)!, search);
   }
 
+  @Get('store/:storeId/builder-options')
+  @RequireStorePermission('canEditBuilder')
+  @Header('Cache-Control', 'no-store')
+  getBuilderProductOptions(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('search') search?: string,
+  ) {
+    return this.getProductOptions(storeId, page, limit, search);
+  }
+
   @Get('manage/store/:storeId/:id')
   @RequireStorePermission('canManageProducts')
   @Header('Cache-Control', 'no-store')
