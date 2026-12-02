@@ -95,7 +95,7 @@ describe('Stripe reconciliation for a known order (mock persistence)', () => {
   it('PR-09 succeeded intent waits for verified webhook, never cancels',async()=>{
     provider.retrievePaymentIntent.mockResolvedValue(remote({status:'succeeded',amountReceived:400000}));await expect(reconcile()).resolves.toEqual({orderId:id,state:'SUCCEEDED_AWAITING_WEBHOOK'});expect(provider.cancelPaymentIntent).not.toHaveBeenCalled();noRelease();
   });
-  it.each([{id:'pi_other'},{orderId:'other'},{sessionId:'other'},{amount:1},{currency:'eur'},{amountReceived:-1}])('PR-10 mismatching remote data %p rejects before cancellation',async patch=>{
+  it.each([{id:'pi_other'},{orderId:'other'},{sessionId:'other'},{amount:1},{currency:'eur'},{amountReceived:-1},{status:undefined},{status:''}])('PR-10 mismatching remote data %p rejects before cancellation',async patch=>{
     provider.retrievePaymentIntent.mockResolvedValue(remote(patch));await expect(reconcile()).rejects.toBeInstanceOf(ConflictException);expect(provider.cancelPaymentIntent).not.toHaveBeenCalled();noRelease();
   });
   it('PR-11 unknown legacy intent cannot release stock or create an intent',async()=>{

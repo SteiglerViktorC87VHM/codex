@@ -3,7 +3,8 @@ import { validateOrderUpdate } from './order-update';
 import { Injectable, BadRequestException, NotFoundException, ForbiddenException, ConflictException, ServiceUnavailableException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, Or, IsNull, Equal, FindOptionsWhere } from 'typeorm';
-import { PaymentIntentState } from '../payment/payment.interface';
+import { orderForCustomer, orderForManagement } from './order-response';
+import { assertMatchingPaymentIntent } from './payment-intent-contract';
 import { Order } from './entities/order.entity';
 import { CheckoutAttempt } from './entities/checkout-attempt.entity';
 import { createHash } from 'node:crypto';
@@ -521,23 +522,6 @@ export class OrderService {
     return typeof user?.role === 'string' && user.role.toLowerCase() === 'admin';
   }
 
-  // A kapcsolódó tulajdonos jelszóhash-e nem része a rendelési válasznak.
-  // Másolatot készítünk, így a repository által visszaadott entitás nem módosul.
-  private sanitizeOrder(order: Order): Order {
-    if (!order.store?.owner) return order;
-    const owner = { ...order.store.owner };
-    delete (owner as Partial<User>).password;
-    return { ...order, store: { ...order.store, owner } };
-  }
-
-  private customerOrderView(order: Order) {
-    const { store, ...details } = order;
-    return {
-      ...details,
-      store: store ? { id: store.id, name: store.name, slug: store.slug } : store,
-    };
-  }
-
   private async loadOrder(id: string): Promise<Order> {
     const order = await this.orderRepository.findOne({
       where: { id },
@@ -567,7 +551,7 @@ export class OrderService {
     const orders = await this.orderRepository.find({
       relations: ['items', 'store', 'store.owner'],
     });
-    return orders.map(order => this.sanitizeOrder(order));
+    return orders.map(orderForManagement);
   }
 
   private async assertStoreOrderListAccess(storeId: string, user: any) {
@@ -598,7 +582,7 @@ export class OrderService {
       order: { created_at: 'DESC' },
       relations: ['items', 'store', 'store.owner'],
     });
-    return orders.map(order => this.sanitizeOrder(order));
+    return orders.map(orderForManagement);
   }
 
   async findOrdersByCustomer(userId: string) {
@@ -608,7 +592,7 @@ export class OrderService {
       order: { created_at: 'DESC' },
       relations: ['items', 'store'],
     });
-    return orders.map(order => this.customerOrderView(order));
+    return orders.map(orderForCustomer);
   }
 
   async findOne(id: string, user: any) {
@@ -616,9 +600,9 @@ export class OrderService {
     const order = await this.loadOrder(id);
     // A vendégrendelés null azonosítója soha nem jelent tulajdonosi jogot.
     const isCustomer = !!order.user_id && order.user_id === user.userId;
-    if (isCustomer && !this.isOrderAdmin(user)) return this.customerOrderView(order);
+    if (isCustomer && !this.isOrderAdmin(user)) return orderForCustomer(order);
     await this.requireOrderStoreAccess(order, user);
-    return this.sanitizeOrder(order);
+    return orderForManagement(order);
   }
 
   async update(id: string, updateOrderDto: UpdateOrderDto, user: any) {
@@ -747,18 +731,10 @@ export class OrderService {
     if (!provider.retrievePaymentIntent || !provider.cancelPaymentIntent) {
       throw new ServiceUnavailableException('A fizetési szolgáltató nem támogatja az egyeztetést!');
     }
-    const assertMatching = (state: PaymentIntentState) => {
-      if (!state || state.id !== intentId || state.orderId !== order.id ||
-          state.sessionId !== order.id || state.amount !== amount || state.currency !== 'huf' ||
-          !Number.isSafeInteger(state.amountReceived) || state.amountReceived < 0 ||
-          state.amountReceived > amount) {
-        throw new ConflictException('A szolgáltatói fizetés adatai eltérnek a rendeléstől!');
-      }
-    };
-    let remote: PaymentIntentState;
+    let remote: unknown;
     try { remote = await provider.retrievePaymentIntent(intentId); }
     catch { throw new ServiceUnavailableException('A fizetés állapota nem kérdezhető le; próbáld újra!'); }
-    assertMatching(remote);
+    assertMatchingPaymentIntent(remote, intentId, order.id, amount);
     if (remote.status === 'succeeded') {
       if (remote.amountReceived !== amount) throw new ConflictException('A fizetett összeg eltér a rendeléstől!');
       // A sikeres fizetés készletlevonását és számlázását továbbra is a webhook végzi.
@@ -773,7 +749,7 @@ export class OrderService {
           remote.amountReceived !== 0) return { orderId: id, state: 'RECONCILIATION_REQUIRED' };
       try { remote = await provider.cancelPaymentIntent(intentId); }
       catch { throw new ServiceUnavailableException('A megszakítás eredménye bizonytalan; próbáld újra!'); }
-      assertMatching(remote);
+      assertMatchingPaymentIntent(remote, intentId, order.id, amount);
     }
     if (remote.status !== 'canceled' || remote.amountReceived !== 0) {
       throw new ConflictException('A fizetés megszakítása nem igazolt!');
