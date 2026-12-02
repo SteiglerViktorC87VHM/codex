@@ -660,8 +660,17 @@ describe('Store and authentication HTTP contracts', () => {
     await http.get('/store/my-stores').auth(expiredToken, bearer).expect(401);
     await http.get('/store/my-stores').auth(legacyToken, bearer).expect(200);
     await http.post('/auth/logout').expect(401);
-    const logout = await http.post('/auth/logout').auth(first.body.access_token, bearer).expect(204);
-    expect(logout.headers['cache-control']).toBe('no-store');
+    const [expired, live] = [randomBytes(32).toString('hex'), randomBytes(32).toString('hex')];
+    await dataSource.query(`INSERT INTO revoked_access_tokens (token_hash, expires_at) VALUES
+      ($1, CURRENT_TIMESTAMP - interval '1 minute'), ($2, CURRENT_TIMESTAMP + interval '1 minute')`, [expired, live]);
+    try {
+      const logout = await http.post('/auth/logout').auth(first.body.access_token, bearer).expect(204);
+      expect(logout.headers['cache-control']).toBe('no-store');
+      expect(await dataSource.query('SELECT token_hash FROM revoked_access_tokens WHERE token_hash = ANY($1::text[])',
+        [[expired, live]])).toEqual([{ token_hash: live }]);
+    } finally {
+      await dataSource.query('DELETE FROM revoked_access_tokens WHERE token_hash = ANY($1::text[])', [[expired, live]]);
+    }
     await http.get('/store/my-stores').auth(first.body.access_token, bearer).expect(401);
     await http.get('/store/my-stores').auth(second.body.access_token, bearer).expect(200);
     await http.post('/auth/logout').auth(legacyToken, bearer).expect(204);
