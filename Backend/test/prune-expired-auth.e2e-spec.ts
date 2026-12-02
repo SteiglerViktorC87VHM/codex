@@ -8,7 +8,15 @@ describe('PostgreSQL expired authentication maintenance', () => {
   const userIds = [randomUUID(), randomUUID()];
   const hashes = Array.from({ length: 4 }, () => randomBytes(32).toString('hex'));
 
-  beforeAll(async () => { await database.initialize(); });
+  beforeAll(async () => {
+    const url = process.env.DATABASE_URL ? new URL(process.env.DATABASE_URL) : undefined;
+    const host = url?.hostname ?? process.env.DATABASE_HOST ?? '';
+    const name = url?.pathname.slice(1) ?? process.env.DATABASE_NAME ?? '';
+    if (!['localhost', '127.0.0.1', '[::1]'].includes(host) || !/(?:_test|_e2e|^ci_ecommerce$)$/.test(name)) {
+      throw new Error('Authentication maintenance regression requires a local synthetic test database.');
+    }
+    await database.initialize();
+  });
   afterAll(async () => {
     if (!database.isInitialized) return;
     try {
