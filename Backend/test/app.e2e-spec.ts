@@ -155,9 +155,10 @@ describe('Store and authentication HTTP contracts', () => {
       expect(persisted.owner.id).toBe(owner.id);
       expect(persisted.config.primaryColor).toBe('#3b82f6');
       await http.post('/store').auth(token, { type: 'bearer' }).send({ name }).expect(409);
+      await http.post('/store').auth(token, { type: 'bearer' }).send({ name, slug: `${slug}-other` }).expect(409);
       expect(await stores.countBy({ slug })).toBe(1);
     } finally {
-      await stores.delete({ slug });
+      await stores.delete({ name });
       await dataSource.getRepository(LoginAuditLog).delete({ attemptedEmail: email });
       await users.delete({ email });
     }

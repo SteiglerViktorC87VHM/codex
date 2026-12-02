@@ -1,6 +1,6 @@
 import { Injectable, ConflictException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, ILike, FindOptionsWhere, Brackets } from 'typeorm';
+import { Repository, ILike, FindOptionsWhere, Brackets, QueryFailedError } from 'typeorm';
 import { Store } from './entities/store.entity';
 import { StoreConfig } from './entities/store-config';
 import { CreateStoreDto } from './dto/create-store.dto';
@@ -26,6 +26,23 @@ export class StoreService {
 
   private isAdmin(user: any): boolean {
     return String(user?.role).toLowerCase() === String(Role.ADMIN).toLowerCase();
+  }
+
+  private async saveStore(store: Store) {
+    try {
+      return await this.storeRepository.save(store);
+    } catch (error) {
+      if (error instanceof QueryFailedError) {
+        const { code, constraint } = error.driverError as { code?: string; constraint?: string };
+        if (code === '23505' && constraint === 'UQ_790b2968701a6ff5ff383237765') {
+          throw new ConflictException('Ez a bolt URL azonosító már foglalt!');
+        }
+        if (code === '23505' && constraint === 'UQ_a205ca5a37fa5e10005f003aaf3') {
+          throw new ConflictException('Ez a bolt név már foglalt!');
+        }
+      }
+      throw error;
+    }
   }
 
   private generateSlug(text: string): string {
@@ -153,7 +170,7 @@ export class StoreService {
 
     newStore.config = defaultConfig;
 
-    return await this.storeRepository.save(newStore);
+    return this.saveStore(newStore);
   }
 
   async updateConfig(storeId: string, configData: any, user: any) {
@@ -283,7 +300,7 @@ async findAll(currentUser: any, filters?: { storeId?: string; ownerId?: string; 
       store.slug = this.generateSlug(updateStoreDto.name);
     }
 
-    return await this.storeRepository.save(store);
+    return this.saveStore(store);
   }
 
   async remove(id: string, user: any) {
