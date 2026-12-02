@@ -1,5 +1,6 @@
 'use client';
 import { addCartProduct, cartStorageKey, readCart, type CartItem } from '@/src/lib/cart-storage';
+import { contrastingText } from '@/src/lib/contrast';
 import CartDrawer from '@/src/components/CartDrawer';
 import { API_URL } from "../../../../../lib/api-base";
 import { useState, useEffect } from 'react';
@@ -101,6 +102,7 @@ export default function ProductDetailsPage() {
   }
 
   const config = storeData?.config || {};
+  const accent = config.primaryColor || '#3b82f6';
   const cartItemsCount = cart.reduce((count, item) => count + item.quantity, 0);
 
   const allImages: string[] = Array.from(
@@ -128,16 +130,17 @@ export default function ProductDetailsPage() {
     >
       {/* FEJLÉC KOSÁRRAL */}
       <div className="bg-black/60 text-white backdrop-blur-md border-b border-white/5 px-6 md:px-12 py-4 flex justify-between items-center sticky top-0 z-40 shadow-md">
-        <div
-          className="flex items-center gap-4 cursor-pointer hover:opacity-80 transition"
+        <button
+          type="button"
+          className="flex items-center gap-4 text-left cursor-pointer hover:opacity-80 transition"
           onClick={() => router.push(`/shop/${storeParam}`)}
         >
-          <span className="text-xl">←</span>
+          <span aria-hidden="true" className="text-xl">←</span>
           <span className="text-sm font-bold tracking-widest uppercase">Vissza a boltba</span>
-        </div>
+        </button>
 
         <button
-          aria-haspopup="dialog" onClick={() => setIsCartOpen(true)}
+          aria-label="Kosár megnyitása" aria-haspopup="dialog" onClick={() => setIsCartOpen(true)}
           className="relative p-2 bg-white/10 hover:bg-white/20 rounded-full transition-all border border-white/10"
         >
           <span className="text-xl">🛒</span>
@@ -177,6 +180,8 @@ export default function ProductDetailsPage() {
                   <button
                     key={idx}
                     type="button"
+                    aria-label={`Kép ${idx + 1} megjelenítése`}
+                    aria-pressed={activeImage === imgUrl}
                     onClick={() => setActiveImage(imgUrl)}
                     className={`w-20 h-20 rounded-xl overflow-hidden border-2 shrink-0 transition ${
                       activeImage === imgUrl
@@ -214,7 +219,7 @@ export default function ProductDetailsPage() {
             <div className="flex items-baseline gap-4 mb-4">
               <p className="text-3xl font-black text-white">{priceNum.toLocaleString('hu-HU')} Ft</p>
               {hasDiscount && (
-                <p className="text-lg font-bold text-gray-500 line-through">
+                <p className="text-lg font-bold text-gray-400 line-through">
                   {compareNum!.toLocaleString('hu-HU')} Ft
                 </p>
               )}
@@ -234,9 +239,9 @@ export default function ProductDetailsPage() {
                   ● Elfogyott
                 </span>
               )}
-              {product.sku && <span className="text-gray-500 font-mono">SKU: {product.sku}</span>}
+              {product.sku && <span className="text-gray-400 font-mono">SKU: {product.sku}</span>}
               {product.weight !== null && product.weight !== undefined && product.weight !== '' && (
-                <span className="text-gray-500">Súly: {product.weight} kg</span>
+                <span className="text-gray-400">Súly: {product.weight} kg</span>
               )}
             </div>
 
@@ -247,8 +252,8 @@ export default function ProductDetailsPage() {
             <button
               onClick={addToCart}
               disabled={Number(product.stock) <= 0}
-              className="w-full py-5 text-white rounded-2xl font-black text-lg shadow-xl shadow-blue-600/20 hover:scale-[1.02] disabled:opacity-40 disabled:hover:scale-100 transition-transform flex justify-center items-center gap-4 uppercase tracking-widest"
-              style={{ backgroundColor: config.primaryColor || '#3b82f6' }}
+              className="w-full py-5 rounded-2xl font-black text-lg shadow-xl shadow-blue-600/20 hover:scale-[1.02] disabled:opacity-40 disabled:hover:scale-100 transition-transform flex justify-center items-center gap-4 uppercase tracking-widest"
+              style={{ backgroundColor: accent, color: contrastingText(accent) }}
             >
               <span>{Number(product.stock) > 0 ? 'Kosárba rakom' : 'Jelenleg nem elérhető'}</span> 🛒
             </button>

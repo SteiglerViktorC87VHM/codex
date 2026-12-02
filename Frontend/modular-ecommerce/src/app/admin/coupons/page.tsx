@@ -317,6 +317,7 @@ export default function AdminCouponsPage() {
           <select
             required
             disabled={Boolean(editingCouponId) || Boolean(filteredStoreId)}
+            aria-label="Kuponhoz tartozó bolt"
             value={activeStoreIdForForm}
             onChange={(e) =>
               setForm({
@@ -338,6 +339,7 @@ export default function AdminCouponsPage() {
 
           <input
             required
+            aria-label="Kuponkód"
             placeholder="Kuponkód (pl. VIP20)"
             value={form.code}
             onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
@@ -345,6 +347,7 @@ export default function AdminCouponsPage() {
           />
 
           <select
+            aria-label="Kedvezmény típusa"
             value={form.discountType}
             onChange={(e) =>
               setForm({ ...form, discountType: e.target.value as 'PERCENTAGE' | 'FIXED' })
@@ -361,6 +364,7 @@ export default function AdminCouponsPage() {
             min="1"
             max={form.discountType === 'PERCENTAGE' ? 100 : undefined}
             placeholder={form.discountType === 'PERCENTAGE' ? 'Kedvezmény (%)' : 'Kedvezmény (Ft)'}
+            aria-label="Kedvezmény értéke"
             value={form.discountValue}
             onChange={(e) => setForm({ ...form, discountValue: e.target.value })}
             className="bg-[#000b1a] border border-indigo-900/40 rounded-xl p-3.5 text-sm outline-none focus:border-indigo-500"
@@ -369,10 +373,11 @@ export default function AdminCouponsPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-white/5">
           <div>
-            <label className="text-[10px] text-gray-400 font-bold uppercase block mb-1.5">
+            <label htmlFor="admin-coupon-scope" className="text-[10px] text-gray-400 font-bold uppercase block mb-1.5">
               Érvényesség (mely termékekre)
             </label>
             <select
+              id="admin-coupon-scope"
               value={form.scope}
               onChange={(e) =>
                 setForm({
@@ -391,13 +396,14 @@ export default function AdminCouponsPage() {
           </div>
 
           <div>
-            <label className="text-[10px] text-gray-400 font-bold uppercase block mb-1.5">
+            <label htmlFor="admin-coupon-nth" className="text-[10px] text-gray-400 font-bold uppercase block mb-1.5">
               Minden N-edik termékre (üres = minden darabra)
             </label>
             <input
               type="number"
               min="1"
               placeholder="Pl. 2 (minden 2. db) vagy 3 (minden 3. db)"
+              id="admin-coupon-nth"
               value={form.everyNthItem}
               onChange={(e) => setForm({ ...form, everyNthItem: e.target.value })}
               className="w-full bg-[#000b1a] border border-indigo-900/40 rounded-xl p-3.5 text-sm outline-none focus:border-indigo-500"
@@ -407,11 +413,12 @@ export default function AdminCouponsPage() {
 
         {form.scope === 'CATEGORY' && (
           <div>
-            <label className="text-[10px] text-gray-400 font-bold uppercase block mb-1.5">
+            <label htmlFor="admin-coupon-category" className="text-[10px] text-gray-400 font-bold uppercase block mb-1.5">
               Válassz kategóriát
             </label>
             <select
               required
+              id="admin-coupon-category"
               value={form.categoryId}
               onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
               className="w-full bg-[#000b1a] border border-indigo-900/40 rounded-xl p-3.5 text-sm outline-none focus:border-indigo-500"
@@ -435,6 +442,7 @@ export default function AdminCouponsPage() {
           <input
             type="number"
             min="0"
+            aria-label="Minimális kosárérték (Ft)"
             placeholder="Min. kosárérték (Ft)"
             value={form.minOrderAmount}
             onChange={(e) => setForm({ ...form, minOrderAmount: e.target.value })}
@@ -443,6 +451,7 @@ export default function AdminCouponsPage() {
           <input
             type="number"
             min="0"
+            aria-label="Maximális kedvezmény (Ft)"
             placeholder="Max. kedvezmény (Ft)"
             value={form.maxDiscountAmount}
             onChange={(e) => setForm({ ...form, maxDiscountAmount: e.target.value })}
@@ -451,6 +460,7 @@ export default function AdminCouponsPage() {
           <input
             type="number"
             min="1"
+            aria-label="Maximális felhasználás (db)"
             placeholder="Max. felhasználás (db)"
             value={form.maxUses}
             onChange={(e) => setForm({ ...form, maxUses: e.target.value })}
@@ -458,6 +468,7 @@ export default function AdminCouponsPage() {
           />
           <input
             type="datetime-local"
+            aria-label="Lejárat"
             value={form.expiresAt}
             onChange={(e) => setForm({ ...form, expiresAt: e.target.value })}
             className="bg-[#000b1a] border border-indigo-900/40 rounded-xl p-3.5 text-sm outline-none focus:border-indigo-500"
