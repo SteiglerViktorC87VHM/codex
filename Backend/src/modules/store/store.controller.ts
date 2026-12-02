@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Request, UseGuards, Patch, Param, Delete, ParseUUIDPipe, Query, Header } from '@nestjs/common';
+import { Controller, Get, Post, Body, Request, UseGuards, Patch, Param, Delete, ParseUUIDPipe, Query, Header, HttpCode } from '@nestjs/common';
 import { StoreService } from './store.service';
 import { CreateStoreDto } from './dto/create-store.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -9,6 +9,7 @@ import { UpdateStoreDto } from './dto/update-store.dto';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { StorePermissionGuard } from '../auth/guards/store-permission.guard';
 import { RequireStorePermission } from '../auth/decorators/require-store-permission.decorator';
+import { CatalogCardsDto } from './dto/catalog-cards.dto';
 
 @ApiTags('store')
 @ApiBearerAuth()
@@ -42,6 +43,13 @@ export class StoreController {
     @Query('productId', new ParseUUIDPipe({ optional: true })) productId?: string,
   ) {
     return this.storeService.findPublic({ slug }, includeProducts !== 'false', productId);
+  }
+
+  @Post(':id/catalog-cards')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  findCatalogCards(@Param('id', ParseUUIDPipe) id: string, @Body() { ids }: CatalogCardsDto) {
+    return this.storeService.findCatalogCards(id, ids);
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)

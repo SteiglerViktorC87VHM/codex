@@ -169,6 +169,20 @@ describe('Store and authentication HTTP contracts', () => {
         await http.get(path).query({ productId: 'invalid' }).expect(400);
         await http.get(path).query({ productId: [selected.id, sibling.id] }).expect(400);
       }
+      const cardPath = `/store/${store.id}/catalog-cards`;
+      await products.update(selected.id, { images: ['https://example.test/thumbnail.jpg'], description: 'Full description' });
+      const { body: cards } = await http.post(cardPath)
+        .send({ ids: [foreign.id, selected.id, selected.id, randomUUID()] }).expect(200).expect('Cache-Control', 'no-store');
+      expect(cards).toEqual([{
+        id: selected.id, name: selected.name, price: '250.00', compareAtPrice: null,
+        imageUrl: 'https://example.test/thumbnail.jpg', categoryId: local.id, createdAt: expect.any(String),
+      }]);
+      await products.update(selected.id, { price: 275, imageUrl: 'https://example.test/main.jpg' });
+      await http.post(cardPath).send({ ids: [selected.id] }).expect(200)
+        .expect(({ body }) => expect(body[0]).toMatchObject({ price: '275.00', imageUrl: 'https://example.test/main.jpg' }));
+      await http.post(cardPath).send({ ids: [] }).expect(200).expect(({ body }) => expect(body).toEqual([]));
+      await http.post(cardPath).send({ ids: ['invalid'] }).expect(400);
+      await http.post(cardPath).send({ ids: Array(101).fill(selected.id) }).expect(400);
     } finally {
       await products.delete([selected.id, sibling.id, foreign.id]);
       await categories.delete([local.id, other.id]);

@@ -7,6 +7,7 @@ import { CreateStoreDto } from './dto/create-store.dto';
 import { UpdateStoreDto } from './dto/update-store.dto';
 import { Role } from '../user/enum/role.enum';
 import { SystemSettingsService } from '../system-settings/system-settings.service';
+import { Product } from '../product/entities/product.entity';
 
 
 @Injectable()
@@ -94,6 +95,23 @@ export class StoreService {
         reviewCount: product.reviewCount,
       })) : [],
     };
+  }
+
+  async findCatalogCards(storeId: string, ids: string[]) {
+    if (!ids.length) return [];
+    return this.storeRepository.manager.getRepository(Product)
+      .createQueryBuilder('product')
+      .select('product.id', 'id')
+      .addSelect('product.name', 'name')
+      .addSelect('product.price', 'price')
+      .addSelect('product.compareAtPrice', 'compareAtPrice')
+      .addSelect("COALESCE(NULLIF(product.imageUrl, ''), product.images->>0)", 'imageUrl')
+      .addSelect('product.categoryId', 'categoryId')
+      .where('product.storeId = :storeId AND product.id IN (:...ids)', { storeId, ids: [...new Set(ids)] })
+      .orderBy('product.createdAt', 'ASC')
+      .addOrderBy('product.id', 'ASC')
+      .addSelect('product.createdAt', 'createdAt')
+      .getRawMany();
   }
 
   async create(createStoreDto: CreateStoreDto, user: any) {
