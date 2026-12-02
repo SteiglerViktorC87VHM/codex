@@ -98,11 +98,30 @@ async function run() {
         await input.fill(`Edited ${round}`);
         await canvas.getByText(`Edited ${round}`, { exact: true }).waitFor();
         const edited = performance.now();
+        let draft;
+        if (process.env.SMOKE_EXPECT_DRAFT === 'yes') {
+          await page.getByText('Helyi vázlat elmentve.', { exact: true }).waitFor();
+          const draftMs = Math.round(performance.now() - edited);
+          const payloadBytes = await page.evaluate(() => new Promise((resolve, reject) => {
+            const opening = indexedDB.open('store-builder-drafts', 1);
+            opening.onerror = () => reject(opening.error);
+            opening.onsuccess = () => {
+              const db = opening.result;
+              const transaction = db.transaction('metadata');
+              transaction.oncomplete = () => db.close();
+              const rows = transaction.objectStore('metadata').getAll();
+              rows.onsuccess = () => resolve(Math.max(...rows.result.map(row => row.bytes)));
+              rows.onerror = () => reject(rows.error);
+            };
+          }));
+          draft = { draftMs, payloadBytes };
+        }
         const beforeNavigation = navigationProbe ? await measureMemory() : null;
         const timerSnapshot = async () => page.evaluate(() => ({
           id: window.builderTimers.id, active: window.builderTimers.active(),
         }));
         const beforeSave = navigationProbe ? await timerSnapshot() : null;
+        const saveStarted = performance.now();
         const save = page.waitForResponse(response => new URL(response.url()).pathname === builderEndpoint);
         await page.getByRole('button', { name: 'MENTÉS ADATBÁZISBA' }).click();
         const result = await save;
@@ -134,8 +153,9 @@ async function run() {
         const lcp = await page.evaluate(() => window.profileLcp);
         samples.push({
           loadMs: Math.round(loaded - start), selectEditMs: Math.round(edited - loaded),
-          saveMs: Math.round(saved - edited), saveBytes: result.request().postDataBuffer().length,
+          saveMs: Math.round(saved - saveStarted), saveBytes: result.request().postDataBuffer().length,
           builder, storefront: await measureMemory(), storefrontLcpMs: Math.round(lcp), ...transferred, lifecycle,
+          draft,
         });
       }
       console.log(JSON.stringify({ size, samples }));

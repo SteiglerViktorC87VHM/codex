@@ -2,34 +2,15 @@
 import { contrastingText } from "@/src/lib/contrast";
 import { API_URL } from "../../../../lib/api-base";
 import { StorefrontTitle } from "../../../../components/StorefrontTitle";
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams } from 'next/navigation';
 import ForbiddenAccess from '../../../../components/ForbiddenAccess';
 import { builderImageUrl, blockToComponentPayload, builderBlockLabel, componentToBlock, isBuilderBlockType, syncBlockDimensions } from '@/src/lib/builder-blocks';
 import type { BuilderBlockType, PageBlock, StoredComponent } from '@/src/lib/builder-blocks';
 
-
-interface StoreConfig {
-  primaryColor: string;
-  secondaryColor: string;
-  backgroundColor: string;
-  logoUrl: string;
-}
-
-interface PageSettings {
-  backgroundColor?: string;
-  seoDescription?: string;
-}
-
-interface Page {
-  id: string;
-  name: string;
-  slug: string;
-  isHome: boolean;
-  settings: PageSettings;
-  blocks: PageBlock[];
-  isLoaded?: boolean; // Jelzi, hogy letöltöttük-e már a laphoz tartozó komponenseket
-}
+import { discardBuilderDraft, listBuilderDrafts, readBuilderDraft, type BuilderStoreConfig as StoreConfig, type BuilderPage as Page, type BuilderPageSettings as PageSettings, type DraftContent, type DraftInfo } from '@/src/lib/builder-drafts';
+import { BuilderHistory } from '@/src/lib/builder-history';
+import { useBuilderDraft } from '@/src/lib/use-builder-draft';
 
 interface Product {
   id: string;
@@ -45,7 +26,7 @@ interface Product {
 
 export default function StoreBuilderPage() {
   const params = useParams();
-  const currentStoreId = params.storeId as string;
+  const currentStoreId = String(params.storeId).toLowerCase();
   return <StoreBuilderPageContent key={`${currentStoreId}`} currentStoreId={currentStoreId} />;
 }
 
@@ -68,7 +49,12 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   const [loadError, setLoadError] = useState(false);
 
   const fetchBuilder = async (url: string, options: RequestInit = {}) => {
+    if (admittedToken.current && localStorage.getItem('token') !== admittedToken.current) {
+      window.location.reload();
+      throw new DOMException('Session changed', 'AbortError');
+    }
     const response = await fetch(url, { ...options, cache: 'no-store' });
+    options.signal?.throwIfAborted();
     if (response.status === 401) {
       localStorage.removeItem('token');
       window.location.href = '/login';
@@ -82,7 +68,23 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   };
   const [pageLoadError, setPageLoadError] = useState<string | null>(null);
   const [pageRetry, setPageRetry] = useState(0);
-  const [dirty, setDirty] = useState(false);
+  const [session, setSession] = useState<{ actorId: string; revision: string } | null>(null);
+  const [drafts, setDrafts] = useState<DraftInfo[]>([]);
+  const [draftError, setDraftError] = useState('');
+  const [editedPages, setEditedPages] = useState<Set<string>>(new Set());
+  const [configEdited, setConfigEdited] = useState(false);
+  const [baseRevision, setBaseRevision] = useState('');
+  const [publishConflict, setPublishConflict] = useState(false);
+  const [lastPublished, setLastPublished] = useState<number | null>(null);
+  const [online, setOnline] = useState(true);
+  const [readingImage, setReadingImage] = useState(false);
+  const history = useRef(new BuilderHistory());
+  const admittedToken = useRef<string | null>(null);
+  const imageReaders = useRef(new Set<FileReader>());
+  const dirty = configEdited || editedPages.size > 0;
+  const draftScope = session && !isForbidden ? `${session.actorId}:${currentStoreId}` : null;
+  const revisionUrl = `${API_URL}/component/store/${currentStoreId}/builder-revision`;
+
   const [containerTarget, setContainerTarget] = useState<string | null>(null);
   const blockSequence = useRef(0);
   const canvas = useRef<HTMLDivElement>(null);
@@ -108,6 +110,42 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   const activePageId = currentPage?.id;
   const activePageLoaded = currentPage?.isLoaded;
   const isPageLoading = Boolean(activePageId && !activePageLoaded);
+  const draftSnapshot = useMemo<DraftContent | null>(() => dirty ? {
+    revision: baseRevision,
+    config: configEdited ? config : undefined,
+    pages: pages.filter(page => editedPages.has(page.id)),
+    activePageId,
+  } : null, [dirty, baseRevision, configEdited, config, pages, editedPages, activePageId]);
+  const draft = useBuilderDraft(draftScope, draftSnapshot);
+  const unsafeNavigation = draft.hasPending || readingImage;
+  const restoreStale = Boolean(session && baseRevision && baseRevision !== session.revision);
+  const markPageEdited = (id: string) => setEditedPages(previous =>
+    previous.has(id) ? previous : new Set([...previous, id]));
+
+  useEffect(() => {
+    const syncNetwork = () => setOnline(navigator.onLine);
+    const observeIdentity = () => {
+      if (admittedToken.current && localStorage.getItem('token') !== admittedToken.current) {
+        window.location.reload();
+      }
+    };
+    syncNetwork();
+    window.addEventListener('online', syncNetwork);
+    window.addEventListener('offline', syncNetwork);
+    window.addEventListener('storage', observeIdentity);
+    const readers = imageReaders.current;
+    return () => {
+      window.removeEventListener('online', syncNetwork);
+      window.removeEventListener('offline', syncNetwork);
+      window.removeEventListener('storage', observeIdentity);
+      for (const reader of readers) {
+        reader.onloadend = null;
+        reader.abort();
+      }
+      readers.clear();
+    };
+  }, []);
+
 
   const [isHoveringCanvas, setIsHoveringCanvas] = useState(false);
   const [navSourceId, setNavSourceId] = useState<string | null>(null);
@@ -129,9 +167,10 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
       .replace(/(^-|-$)+/g, '') || `page-${Date.now()}`;
 
   // Okosított State Frissítő: Megakadályozza a méretvesztést
-  const setPageBlocks = (updater: PageBlock[] | ((prev: PageBlock[]) => PageBlock[])) => {
-    if (saving.current || !activePageLoaded) return;
-    setDirty(true);
+  const setPageBlocks = (updater: PageBlock[] | ((prev: PageBlock[]) => PageBlock[]), group?: string, track = true) => {
+    if (saving.current || !activePageLoaded || !activePageId) return;
+    if (track) history.current.record(activePageId, pageBlocks, group);
+    markPageEdited(activePageId);
     setPages(prevPages => {
       const updatedPages = [...prevPages];
       if (!updatedPages[currentPageIndex]) return prevPages;
@@ -144,9 +183,34 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     });
   };
 
+  const moveHistory = (direction: 'undo' | 'redo') => {
+    if (!currentPage?.isLoaded || saving.current || imageReaders.current.size) return;
+    const restored = history.current[direction](currentPage.id, currentPage.blocks);
+    if (!restored) return;
+    setPageBlocks(restored, undefined, false);
+    if (selectedBlockId && !findBlockById(restored, selectedBlockId)) setSelectedBlockId(null);
+    setContainerTarget(null);
+  };
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing ||
+          (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]'))) return;
+      const key = event.key.toLowerCase();
+      const direction = key === 'y' || (key === 'z' && event.shiftKey) ? 'redo' : key === 'z' ? 'undo' : null;
+      if (!direction || !currentPage?.isLoaded || saving.current || imageReaders.current.size) return;
+      event.preventDefault();
+      moveHistory(direction);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   // --- 1. LÉPÉS: BOLT ÉS OLDALAK LISTÁJÁNAK BETÖLTÉSE ---
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
+    const { signal } = controller;
     const loadActiveStoreAndPages = async () => {
       try {
         setIsLoading(true);
@@ -158,12 +222,15 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
           'Content-Type': 'application/json'
         };
 
-        // A nyilvános oldal- és termék-API nem jogosultság-ellenőrzés.
-        const access = await fetchBuilder(`${API_URL}/store-team/store/${currentStoreId}/access/builder`, { headers });
-        if (access.status !== 204) throw new Error('A hozzáférés ellenőrzése sikertelen.');
+        // The revision endpoint authorizes the editor before public data is loaded.
+        const revisionResponse = await fetchBuilder(revisionUrl, { headers, signal });
+        if (!revisionResponse.ok) throw new Error('A Builder-verzió nem érhető el.');
+        const admitted = await revisionResponse.json() as { actorId: string; revision: string };
         if (!active) return;
+        let revision = admitted.revision;
+        admittedToken.current = token;
 
-        const storeRes = await fetchBuilder(`${API_URL}/store/${currentStoreId}`, { headers });
+        const storeRes = await fetchBuilder(`${API_URL}/store/${currentStoreId}`, { headers, signal });
         if (!storeRes.ok) throw new Error('A bolt betöltése sikertelen.');
         const activeStore = await storeRes.json();
         if (!active) return;
@@ -191,7 +258,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         }
 
         // 1/B: Bolt oldalainak lekérése a külön Page végpontról
-        const pagesRes = await fetchBuilder(`${API_URL}/page/store/${activeStore.id}`, { headers });
+        const pagesRes = await fetchBuilder(`${API_URL}/page/store/${activeStore.id}`, { headers, signal });
         if (!pagesRes.ok) throw new Error("Az oldalak betöltése sikertelen.");
         if (pagesRes.ok) {
           const dbPages = await pagesRes.json();
@@ -213,7 +280,8 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
             // Ha még nincs egyetlen oldal sem a `pages` táblában, létrehozzuk a Főoldalt
             const createPageRes = await fetchBuilder(`${API_URL}/page`, {
               method: 'POST',
-              headers,
+              headers: { ...headers, 'X-Builder-Revision': revision },
+              signal,
               body: JSON.stringify({
                 title: 'Főoldal',
                 slug: 'home',
@@ -234,14 +302,21 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
               };
 
               // Az alapértelmezett Hero komponenst is elmentjük a Főoldalhoz
-              const syncRes = await fetchBuilder(`${API_URL}/component/page/${createdHome.id}/sync`, {
+              const syncRes = await fetchBuilder(`${API_URL}/component/store/${activeStore.id}/builder`, {
                 method: 'PUT',
-                headers,
-                body: JSON.stringify([blockToComponentPayload(defaultHeroBlock, 0, createdHome.id)]),
+                headers: { ...headers, 'X-Builder-Revision': createdHome.revision },
+                signal,
+                body: JSON.stringify({ config: {}, pages: [{
+                  id: createdHome.id, title: createdHome.title, slug: createdHome.slug,
+                  components: [blockToComponentPayload(defaultHeroBlock, 0, createdHome.id)],
+                }] }),
               });
 
               if (!syncRes.ok) throw new Error("A főoldal mentése sikertelen.");
-              const syncedComponents = await syncRes.json();
+              const synced = await syncRes.json();
+              if (!active) return;
+              revision = synced.revision;
+              const syncedComponents = synced.pages[0].components;
 
               setPages([
                 {
@@ -258,6 +333,16 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
             }
           }
         }
+        try {
+          const existing = await listBuilderDrafts(`${admitted.actorId}:${currentStoreId}`);
+          if (active) setDrafts(existing);
+        } catch {
+          if (active) setDraftError('A böngésző helyi vázlattárolója nem érhető el.');
+        }
+        if (active) {
+          setSession({ actorId: admitted.actorId, revision });
+          setBaseRevision(revision);
+        }
       } catch (error: any) {
         if (active && error?.status !== 403) setLoadError(true);
       } finally {
@@ -266,7 +351,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     };
 
     loadActiveStoreAndPages();
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [currentStoreId]);
 
   // --- 2. LÉPÉS: AKTÍV OLDAL KOMPONENSEINEK LUSTA BETÖLTÉSE (LAZY LOAD) ---
@@ -299,7 +384,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   }, [activePageId, activePageLoaded, isForbidden, loadError, pageRetry]);
 
   useEffect(() => {
-    if (!dirty) return;
+    if (!unsafeNavigation) return;
     const beforeUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = '';
@@ -316,12 +401,21 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
       }
     };
     window.addEventListener('beforeunload', beforeUnload);
+    const beforeSignOut = (event: Event) => {
+      if (!window.confirm('Van még helyben sem mentett Builder-módosításod. Biztosan kijelentkezel?')) {
+        event.preventDefault();
+      } else {
+        void draft.flush(false);
+      }
+    };
+    window.addEventListener('before-store-signout', beforeSignOut);
     document.addEventListener('click', followLink, true);
     return () => {
       window.removeEventListener('beforeunload', beforeUnload);
+      window.removeEventListener('before-store-signout', beforeSignOut);
       document.removeEventListener('click', followLink, true);
     };
-  }, [dirty]);
+  }, [unsafeNavigation, draft.flush]);
 
   // --- BOLT MEGOSZTÁSA ---
   const handleShareStore = async () => {
@@ -335,12 +429,104 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     }
   };
 
+  const setRevision = (revision: string) => {
+    setSession(previous => previous ? { ...previous, revision } : null);
+    setBaseRevision(revision);
+  };
+
+  const reportConflict = (response: Response) => {
+    if (response.status !== 409) return false;
+    setPublishConflict(true);
+    return true;
+  };
+
+  const restoreDraft = async (info: DraftInfo) => {
+    if (!draftScope || !session || dirty || saving.current) return;
+    saving.current = true;
+    setIsSaving(true);
+    try {
+      const currentToken = localStorage.getItem('token');
+      if (currentToken !== admittedToken.current) {
+        window.location.reload();
+        return;
+      }
+      const access = await fetchBuilder(revisionUrl, { headers: { Authorization: `Bearer ${currentToken}` } });
+      if (!access.ok) throw new Error('A hozzáférés ellenőrzése sikertelen.');
+      const current = await access.json();
+      if (current.actorId !== session.actorId || current.revision !== session.revision) {
+        setDraftError('A szerverállapot megváltozott. A vázlat megnyitása előtt frissítsd az oldalt.');
+        return;
+      }
+      const content = await readBuilderDraft(draftScope, info);
+      if (admittedToken.current !== localStorage.getItem('token')) {
+        window.location.reload();
+        return;
+      }
+      if (!content) {
+        setDrafts(await listBuilderDrafts(draftScope));
+        throw new Error('A vázlat időközben megváltozott vagy lejárt.');
+      }
+      if (content.pages.some(page => !pages.some(serverPage => serverPage.id === page.id))) {
+        setDraftError('A vázlat egyik oldala már nem érhető el. A vázlat letölthető az adatok megőrzéséhez.');
+        return;
+      }
+      const byId = new Map(content.pages.map(page => [page.id, page]));
+      setPages(previous => previous.map(page => byId.get(page.id) ?? page));
+      const restoredIndex = pages.findIndex(page => page.id === content.activePageId);
+      if (restoredIndex >= 0) setCurrentPageIndex(restoredIndex);
+      if (content.config) setConfig(content.config);
+      setConfigEdited(Boolean(content.config));
+      setEditedPages(new Set(byId.keys()));
+      setBaseRevision(content.revision);
+      setSelectedBlockId(null);
+      setContainerTarget(null);
+      history.current.reset();
+      draft.source.current = info;
+      setDrafts([]);
+      setDraftError('');
+    } catch (error) {
+      setDraftError(error instanceof TypeError ? 'A vázlat megnyitásához ellenőrizni kell a hozzáférést. Próbáld újra online.'
+        : error instanceof Error && !(error instanceof DOMException) ? error.message : 'A vázlat nem nyitható meg.');
+    } finally { saving.current = false; setIsSaving(false); }
+  };
+
+  const discardDraft = async (info: DraftInfo) => {
+    if (!draftScope || !window.confirm('Végleg elveted ezt a böngészőben tárolt vázlatot?')) return;
+    try {
+      const deleted = await discardBuilderDraft(draftScope, info);
+      setDrafts(await listBuilderDrafts(draftScope));
+      setDraftError(deleted ? '' : 'A vázlat időközben megváltozott.');
+    } catch { setDraftError('A helyi vázlatot nem sikerült törölni.'); }
+  };
+
+  const downloadDraft = async (info?: DraftInfo) => {
+    try {
+      if (info) {
+        const access = await fetchBuilder(revisionUrl, {
+          headers: { Authorization: `Bearer ${admittedToken.current}` },
+        });
+        if (!access.ok) throw new Error('A hozzáférés ellenőrzése sikertelen.');
+      }
+      const content = info && draftScope ? await readBuilderDraft(draftScope, info) : draftSnapshot;
+      if (!content) return;
+      const link = document.createElement('a');
+      const objectUrl = URL.createObjectURL(new Blob([JSON.stringify(content)], { type: 'application/json' }));
+      try {
+        link.href = objectUrl;
+        link.download = 'builder-vazlat.json';
+        link.click();
+      } finally { URL.revokeObjectURL(objectUrl); }
+    } catch { setDraftError('A vázlat nem tölthető le.'); }
+  };
+
   // --- 3. LÉPÉS: MENTÉS (STORE CONFIG + PAGE SETTINGS + COMPONENT SYNC) ---
   const handleSave = async () => {
-    if (!storeId || !currentPage || !activePageLoaded || saving.current) return;
+    if (!storeId || !baseRevision || !currentPage || !activePageLoaded || saving.current ||
+        imageReaders.current.size || publishConflict || restoreStale || !online) return;
     saving.current = true;
     setIsSaving(true);
 
+    void draft.flush();
     const pagesToSave = pages.map((page, index) => index === currentPageIndex
       ? { ...page, blocks: syncBlockDimensions(page.blocks, readBlockDimensions) }
       : page);
@@ -349,7 +535,8 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     const token = localStorage.getItem('token');
     const headers = {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`
+      'Authorization': `Bearer ${token}`,
+      'X-Builder-Revision': baseRevision,
     };
 
     try {
@@ -357,8 +544,8 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         method: 'PUT',
         headers,
         body: JSON.stringify({
-          config,
-          pages: pagesToSave.filter(page => page.isLoaded).map(page => ({
+          config: configEdited ? config : {},
+          pages: pagesToSave.filter(page => page.isLoaded && editedPages.has(page.id)).map(page => ({
             id: page.id,
             title: page.name,
             slug: page.slug || slugify(page.name),
@@ -367,20 +554,26 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
           })),
         }),
       });
+      if (reportConflict(response)) return;
       if (!response.ok) {
         throw new Error(response.status === 413
           ? 'A mentendő tartalom túl nagy. Csökkentsd a képek méretét.'
           : 'Nem sikerült menteni a boltot. A módosítások megtartásával újrapróbálhatod.');
       }
 
-      const result = await response.json() as { pages: { id: string; components: StoredComponent[] }[] };
+      const result = await response.json() as { revision: string; pages: { id: string; components: StoredComponent[] }[] };
       const savedPages = new Map(result.pages.map(page => [page.id, page.components]));
       const updatedPagesState = pagesToSave.map(page => {
         const components = savedPages.get(page.id);
         return components ? { ...page, blocks: components.map(componentToBlock) } : page;
       });
       setPages(current => current === pagesToSave ? updatedPagesState : current);
-      setDirty(false);
+      setRevision(result.revision);
+      setEditedPages(new Set());
+      setConfigEdited(false);
+      setLastPublished(Date.now());
+      history.current.reset();
+      void draft.clearPublished();
       setContainerTarget(null);
       if (selectedBlockId && selectedBlockId.startsWith('block-')) {
         setSelectedBlockId(null);
@@ -400,7 +593,10 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
 
   // --- ÚJ OLDAL LÉTREHOZÁSA AZ ADATBÁZISBAN ---
   const addNewPage = async () => {
-    if (!storeId) return;
+    if (!storeId || !baseRevision || saving.current || imageReaders.current.size ||
+        publishConflict || restoreStale || !online) return;
+    saving.current = true;
+    setIsSaving(true);
     try {
       const token = localStorage.getItem('token');
       const newPageTitle = `Új lap ${pages.length + 1}`;
@@ -408,7 +604,8 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
+          'Authorization': `Bearer ${token}`,
+          'X-Builder-Revision': baseRevision,
         },
         body: JSON.stringify({
           title: newPageTitle,
@@ -419,8 +616,11 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         })
       });
 
-      if (res.ok) {
+      if (reportConflict(res)) return;
+      if (!res.ok) throw new Error('Az oldal létrehozása sikertelen.');
+      {
         const createdPage = await res.json();
+        setRevision(createdPage.revision);
         const newPageObj: Page = {
           id: createdPage.id,
           name: createdPage.title || newPageTitle,
@@ -437,12 +637,13 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
       }
     } catch (err: any) {
       if (err?.status === 403) return;
-      console.error("Hiba új oldal létrehozásakor:", err);
-    }
+      setToastState({ msg: 'Az oldal létrehozása sikertelen.', type: 'error', durationMs: 5000 });
+    } finally { saving.current = false; setIsSaving(false); }
   };
 
   // --- AKTÍV OLDAL TÖRLÉSE AZ ADATBÁZISBÓL ---
   const deleteCurrentPage = async () => {
+    if (!baseRevision || saving.current || imageReaders.current.size || publishConflict || restoreStale || !online) return;
     if (!currentPage || pages.length <= 1) {
       alert("Az utolsó oldalt nem törölheted ki!");
       return;
@@ -451,14 +652,24 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
       return;
     }
 
+    saving.current = true;
+    setIsSaving(true);
     try {
       const token = localStorage.getItem('token');
       const res = await fetchBuilder(`${API_URL}/page/${currentPage.id}`, {
         method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${token}` }
+        headers: { Authorization: `Bearer ${token}`, 'X-Builder-Revision': baseRevision },
       });
 
-      if (res.ok) {
+      if (reportConflict(res)) return;
+      if (!res.ok) throw new Error('Az oldal törlése sikertelen.');
+      {
+        const result = await res.json();
+        setRevision(result.revision);
+        const remainingEdited = new Set(editedPages);
+        remainingEdited.delete(currentPage.id);
+        setEditedPages(remainingEdited);
+        if (!remainingEdited.size && !configEdited) void draft.clearPublished();
         const remainingPages = pages.filter((_, idx) => idx !== currentPageIndex);
         setPages(remainingPages);
         setCurrentPageIndex(Math.max(0, currentPageIndex - 1));
@@ -467,14 +678,14 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
       }
     } catch (err: any) {
       if (err?.status === 403) return;
-      console.error("Hiba az oldal törlésekor:", err);
-    }
+      setToastState({ msg: 'Az oldal törlése sikertelen.', type: 'error', durationMs: 5000 });
+    } finally { saving.current = false; setIsSaving(false); }
   };
 
   const updatePageName = (newName: string) => {
     const updatedPages = [...pages];
     if (!updatedPages[currentPageIndex] || !activePageLoaded || saving.current) return;
-    setDirty(true);
+    markPageEdited(updatedPages[currentPageIndex].id);
     updatedPages[currentPageIndex] = {
       ...updatedPages[currentPageIndex],
       name: newName,
@@ -484,8 +695,8 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   };
 
   const updateCurrentPageSettings = (key: keyof PageSettings, value: any) => {
-    if (!activePageLoaded || saving.current) return;
-    setDirty(true);
+    if (!activePageId || !activePageLoaded || saving.current) return;
+    markPageEdited(activePageId);
     setPages(prev => prev.map((p, idx) =>
       idx === currentPageIndex
         ? { ...p, settings: { ...p.settings, [key]: value } }
@@ -688,16 +899,21 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         return { ...b, children: updateRecursive(b.children) };
       }
       return b;
-    }));
+    }), `${selectedBlockId}:${isStyle ? 'style' : 'content'}:${key}`);
   };
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>, key: string) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => { updateSelectedBlock(key, reader.result as string); };
-      reader.readAsDataURL(file);
-    }
+    if (!file || saving.current) return;
+    const reader = new FileReader();
+    imageReaders.current.add(reader);
+    setReadingImage(true);
+    reader.onloadend = () => {
+      imageReaders.current.delete(reader);
+      setReadingImage(imageReaders.current.size > 0);
+      if (typeof reader.result === 'string') updateSelectedBlock(key, reader.result);
+    };
+    reader.readAsDataURL(file);
   };
 
   const selectedBlock = selectedBlockId ? findBlockById(pageBlocks, selectedBlockId) : undefined;
@@ -1022,9 +1238,61 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
 
         </div>
 
-        <div className="w-full p-3 border-t border-blue-900/30 bg-[#000b1a] shrink-0">
-          <p role="status" className="mb-2 text-xs text-slate-300">{dirty ? 'Mentetlen módosítások' : 'Nincs mentetlen módosítás'}</p>
-          <button type="button" onClick={handleSave} disabled={isSaving || !activePageLoaded} aria-busy={isSaving} className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-sm font-black shadow-lg shadow-blue-500/20 active:scale-95 transition-transform">{isSaving ? 'MENTÉS…' : 'MENTÉS ADATBÁZISBA'}</button>
+        <div className="w-full p-3 border-t border-blue-900/30 bg-[#000b1a] max-h-[45dvh] overflow-y-auto shrink-0">
+          {drafts.length > 0 && (
+            <section aria-label="Vázlat helyreállítása" className="mb-3 space-y-2 text-xs">
+              <h2 className="font-bold">Helyi vázlatok</h2>
+              {drafts.map(info => (
+                <div key={info.id} className="rounded border border-white/15 p-2">
+                  <p>{new Date(info.savedAt).toLocaleString('hu-HU')}{info.revision !== session?.revision && ' · Korábbi szerververzió'}</p>
+                  <button type="button" disabled={dirty || isSaving} className="min-h-10 pr-2 underline disabled:opacity-50" onClick={() => void restoreDraft(info)}>Folytatás a vázlatból</button>
+                  <button type="button" disabled={isSaving} className="min-h-10 pr-2 underline" onClick={() => void discardDraft(info)}>Vázlat elvetése</button>
+                  <button type="button" disabled={isSaving} className="min-h-10 underline" onClick={() => void downloadDraft(info)}>Letöltés</button>
+                </div>
+              ))}
+              <button type="button" className="min-h-10 underline" onClick={() => setDrafts([])}>Szerverállapot használata</button>
+            </section>
+          )}
+          {draftError && <p role="alert" className="mb-2 text-xs text-red-200">{draftError}</p>}
+          {publishConflict && (
+            <div role="alert" className="mb-2 text-xs text-amber-100">
+              A szerveren újabb Builder-verzió van. A módosításaid megmaradtak.
+              <button type="button" className="block min-h-10 underline" onClick={async () => {
+                await draft.flush();
+                if (draft.isCurrentStored()) window.location.reload();
+                else setDraftError('A helyi mentés sikertelen. Újratöltés előtt töltsd le a vázlatot.');
+              }}>Vázlat megőrzése és újratöltés</button>
+            </div>
+          )}
+          {restoreStale && !publishConflict && (
+            <div className="mb-2 text-xs text-amber-100">
+              Ez a vázlat korábbi szerververzión alapul.
+              <button type="button" className="block min-h-10 underline" disabled={isSaving} onClick={() => {
+                if (session && window.confirm('A vázlatban módosított oldalakat és beállításokat a jelenlegi szerververzióra alkalmazod. A következő kézi mentés felülírhatja ezek frissebb tartalmát. Folytatod?')) {
+                  setBaseRevision(session.revision);
+                }
+              }}>Vázlat alkalmazása a megnyitott szerververzióra</button>
+            </div>
+          )}
+          <p role="status" className="mb-2 text-xs text-slate-300">
+            {!online && 'Nincs hálózati kapcsolat. '}
+            {isSaving ? 'Mentés folyamatban.' : readingImage ? 'Kép beolvasása.' : dirty
+              ? !draft.hasPending ? 'Helyi vázlat elmentve.' :
+                draft.status === 'writing' ? 'Helyi vázlat mentése.' :
+                draft.status === 'error' ? 'A helyi vázlat mentése sikertelen.' : 'Mentetlen módosítások.'
+              : lastPublished ? `Szerverre mentve ${new Date(lastPublished).toLocaleTimeString('hu-HU')}` : 'Nincs mentetlen módosítás.'}
+          </p>
+          {dirty && draft.status === 'error' && (
+            <div className="mb-2 flex flex-wrap gap-2 text-xs">
+              <button type="button" className="min-h-10 underline" onClick={() => void draft.flush()}>Vázlatmentés újra</button>
+              <button type="button" className="min-h-10 underline" onClick={() => void downloadDraft()}>Vázlat letöltése</button>
+            </div>
+          )}
+          <div className="mb-2 flex gap-2 text-xs">
+            <button type="button" className="min-h-10 rounded px-2 bg-slate-800 disabled:opacity-50" onClick={() => moveHistory('undo')} disabled={isSaving || readingImage || !history.current.canUndo(activePageId)}>Visszavonás</button>
+            <button type="button" className="min-h-10 rounded px-2 bg-slate-800 disabled:opacity-50" onClick={() => moveHistory('redo')} disabled={isSaving || readingImage || !history.current.canRedo(activePageId)}>Újraalkalmazás</button>
+          </div>
+          <button type="button" onClick={handleSave} disabled={isSaving || !activePageLoaded || !baseRevision || !online || readingImage || publishConflict || restoreStale} aria-busy={isSaving} className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-sm font-black shadow-lg shadow-blue-500/20 active:scale-95 transition-transform disabled:opacity-50">{isSaving ? 'MENTÉS…' : 'MENTÉS ADATBÁZISBA'}</button>
         </div>
       </aside>
 
@@ -1169,9 +1437,9 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
                 </div>
                 <div className="space-y-4 bg-white/5 p-5 rounded-xl border border-white/5">
                   <p className="text-[10px] text-gray-400 font-black tracking-[0.2em] mb-2">GLOBÁLIS SZÍNEK</p>
-                  <div><label htmlFor="builder-primary" className="text-[10px] text-slate-300 block mb-2 font-bold uppercase">Főszín (Gombok)</label><input id="builder-primary" type="color" value={config.primaryColor} onChange={(e) => { setDirty(true); setConfig({...config, primaryColor: e.target.value}); }} className="w-full h-10 rounded cursor-pointer bg-transparent" /></div>
-                  <div><label htmlFor="builder-secondary" className="text-[10px] text-slate-300 block mb-2 font-bold uppercase">Másodlagos Szín</label><input id="builder-secondary" type="color" value={config.secondaryColor} onChange={(e) => { setDirty(true); setConfig({...config, secondaryColor: e.target.value}); }} className="w-full h-10 rounded cursor-pointer bg-transparent" /></div>
-                  <div><label htmlFor="builder-background" className="text-[10px] text-slate-300 block mb-2 font-bold uppercase">Alapértelmezett Háttérszín</label><input id="builder-background" type="color" value={config.backgroundColor} onChange={(e) => { setDirty(true); setConfig({...config, backgroundColor: e.target.value}); }} className="w-full h-10 rounded cursor-pointer bg-transparent" /></div>
+                  <div><label htmlFor="builder-primary" className="text-[10px] text-slate-300 block mb-2 font-bold uppercase">Főszín (Gombok)</label><input id="builder-primary" type="color" value={config.primaryColor} onChange={(e) => { if (!saving.current) { setConfigEdited(true); setConfig(previous => ({...previous, primaryColor: e.target.value})); } }} className="w-full h-10 rounded cursor-pointer bg-transparent" /></div>
+                  <div><label htmlFor="builder-secondary" className="text-[10px] text-slate-300 block mb-2 font-bold uppercase">Másodlagos Szín</label><input id="builder-secondary" type="color" value={config.secondaryColor} onChange={(e) => { if (!saving.current) { setConfigEdited(true); setConfig(previous => ({...previous, secondaryColor: e.target.value})); } }} className="w-full h-10 rounded cursor-pointer bg-transparent" /></div>
+                  <div><label htmlFor="builder-background" className="text-[10px] text-slate-300 block mb-2 font-bold uppercase">Alapértelmezett Háttérszín</label><input id="builder-background" type="color" value={config.backgroundColor} onChange={(e) => { if (!saving.current) { setConfigEdited(true); setConfig(previous => ({...previous, backgroundColor: e.target.value})); } }} className="w-full h-10 rounded cursor-pointer bg-transparent" /></div>
                 </div>
               </div>
 

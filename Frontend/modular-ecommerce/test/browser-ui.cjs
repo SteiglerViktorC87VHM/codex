@@ -126,23 +126,33 @@ async function run() {
     assert.equal(await canvas.locator('[data-block-type]').evaluateAll((nodes, id) =>
       nodes.findIndex(node => node.id === id) < nodes.findIndex(node => node.dataset.blockType === 'NAV'), heroId), true);
 
-    await page.getByText('Mentetlen módosítások', { exact: true }).waitFor();
+    await page.getByText('Helyi vázlat elmentve.', { exact: true }).waitFor();
+    // Keep the original data-loss warning test deterministic when a vázlat cannot be saved.
+    await page.evaluate(() => {
+      window.originalDraftOpen = indexedDB.open.bind(indexedDB);
+      indexedDB.open = (name, version) => {
+        if (name === 'store-builder-drafts') throw new DOMException('Synthetic quota failure', 'QuotaExceededError');
+        return window.originalDraftOpen(name, version);
+      };
+    });
     await palette.click();
     const dragData = await page.evaluateHandle(() => new DataTransfer());
     await page.getByRole('button', { name: /Szöveg/ }).dispatchEvent('dragstart', { dataTransfer: dragData });
     await canvas.getByLabel('Oldal tartalma').dispatchEvent('drop', { dataTransfer: dragData });
     assert.equal(await canvas.locator('[data-block-type="TEXT"][data-nested=false]').count(), 2);
     await dragData.dispose();
+    await page.getByText('A helyi vázlat mentése sikertelen.', { exact: true }).waitFor();
 
     await menu.click();
     page.once('dialog', warning => warning.dismiss());
     await menuDialog.getByRole('link', { name: /Termékek/ }).click();
     assert.ok(page.url().endsWith(builderPath));
     await page.keyboard.press('Escape');
+    await page.evaluate(() => { indexedDB.open = window.originalDraftOpen; delete window.originalDraftOpen; });
     const save = page.getByRole('button', { name: 'MENTÉS ADATBÁZISBA' });
     await save.click();
     await page.getByRole('status').filter({ hasText: 'sikeresen mentve' }).waitFor();
-    await page.getByText('Nincs mentetlen módosítás', { exact: true }).waitFor();
+    await page.getByText(/^Szerverre mentve /).waitFor();
     await page.route('**/component/page/*', route => route.abort(), { times: 1 });
     await goto(page, shopPath);
     await page.getByRole('alert').filter({ hasText: 'Az oldal tartalma nem érhető el' }).waitFor();

@@ -18,6 +18,7 @@ export default function StoresLayout({ children }: { children: React.ReactNode }
         : '';
 
   const handleLogout = async () => {
+    if (!window.dispatchEvent(new Event('before-store-signout', { cancelable: true }))) return;
     await signOut();
     router.push('/login');
   };
