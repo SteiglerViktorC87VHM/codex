@@ -60,3 +60,8 @@ A Builder blokkjainak megjelenítése, az analitikai grafikonok és a két kupon
 ## 18. fázis
 
 A Verify a backend Jest-coverage összesítését és a HTTP-regressziónaplót archiválja. A kiválasztott kliens-, checkout- és Builder-szerződések a meglévő tesztfuttatókkal ellenőrzöttek. [Tesztlefedettségi audit](CODEX_TEST_COVERAGE_AUDIT.md)
+
+
+## 19. fázis
+
+Az AUD-099 felbontotta az AuditLog–StoreTeam–Notification kört. Az AUD-100 külön választotta a rendelési projekciókat, az AUD-101 a webhook táblát és az aktív laponkénti kéréseket. A jelenlegi lint és a nyitott típusbiztonsági tételek az AUD-103-nál vannak. [Aktuális kódminőségi audit](CODEX_FINAL_CODE_QUALITY_AUDIT.md)

@@ -60,7 +60,7 @@ Frontend: `http://localhost:3001`. API: `http://localhost:3000`. Swagger: `http:
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` | Productionben kötelező. Helyi host/port `127.0.0.1:1025`. |
 | `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` | `false` mellett productionben kötelező a STARTTLS. `true` implicit TLS. Az opcionális SMTP azonosítót és jelszót párban add meg titokként. |
 | `SWAGGER_ENABLED`, `REQUEST_LOG` | Swagger productionben alapból kikapcsolva. A teljes HTTP összegzés alapból kikapcsolva, 5xx válaszoknál mindig készül kérésnapló. |
-| `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `CSP_REPORT_ONLY`, `VERCEL` | Frontend buildváltozók és Vercel által adott jelző. Az első kettő publikus. [Frontend konfiguráció](../Frontend/modular-ecommerce/README.md) |
+| `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `CSP_REPORT_ONLY`, `CSP_ENFORCE`, `VERCEL` | Frontend buildváltozók és Vercel által adott jelző. Az első kettő publikus. [Frontend konfiguráció](../Frontend/modular-ecommerce/README.md) |
 
 A Billingo API-kulcs és a dokumentumtömb azonosítója bolti pluginbeállítás. A Stripe Connect számlaazonosítója bolthoz kötött. Ezeket a megfelelő kezelőfelületen állítsd be. A hozzáférési és retenciós követelményeket lásd a [kiadási ellenőrzőlistán](../CODEX_RELEASE_CHECKLIST.md).
 
@@ -86,7 +86,7 @@ A mentés és visszaállítás szintetikus reprodukciója a [telepítési auditb
 
 ## Tesztek
 
-A backend `npm test -- --maxWorkers=2` parancsa futtatja az egységteszteket. Az `npm run test:e2e -- --runInBand` parancs migrált, külön PostgreSQL adatbázist és Redis példányt használjon. A frontend `node --test test/*.test.mjs` parancsa futtatja a Node regressziókat. Mindkét csomagban `npm run build` és `npx tsc --noEmit` ellenőrzi a buildet és a típusokat. A Next.js típusellenőrzése előtt futtasd a buildet.
+A backend `npm test -- --maxWorkers=2` parancsa futtatja az egységteszteket. A coverage riporthoz használd az `npm run test:cov -- --runInBand --coverageReporters=json-summary --coverageReporters=text-summary` parancsot. Az `npm run test:e2e -- --runInBand` parancs migrált, külön PostgreSQL adatbázist és Redis példányt használjon. A frontend `node --test "test/*.test.mjs"` parancsa futtatja a Node regressziókat. Mindkét csomagban `npm run build` és `npx tsc --noEmit` ellenőrzi a buildet és a típusokat. A Next.js típusellenőrzése előtt futtasd a buildet.
 
 ### Phase 3 deployment
 
@@ -177,6 +177,10 @@ SMTP delivery, including the order ID, product and price in the confirmation.
 The test interrupts the Stripe JavaScript request and verifies that cash-on-delivery
 still completes. It changes the fixture product price after the cart was populated
 to check the 409 response and explicit reconfirmation.
+
+A Verify futás mindkét production buildet és TypeScript-ellenőrzést végrehajtja. A backend coverage-összesítést és a PostgreSQL HTTP-próba naplóját külön műtermékként archiválja. A böngészőpróba érvényesített CSP-vel fut. A migráció és a sématörténet parancsai azonosak Bash és PowerShell alatt. [Helyi tesztparancsok](../LOCAL_SETUP.md#5-tesztelés) · [Verify workflow](../.github/workflows/verify.yml)
+
+A `GET /webhook-events` lapozatlan választ, explicit `page` paraméterrel `items`, `page`, `limit` és `hasNext` mezős választ ad. Mindkét forma a meglévő naplómezőket, maszkolt payloadot, rendelésazonosítót és a plugin azonosítóját, illetve nevét adja. A bolti jogosultságellenőrzés a StoreAccess modul feladata.
 
 ## Történeti auditadatok maszkolása
 

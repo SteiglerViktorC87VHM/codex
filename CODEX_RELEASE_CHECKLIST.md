@@ -1,12 +1,12 @@
 # Kiadási ellenőrzőlista
 
-A helyi elfogadás és a 18. fázis után fennmaradó kiadási feltételek. [Telepítési audit](CODEX_DEPLOYMENT_AUDIT.md) · [10. fázis, mérések és állapotok](CODEX_FINAL_FIXES.md)
+A helyi elfogadás és a 19. fázis után fennmaradó kiadási feltételek. [Telepítési audit](CODEX_DEPLOYMENT_AUDIT.md) · [10. fázis, mérések és állapotok](CODEX_FINAL_FIXES.md)
 
 ## Helyi elfogadási állapot
 
 A szintetikus Linux környezetben a friss GitHub-klón telepítése, adatbázismigrációja, backend és frontend buildje és a helyi regresszió sikeres. A Windows és PowerShell lépések dokumentáltak. A natív Windows futtatás és a projektgazda kézi elfogadása nyitott. [Telepítés](LOCAL_SETUP.md) · [Kézi elfogadás](MANUAL_ACCEPTANCE_TEST.md) · [Végső jelentés](CODEX_FINAL_REPORT.md)
 
-A 18. fázisban minden regisztrált HTTP-útvonalat érintett a helyi PostgreSQL-próba. A célzott checkout-visszajátszás, Builder-vázlat és akadálymentességi próbák sikeresek. [Tesztlefedettségi audit](CODEX_TEST_COVERAGE_AUDIT.md)
+A 19. fázisban 69 Jest-csomag 1728 backend tesztje, 43 PostgreSQL–Redis E2E-teszt 136/136 regisztrált HTTP-útvonallal, 27 frontend egységteszt, valamint mindkét Chromium-csomag, a Builder-vázlat és a célzott akadálymentesség sikerült. A friss adatbázisokra hét migráció került, a megismételt futás és a sémaellenőrzés sikerült. [Aktuális kódminőségi audit](CODEX_FINAL_CODE_QUALITY_AUDIT.md) · [18. fázis tesztlefedettsége](CODEX_TEST_COVERAGE_AUDIT.md)
 
 ## Kiadást blokkoló feladatok
 
@@ -25,14 +25,14 @@ A 18. fázisban minden regisztrált HTTP-útvonalat érintett a helyi PostgreSQL
 | Audit | Állapot | Lezárási bizonyíték |
 | --- | --- | --- |
 | AUD-019 | Az opt-in frontend CSP enforcement a helyi Chromium-csomagokon átment (AUD-075). | A hosztolt enforcement, Stripe tesztfizetés és az egyedi ügyféltémák ellenőrzése. |
-| AUD-020, AUD-051 | A 15. fázisban a backend audit egy tranzitív glob advisoryhoz négy közepes bejegyzést, a frontend nulla bejegyzést adott. | Reprodukálható CI audit a kiadási commitra és az advisory javításának ellenőrzése a függőségi láncon. |
+| AUD-020, AUD-051 | A 19. fázis két aktuális backend glob találatát a két production lánc 14.0.7-re frissítése zárta. Mindkét production audit nulla találatot adott. | CI audit a kiadási commitra. [AUD-102](CODEX_FINAL_CODE_QUALITY_AUDIT.md#aud-102--függőségek) |
 | AUD-031, AUD-050, AUD-078 | Két helyi backendpéldányon három cache-konfigurációval futott a szintetikus vegyes profil. A readiness a PG-válasz elakadása után egy közös határidőt használ. | Hosztolt topológián ismételt, vegyes terhelés, tartós stabilitás, kulcsszám, memória és íráskori zárvárakozás. Mindkét production alapérték kikapcsolt. [Cache-audit](CODEX_CACHE_OPTIMIZATION_AUDIT.md) |
 | AUD-032, AUD-053 | A bolti rendelés és termék, az admin termék és felhasználó, valamint a bolti értesítési API lapozott az AUD-057 szerint. A legacy kompatibilitási utak és a teljes katalógust/névjegyzéket igénylő fogyasztók megmaradtak. | A megmaradt fogyasztókhoz kompatibilis keresés, teljes export vagy katalógus, valamint késői oldalak terhelési próbája. |
 | AUD-008, AUD-021, AUD-028–030 | Az indexek és a célzott PG mérések megvannak. A teljes történeti analitika, audit szűrőértékek, részszavas keresés és késői lapok költsége nyitott. | Nagy, eltérő méretű tenantok lekérdezési tervei, szélső lapok, szűrések és egyező analitikai eredmények. |
 | AUD-032, AUD-053 | A marketing címzettkiválasztása adatbázisban fut, a cooldown és az értesítés atomi (AUD-058). A tömeges admin küldés és a többboltos címzettkiválasztás PostgreSQL-ben történik. A deduplikáció és a preferencia-regresszió igazolt (AUD-066). | Nagy párhuzamos kampányok memória-, átfutás- és zárprofilmérése. |
 | AUD-013, AUD-039, AUD-045 | A vizsgált kontraszt-, billentyűzetes és érintéses esetek igazoltak. A teljes WCAG és egyedi témák nyitottak. | Képernyőolvasós és billentyűzetes mátrix egyedi témákkal, checkouttal, Builderrel és mobileszközös gesztusokkal. |
 | AUD-010, AUD-012, AUD-013, AUD-022, AUD-033–039 | Maradék funkcionális lefedettség. | A 10. fázisban igazolt a profil, jelszó, admin szerep, fiók, bolt és oldal, csapatmeghívás, kupon, admin küldés, rendelésállapot és moderáció kijelölt HTTP-esete. A két kosár elkülönülése és újratöltése Chromiumban igazolt. A teljes böngészős admin és boltkezelő műveletmátrix, valamint a szolgáltatói helyreállási próbák nyitottak. [Funkcionális audit](CODEX_FUNCTIONAL_AUDIT.md) |
-| AUD-052 | A CI konfiguráció és a helyi lépések ellenőrzöttek. Az Actions API 403. | Zöld GitHub Actions futás a kiadási commitra, a magas auditjelzések és lintadósság trendjének felülvizsgálata. |
+| AUD-052 | A friss klónból a teljes helyi ellenőrzési lista futott. A hosztolt eredmény a Verify workflow-ban követhető. | Zöld GitHub Actions futás a kiadási commitra, a magas auditjelzések és lintadósság trendjének felülvizsgálata. |
 
 ## Manuális üzemeltetési feladatok
 
@@ -60,7 +60,7 @@ A 18. fázisban minden regisztrált HTTP-útvonalat érintett a helyi PostgreSQL
 | AUD-012 | A böngésző Bearer tokent használ, a szerveroldali kijelentkezés tokenenkénti visszavonását a helyi regresszió igazolja (AUD-070). | HttpOnly próba külön origin, CSRF és párhuzamos munkamenet regressziójával. |
 | AUD-013, AUD-033–039, AUD-086–089 | Helyi vázlat, helyreállítás, publikálási konfliktus és komponens-undo/redo Chromiumban és PostgreSQL-en ellenőrzött. | Migráció és backend a frontend előtt. Hosztolt kvóták, mobil bezárás és hosszabb szerkesztői regresszió. [Builder-audit](CODEX_BUILDER_ENHANCEMENT_AUDIT.md) |
 | AUD-028–030, AUD-039, AUD-090–093 | Builder blokk- és húzásprofil 50/200/500 blokkon. A storefront és a kuponválasztó csökkentett válaszmérete, az analitika külön JavaScript-csomagja helyben igazolt. | Az új backend végpontjai a frontend előtt. Hosztolt CDN és valódi mobileszközök mérése, 50 blokkos lassított eltérés, képprofil és tartós memória. [Frontend teljesítményaudit](CODEX_FRONTEND_PERFORMANCE_AUDIT.md) |
-| AUD-040–046, AUD-052 | Célzott kódminőségi javítások készültek. Az AuditLog–StoreTeam–Notification kör, válaszmodellek, admin webhook UI és duplikált kuponos fixture, valamint a lintadósság nyitott. | Kisebb, tesztelt refaktorok. A modulhatárhoz guard és sikertelen mellékhatás regresszió, a típusosításhoz legacy Builder/storefront szerződésteszt. |
+| AUD-040–046, AUD-052 | Az AUD-099 felbontotta a NestJS-köröket. A rendelési és webhook-válaszmodell, valamint az admin webhook UI célzott regresszióval javítva. | A duplikált kuponfixture, a típusozatlan peremek és a lintadósság célzott, tesztelt csökkentése. [19. fázis](CODEX_FINAL_CODE_QUALITY_AUDIT.md) |
 
 A 12. fázis helyi bizonyítékai és a nyitott esetek az [emelt szintű stabilitási auditban](CODEX_ADVANCED_STABILITY_AUDIT.md) szerepelnek.
 

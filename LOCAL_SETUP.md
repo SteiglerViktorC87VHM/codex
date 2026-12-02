@@ -97,7 +97,7 @@ Bash alatt például `curl -fsS http://localhost:3000/health/ready`, PowerShellb
 
 ## 5. Tesztelés
 
-Backend könyvtárból `npm test -- --maxWorkers=2`, `npx tsc --noEmit --incremental false` és `npm audit --omit=dev --audit-level=high`. Frontend könyvtárból `node --test test/*.test.mjs`, build után `npx tsc --noEmit`, majd `npm audit --omit=dev --audit-level=high`.
+Backend könyvtárból `npm run test:cov -- --runInBand --coverageReporters=json-summary --coverageReporters=text-summary`, `npx tsc --noEmit --incremental false` és `npm audit --omit=dev --audit-level=high`. Frontend könyvtárból `node --test "test/*.test.mjs"`, build után `npx tsc --noEmit`, majd `npm audit --omit=dev --audit-level=high`.
 
 A PostgreSQL–Redis E2E ír az adatbázisba. Hozz létre külön tesztadatbázist és külön Redis konténert. A repo gyökerében mindkét shellben:
 
@@ -111,7 +111,7 @@ Bash:
 
 ```sh
 DATABASE_NAME=modular_ecommerce_test npm run db:migrate
-DATABASE_NAME=modular_ecommerce_test REDIS_PORT=6380 npm run test:e2e -- --runInBand
+DATABASE_NAME=modular_ecommerce_test REDIS_PORT=6380 E2E_ROUTE_REPORT=1 npm run test:e2e -- --runInBand
 ```
 
 PowerShell:
@@ -119,22 +119,26 @@ PowerShell:
 ```powershell
 $env:DATABASE_NAME = 'modular_ecommerce_test'
 $env:REDIS_PORT = '6380'
+$env:E2E_ROUTE_REPORT = '1'
 npm run db:migrate
 npm run test:e2e -- --runInBand
-Remove-Item Env:DATABASE_NAME, Env:REDIS_PORT
+Remove-Item Env:DATABASE_NAME, Env:REDIS_PORT, Env:E2E_ROUTE_REPORT
 ```
 
 A böngészős csomagokhoz járasd az API-t és a frontendet a szintetikus helyi példányon. A Chromiumot a Playwright telepíti. A frontend könyvtárban, Bash alatt:
 
 ```sh
 pw="$(mktemp -d)"
-npm install --prefix "$pw" --no-save playwright@1.65.1
+npm install --prefix "$pw" --no-save playwright@1.65.1 axe-core@4.11.2
 node "$pw/node_modules/playwright/cli.js" install chromium
 export PLAYWRIGHT_PACKAGE="$pw/node_modules/playwright"
+export AXE_SCRIPT="$pw/node_modules/axe-core/axe.min.js"
 export SMOKE_SYNTHETIC_DB=yes SMOKE_API_URL=http://localhost:3000 SMOKE_WEB_URL=http://localhost:3001
 export SMOKE_MAILPIT_URL=http://localhost:8025
 node test/browser-functional.cjs
 node test/browser-ui.cjs
+node test/builder-drafts.cjs
+node test/browser-accessibility.cjs
 ```
 
 PowerShell:
@@ -142,18 +146,21 @@ PowerShell:
 ```powershell
 $pw = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
 New-Item -ItemType Directory -Path $pw | Out-Null
-npm install --prefix $pw --no-save playwright@1.65.1
+npm install --prefix $pw --no-save playwright@1.65.1 axe-core@4.11.2
 node "$pw/node_modules/playwright/cli.js" install chromium
 $env:PLAYWRIGHT_PACKAGE = "$pw/node_modules/playwright"
+$env:AXE_SCRIPT = "$pw/node_modules/axe-core/axe.min.js"
 $env:SMOKE_SYNTHETIC_DB = 'yes'
 $env:SMOKE_API_URL = 'http://localhost:3000'
 $env:SMOKE_WEB_URL = 'http://localhost:3001'
 $env:SMOKE_MAILPIT_URL = 'http://localhost:8025'
 node test/browser-functional.cjs
 node test/browser-ui.cjs
+node test/builder-drafts.cjs
+node test/browser-accessibility.cjs
 ```
 
-Az admin Chromium-esetekhez add át a helyi adminjelszót `SMOKE_ADMIN_PASSWORD` környezeti változóként. A futások szintetikus boltokat és rendeléseket hagynak az adatbázisban. Az elfogadási lépéseket a [kézi ellenőrzőlista](MANUAL_ACCEPTANCE_TEST.md) vezeti végig.
+Az admin Chromium-esetekhez add át a helyi adminjelszót `SMOKE_ADMIN_PASSWORD` környezeti változóként. A CI CSP-ellenőrzésének helyi futtatásához állítsd a frontend `.env.local` fájljában a `CSP_ENFORCE=true` értéket, futtasd újra a buildet, indítsd újra a frontendet és add át a böngészőtesztnek a `SMOKE_CSP_ENFORCE=yes` értéket. A futások szintetikus boltokat és rendeléseket hagynak az adatbázisban. Az elfogadási lépéseket a [kézi ellenőrzőlista](MANUAL_ACCEPTANCE_TEST.md) vezeti végig.
 
 ## Gyakori hibák
 

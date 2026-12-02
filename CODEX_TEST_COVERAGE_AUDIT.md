@@ -91,3 +91,8 @@ A külső Stripe és Billingo hozzáférés, a szolgáltatói DNS és időzíté
 ## Reprodukció
 
 A backendben `npm run test:cov -- --runInBand --coverageReporters=json-summary --coverageReporters=text-summary` és a migrált szintetikus adatbázissal `E2E_ROUTE_REPORT=1 npm run test:e2e -- --runInBand`. A frontend könyvtárban `node --test --experimental-test-coverage --test-coverage-include='src/**' test/*.test.mjs`, majd a Verify workflow-ban rögzített Chromium-parancsok. [Verify workflow](.github/workflows/verify.yml) · [Kiadási feltételek](CODEX_RELEASE_CHECKLIST.md)
+
+
+## 19. fázis
+
+Az aktuális 1728 backend és 27 frontend egységtesztet, 43 PostgreSQL–Redis E2E-tesztet, a megőrzött 136/136 útvonal-érintettséget és a lefedettségi trendet az AUD-104 dokumentálja. [Aktuális kódminőségi audit](CODEX_FINAL_CODE_QUALITY_AUDIT.md)

@@ -384,3 +384,8 @@ Az AUD-090–093 a Builder újrarenderelését és húzását, a storefront vet�
 ## 18. fázis
 
 Az AUD-094–098 a jelenlegi egységteszt-lefedettséget, a 136 megfigyelt HTTP-útvonalat, a checkout-visszajátszást, a Builder-vázlat lejáratát és a célzott hozzáférhetőségi javításokat követi. [Tesztlefedettségi audit](CODEX_TEST_COVERAGE_AUDIT.md)
+
+
+## 19. fázis
+
+A NestJS modulfüggőség, a csapatmeghívás, a fizetési és webhook-projekció és az admin naplóoldal ellenőrzését az AUD-099–104 rögzíti. A teljes helyi PostgreSQL-próba 136/136 regisztrált útvonalat érint. [Aktuális kódminőségi audit](CODEX_FINAL_CODE_QUALITY_AUDIT.md)
