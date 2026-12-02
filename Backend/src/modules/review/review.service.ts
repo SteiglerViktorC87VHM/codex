@@ -16,7 +16,7 @@ import {
   StoreReplyReviewDto,
   FlagReviewDto,
 } from './dto/review.dto';
-import { StoreTeamService } from '../store-team/store-team.service';
+import { StoreAccessService } from '../store-team/store-access.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 
 @Injectable()
@@ -30,7 +30,7 @@ export class ReviewService {
     private readonly productRepository: Repository<Product>,
     @InjectRepository(Order)
     private readonly orderRepository: Repository<Order>,
-    private readonly storeTeamService: StoreTeamService,
+    private readonly storeAccess: StoreAccessService,
     private readonly dataSource: DataSource,
     private readonly auditLogService: AuditLogService,
   ) {}
@@ -151,7 +151,7 @@ export class ReviewService {
 
   async findByStore(storeId: string, user: any, onlyFlagged = false) {
     if (!this.isAdmin(user)) {
-      await this.storeTeamService.validateStoreAccess(storeId, user, 'canManageReviews');
+      await this.storeAccess.validateStoreAccess(storeId, user, 'canManageReviews');
     }
 
     const qb = this.reviewRepository
@@ -377,7 +377,7 @@ export class ReviewService {
     }
 
     if (!this.isAdmin(user)) {
-      await this.storeTeamService.validateStoreAccess(review.storeId, user, 'canManageReviews');
+      await this.storeAccess.validateStoreAccess(review.storeId, user, 'canManageReviews');
     }
 
     if (!dto.reply || !dto.reply.trim()) {
@@ -415,7 +415,7 @@ export class ReviewService {
     }
 
     if (!this.isAdmin(user)) {
-      await this.storeTeamService.validateStoreAccess(review.storeId, user, 'canManageReviews');
+      await this.storeAccess.validateStoreAccess(review.storeId, user, 'canManageReviews');
     }
 
     if (!dto.reason || !dto.reason.trim()) {

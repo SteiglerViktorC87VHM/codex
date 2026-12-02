@@ -22,6 +22,7 @@ import { MailModule } from './modules/mail/mail.module';
 import { StripeController } from './modules/payment/stripe.controller';
 import { NotificationModule } from './modules/notification/notification.module';
 import { StoreTeamModule } from './modules/store-team/store-team.module';
+import { StoreAccessModule } from './modules/store-team/store-access.module';
 import { CouponModule } from './modules/coupon/coupon.module';
 import { MarketplaceModule } from './modules/marketplace/marketplace.module';
 import { ReviewModule } from './modules/review/review.module';
@@ -59,6 +60,7 @@ import { ReviewModule } from './modules/review/review.module';
     MailModule,
     NotificationModule,
     StoreTeamModule,
+    StoreAccessModule,
     CouponModule,
     ReviewModule,
     MarketplaceModule,

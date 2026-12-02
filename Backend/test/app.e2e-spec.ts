@@ -1242,6 +1242,46 @@ describe('Store and authentication HTTP contracts', () => {
     }
   });
 
+  it('persists and audits team invitations independently of notification delivery', async () => {
+    const accounts = dataSource.getRepository(User);
+    const members = dataSource.getRepository(StoreMember);
+    const notices = dataSource.getRepository(Notification);
+    const audit = dataSource.getRepository(AuditLog);
+    const [notified, delayed] = await accounts.save([1, 2].map(() => ({
+      email: `invite-${randomUUID()}@example.test`, password: 'unused', role: Role.USER,
+    })));
+    const http = request(app.getHttpServer());
+    const path = `/store-team/store/${store.id}/members`;
+    const invite = (email: string) => http.post(path).auth(token, { type: 'bearer' }).send({ email });
+    const membershipIds: string[] = [];
+    try {
+      await http.post(path).send({ email: notified.email }).expect(401);
+      const { body: first } = await invite(notified.email).expect(201);
+      membershipIds.push(first.id);
+      expect(await notices.countBy({ store_id: store.id, user_id: notified.id })).toBe(1);
+      const failedNotification = jest.spyOn(app.get(NotificationService), 'sendToStores')
+        .mockRejectedValueOnce(new Error('Synthetic enqueue failure'));
+      try {
+        const { body: second } = await invite(delayed.email).expect(201);
+        membershipIds.push(second.id);
+        expect(await members.countBy({ id: second.id, store: { id: store.id }, user: { id: delayed.id } })).toBe(1);
+        expect(await notices.countBy({ store_id: store.id, user_id: delayed.id })).toBe(0);
+      } finally {
+        failedNotification.mockRestore();
+      }
+      expect(await audit.countBy({
+        storeId: store.id, action: 'STORE_MEMBER_INVITED', entityId: In(membershipIds),
+      })).toBe(2);
+    } finally {
+      if (membershipIds.length) {
+        await audit.delete({ storeId: store.id, entityId: In(membershipIds) });
+        await members.delete(membershipIds);
+      }
+      await notices.delete({ store_id: store.id, user_id: In([notified.id, delayed.id]) });
+      await accounts.delete([notified.id, delayed.id]);
+    }
+  });
+
   it('keeps webhook audit details readable for admins and projects legacy payment data', async () => {
     const users = dataSource.getRepository(User);
     const administrator = await users.save({

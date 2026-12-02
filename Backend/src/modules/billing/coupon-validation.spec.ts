@@ -10,7 +10,7 @@ import { Coupon } from '../coupon/entities/coupon.entity';
 import { Product } from '../product/entities/product.entity';
 import { Category } from '../category/entities/category.entity';
 import { JwtStrategy } from '../auth/strategies/jwt.strategy';
-import { StoreTeamService } from '../store-team/store-team.service';
+import { StoreAccessService } from '../store-team/store-access.service';
 import { SystemSettingsService } from '../system-settings/system-settings.service';
 
 const storeA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -45,7 +45,7 @@ describe('Coupon business validation (real JWT/controller/service; mock persiste
       imports: [PassportModule, JwtModule.register({ secret: key, signOptions: { algorithm: 'HS256' } })],
       controllers: [CouponController],
       providers: [JwtStrategy, { provide: ConfigService, useValue: { get: (k: string) => k === 'JWT_SECRET' ? key : undefined } },
-        { provide: CouponService, useValue: service }, { provide: StoreTeamService, useValue: team },
+        { provide: CouponService, useValue: service }, { provide: StoreAccessService, useValue: team },
         { provide: SystemSettingsService, useValue: settings }],
     }).compile();
     app = mod.createNestApplication();

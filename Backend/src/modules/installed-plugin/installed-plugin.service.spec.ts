@@ -5,7 +5,7 @@ import { InstalledPluginService } from './installed-plugin.service';
 import { InstalledPlugin } from './entities/installed-plugin.entity';
 import { Plugin } from '../plugin/entities/plugin.entity';
 import { StoreService } from '../store/store.service';
-import { StoreTeamService } from '../store-team/store-team.service';
+import { StoreAccessService } from '../store-team/store-access.service';
 import { NotificationService } from '../notification/notification.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 
@@ -51,7 +51,7 @@ describe('InstalledPluginService', () => {
       InstalledPluginService,
       { provide: getRepositoryToken(InstalledPlugin), useValue: repo },
       { provide: StoreService, useValue: storeMock },
-      { provide: StoreTeamService, useValue: teamMock },
+      { provide: StoreAccessService, useValue: teamMock },
       { provide: NotificationService, useValue: notificationMock },
       { provide: AuditLogService, useValue: auditMock },
     ] }).compile();

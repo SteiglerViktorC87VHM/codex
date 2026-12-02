@@ -4,11 +4,11 @@ import { StoreService } from './store.service';
 import { StoreController } from './store.controller';
 import { Store } from './entities/store.entity';
 import { StoreConfig } from './entities/store-config';
-import { StoreTeamModule } from '../store-team/store-team.module';
+import { StoreAccessModule } from '../store-team/store-access.module';
 
 @Module({
   imports: [TypeOrmModule.forFeature([Store, StoreConfig]),
-  StoreTeamModule,
+  StoreAccessModule,
 ], 
   controllers: [StoreController],
   providers: [StoreService],

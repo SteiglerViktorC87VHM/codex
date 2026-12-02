@@ -15,7 +15,7 @@ import { InstalledPluginService } from '../installed-plugin/installed-plugin.ser
 import { Product } from '../product/entities/product.entity';
 import { ProductReservation } from '../product/entities/product-reservation.entity';
 import { ProductService } from '../product/product.service';
-import { StoreTeamService } from '../store-team/store-team.service';
+import { StoreAccessService } from '../store-team/store-access.service';
 import { NotificationService } from '../notification/notification.service';
 import { User } from '../user/entities/user.entity';
 import { CouponService } from '../coupon/coupon.service';
@@ -34,7 +34,7 @@ export class OrderService {
     @InjectRepository(ProductReservation) private productReservationRepository: Repository<ProductReservation>,
     private dataSource: DataSource, 
     private productService: ProductService,
-    private readonly storeTeamService: StoreTeamService, 
+    private readonly storeAccess: StoreAccessService,
     private readonly notificationService: NotificationService,
     private readonly couponService: CouponService,
     private readonly auditLogService: AuditLogService,
@@ -553,7 +553,7 @@ export class OrderService {
     const storeId = order.store_id || order.store?.id;
     if (!storeId) throw new ForbiddenException('A rendeléshez nem tartozik bolt!');
     try {
-      await this.storeTeamService.validateStoreAccess(storeId, user, 'canManageOrders');
+      await this.storeAccess.validateStoreAccess(storeId, user, 'canManageOrders');
     } catch (error) {
       throw new ForbiddenException('Nincs jogosultságod ehhez a rendeléshez!');
     }
@@ -576,7 +576,7 @@ export class OrderService {
       throw new BadRequestException('Hiányzik a bolt azonosítója!');
     }
     if (!this.isOrderAdmin(user)) {
-      await this.storeTeamService.validateStoreAccess(storeId, user, 'canManageOrders');
+      await this.storeAccess.validateStoreAccess(storeId, user, 'canManageOrders');
     }
   }
 

@@ -1,6 +1,6 @@
-import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { StoreRole } from './entities/store-role.entity';
 import { StoreMember } from './entities/store-member.entity';
 import { Store } from '../../modules/store/entities/store.entity';
@@ -9,17 +9,11 @@ import { CreateStoreRoleDto } from './dto/create-role.dto';
 import { InviteMemberDto } from './dto/invite-member.dto';
 import { NotificationService } from '../notification/notification.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
-
-// Explicit list: only real boolean permissions can be delegated.
-const TEAM_PERMISSIONS = [
-  'canManageOrders', 'canManageProducts', 'canEditBuilder',
-  'canManageTeam', 'canManageAnalytics', 'canManagePlugins',
-  'canManageStore', 'canManageCustomers', 'canManageReviews', 'canViewAuditLogs',
-] as const;
-type TeamPermission = typeof TEAM_PERMISSIONS[number];
+import { StoreAccessService, TEAM_PERMISSIONS, type TeamPermission } from './store-access.service';
 
 @Injectable()
 export class StoreTeamService {
+  private readonly logger = new Logger(StoreTeamService.name);
   constructor(
     @InjectRepository(StoreRole) private roleRepo: Repository<StoreRole>,
     @InjectRepository(StoreMember) private memberRepo: Repository<StoreMember>,
@@ -27,6 +21,7 @@ export class StoreTeamService {
     @InjectRepository(User) private userRepo: Repository<User>,
     private readonly notificationService: NotificationService,
     private readonly auditLogService: AuditLogService,
+    private readonly storeAccess: StoreAccessService,
   ) {}
 
   // A repository és az audit belső adatai változatlanok; a válaszban nincs jelszóhash.
@@ -34,74 +29,6 @@ export class StoreTeamService {
     if (!member.user) return member;
     const { password, ...safeUser } = member.user;
     return { ...member, user: safeUser };
-  }
-
-  // --- UNIVERZÁLIS JOGOSULTSÁG ELLENŐRZŐ (Ezt hívja a StorePermissionGuard a kapuban!) ---
-  async validateStoreAccess(
-    storeId: string,
-    currentUser: any,
-    requiredPermission?: keyof StoreRole,
-    manager?: EntityManager,
-  ) {
-    const isAdmin =
-      typeof currentUser?.role === 'string' &&
-      currentUser.role.toUpperCase() === 'ADMIN';
-
-    if (isAdmin) return true;
-
-    const storeRepo = manager ? manager.getRepository(Store) : this.storeRepo;
-    const memberRepo = manager ? manager.getRepository(StoreMember) : this.memberRepo;
-    const store = await storeRepo.findOne({
-      where: { id: storeId },
-      relations: ['owner'],
-    });
-    if (!store) throw new NotFoundException('Bolt nem található');
-
-    if (store.owner.id === currentUser.userId) return true;
-
-    const member = await memberRepo.findOne({
-      where: { store: { id: storeId }, user: { id: currentUser.userId } },
-      relations: ['role'],
-    });
-
-    if (!member) {
-      throw new ForbiddenException('Nem vagy tagja ennek a boltnak!');
-    }
-
-    if (requiredPermission) {
-      if (!member.role || member.role[requiredPermission] !== true) {
-        throw new ForbiddenException(
-          `Nincs megfelelő jogosultságod ehhez a művelethez! (Hiányzó jog: ${requiredPermission})`,
-        );
-      }
-    }
-
-    return true;
-  }
-
-  // Read-only, server-side gate for management pages. Never accepts arbitrary permission keys.
-  async assertManagementAccess(storeId: string, section: string, user: any): Promise<void> {
-    if (section !== 'builder' && section !== 'products' && section !== 'audit-logs') {
-      throw new BadRequestException('Ismeretlen kezelőfelület.');
-    }
-    if (typeof user?.userId !== 'string' || !user.userId || typeof user.role !== 'string') {
-      throw new ForbiddenException('Nincs megfelelő felhasználói kontextus.');
-    }
-    if (section === 'builder') {
-      // Page/Component write endpoints currently allow only the actual owner or platform admin.
-      // Do not grant a team member write access merely to make the editor visible.
-      const store = await this.storeRepo.findOne({ where: { id: storeId }, relations: ['owner'] });
-      if (!store) throw new NotFoundException('Bolt nem található');
-      const role = user.role.toLowerCase();
-      if (role !== 'admin' && (role !== 'store_owner' || store.owner?.id !== user.userId)) {
-        throw new ForbiddenException('Nincs jogosultságod a boltépítő használatához.');
-      }
-      return;
-    }
-    const permission = section === 'products' ? 'canManageProducts' : 'canViewAuditLogs';
-    if (await this.validateStoreAccess(storeId, user, permission) !== true) {
-      throw new ForbiddenException('Nincs megfelelő jogosultságod.');
-    }
   }
 
   // A csapatkezelés nem jogosít fel a saját jogokon túli jogok kiosztására.
@@ -176,18 +103,7 @@ export class StoreTeamService {
       metadata: {
         roleName: savedRole.name,
         description: savedRole.description ?? null,
-        permissions: {
-          canManageOrders: Boolean(savedRole.canManageOrders),
-          canManageProducts: Boolean(savedRole.canManageProducts),
-          canEditBuilder: Boolean(savedRole.canEditBuilder),
-          canManageTeam: Boolean(savedRole.canManageTeam),
-          canManageAnalytics: Boolean(savedRole.canManageAnalytics),
-          canManagePlugins: Boolean(savedRole.canManagePlugins),
-          canManageStore: Boolean(savedRole.canManageStore),
-          canManageCustomers: Boolean(savedRole.canManageCustomers),
-          canManageReviews: Boolean(savedRole.canManageReviews),
-          canViewAuditLogs: Boolean(savedRole.canViewAuditLogs),
-        },
+        permissions: Object.fromEntries(TEAM_PERMISSIONS.map(key => [key, Boolean(savedRole[key])])),
       },
     });
 
@@ -204,18 +120,7 @@ export class StoreTeamService {
       id: role.id,
       name: role.name,
       description: role.description ?? null,
-      permissions: {
-        canManageOrders: Boolean(role.canManageOrders),
-        canManageProducts: Boolean(role.canManageProducts),
-        canEditBuilder: Boolean(role.canEditBuilder),
-        canManageTeam: Boolean(role.canManageTeam),
-        canManageAnalytics: Boolean(role.canManageAnalytics),
-        canManagePlugins: Boolean(role.canManagePlugins),
-        canManageStore: Boolean(role.canManageStore),
-        canManageCustomers: Boolean(role.canManageCustomers),
-        canManageReviews: Boolean(role.canManageReviews),
-        canViewAuditLogs: Boolean(role.canViewAuditLogs),
-      },
+      permissions: Object.fromEntries(TEAM_PERMISSIONS.map(key => [key, Boolean(role[key])])),
     };
 
     const removedRole = await this.roleRepo.remove(role);
@@ -240,11 +145,7 @@ export class StoreTeamService {
   // ==========================================
 
   async getMembers(storeId: string) {
-    const members = await this.memberRepo.find({
-      where: { store: { id: storeId } },
-      relations: ['user', 'role'],
-      order: { joinedAt: 'ASC' },
-    });
+    const members = await this.storeAccess.findMembers(storeId);
     return members.map(member => this.withoutMemberPassword(member));
   }
 
@@ -304,11 +205,15 @@ export class StoreTeamService {
     // Lekérjük a cselekmény végzőjének az ID-ját (ha van átadva currentUser)
     const actorUserId = currentUser?.userId || currentUser?.sub || currentUser?.id;
 
-    await this.notificationService.sendToStores(
-      [storeId],
-      `👥 Új csapattag érkezett: ${invitedUserName} csatlakozott a bolthoz.`,
-      actorUserId, // <--- SENDER-EXCEPTION: Aki meghívta, az nem kapja meg a saját üzenetét!
-    );
+    try {
+      await this.notificationService.sendToStores(
+        [storeId],
+        `👥 Új csapattag érkezett: ${invitedUserName} csatlakozott a bolthoz.`,
+        actorUserId,
+      );
+    } catch {
+      this.logger.warn('A csapattag mentése sikerült, a csapatértesítés küldése sikertelen.');
+    }
 
     await this.auditLogService.record({
       user: currentUser,

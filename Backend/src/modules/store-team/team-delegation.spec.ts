@@ -1,3 +1,4 @@
+import { StoreAccessService } from './store-access.service';
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { StoreTeamService } from './store-team.service';
 
@@ -38,7 +39,7 @@ describe('Team permission delegation (mock persistence)', () => {
     users = { findOne: jest.fn().mockResolvedValue(invitee) };
     notifications = { sendToStores: jest.fn().mockResolvedValue(undefined) };
     audit = { record: jest.fn().mockResolvedValue(undefined) };
-    service = new StoreTeamService(roles, members, stores, users, notifications, audit);
+    service = new StoreTeamService(roles, members, stores, users, notifications, audit, new StoreAccessService(stores, members));
   });
 
   const dto = () => ({ name: 'Products', canManageProducts: true });
@@ -107,6 +108,21 @@ describe('Team permission delegation (mock persistence)', () => {
   it('TEAM-11: platform admin can invite with any same-store role', async () => {
     assignedRole.canManagePlugins = true;
     await expect(service.inviteMember(storeId, invitation(), admin)).resolves.toMatchObject({ role: { id: assignedRole.id } });
+  });
+  it('audits a committed invitation when notification delivery fails', async () => {
+    notifications.sendToStores.mockRejectedValueOnce(new Error('Synthetic enqueue failure'));
+    await expect(service.inviteMember(storeId, invitation(), owner)).resolves.toMatchObject({ id: 'new-member' });
+    expect(members.save).toHaveBeenCalledTimes(1);
+    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({
+      storeId, entityId: 'new-member', action: 'STORE_MEMBER_INVITED',
+    }));
+  });
+  it('has no invitation side effects if saving the membership fails', async () => {
+    const failure = new Error('Synthetic write failure');
+    members.save.mockRejectedValueOnce(failure);
+    await expect(service.inviteMember(storeId, invitation(), owner)).rejects.toBe(failure);
+    expect(notifications.sendToStores).not.toHaveBeenCalled();
+    expect(audit.record).not.toHaveBeenCalled();
   });
   it('TEAM-12: manager can invite with a subset role', async () => {
     await expect(service.inviteMember(storeId, invitation(), manager)).resolves.toMatchObject({ role: { id: assignedRole.id } });

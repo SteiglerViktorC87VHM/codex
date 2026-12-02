@@ -9,7 +9,7 @@ import { InstalledPlugin } from '../installed-plugin/entities/installed-plugin.e
 import { Plugin } from '../plugin/entities/plugin.entity';
 import { Store } from '../store/entities/store.entity';
 import { User } from '../user/entities/user.entity';
-import { StoreTeamService } from '../store-team/store-team.service';
+import { StoreAccessService } from '../store-team/store-access.service';
 import { StripeConnectAttempt } from './entities/stripe-connect-attempt.entity';
 
 const IDENTIFIER = 'stripe-payment';
@@ -27,7 +27,7 @@ export class StripeController {
     // with the attempt in one transaction, never through the generic upsert.
     _installedPluginService: InstalledPluginService,
     private readonly dataSource: DataSource,
-    private readonly team: StoreTeamService,
+    private readonly team: StoreAccessService,
   ) {
     const secretKey = process.env.STRIPE_SECRET_KEY;
     if (!secretKey) throw new Error('A STRIPE_SECRET_KEY hiányzik!');

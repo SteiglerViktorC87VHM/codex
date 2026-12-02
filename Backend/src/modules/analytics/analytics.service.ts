@@ -6,7 +6,7 @@ import { Product } from '../product/entities/product.entity';
 import { Store } from '../store/entities/store.entity'; 
 import { User } from '../user/entities/user.entity';   
 import { WebhookEvent } from '../webhook-event/entities/webhook-event.entity';
-import { StoreTeamService } from '../store-team/store-team.service';
+import { StoreAccessService } from '../store-team/store-access.service';
 
 
 @Injectable()
@@ -18,11 +18,11 @@ export class AnalyticsService {
     @InjectRepository(User) private userRepository: Repository<User>,
     @InjectRepository(WebhookEvent) private webhookRepository: Repository<WebhookEvent>,
 
-    private storeTeamService: StoreTeamService,
+    private storeAccess: StoreAccessService,
   ) {}
 
   async getStoreAnalytics(storeId: string, user: any) {
-    if (await this.storeTeamService.validateStoreAccess(storeId, user, 'canManageAnalytics') !== true) {
+    if (await this.storeAccess.validateStoreAccess(storeId, user, 'canManageAnalytics') !== true) {
       throw new ForbiddenException();
     }
     if (!(await this.storeRepository.existsBy({ id: storeId }))) throw new NotFoundException('A bolt nem található!');

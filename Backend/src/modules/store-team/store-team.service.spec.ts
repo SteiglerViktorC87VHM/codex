@@ -6,16 +6,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
-import { StoreTeamService } from './store-team.service';
-import { StoreRole } from './entities/store-role.entity';
+import { StoreAccessService } from './store-access.service';
 import { StoreMember } from './entities/store-member.entity';
 import { Store } from '../store/entities/store.entity';
-import { User } from '../user/entities/user.entity';
-import { NotificationService } from '../notification/notification.service';
-import { AuditLogService } from '../audit-log/audit-log.service';
 
-describe('StoreTeamService - access control', () => {
-  let service: StoreTeamService;
+describe('StoreAccessService - access control', () => {
+  let service: StoreAccessService;
 
   const storeRepo = {
     findOne: jest.fn(),
@@ -45,11 +41,7 @@ describe('StoreTeamService - access control', () => {
     const module: TestingModule =
       await Test.createTestingModule({
         providers: [
-          StoreTeamService,
-          {
-            provide: getRepositoryToken(StoreRole),
-            useValue: {},
-          },
+          StoreAccessService,
           {
             provide: getRepositoryToken(StoreMember),
             useValue: memberRepo,
@@ -58,23 +50,11 @@ describe('StoreTeamService - access control', () => {
             provide: getRepositoryToken(Store),
             useValue: storeRepo,
           },
-          {
-            provide: getRepositoryToken(User),
-            useValue: {},
-          },
-          {
-            provide: NotificationService,
-            useValue: {},
-          },
-          {
-            provide: AuditLogService,
-            useValue: {},
-          },
         ],
       }).compile();
 
-    service = module.get<StoreTeamService>(
-      StoreTeamService,
+    service = module.get<StoreAccessService>(
+      StoreAccessService,
     );
 
     storeRepo.findOne.mockResolvedValue(testStore);

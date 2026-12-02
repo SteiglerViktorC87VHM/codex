@@ -8,7 +8,7 @@ import { CouponService } from './coupon.service';
 import { Coupon } from './entities/coupon.entity';
 import { Product } from '../product/entities/product.entity';
 import { StoreService } from '../store/store.service';
-import { StoreTeamService } from '../store-team/store-team.service';
+import { StoreAccessService } from '../store-team/store-access.service';
 
 describe('CouponService', () => {
   let service: CouponService;
@@ -75,7 +75,7 @@ describe('CouponService', () => {
             useValue: {},
           },
           {
-            provide: StoreTeamService,
+            provide: StoreAccessService,
             useValue: {},
           },
         ],

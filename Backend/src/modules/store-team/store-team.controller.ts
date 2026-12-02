@@ -1,5 +1,6 @@
 import { Controller, Get, Post, Body, Param, Delete, UseGuards, Request, ParseUUIDPipe, Header, HttpCode } from '@nestjs/common';
 import { StoreTeamService } from './store-team.service';
+import { StoreAccessService } from './store-access.service';
 import { CreateStoreRoleDto } from './dto/create-role.dto';
 import { InviteMemberDto } from './dto/invite-member.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -13,7 +14,10 @@ import { RequireStorePermission } from '../auth/decorators/require-store-permiss
 @UseGuards(JwtAuthGuard, RolesGuard, StorePermissionGuard) // <-- Közös Guard bekötve
 @Controller('store-team/store/:storeId')
 export class StoreTeamController {
-  constructor(private readonly storeTeamService: StoreTeamService) {}
+  constructor(
+    private readonly storeTeamService: StoreTeamService,
+    private readonly storeAccess: StoreAccessService,
+  ) {}
 
   @Get('access/:section')
   @Header('Cache-Control', 'no-store')
@@ -23,7 +27,7 @@ export class StoreTeamController {
     @Param('section') section: string,
     @Request() req,
   ): Promise<void> {
-    await this.storeTeamService.assertManagementAccess(storeId, section, req.user);
+    await this.storeAccess.assertManagementAccess(storeId, section, req.user);
   }
 
   // --- SZEREPKÖRÖK VÉGPONTJAI ---

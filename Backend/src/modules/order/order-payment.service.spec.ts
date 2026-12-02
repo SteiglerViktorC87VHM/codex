@@ -9,7 +9,7 @@ import { ProductReservation } from '../product/entities/product-reservation.enti
 import { MailService } from '../mail/mail.service';
 import { InstalledPluginService } from '../installed-plugin/installed-plugin.service';
 import { ProductService } from '../product/product.service';
-import { StoreTeamService } from '../store-team/store-team.service';
+import { StoreAccessService } from '../store-team/store-access.service';
 import { NotificationService } from '../notification/notification.service';
 import { CouponService } from '../coupon/coupon.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
@@ -90,7 +90,7 @@ describe('OrderService - payment initialization', () => {
         { provide: InstalledPluginService, useValue: installedPluginMock },
         { provide: DataSource, useValue: dataSourceMock },
         { provide: ProductService, useValue: productMock },
-        { provide: StoreTeamService, useValue: {} },
+        { provide: StoreAccessService, useValue: {} },
         { provide: NotificationService, useValue: {} },
         { provide: CouponService, useValue: {} },
         { provide: AuditLogService, useValue: {} },

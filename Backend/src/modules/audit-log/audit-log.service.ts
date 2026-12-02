@@ -1,10 +1,10 @@
-import { Injectable, Inject, forwardRef, ForbiddenException } from '@nestjs/common';
+import { Injectable, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import { AuditLog } from './entities/audit-log.entity';
 import { User } from '../user/entities/user.entity';
 import { Store } from '../store/entities/store.entity';
-import { StoreTeamService } from '../store-team/store-team.service';
+import { StoreAccessService } from '../store-team/store-access.service';
 import { auditMetadata } from './audit-metadata';
 import { Role } from '../user/enum/role.enum';
 
@@ -27,8 +27,7 @@ export class AuditLogService {
     private readonly userRepository: Repository<User>,
     @InjectRepository(Store)
     private readonly storeRepository: Repository<Store>,
-    @Inject(forwardRef(() => StoreTeamService))
-    private readonly storeTeamService: StoreTeamService,
+    private readonly storeAccess: StoreAccessService,
   ) {}
 
   private isAdmin(user: any): boolean {
@@ -73,7 +72,7 @@ export class AuditLogService {
   ) {
     if (!this.isAdmin(user)) {
       if (!user?.userId || typeof user.role !== 'string' ||
-          await this.storeTeamService.validateStoreAccess(storeId, user, 'canViewAuditLogs') !== true) {
+          await this.storeAccess.validateStoreAccess(storeId, user, 'canViewAuditLogs') !== true) {
         throw new ForbiddenException('Nincs jogosultságod a bolt tevékenységnaplójának megtekintéséhez.');
       }
     }
@@ -104,7 +103,7 @@ export class AuditLogService {
       where: { id: storeId },
       relations: ['owner'],
     });
-    const members = await this.storeTeamService.getMembers(storeId);
+    const members = await this.storeAccess.findMembers(storeId);
 
     const distinctActorRows = await this.auditLogRepository
       .createQueryBuilder('log')

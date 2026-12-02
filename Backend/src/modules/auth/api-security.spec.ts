@@ -17,7 +17,7 @@ import { ProductController } from '../product/product.controller';
 import { ProductService } from '../product/product.service';
 import { OrderController } from '../order/order.controller';
 import { OrderService } from '../order/order.service';
-import { StoreTeamService } from '../store-team/store-team.service';
+import { StoreAccessService } from '../store-team/store-access.service';
 import { StoreRole } from '../store-team/entities/store-role.entity';
 import { StoreMember } from '../store-team/entities/store-member.entity';
 import { Store } from '../store/entities/store.entity';
@@ -76,7 +76,7 @@ describe('HTTP security integration (mock persistence)', () => {
       providers: [
         JwtStrategy, JwtAuthGuard, RolesGuard, StorePermissionGuard, MaintenanceGuard,
         { provide: ConfigService, useValue: testConfig },
-        StoreTeamService,
+        StoreAccessService,
         { provide: ProductService, useValue: productMock },
         { provide: OrderService, useValue: orderMock },
         { provide: SystemSettingsService, useValue: settingsMock },

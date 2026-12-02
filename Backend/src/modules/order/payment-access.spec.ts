@@ -10,7 +10,7 @@ import { OrderController } from './order.controller';
 import { Order } from './entities/order.entity';
 import { Product } from '../product/entities/product.entity';
 import { PaymentFactory } from '../payment/payment.factory';
-import { StoreTeamService } from '../store-team/store-team.service';
+import { StoreAccessService } from '../store-team/store-access.service';
 import { SystemSettingsService } from '../system-settings/system-settings.service';
 import { JwtStrategy } from '../auth/strategies/jwt.strategy';
 
@@ -178,7 +178,7 @@ describe('Payment access HTTP boundary (real controller and JWT strategy, mock p
       providers: [JwtStrategy,
         { provide: ConfigService, useValue: { get: (key: string) => key === 'JWT_SECRET' ? TEST_KEY : undefined } },
         { provide: OrderService, useValue: service },
-        { provide: StoreTeamService, useValue: team },
+        { provide: StoreAccessService, useValue: team },
         { provide: SystemSettingsService, useValue: settings },
       ],
     }).compile();

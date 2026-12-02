@@ -6,7 +6,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { InstalledPlugin } from './entities/installed-plugin.entity';
 import { Store } from '../store/entities/store.entity';
 import { Plugin } from '../plugin/entities/plugin.entity';
-import { StoreTeamModule } from '../store-team/store-team.module';
+import { StoreAccessModule } from '../store-team/store-access.module';
 import { StoreModule } from '../store/store.module';
 import { NotificationModule } from '../notification/notification.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
@@ -15,7 +15,7 @@ import { AuditLogModule } from '../audit-log/audit-log.module';
   imports: [
     TypeOrmModule.forFeature([InstalledPlugin, Store, Plugin, StripeConnectAttempt]),
     StoreModule,
-    StoreTeamModule,
+    StoreAccessModule,
     NotificationModule,
     AuditLogModule,
   ],

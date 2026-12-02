@@ -7,11 +7,11 @@ import { Product } from '../product/entities/product.entity';
 import { Store } from '../store/entities/store.entity'; 
 import { User } from '../user/entities/user.entity';   
 import { WebhookEvent } from '../webhook-event/entities/webhook-event.entity'; // ÚJ
-import { StoreTeamModule } from '../store-team/store-team.module';
+import { StoreAccessModule } from '../store-team/store-access.module';
 
 @Module({
   imports: [TypeOrmModule.forFeature([Order, Product, Store, User, WebhookEvent]),
-  StoreTeamModule,
+  StoreAccessModule,
 ],
   controllers: [AnalyticsController],
   providers: [AnalyticsService],

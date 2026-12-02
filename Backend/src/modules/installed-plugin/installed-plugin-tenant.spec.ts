@@ -9,7 +9,7 @@ import { InstalledPluginController } from './installed-plugin.controller';
 import { InstalledPluginService } from './installed-plugin.service';
 import { InstalledPlugin } from './entities/installed-plugin.entity';
 import { StoreService } from '../store/store.service';
-import { StoreTeamService } from '../store-team/store-team.service';
+import { StoreAccessService } from '../store-team/store-access.service';
 import { NotificationService } from '../notification/notification.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -46,7 +46,7 @@ const actions = ['create','global','list','detail','update','remove'] as const;
 const itemActions = ['detail','update','remove'] as const;
 
 describe('Installed plugin management tenant isolation (real JWT/controller/service/team; mock persistence)', () => {
-  let app: INestApplication, jwt: JwtService, service: InstalledPluginService, team: StoreTeamService;
+  let app: INestApplication, jwt: JwtService, service: InstalledPluginService, team: StoreAccessService;
   let rows:any[], stores:any[];
   const repo:any = {find:jest.fn(),findOne:jest.fn(),create:jest.fn(),save:jest.fn(),remove:jest.fn()};
   const storesRepo:any = {findOne:jest.fn()};
@@ -84,8 +84,8 @@ describe('Installed plugin management tenant isolation (real JWT/controller/serv
   const matches=(r:any,w:any={})=>Object.entries(w).every(([k,v])=>r[k]===v);
   const clone=(r:any)=>JSON.parse(JSON.stringify(r));
   beforeAll(async()=>{
-    team=new StoreTeamService({} as any,membersRepo,storesRepo,{} as any,notify,audit);
-    const mod=await Test.createTestingModule({imports:[PassportModule,JwtModule.register({secret,signOptions:{expiresIn:'1h'}})],controllers:[InstalledPluginController],providers:[InstallationTestJwt,JwtAuthGuard,RolesGuard,StorePermissionGuard,InstalledPluginService,{provide:getRepositoryToken(InstalledPlugin),useValue:repo},{provide:StoreService,useValue:storeService},{provide:StoreTeamService,useValue:team},{provide:NotificationService,useValue:notify},{provide:AuditLogService,useValue:audit}]}).compile();
+    team=new StoreAccessService(storesRepo,membersRepo);
+    const mod=await Test.createTestingModule({imports:[PassportModule,JwtModule.register({secret,signOptions:{expiresIn:'1h'}})],controllers:[InstalledPluginController],providers:[InstallationTestJwt,JwtAuthGuard,RolesGuard,StorePermissionGuard,InstalledPluginService,{provide:getRepositoryToken(InstalledPlugin),useValue:repo},{provide:StoreService,useValue:storeService},{provide:StoreAccessService,useValue:team},{provide:NotificationService,useValue:notify},{provide:AuditLogService,useValue:audit}]}).compile();
     app=mod.createNestApplication();app.useGlobalPipes(new ValidationPipe({whitelist:true,transform:true}));await app.init();jwt=mod.get(JwtService);service=mod.get(InstalledPluginService);
   });
   afterAll(async()=>{if(app)await app.close();});

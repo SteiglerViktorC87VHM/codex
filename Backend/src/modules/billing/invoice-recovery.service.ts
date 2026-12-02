@@ -4,7 +4,7 @@ import { Injectable, ForbiddenException, NotFoundException, ConflictException, S
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Order } from '../order/entities/order.entity';
-import { StoreTeamService } from '../store-team/store-team.service';
+import { StoreAccessService } from '../store-team/store-access.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { InvoiceService } from './invoice.service';
 import { InvoiceAttemptError, canDispatchInvoice } from './invoice.interface';
@@ -15,7 +15,7 @@ export class InvoiceRecoveryService {
 
   constructor(
     @InjectRepository(Order) private readonly orders: Repository<Order>,
-    private readonly team: StoreTeamService,
+    private readonly team: StoreAccessService,
     private readonly invoices: InvoiceService,
     private readonly audit: AuditLogService,
   ) {}

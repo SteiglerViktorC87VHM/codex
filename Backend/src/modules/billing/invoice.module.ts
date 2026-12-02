@@ -8,12 +8,12 @@ import { InvoiceFactory } from './invoice.factory';
 import { InstalledPluginModule } from '../installed-plugin/installed-plugin.module';
 import { InvoiceRecoveryService } from './invoice-recovery.service';
 import { InvoiceRecoveryController } from './invoice-recovery.controller';
-import { StoreTeamModule } from '../store-team/store-team.module';
+import { StoreAccessModule } from '../store-team/store-access.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
 import { NotificationModule } from '../notification/notification.module';
 
 @Module({
-  imports: [InstalledPluginModule, NotificationModule, StoreTeamModule, AuditLogModule, TypeOrmModule.forFeature([Order])],
+  imports: [InstalledPluginModule, NotificationModule, StoreAccessModule, AuditLogModule, TypeOrmModule.forFeature([Order])],
   controllers: [InvoiceRecoveryController, ManualDeliveryController],
   providers: [InvoiceService, InvoiceFactory, InvoiceRecoveryService, ManualDeliveryService],
   exports: [InvoiceService], 

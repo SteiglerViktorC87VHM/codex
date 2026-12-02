@@ -5,7 +5,7 @@ import { AuditLogService } from './audit-log.service';
 import { AuditLog } from './entities/audit-log.entity';
 import { User } from '../user/entities/user.entity';
 import { Store } from '../store/entities/store.entity';
-import { StoreTeamService } from '../store-team/store-team.service';
+import { StoreAccessService } from '../store-team/store-access.service';
 import { Role } from '../user/enum/role.enum';
 
 describe('AuditLogService', () => {
@@ -25,7 +25,7 @@ describe('AuditLogService', () => {
   };
   const userRepo = { find: jest.fn() };
   const storeRepo = { findOne: jest.fn(), find: jest.fn() };
-  const team = { validateStoreAccess: jest.fn(), getMembers: jest.fn() };
+  const team = { validateStoreAccess: jest.fn(), findMembers: jest.fn() };
   const qb = {
     where: jest.fn(),
     andWhere: jest.fn(),
@@ -62,7 +62,7 @@ describe('AuditLogService', () => {
     });
     storeRepo.find.mockResolvedValue([{ id: storeId, name: 'Test store' }]);
     team.validateStoreAccess.mockResolvedValue(true);
-    team.getMembers.mockResolvedValue([]);
+    team.findMembers.mockResolvedValue([]);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -70,7 +70,7 @@ describe('AuditLogService', () => {
         { provide: getRepositoryToken(AuditLog), useValue: logRepo },
         { provide: getRepositoryToken(User), useValue: userRepo },
         { provide: getRepositoryToken(Store), useValue: storeRepo },
-        { provide: StoreTeamService, useValue: team },
+        { provide: StoreAccessService, useValue: team },
       ],
     }).compile();
     service = module.get<AuditLogService>(AuditLogService);

@@ -14,7 +14,7 @@ import { createJwtOptions } from '../auth/jwt.config';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { StorePermissionGuard } from '../auth/guards/store-permission.guard';
-import { StoreTeamService } from '../store-team/store-team.service';
+import { StoreAccessService } from '../store-team/store-access.service';
 import { StoreRole } from '../store-team/entities/store-role.entity';
 import { StoreMember } from '../store-team/entities/store-member.entity';
 import { Store } from '../store/entities/store.entity';
@@ -71,11 +71,8 @@ describe('Product tenant isolation over HTTP (mock persistence)', () => {
         // Explicit construction avoids undefined design:paramtypes caused by
         // circular module imports. The service methods themselves remain real.
         {
-          provide: StoreTeamService,
-          useFactory: () => new StoreTeamService(
-            {} as any, members as any, stores as any, {} as any,
-            {} as any, audit as any,
-          ),
+          provide: StoreAccessService,
+          useFactory: () => new StoreAccessService(stores as any, members as any),
         },
         {
           provide: ProductService,

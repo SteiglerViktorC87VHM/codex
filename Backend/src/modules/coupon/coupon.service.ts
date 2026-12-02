@@ -14,7 +14,7 @@ import { isUUID, isISO8601 } from 'class-validator';
 import { Category } from '../category/entities/category.entity';
 import { Product } from '../product/entities/product.entity';
 import { StoreService } from '../store/store.service';
-import { StoreTeamService } from '../store-team/store-team.service';
+import { StoreAccessService } from '../store-team/store-access.service';
 
 export interface CouponCalculationResult {
   coupon: Coupon;
@@ -35,7 +35,7 @@ export class CouponService {
     @InjectRepository(Product)
     private readonly productRepository: Repository<Product>,
     private readonly storeService: StoreService,
-    private readonly storeTeamService: StoreTeamService,
+    private readonly storeAccess: StoreAccessService,
   ) {}
 
   private normalizeCode(code: string): string {
@@ -63,7 +63,7 @@ export class CouponService {
       throw new BadRequestException('Érvénytelen boltazonosító.');
     }
     if (!this.isAdmin(user) &&
-        await this.storeTeamService.validateStoreAccess(storeId, user, 'canManageProducts') !== true) {
+        await this.storeAccess.validateStoreAccess(storeId, user, 'canManageProducts') !== true) {
       throw new ForbiddenException('Nincs megfelelő bolti jogosultság.');
     }
     const store = await this.storeService.findOne(storeId, user);

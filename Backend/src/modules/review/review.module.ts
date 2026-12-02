@@ -5,13 +5,13 @@ import { Product } from '../product/entities/product.entity';
 import { Order } from '../order/entities/order.entity';
 import { ReviewService } from './review.service';
 import { ReviewController } from './review.controller';
-import { StoreTeamModule } from '../store-team/store-team.module';
+import { StoreAccessModule } from '../store-team/store-access.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Review, Product, Order]),
-    StoreTeamModule,
+    StoreAccessModule,
     AuditLogModule,
   ],
   controllers: [ReviewController],

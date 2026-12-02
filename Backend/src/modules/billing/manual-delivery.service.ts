@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Order } from '../order/entities/order.entity';
 import { AuditLog } from '../audit-log/entities/audit-log.entity';
-import { StoreTeamService } from '../store-team/store-team.service';
+import { StoreAccessService } from '../store-team/store-access.service';
 import { NotificationService } from '../notification/notification.service';
 import { InvoiceService } from './invoice.service';
 import { InvoiceAttemptError } from './invoice.interface';
@@ -11,7 +11,7 @@ import { InvoiceAttemptError } from './invoice.interface';
 @Injectable()
 export class ManualDeliveryService {
   private readonly logger = new Logger(ManualDeliveryService.name);
-  constructor(@InjectRepository(Order) private readonly orders: Repository<Order>, private readonly team: StoreTeamService,
+  constructor(@InjectRepository(Order) private readonly orders: Repository<Order>, private readonly team: StoreAccessService,
     private readonly invoices: InvoiceService, private readonly notifications: NotificationService) {}
 
   async confirm(id: string, actor: any, body: unknown) {

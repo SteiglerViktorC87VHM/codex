@@ -9,7 +9,7 @@ import { validatePluginConfig, validatePluginEnabled } from '../plugin/plugin-js
 import { CreateInstalledPluginDto } from './dto/create-installed-plugin.dto';
 import { UpdateInstalledPluginDto } from './dto/update-installed-plugin.dto';
 import { StoreService } from '../store/store.service';
-import { StoreTeamService } from '../store-team/store-team.service';
+import { StoreAccessService } from '../store-team/store-access.service';
 import { NotificationService } from '../notification/notification.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 
@@ -43,7 +43,7 @@ export class InstalledPluginService {
     _storeService: StoreService,
     private readonly notificationService: NotificationService,
     private readonly auditLogService: AuditLogService,
-    private readonly storeTeamService: StoreTeamService,
+    private readonly storeAccess: StoreAccessService,
   ) {}
 
   private requireActor(user: any): void {
@@ -62,7 +62,7 @@ export class InstalledPluginService {
   private async ensureStoreAccess(storeId: string, user: any, manager?: EntityManager): Promise<void> {
     this.requireActor(user);
     this.requireUuid(storeId);
-    if ((manager ? await this.storeTeamService.validateStoreAccess(storeId, user, 'canManagePlugins', manager) : await this.storeTeamService.validateStoreAccess(storeId, user, 'canManagePlugins')) !== true) {
+    if ((manager ? await this.storeAccess.validateStoreAccess(storeId, user, 'canManagePlugins', manager) : await this.storeAccess.validateStoreAccess(storeId, user, 'canManagePlugins')) !== true) {
       throw new ForbiddenException('Nincs plugin kezelési jogosultságod!');
     }
   }

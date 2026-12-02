@@ -1,3 +1,4 @@
+import { StoreAccessService } from '../store-team/store-access.service';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { UserService } from './user.service';
@@ -41,7 +42,7 @@ describe('User and team response security (mock persistence)', () => {
     };
     audit = { record: jest.fn().mockResolvedValue(undefined) };
     service = new UserService(users, {} as any);
-    team = new StoreTeamService({} as any, members, {} as any, users, {} as any, audit);
+    team = new StoreTeamService({} as any, members, {} as any, users, {} as any, audit, new StoreAccessService({} as any, members));
   });
 
   it('USR-01: registration persists a hash but never returns it', async () => {

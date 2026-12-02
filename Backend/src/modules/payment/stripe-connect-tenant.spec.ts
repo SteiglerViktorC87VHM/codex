@@ -66,13 +66,13 @@ describe('Stripe Connect tenant binding (real controller/service; simulated pers
       const { JwtAuthGuard } = require('../auth/guards/jwt-auth.guard');
       const { JwtStrategy } = require('../auth/strategies/jwt.strategy');
       const { DataSource } = require('typeorm');
-      const { StoreTeamService } = require('../store-team/store-team.service');
+      const { StoreAccessService } = require('../store-team/store-access.service');
       const secret = 'isolated-stripe-connect-fixture-secret-not-production';
       class HttpJwt extends PassportStrategy(Strategy, 'jwt') {
         constructor() { super({jwtFromRequest:ExtractJwt.fromAuthHeaderAsBearerToken(),secretOrKey:secret,algorithms:['HS256'],ignoreExpiration:false}); }
         validate(payload:any) { return JwtStrategy.prototype.validate(payload); }
       }
-      const mod = await Test.createTestingModule({imports:[PassportModule,JwtModule.register({secret,signOptions:{expiresIn:'1h'}})],controllers:[StripeController],providers:[HttpJwt,JwtAuthGuard,{provide:InstalledPluginService,useValue:{upsertSystemPlugin:upsert}},{provide:DataSource,useValue:ds},{provide:StoreTeamService,useValue:team}]}).compile();
+      const mod = await Test.createTestingModule({imports:[PassportModule,JwtModule.register({secret,signOptions:{expiresIn:'1h'}})],controllers:[StripeController],providers:[HttpJwt,JwtAuthGuard,{provide:InstalledPluginService,useValue:{upsertSystemPlugin:upsert}},{provide:DataSource,useValue:ds},{provide:StoreAccessService,useValue:team}]}).compile();
       httpApp = mod.createNestApplication(); await httpApp.init(); httpController=mod.get(StripeController);httpJwt=mod.get(JwtService);
     }
     httpController.stripe=c.stripe;

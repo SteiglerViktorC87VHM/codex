@@ -7,12 +7,13 @@ import { Order } from './entities/order.entity';
 import { CheckoutAttempt } from './entities/checkout-attempt.entity';
 import { OrderItem } from './entities/order-item.entity';
 import { Store } from '../store/entities/store.entity'; 
+import { User } from '../user/entities/user.entity';
 import { MailModule } from '../mail/mail.module';
 import { InstalledPluginModule } from '../installed-plugin/installed-plugin.module';
 import { ProductModule } from '../product/product.module';
 import { Product } from '../product/entities/product.entity'; 
 import { ProductReservation } from '../product/entities/product-reservation.entity';
-import { StoreTeamModule } from '../store-team/store-team.module';
+import { StoreAccessModule } from '../store-team/store-access.module';
 import { NotificationModule } from '../notification/notification.module';
 import { CouponModule } from '../coupon/coupon.module';
 import { AuditLogModule } from '../audit-log/audit-log.module'; 
@@ -20,13 +21,13 @@ import { AuditLogModule } from '../audit-log/audit-log.module';
 
 
 @Module({
-  imports: [TypeOrmModule.forFeature([CheckoutAttempt, Order, OrderItem, Store,Product,ProductReservation
+  imports: [TypeOrmModule.forFeature([CheckoutAttempt, Order, OrderItem, Store, User, Product, ProductReservation
 
   ]),
   MailModule,
   InstalledPluginModule,
   ProductModule,
-  StoreTeamModule,
+  StoreAccessModule,
   NotificationModule,
   CouponModule,
   AuditLogModule,
