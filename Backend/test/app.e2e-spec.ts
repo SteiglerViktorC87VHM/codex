@@ -1006,6 +1006,26 @@ describe('Store and authentication HTTP contracts', () => {
       expect(await members.existsBy({ id: staffMembership.id })).toBe(false);
       await call('staff', 'get', accessPath).expect(403);
       for (const path of managementReads) await call('staff', 'get', path).expect(403);
+      const revokedWrites: typeof mutations = [
+        { method: 'patch', path: `/order/${ownOrder.id}?storeId=${store.id}`, body: { phone: 'synthetic revoked attempt' } },
+        { method: 'post', path: `/order/${ownOrder.id}/reconcile-payment?storeId=${store.id}` },
+        { method: 'post', path: `/order/${ownOrder.id}/retry-invoice` },
+        { method: 'post', path: `/order/${ownOrder.id}/reconcile-invoice`, body: { documentId: '1' } },
+        { method: 'patch', path: `/order/${ownOrder.id}/invoice-billing-details`, body: {} },
+        { method: 'post', path: `/order/${ownOrder.id}/confirm-delivery`, body: { paymentCollected: true, paymentMethod: 'cash' } },
+        { method: 'patch', path: `/installed-plugins/${ownPlugin.id}`, body: { enabled: false } },
+        { method: 'delete', path: `/installed-plugins/${ownPlugin.id}` },
+        { method: 'post', path: `/notifications/store/${store.id}/marketing`, body: { message: 'Fixture revoked campaign' } },
+      ];
+      for (const { method, path, body } of revokedWrites) {
+        const response = await call('staff', method, path, body);
+        expect({ method, path, status: response.status }).toEqual({ method, path, status: 403 });
+      }
+      expect(await orders.findOneByOrFail({ id: ownOrder.id })).toMatchObject({
+        status: 'PROCESSING', invoiceAttemptState: 'RECONCILIATION_REQUIRED',
+      });
+      expect((await installations.findOneByOrFail({ id: ownPlugin.id })).enabled).toBe(true);
+
       await call('admin', 'patch', `/user/${buyer.id}/admin-update`, { role: Role.STORE_OWNER }).expect(200);
       await call('buyer', 'get', `/user/${buyer.id}`).expect(401);
       await call('admin', 'delete', `/user/${buyer.id}/admin-delete`).expect(200);
