@@ -3,20 +3,26 @@ import { readApiResponse } from "./api-response";
 
 export const fetchWithAuth = async (endpoint: string, options: RequestInit = {}) => {
   const token = localStorage.getItem('token');
+  const assertCurrent = () => {
+    options.signal?.throwIfAborted();
+    if (localStorage.getItem('token') !== token) throw new DOMException('Session changed', 'AbortError');
+  };
   const headers = new Headers(options.headers);
   if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   if (token) headers.set('Authorization', `Bearer ${token}`);
 
   const response = await fetch(`${API_URL}${endpoint}`, { ...options, headers });
-  options.signal?.throwIfAborted();
-  if (localStorage.getItem('token') !== token) throw new DOMException('Session changed', 'AbortError');
+  assertCurrent();
   if (response.status === 401) {
     localStorage.removeItem('token');
     window.location.href = '/login';
+    return readApiResponse(response);
   }
-  const result = await readApiResponse(response);
-  if (localStorage.getItem('token') !== token) throw new DOMException('Session changed', 'AbortError');
-  return result;
+  try {
+    return await readApiResponse(response);
+  } finally {
+    assertCurrent();
+  }
 };
 
 export async function signOut(): Promise<void> {
