@@ -287,7 +287,7 @@ describe('Store and authentication HTTP contracts', () => {
     const parallel = body.pages.map((page, index) => ({
       ...page, components: [{ type: 'text', config: { content: { text: `Parallel edit ${index}` } } }],
     }));
-    await Promise.all(parallel.map(page => saveBuilder({ config: {}, pages: [page] }).expect(200)));
+    await Promise.all(parallel.map(page => saveBuilder({ ...body, pages: [page] }).expect(200)));
     for (const [index, page] of parallel.entries()) {
       const expected = { content: { text: `Parallel edit ${index}` } };
       expect((await origin.findOneByOrFail({ pageId: page.id })).config).toEqual(expected);
