@@ -129,6 +129,78 @@ describe('Store and authentication HTTP contracts', () => {
     }
   });
 
+  it('registers a customer, rejects duplicates, and persists an authenticated owner’s store', async () => {
+    const http = request(app.getHttpServer());
+    const key = randomUUID();
+    const email = `registered-${key}@example.test`;
+    const payload = { email, username: `buyer-${key}`, password };
+    const users = dataSource.getRepository(User);
+    const stores = dataSource.getRepository(Store);
+    const name = `Árvíz ${key}`;
+    const slug = `arviz-${key}`;
+    try {
+      await http.post('/user').send({ ...payload, email: 'invalid' }).expect(400);
+      const { body: registered } = await http.post('/user').send(payload).expect(201);
+      expect(registered).toMatchObject({ email, role: Role.USER });
+      expect(registered).not.toHaveProperty('password');
+      await http.post('/user').send(payload).expect(409);
+      expect(await users.countBy({ email })).toBe(1);
+      const { body: login } = await http.post('/auth/login').send({ email, password }).expect(201);
+      await http.post('/store').send({ name }).expect(401);
+      await http.post('/store').auth(login.access_token, { type: 'bearer' }).send({ name }).expect(403);
+      await http.post('/store').auth(token, { type: 'bearer' }).send({ name: 'x' }).expect(400);
+      const { body: created } = await http.post('/store').auth(token, { type: 'bearer' }).send({ name }).expect(201);
+      expect(created).toMatchObject({ name, slug, owner: { id: owner.id } });
+      const persisted = await stores.findOneOrFail({ where: { id: created.id }, relations: ['owner', 'config'] });
+      expect(persisted.owner.id).toBe(owner.id);
+      expect(persisted.config.primaryColor).toBe('#3b82f6');
+      await http.post('/store').auth(token, { type: 'bearer' }).send({ name }).expect(409);
+      expect(await stores.countBy({ slug })).toBe(1);
+    } finally {
+      await stores.delete({ slug });
+      await dataSource.getRepository(LoginAuditLog).delete({ attemptedEmail: email });
+      await users.delete({ email });
+    }
+  });
+
+  it('preserves public page scoping and authenticated legacy catalog response shapes', async () => {
+    const http = request(app.getHttpServer());
+    const pageRepo = dataSource.getRepository(Page);
+    const categories = dataSource.getRepository(Category);
+    const products = dataSource.getRepository(Product);
+    const fixture = randomUUID();
+    const [page, foreignPage] = await pageRepo.save([store, foreignStore].map(shop => ({
+      storeId: shop.id, title: fixture, slug: fixture,
+    })));
+    const category = await categories.save({ store, name: fixture, slug: fixture });
+    const product = await products.save({ storeId: store.id, categoryId: category.id, stock: 5, name: fixture, price: 250 });
+    const list = `/product/store/${store.id}`;
+    const detail = `/product/${product.id}`;
+    const bearer = { type: 'bearer' as const };
+    try {
+      const { body: pages } = await http.get(`/page/store/${store.id}`).expect(200);
+      expect(pages).toEqual([expect.objectContaining({ id: page.id, storeId: store.id })]);
+      expect(pages[0]).not.toHaveProperty('store');
+      expect(pages.some((record: Page) => record.id === foreignPage.id)).toBe(false);
+      await http.get('/page/store/invalid').expect(400);
+      await http.get(list).expect(401);
+      await http.get(detail).expect(401);
+      await http.get('/product/invalid').auth(token, bearer).expect(400);
+      await http.get(`/product/${randomUUID()}`).auth(token, bearer).expect(404);
+      const { body: catalog } = await http.get(list).auth(token, bearer).expect(200).expect('Cache-Control', 'no-store');
+      expect(catalog).toEqual([expect.objectContaining({ id: product.id, stock: 5, category: expect.objectContaining({ id: category.id, name: fixture, slug: fixture }) })]);
+      const { body } = await http.get(detail).auth(token, bearer).expect(200).expect('Cache-Control', 'no-store');
+      expect(body).toMatchObject({ id: product.id, store: { id: store.id, name: store.name } });
+      expect(body.store).not.toHaveProperty('owner');
+      await products.update(product.id, { stock: 4 });
+      await http.get(detail).auth(token, bearer).expect(200).expect(({ body }) => expect(body.stock).toBe(4));
+    } finally {
+      await products.delete(product.id);
+      await categories.delete(category.id);
+      await pageRepo.delete([page.id, foreignPage.id]);
+    }
+  });
+
   it('reads current platform settings after an independent database write', async () => {
     const http = request(app.getHttpServer());
     const settings = dataSource.getRepository(SystemSetting);
@@ -434,6 +506,11 @@ describe('Store and authentication HTTP contracts', () => {
     const win = results.findIndex(result => result.status === 201);
     const replay = await orderRequest(keys[win]).expect(201);
     expect(replay.body.id).toBe(results[win].body.id);
+    await request(app.getHttpServer()).post('/order').set('Idempotency-Key', keys[win])
+      .send({ ...body, address: 'A different delivery address' }).expect(409);
+    const persistedItems = await dataSource.getRepository(OrderItem).findBy({ order: { id: replay.body.id } });
+    expect(persistedItems).toEqual([expect.objectContaining({ product_id: product.id, quantity: 1 })]);
+    expect(Number(persistedItems[0].unit_price)).toBe(1500);
     expect((await products.findOneByOrFail({ id: product.id })).stock).toBe(0);
     expect(await dataSource.getRepository(Order).countBy({ store_id: store.id })).toBe(1);
   });
