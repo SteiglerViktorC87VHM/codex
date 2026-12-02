@@ -128,7 +128,10 @@ export class StoreService {
       .orderBy('product.createdAt', 'ASC')
       .addOrderBy('product.id', 'ASC')
       .addSelect('product.createdAt', 'createdAt');
-    if (includeCategory) query.leftJoin('product.category', 'category').addSelect('category.name', 'categoryName');
+    if (includeCategory) {
+      query.leftJoin('product.category', 'category', '(category."storeId" = product."storeId" OR category."storeId" IS NULL)')
+        .addSelect('category.name', 'categoryName');
+    }
     return query.getRawMany();
   }
 

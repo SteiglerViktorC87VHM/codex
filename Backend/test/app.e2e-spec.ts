@@ -262,6 +262,13 @@ describe('Store and authentication HTTP contracts', () => {
       await products.update(selected.id, { price: 275, imageUrl: 'https://example.test/main.jpg' });
       await http.post(cardPath).send({ ids: [selected.id] }).expect(200)
         .expect(({ body }) => expect(body[0]).toMatchObject({ price: '275.00', imageUrl: 'https://example.test/main.jpg' }));
+      await http.post(cardPath).query({ includeCategory: true }).send({ ids: [selected.id, foreign.id] })
+        .expect(200).expect(({ body }) => expect(body).toEqual([
+          expect.objectContaining({ id: selected.id, categoryName: local.name }),
+        ]));
+      await products.update(selected.id, { categoryId: other.id });
+      await http.post(cardPath).query({ includeCategory: true }).send({ ids: [selected.id] })
+        .expect(200).expect(({ body }) => expect(body[0].categoryName).toBeNull());
       await http.post(cardPath).send({ ids: [] }).expect(200).expect(({ body }) => expect(body).toEqual([]));
       await http.post(cardPath).send({ ids: ['invalid'] }).expect(400);
       await http.post(cardPath).send({ ids: Array(101).fill(selected.id) }).expect(400);
