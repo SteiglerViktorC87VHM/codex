@@ -153,7 +153,15 @@ async function run() {
     await parallel.goto(url(store.id));
     await parallel.getByRole('button',{name:'Folytatás a vázlatból'}).click();
     await hasText(parallel,'Revocation fixture');
-    console.log('Offline draft, tab close, two editors, explicit rebase, undo/redo, account and shop isolation, discard and revocation verified.');
+    await durable(parallel);
+    const removed = await api.delete(`/store/${store.id}`, {
+      headers: { Authorization: 'Bearer ' + freshToken },
+    });
+    assert.ok(removed.ok());
+    await parallel.reload();
+    await parallel.getByRole('alert').filter({ hasText: 'Nem sikerült betölteni a boltszerkesztőt' }).waitFor();
+    assert.equal(await recover.count(), 0);
+    console.log('Offline draft, tab close, two editors, explicit rebase, undo/redo, account and shop isolation, discard, revocation and shop deletion verified.');
   } finally { await browser.close(); await api.dispose(); }
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });
