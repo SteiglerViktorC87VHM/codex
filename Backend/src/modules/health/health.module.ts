@@ -24,11 +24,13 @@ class Readiness implements OnModuleDestroy {
   constructor(private readonly database: DataSource) {}
 
   async check() {
-    this.postgresProbe ??= this.database.query('SELECT 1')
+    // Keep sharing the deadline result until the original query releases its
+    // connection. Repeated polls must not attach reactions to a stalled query.
+    this.postgresProbe ??= bounded(this.database.query('SELECT 1')
       .then(() => true, () => false)
-      .finally(() => { this.postgresProbe = undefined; });
+      .finally(() => { this.postgresProbe = undefined; }));
     this.redisProbe ??= this.pingRedis().finally(() => { this.redisProbe = undefined; });
-    const [postgres, redis] = await Promise.all([bounded(this.postgresProbe), bounded(this.redisProbe)]);
+    const [postgres, redis] = await Promise.all([this.postgresProbe, this.redisProbe]);
     return {
       status: postgres && redis ? 'ready' : 'unavailable',
       checks: { postgres: postgres ? 'up' : 'down', redis: redis ? 'up' : 'down' },
