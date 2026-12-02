@@ -92,7 +92,13 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   const saving = useRef(false);
   const focusBlockSettings = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [toastState, setToastState] = useState<{msg: string, type: 'success' | 'error'} | null>(null);
+  const [toastState, setToastState] = useState<{msg: string, type: 'success' | 'error', durationMs: number} | null>(null);
+
+  useEffect(() => {
+    if (!toastState) return;
+    const timer = setTimeout(() => setToastState(current => current === toastState ? null : current), toastState.durationMs);
+    return () => clearTimeout(timer);
+  }, [toastState]);
 
   const [pages, setPages] = useState<Page[]>([]);
   const [currentPageIndex, setCurrentPageIndex] = useState(0);
@@ -379,15 +385,13 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
       if (selectedBlockId && selectedBlockId.startsWith('block-')) {
         setSelectedBlockId(null);
       }
-      setToastState({ msg: '🎉 Az oldal és a komponensek sikeresen mentve az adatbázisba!', type: 'success' });
-      setTimeout(() => setToastState(null), 3000);
+      setToastState({ msg: '🎉 Az oldal és a komponensek sikeresen mentve az adatbázisba!', type: 'success', durationMs: 3000 });
     } catch (error: any) {
       if (error?.status === 403) return;
       console.error(error);
       setToastState({ msg: error instanceof TypeError
         ? 'Megszakadt a kapcsolat. A mentés eredménye bizonytalan. A módosításokat újra mentheted.'
-        : error.message || 'A mentés sikertelen.', type: 'error' });
-      setTimeout(() => setToastState(null), 5000);
+        : error.message || 'A mentés sikertelen.', type: 'error', durationMs: 5000 });
     } finally {
       saving.current = false;
       setIsSaving(false);
@@ -429,8 +433,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         setPages(prev => [...prev, newPageObj]);
         setCurrentPageIndex(pages.length);
         setSelectedBlockId(null);
-        setToastState({ msg: `📄 "${newPageObj.name}" oldal létrehozva!`, type: 'success' });
-        setTimeout(() => setToastState(null), 2500);
+        setToastState({ msg: `📄 "${newPageObj.name}" oldal létrehozva!`, type: 'success', durationMs: 2500 });
       }
     } catch (err: any) {
       if (err?.status === 403) return;
@@ -460,8 +463,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         setPages(remainingPages);
         setCurrentPageIndex(Math.max(0, currentPageIndex - 1));
         setSelectedBlockId(null);
-        setToastState({ msg: '🗑️ Oldal sikeresen törölve!', type: 'success' });
-        setTimeout(() => setToastState(null), 2500);
+        setToastState({ msg: '🗑️ Oldal sikeresen törölve!', type: 'success', durationMs: 2500 });
       }
     } catch (err: any) {
       if (err?.status === 403) return;

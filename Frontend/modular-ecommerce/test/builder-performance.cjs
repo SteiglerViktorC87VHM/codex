@@ -28,16 +28,45 @@ async function run() {
         for (const entry of list.getEntries()) window.profileLcp = entry.startTime;
       }).observe({ type: 'largest-contentful-paint', buffered: true });
     }, token);
+    const navigationProbe = process.env.SMOKE_BUILDER_NAVIGATION === 'yes';
+    const pendingRequests = new Set();
+    if (navigationProbe) {
+      page.on('request', request => pendingRequests.add(request));
+      page.on('requestfinished', request => pendingRequests.delete(request));
+      page.on('requestfailed', request => pendingRequests.delete(request));
+      await page.addInitScript(() => {
+        const scheduled = new Map();
+        const set = window.setTimeout.bind(window);
+        const clear = window.clearTimeout.bind(window);
+        window.builderTimers = { id: Math.random(), active: () => [...scheduled.keys()] };
+        window.setTimeout = (callback, ms, ...args) => {
+          if (typeof callback !== 'function' || ![2500, 3000, 5000].includes(ms)) return set(callback, ms, ...args);
+          const handle = set((...values) => {
+            scheduled.delete(handle);
+            callback(...values);
+          }, ms, ...args);
+          scheduled.set(handle, true);
+          return handle;
+        };
+        window.clearTimeout = handle => {
+          scheduled.delete(handle);
+          clear(handle);
+        };
+      });
+    }
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Performance.enable');
     const measureMemory = async () => {
       await cdp.send('HeapProfiler.collectGarbage');
       const heap = await cdp.send('Runtime.getHeapUsage');
       const dom = await cdp.send('Memory.getDOMCounters');
-      return { heapMiB: +(heap.usedSize / 1_048_576).toFixed(1), nodes: dom.nodes, listeners: dom.jsEventListeners };
+      const detached = navigationProbe ? await cdp.send('DOM.getDetachedDomNodes').catch(() => undefined) : undefined;
+      return { heapMiB: +(heap.usedSize / 1_048_576).toFixed(1), nodes: dom.nodes, listeners: dom.jsEventListeners,
+        detachedRoots: detached?.detachedNodes.length };
     };
 
-    const rounds = 6;
+    const rounds = Number(process.env.SMOKE_BUILDER_ROUNDS ?? 6);
+    assert.ok(Number.isInteger(rounds) && rounds >= 1 && rounds <= 30);
     for (const size of [50, 200, 500]) {
       const createdShop = await api.post('/store', { headers, data: { name: `Builder benchmark ${randomUUID()}` } });
       assert.equal(createdShop.status(), 201);
@@ -69,16 +98,36 @@ async function run() {
         await input.fill(`Edited ${round}`);
         await canvas.getByText(`Edited ${round}`, { exact: true }).waitFor();
         const edited = performance.now();
+        const beforeNavigation = navigationProbe ? await measureMemory() : null;
+        const timerSnapshot = async () => page.evaluate(() => ({
+          id: window.builderTimers.id, active: window.builderTimers.active(),
+        }));
+        const beforeSave = navigationProbe ? await timerSnapshot() : null;
         const save = page.waitForResponse(response => new URL(response.url()).pathname === builderEndpoint);
         await page.getByRole('button', { name: 'MENTÉS ADATBÁZISBA' }).click();
         const result = await save;
         assert.ok(result.ok());
         const saved = performance.now();
+        let lifecycle;
+        if (navigationProbe) {
+          await page.getByRole('status').filter({ hasText: 'sikeresen mentve' }).waitFor();
+          const scheduled = await timerSnapshot();
+          const saveTimers = scheduled.active.filter(handle => !beforeSave.active.includes(handle));
+          assert.ok(saveTimers.length > 0, 'No save feedback timer was observed');
+          await page.getByRole('link', { name: /Termékek/ }).first().click();
+          await page.waitForURL(/\/products$/);
+          await canvas.waitFor({ state: 'detached' });
+          const left = await timerSnapshot();
+          assert.equal(left.id, beforeSave.id, 'Client navigation must retain the document');
+          const retained = saveTimers.filter(handle => left.active.includes(handle)).length;
+          if (process.env.SMOKE_EXPECT_TIMER_CLEANUP === 'yes') assert.equal(retained, 0);
+          lifecycle = { retainedSaveTimers: retained, pendingRequests: pendingRequests.size, afterNavigation: await measureMemory() };
+        }
         const transferred = await page.evaluate(() => ({
           jsBytes: performance.getEntriesByType('resource').filter(r => /\/_next\/static\/.*\.js(?:\?|$)/.test(r.name))
             .reduce((sum, r) => sum + r.transferSize, 0),
         }));
-        const builder = await measureMemory();
+        const builder = beforeNavigation ?? await measureMemory();
         await page.goto(new URL(`/shop/${shop.slug}`, webUrl).href);
         await page.getByText(`Edited ${round}`, { exact: true }).waitFor();
         await page.waitForTimeout(100);
@@ -86,7 +135,7 @@ async function run() {
         samples.push({
           loadMs: Math.round(loaded - start), selectEditMs: Math.round(edited - loaded),
           saveMs: Math.round(saved - edited), saveBytes: result.request().postDataBuffer().length,
-          builder, storefront: await measureMemory(), storefrontLcpMs: Math.round(lcp), ...transferred,
+          builder, storefront: await measureMemory(), storefrontLcpMs: Math.round(lcp), ...transferred, lifecycle,
         });
       }
       console.log(JSON.stringify({ size, samples }));
