@@ -81,3 +81,7 @@ A Builder helyi vázlatot, egyértelmű helyreállítási döntést, elkülönü
 ## 17. fázis
 
 A Builder, storefront, kosár és checkout 390 px-es axe-core vizsgálata nem talált sértést az ellenőrzött mintán. A termékrészlet meglévő kontrasztjelzése és a kuponűrlap meglévő címkejelzései nyitottak. A beágyazott Builder-blokk pozíciója és méretei a mentési payloadban is igazoltak. [Frontend teljesítményaudit](CODEX_FRONTEND_PERFORMANCE_AUDIT.md)
+
+## 18. fázis
+
+A termékoldal és mindkét kuponűrlap a célzott 390 px-es axe-core futásban nulla jelzést adott. A képernyőolvasós és további témás lefedettség részleges. [Tesztlefedettségi audit](CODEX_TEST_COVERAGE_AUDIT.md)

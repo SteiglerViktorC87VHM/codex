@@ -99,3 +99,7 @@ A produkciós CDN, a felhasználói forgalomból számolt INP, a valós mobilesz
 ## Reprodukció
 
 A frontend könyvtárban a production build és szintetikus localhost API indítása után a `test/builder-performance.cjs` a Buildert, a `test/storefront-performance.cjs` a katalógust, a kuponkeresést és az axe-próbákat, a `test/frontend-bundle-profile.cjs` mind a 40 oldal kezdeti csomagját méri. A Builder kapcsolói `SMOKE_BUILDER_RENDER_PROFILE=yes`, `SMOKE_BUILDER_TRACE=yes`, `SMOKE_BUILDER_CPU_RATE=1` vagy `4`, `SMOKE_BUILDER_ROUNDS=2` és `SMOKE_EXPECT_DRAFT=yes`. A storefront próba közvetlenül egy kizárólag helyi, `codex_phase*_browser` nevű PostgreSQL-adatbázisba ír. A kupon- és axe-méréshez `SMOKE_MANAGEMENT_PROFILE=yes`, `SMOKE_AXE=yes`, az új klienshez `SMOKE_EXPECT_PRODUCT_OPTIONS=yes` szükséges. A többcsomagos rácspróbát a `SMOKE_CHECK_WIDE_GRID=yes` kapcsoló indítja. A `SMOKE_EXPECT_CARD_PROJECTION=yes` a storefront kérésszámát ellenőrzi. A JSON mérési eredményekből a szintetikus erőforrás-azonosítókat eltávolítottam. [Mérési adatok](Frontend/modular-ecommerce/test/evidence/frontend-performance-phase-17.json)
+
+## 18. fázis
+
+A 101 kártyás és a megszakított kuponkeresési regresszió sikeres. A termékrészlet és a kuponűrlap fennmaradó axe-core jelzéseit javítottuk és újramértük. [Tesztlefedettségi audit](CODEX_TEST_COVERAGE_AUDIT.md)

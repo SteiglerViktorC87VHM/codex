@@ -56,3 +56,7 @@ A frontend ESLint a teljes `src` fán 178 → 160 hibát és 56 → 55 figyelmez
 ## 17. fázis
 
 A Builder blokkjainak megjelenítése, az analitikai grafikonok és a két kuponűrlap termékválasztója célzott modulokba került. Az új kártya- és termékválasztó-válaszok az eredeti API-válaszok mellett érhetők el. [Frontend teljesítményaudit](CODEX_FRONTEND_PERFORMANCE_AUDIT.md)
+
+## 18. fázis
+
+A Verify a backend Jest-coverage összesítését és a HTTP-regressziónaplót archiválja. A kiválasztott kliens-, checkout- és Builder-szerződések a meglévő tesztfuttatókkal ellenőrzöttek. [Tesztlefedettségi audit](CODEX_TEST_COVERAGE_AUDIT.md)

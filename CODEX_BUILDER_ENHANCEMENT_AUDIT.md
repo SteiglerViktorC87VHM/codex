@@ -59,3 +59,7 @@ Külön profil szükséges a hosszú folyamatos munkamenethez, az egyedi React-k
 ## 17. fázis
 
 Az egyedi blokkok renderprofilja, a húzási képkockaidő és a vázlat részidői az AUD-090–091 alatt követhetők. A Chromium-vázlatpróba megtartotta az offline helyreállítás, undo/redo és a konkurens mentés HTTP 409-es konfliktusának ellenőrzését. [Frontend teljesítményaudit](CODEX_FRONTEND_PERFORMANCE_AUDIT.md)
+
+## 18. fázis
+
+A valódi Chromium–IndexedDB-próba a lejárt vázlat mindkét rekordjának törlését igazolja. A beágyazott méretváltozás unit tesztje a változatlan ágak megtartását és az új mentési payloadot ellenőrzi. [Tesztlefedettségi audit](CODEX_TEST_COVERAGE_AUDIT.md)

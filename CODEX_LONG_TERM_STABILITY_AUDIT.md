@@ -84,3 +84,7 @@ A triggerpróba konkrétan a `codex_phase15triggerperf` adatbázist igényli. A 
 ## 17. fázis
 
 A Builder ismételt szerkesztési, mentési és kliensoldali navigációs próbája nem talált visszamaradt mentési időzítőt. Az új kártyavégpont mellett a kétpéldányos Redis-kiesési teszt sikerült. A hosszú, több útvonalat váltó böngészős terhelés külön mérésre vár. [Frontend teljesítményaudit](CODEX_FRONTEND_PERFORMANCE_AUDIT.md)
+
+## 18. fázis
+
+A kétpéldányos Redis- és Redis+LRU-próba, valamint a PostgreSQL-proxy lassítása, megszakítása és helyreállása újra sikeresen lefutott szintetikus környezetben. [Tesztlefedettségi audit](CODEX_TEST_COVERAGE_AUDIT.md)

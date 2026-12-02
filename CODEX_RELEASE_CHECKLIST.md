@@ -1,10 +1,12 @@
 # Kiadási ellenőrzőlista
 
-A helyi elfogadás és a 17. fázis után fennmaradó kiadási feltételek. [Telepítési audit](CODEX_DEPLOYMENT_AUDIT.md) · [10. fázis, mérések és állapotok](CODEX_FINAL_FIXES.md)
+A helyi elfogadás és a 18. fázis után fennmaradó kiadási feltételek. [Telepítési audit](CODEX_DEPLOYMENT_AUDIT.md) · [10. fázis, mérések és állapotok](CODEX_FINAL_FIXES.md)
 
 ## Helyi elfogadási állapot
 
 A szintetikus Linux környezetben a friss GitHub-klón telepítése, adatbázismigrációja, backend és frontend buildje és a helyi regresszió sikeres. A Windows és PowerShell lépések dokumentáltak. A natív Windows futtatás és a projektgazda kézi elfogadása nyitott. [Telepítés](LOCAL_SETUP.md) · [Kézi elfogadás](MANUAL_ACCEPTANCE_TEST.md) · [Végső jelentés](CODEX_FINAL_REPORT.md)
+
+A 18. fázisban minden regisztrált HTTP-útvonalat érintett a helyi PostgreSQL-próba. A célzott checkout-visszajátszás, Builder-vázlat és akadálymentességi próbák sikeresek. [Tesztlefedettségi audit](CODEX_TEST_COVERAGE_AUDIT.md)
 
 ## Kiadást blokkoló feladatok
 
@@ -12,7 +14,7 @@ A szintetikus Linux környezetben a friss GitHub-klón telepítése, adatbázism
 | --- | --- | --- |
 | AUD-012, AUD-051 | A korábban kiszivárgott Stripe szerverkulcs rotációra vár. | Stripe Dashboard visszavonás, cserekulcs tesztmódú próbája, érintett webhooktitok és használati előzmények ellenőrzése. [Rotáció](Backend/README.md#rotate-the-previously-exposed-stripe-api-key) |
 | AUD-011, AUD-027, AUD-054 | A helyi fizetési és számlázási regressziók sikeresek. | A kiadásban használt Stripe és Billingo szolgáltatói bizonyíték az alábbi táblázat szerint. |
-| AUD-010 | Az AUD-055 kétboltos HTTP-mátrixa lefedi a kiemelt rendelés-, számla- és fizetési hozzáférést, a pluginokat, auditot, csapatot és értesítést. Az aktuális PostgreSQL HTTP-csomag 131/136 útvonalat érint, beleértve a 17. fázis kártya- és termékválasztó-végpontját. A korábban nyitott plugintelepítés, kuponlista, terméktörlés, értékeléslista és callback PostgreSQL HTTP-próbája elkészült. A kategóriaműveletek tenantvédelmét és a nyilvános válasz projekcióját az AUD-063 igazolja. A tömeges postaláda-műveleteknél igazolt a felhasználók és boltok elkülönítése. A teljes érzékeny keresztszorzat részben fedett. [Aktuális mátrix](CODEX_ADVANCED_SECURITY_AUDIT.md#aud-074--jogosultságok-webhookok-és-üzleti-invariánsok) | Kétboltos HTTP-mátrix minden érzékeny végponton, saját és idegen azonosítóval, delegált és visszavont joggal, audit- és szerepkörműveletekkel. |
+| AUD-010 | Az AUD-055 kétboltos HTTP-mátrixa lefedi a kiemelt rendelés-, számla- és fizetési hozzáférést, a pluginokat, auditot, csapatot és értesítést. Az aktuális PostgreSQL HTTP-csomag 136/136 útvonalat érint. A teljes szerepkör- és bemeneti kombinációk lefedettsége részleges. A korábban nyitott plugintelepítés, kuponlista, terméktörlés, értékeléslista és callback PostgreSQL HTTP-próbája elkészült. A kategóriaműveletek tenantvédelmét és a nyilvános válasz projekcióját az AUD-063 igazolja. A tömeges postaláda-műveleteknél igazolt a felhasználók és boltok elkülönítése. A teljes érzékeny keresztszorzat részben fedett. [Aktuális mátrix](CODEX_ADVANCED_SECURITY_AUDIT.md#aud-074--jogosultságok-webhookok-és-üzleti-invariánsok) | Kétboltos HTTP-mátrix minden érzékeny végponton, saját és idegen azonosítóval, delegált és visszavont joggal, audit- és szerepkörműveletekkel. |
 | AUD-015, AUD-017, AUD-051 | Alkalmazásoldali maszkolás és szintetikus másolaton igazolt AUD-056 eljárás. A célkörnyezetek, korábbi exportok és mentések kezelése manuális. | A korábbi titkok rotációja, hozzáférés- és retenciófelülvizsgálat, jóváhagyott maszkolási/törlési eljárás, próba elkülönített másolaton. |
 | AUD-069, AUD-076 | A pluginválaszokból a manifestben jelölt jelszómezők és a felismert hitelesítési adatokat tartalmazó beágyazott beállítások kimaradnak. A konfiguráció megőrzése és cseréje PostgreSQL HTTP-próbával igazolt. | A tetszőlegesen elnevezett örökölt titkok leltára, a mentési hozzáférések felülvizsgálata és az alkalmazásszintű nyugalmi titkosítás kulcskezelési és helyreállítási próbája. |
 | AUD-016, AUD-047–049 | A helyi konténer, mentés/visszaállítás, TLS, CORS és readiness tesztelve. | Hosztolt tesztkörnyezetben igazolt Neon/Upstash hozzáférés, backup és restore ideje, Railway/Vercel proxy, IP-feloldás, CORS és a Builder platformoldali kérésméret-korlátja. Próbálni kell a forgalomból kivételt és visszaállást is. |

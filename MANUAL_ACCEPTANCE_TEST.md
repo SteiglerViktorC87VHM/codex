@@ -34,6 +34,14 @@ Indíts szintetikus helyi környezetet a [helyi útmutató](LOCAL_SETUP.md) szer
 5. Ellenőrizd, hogy másik fiók vagy bolt vázlatai nem jelennek meg. Vond vissza a munkamenetet, és ellenőrizd, hogy a vázlat folytatása újbóli hitelesítést kér.
 6. Próbáld a visszavonást és az újraalkalmazást gombbal és billentyűzettel. Szövegmezőben ellenőrizd a natív szerkesztési visszavonást. Újratöltés előtt próbáld ki az elvetést és a tárolási hiba esetére megjelenő letöltést.
 
+## Checkout-helyreállítás és hozzáférhetőség
+
+| Állapot | Előfeltétel | Művelet | Várt eredmény |
+|---|---|---|---|
+| ☐ | Szintetikus bolt, egy kosártétel | Utánvétes checkoutban ismételd meg a beküldést, miután a szerver mentette a rendelést, de az első válasz elveszett. | Az eredeti rendelés tér vissza azonos vásárlási kulccsal és egyszeri készletcsökkentéssel. |
+| ☐ | Bolti vagy admin kuponűrlap | Billentyűzettel válaszd ki a kedvezmény típusát, célzását, kategóriáját és a minden N-edik tétel mezőjét. | A mezők magyar neve és fókusza követhető, és a lapozott termékkeresés alatt megmarad a kijelölés. |
+| ☐ | Alapértelmezett és egyedi kiemelőszínű bolt | A termékrészleten keresd meg billentyűzettel a kosárba helyezést, a galériát, ha több kép van, és a visszalépést. | A műveletek elérhetők, a felirat olvasható, a választott kép állapota lekérdezhető. |
+
 ## Külső szolgáltatók és kiadási feltételek
 
 A következő eseteket elkülönített szolgáltatói tesztfiókokkal és szintetikus adatokkal végezd. [Kiadási ellenőrzőlista](CODEX_RELEASE_CHECKLIST.md)

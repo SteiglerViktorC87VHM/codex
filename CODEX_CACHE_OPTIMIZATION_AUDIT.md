@@ -90,3 +90,7 @@ A Builder-vázlat tárolása IndexedDB-ben történik. A kézi publikálás Post
 ## 17. fázis
 
 A storefront célzott, uncached kártyavégpontja megtartja a 14. fázis egytermékes részletlekérését. A kétpéldányos vizsgálat igazolta a friss árat, a tenantelkülönítést és a régi cache érvénytelenítését. [Frontend teljesítményaudit](CODEX_FRONTEND_PERFORMANCE_AUDIT.md)
+
+## 18. fázis
+
+A kétpéldányos invalidálási, tenant- és régi kulcsos kiesési regresszió külön futott Redis és Redis+LRU módban. A termékrács 101 kártyán is megőrizte a célzott kéréseket. [Tesztlefedettségi audit](CODEX_TEST_COVERAGE_AUDIT.md)

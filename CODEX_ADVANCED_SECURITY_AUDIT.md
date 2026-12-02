@@ -48,3 +48,7 @@ A `1764100000005` migráció kivonatot és lejárati időt tároló táblát, va
 A backend 67 egységtesztcsomagja (1713 teszt), 37 PostgreSQL–Redis HTTP-teszt, 11 frontend Node-teszt, mindkét production build és TypeScript-ellenőrzés, valamint mindkét Chromium-csomag átment. Mindkét production npm audit nulla ismert jelzést adott a futás idején.
 
 A CSP-próbához a frontend buildnél és indításnál állítsd be a `CSP_ENFORCE=true` és a szintetikus API-originhez tartozó `NEXT_PUBLIC_API_URL` értéket. A `SMOKE_CSP_ENFORCE=yes` kapcsolóval a `test/browser-functional.cjs` a tényleges válaszfejlécet is ellenőrzi.
+
+## 18. fázis
+
+A hitelesített kliens megszakítás vagy munkamenetváltás után eldobja a kiolvasott régi választ. A 136 útvonal megfigyelése mellett a tenant-, delegálási és visszavonási ellenőrzések is lefutottak. Ezek külön lefedettségi mutatók. [Tesztlefedettségi audit](CODEX_TEST_COVERAGE_AUDIT.md)

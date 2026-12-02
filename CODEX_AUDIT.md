@@ -380,3 +380,7 @@ Az AUD-086–089 a helyi Builder-vázlatot, a jogosultságvédett visszaállít�
 ## 17. fázis
 
 Az AUD-090–093 a Builder újrarenderelését és húzását, a storefront vetített termékadatait, a lapozott kuponválasztást és az analitika JavaScript-betöltését követi. A célzott regressziók és a fennmaradó mérések szerepelnek a jelentésben. [Frontend teljesítményaudit](CODEX_FRONTEND_PERFORMANCE_AUDIT.md)
+
+## 18. fázis
+
+Az AUD-094–098 a jelenlegi egységteszt-lefedettséget, a 136 megfigyelt HTTP-útvonalat, a checkout-visszajátszást, a Builder-vázlat lejáratát és a célzott hozzáférhetőségi javításokat követi. [Tesztlefedettségi audit](CODEX_TEST_COVERAGE_AUDIT.md)

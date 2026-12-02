@@ -59,3 +59,7 @@ A Chromium-regresszió bővült a tényleges eladói regisztrációval, bolt lé
 ## 12. fázis
 
 A PostgreSQL HTTP-csomag ellenőrzi a kategória nyilvános válaszát és a tenantvédelmet, a saját vásárlási boltok listáját, valamint a többboltos és admin értesítések címzettjeit. A leiratkozások és a célcsoport-ellenőrzés regressziói az AUD-066 pontban szerepelnek. [12. fázis](CODEX_ADVANCED_STABILITY_AUDIT.md#aud-066--tömeges-küldés-és-vásárlási-boltok)
+
+## 18. fázis
+
+A teljes PostgreSQL HTTP-mátrix minden regisztrált útvonalat érintett. Chromiumban a válasz elvesztése utáni checkout-újrapróbálkozás ugyanazt a rendelést és egyszeri készletcsökkentést eredményezett. [Tesztlefedettségi audit](CODEX_TEST_COVERAGE_AUDIT.md)
