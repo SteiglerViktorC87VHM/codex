@@ -38,6 +38,18 @@ export class ProductController {
     return this.productService.findAllByStore(storeId);
   }
 
+  @Get('store/:storeId/options')
+  @RequireStorePermission('canManageProducts')
+  @Header('Cache-Control', 'no-store')
+  getProductOptions(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('search') search?: string,
+  ) {
+    return this.productService.findProductOptions(storeId, listPage(page ?? '1', limit)!, search);
+  }
+
   @Get('manage/store/:storeId/:id')
   @RequireStorePermission('canManageProducts')
   @Header('Cache-Control', 'no-store')

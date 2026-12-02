@@ -4,7 +4,7 @@ import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import type { Cache } from 'cache-manager';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Product } from './entities/product.entity';
-import { Repository, EntityManager } from 'typeorm';
+import { Repository, EntityManager, ILike } from 'typeorm';
 import { StoreService } from '../store/store.service';
 import { CategoryService } from '../category/category.service';
 import { ProductReservation } from './entities/product-reservation.entity';
@@ -245,6 +245,20 @@ export class ProductService {
       where: { storeId },
       relations: ['category'],
       order: { createdAt: 'DESC', id: 'DESC' },
+      skip: page.offset,
+      take: page.limit,
+    }), page);
+  }
+
+  async findProductOptions(storeId: string, page: ListPage, search?: string) {
+    if (search !== undefined && (typeof search !== 'string' || search.length > 120)) {
+      throw new BadRequestException('Érvénytelen termékkeresés.');
+    }
+    const term = search?.trim().replace(/[\\%_]/g, '\\$&');
+    return paginated(await this.productRepository.findAndCount({
+      select: { id: true, name: true },
+      where: { storeId, ...(term && { name: ILike(`%${term}%`) }) },
+      order: { name: 'ASC', id: 'ASC' },
       skip: page.offset,
       take: page.limit,
     }), page);

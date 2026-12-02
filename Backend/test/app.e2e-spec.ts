@@ -1543,6 +1543,16 @@ describe('Store and authentication HTTP contracts', () => {
       await http.get(localList).auth(foreignToken, bearer).expect(403);
       const delegateCoupons = await http.get(localList).auth(staffToken, bearer).expect(200);
       expect(delegateCoupons.body.map(({ id }: Coupon) => id)).toEqual([coupon.body.id]);
+      const options = `/product/store/${shop.id}/options`;
+      await http.get(options).expect(401);
+      await http.get(options).auth(foreignToken, bearer).expect(403);
+      await http.get(options).auth(staffToken, bearer).query({ search: key.slice(0, 8), limit: 1 }).expect(200)
+        .expect(({ body }) => expect(body).toEqual({ items: [{ id: product.id, name: key }], total: 1, page: 1, limit: 1 }));
+      await http.get(options).auth(adminToken, bearer).query({ page: 2, limit: 1 }).expect(200)
+        .expect(({ body }) => expect(body).toEqual({ items: [], total: 1, page: 2, limit: 1 }));
+      await http.get(options).auth(token, bearer).query({ search: '%_' }).expect(200)
+        .expect(({ body }) => expect(body.items).toEqual([]));
+      await http.get(options).auth(token, bearer).query({ limit: 101 }).expect(400);
       await http.get('/coupon/admin/all').auth(token, bearer).expect(403);
       const adminCoupons = await http.get('/coupon/admin/all').auth(adminToken, bearer).query({ storeId: shop.id }).expect(200);
       expect(adminCoupons.body).toHaveLength(1);
@@ -1550,6 +1560,7 @@ describe('Store and authentication HTTP contracts', () => {
       await http.get('/coupon/admin/all').auth(adminToken, bearer).query({ storeId: 'invalid' }).expect(400);
       await members.delete(membership.id);
       await http.get(localList).auth(staffToken, bearer).expect(403);
+      await http.get(options).auth(staffToken, bearer).expect(403);
       await http.patch(couponPath).query({ storeId: shop.id }).auth(staffToken, { type: 'bearer' })
         .send({ discountValue: 8 }).expect(403);
       await http.patch(couponPath).query({ storeId: shop.id }).auth(token, { type: 'bearer' })
