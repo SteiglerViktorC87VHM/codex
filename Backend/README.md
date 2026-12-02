@@ -220,3 +220,13 @@ A `PLUGIN_CONFIG_ACTIVE_KEY` az írókulcs azonosítója. A `PLUGIN_CONFIG_KEYS`
 5. Rotációhoz add hozzá az új kulcsot az olvasókulcsok listájához minden példányon, majd állítsd át az aktív kulcsazonosítót. Az összes író átállítása után ismételd meg a száraz és az író futást. A régi kulcsot csak az aktuális adatok és a megőrzött mentések hozzáférési igényének ellenőrzése után vedd ki az aktív környezetből. A régebbi mentésekhez szükséges kulcsot tartsd meg védett archívumban.
 
 Az átállás előtti mentések és a PostgreSQL fizikai előzményei tartalmazhatnak nyílt szöveget. A mentések retenciójáról és hozzáféréséről külön kell gondoskodni. A korábban kiszivárgott Stripe-kulcs visszavonása továbbra is kiadási feltétel. [Kiadási ellenőrzőlista](../CODEX_RELEASE_CHECKLIST.md)
+
+## Lejárt hitelesítési adatok takarítása
+
+A migrált adatbázison az `npm run db:prune-expired-auth` parancs megszámolja a legalább egy órája lejárt tiltólista- és visszaállítási adatokat. Az `npm run db:prune-expired-auth -- --apply` parancs táblánként legfeljebb 500 sort kezel. A köteg újra futtatható. A visszaállítás két segédmezője ürül, a fiók, a jelszó és verziója megmarad. A párhuzamos futások kihagyják a másik tranzakció által fogott sorokat. A parancsot a tesztadatbázison próbáld ki, és a kiadási környezetben jóváhagyott ütemezés szerint futtasd. Az üzleti és auditadatok retenciójáról a kiadási folyamat rendelkezik.
+
+## Builder termékválasztás
+
+A `GET /product/store/:storeId/builder-options` lapozott `id` és `name` projekciót ad. A Builder-jogot az URL boltjára ellenőrzi. Az eredeti termékkezelő `/options` a termékkezelési jogosultságot használja. A `POST /store/:id/catalog-cards?includeCategory=true` kérés a kiválasztott termékekhez a kategória nevét is visszaadja. A korábbi alapválasz és teljes terméklista továbbra is rendelkezésre áll.
+
+A 8. migráció a termékek boltonkénti névsorrendjét indexeli. A tranzakciós indexépítés a terméktábla írásaival ütközhet, ezért nagy adatbázison az alkalmazás és az adatbázis állapotához igazított karbantartási ablakban futtasd. Sikeres futás után ellenőrizd a sémát, majd a termékválasztó első és késői lapját. [Mérési eredmény](../CODEX_REMAINING_IMPROVEMENTS_AUDIT.md#aud-107--builder-és-postgresql-terméklistázás)

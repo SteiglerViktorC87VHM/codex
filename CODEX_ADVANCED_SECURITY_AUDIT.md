@@ -52,3 +52,7 @@ A CSP-próbához a frontend buildnél és indításnál állítsd be a `CSP_ENFO
 ## 18. fázis
 
 A hitelesített kliens megszakítás vagy munkamenetváltás után eldobja a kiolvasott régi választ. A 136 útvonal megfigyelése mellett a tenant-, delegálási és visszavonási ellenőrzések is lefutottak. Ezek külön lefedettségi mutatók. [Tesztlefedettségi audit](CODEX_TEST_COVERAGE_AUDIT.md)
+
+## 20. fázis
+
+Az AUD-105 a teljes plugintelepítési konfiguráció nyugalmi titkosítását, rotációját és visszaállítását igazolja elkülönített PostgreSQL-en. A projektgazdai éles kulcskezelés és a legacy mezők leltára nyitott. [Aktuális audit](CODEX_REMAINING_IMPROVEMENTS_AUDIT.md)

@@ -103,3 +103,7 @@ A frontend könyvtárban a production build és szintetikus localhost API indít
 ## 18. fázis
 
 A 101 kártyás és a megszakított kuponkeresési regresszió sikeres. A termékrészlet és a kuponűrlap fennmaradó axe-core jelzéseit javítottuk és újramértük. [Tesztlefedettségi audit](CODEX_TEST_COVERAGE_AUDIT.md)
+
+## 20. fázis
+
+Az AUD-107 a Builder célzott termékkártyáit és az AUD-109 az ismételt húzási, valamint a valós képbájtokkal végzett mérést tartalmazza. [Aktuális audit](CODEX_REMAINING_IMPROVEMENTS_AUDIT.md)

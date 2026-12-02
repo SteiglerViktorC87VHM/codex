@@ -88,3 +88,7 @@ A Builder ismételt szerkesztési, mentési és kliensoldali navigációs prób�
 ## 18. fázis
 
 A kétpéldányos Redis- és Redis+LRU-próba, valamint a PostgreSQL-proxy lassítása, megszakítása és helyreállása újra sikeresen lefutott szintetikus környezetben. [Tesztlefedettségi audit](CODEX_TEST_COVERAGE_AUDIT.md)
+
+## 20. fázis
+
+A 1804 másodperces stabil szakasz, a külön Redis és LRU összehasonlítás, a GC utáni memória és az adatbázis-invariánsok az AUD-109-ben követhetők. A production alapbeállítás változatlan. [Aktuális mérés](CODEX_REMAINING_IMPROVEMENTS_AUDIT.md#aud-109--böngészős-és-tartós-teljesítmény)

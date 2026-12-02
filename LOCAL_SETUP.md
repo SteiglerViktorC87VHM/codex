@@ -169,3 +169,9 @@ Az admin Chromium-esetekhez add át a helyi adminjelszót `SMOKE_ADMIN_PASSWORD`
 - **A felületről tiltott az API-hívás.** Egyezzen a böngészőben megnyitott origin a `FRONTEND_URL` értékével. A `localhost` és a `127.0.0.1` külön origin.
 - **Kezdeti admin hiányzik.** Nézd meg a backend indítási naplóját. Ellenőrizd, hogy a változó az aktív `Backend/.env` fájlban szerepel, majd indítsd újra az API-t.
 - **A frontend fontot vagy csomagot nem éri el.** A tiszta buildnek el kell érnie az npm registryt és a Next Google Fonts forrásait. Vállalati proxynál állítsd be a megbízható CA-t és hozzájárulást a hálózat üzemeltetőjénél.
+
+## 20. fázis helyi próbái
+
+A Builder termékválasztója és az új index a migrált, aktuális backenddel működik. Futtasd a 3. szakasz migrációját, majd ellenőrizd a sémát. A meglévő hét migrációval felépített adatbázison a nyolcadik migráció az új termékindexet adja hozzá.
+
+Elkülönített adatbázisban az opcionális plugintitkosításhoz add meg a `PLUGIN_CONFIG_ACTIVE_KEY` és `PLUGIN_CONFIG_KEYS` változókat a backend helyi fájljában. A kulcsokat tartsd meg a tesztmentéstől elkülönítve. Először futtasd az `npm run db:rekey-plugin-configs` próbaüzemet. Az írást ezen a másolaton a `-- --apply` kapcsoló indítja. A takarítás száraz próbája `npm run db:prune-expired-auth`. A parancsok Bash és PowerShell alatt azonosak. [Kulcskezelés és rotáció](Backend/README.md#a-plugintelepítési-konfiguráció-titkosítása)

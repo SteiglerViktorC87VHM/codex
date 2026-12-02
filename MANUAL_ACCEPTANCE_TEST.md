@@ -44,6 +44,12 @@ Indíts szintetikus helyi környezetet a [helyi útmutató](LOCAL_SETUP.md) szer
 | ☐ | Bolti vagy admin kuponűrlap | Billentyűzettel válaszd ki a kedvezmény típusát, célzását, kategóriáját és a minden N-edik tétel mezőjét. | A mezők magyar neve és fókusza követhető, és a lapozott termékkeresés alatt megmarad a kijelölés. |
 | ☐ | Alapértelmezett és egyedi kiemelőszínű bolt | A termékrészleten keresd meg billentyűzettel a kosárba helyezést, a galériát, ha több kép van, és a visszalépést. | A műveletek elérhetők, a felirat olvasható, a választott kép állapota lekérdezhető. |
 
+## Termékválasztó és szolgáltatói konfiguráció
+
+- A Builderben válassz terméket az első lapon, keress egy másik névre, majd térj vissza. A kijelölés és a kártya maradjon meg, a mentett rács jelenjen meg a storefronton.
+- Állíts be egy szintetikus pluginkulcsot, majd szerkessz egy másik konfigurációs mezőt. Az API-ban a titok csak beállítottként látszódjon. Az elkülönített PostgreSQL-példányon futtasd a rotációs és visszaállítási próbát. [Helyi parancsok](LOCAL_SETUP.md#20-fázis-helyi-próbái)
+- Nyiss meg képes storefrontot mobilon és asztali nézetben. Görgess a lejjebb lévő egyedi képhez, próbáld a termékgaléria képeit és a logót. Ellenőrizd a címkéket és a betöltés utáni elrendezést.
+
 ## Külső szolgáltatók és kiadási feltételek
 
 A következő eseteket elkülönített szolgáltatói tesztfiókokkal és szintetikus adatokkal végezd. [Kiadási ellenőrzőlista](CODEX_RELEASE_CHECKLIST.md)

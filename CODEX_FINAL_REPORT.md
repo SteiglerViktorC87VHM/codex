@@ -1,6 +1,6 @@
 # Végső regressziós és elfogadási jelentés
 
-A jelentés a `codex/audit-phase-3` fejlesztési ág 0–19. fázisát foglalja össze. Az eredeti összehasonlítási alap a `main` ág `17448fed178cc643058b9709cd25116f9a380369` commitja. A 19. fázis kiindulása `b50187b573a50aa7c514dd65e4e452aa0f4167d9`. A friss telepítési próba alapján megkezdhető a projektgazda szintetikus helyi elfogadása. [Kiadási ellenőrzőlista](CODEX_RELEASE_CHECKLIST.md)
+A jelentés a `codex/audit-phase-3` fejlesztési ág 0–20. fázisát foglalja össze. Az eredeti összehasonlítási alap a `main` ág `17448fed178cc643058b9709cd25116f9a380369` commitja. A 19. fázis kiindulása `b50187b573a50aa7c514dd65e4e452aa0f4167d9`. A friss telepítési próba alapján megkezdhető a projektgazda szintetikus helyi elfogadása. [Kiadási ellenőrzőlista](CODEX_RELEASE_CHECKLIST.md)
 
 ## 1. Befejezett fejlesztések
 
@@ -27,7 +27,13 @@ A jelentés a `codex/audit-phase-3` fejlesztési ág 0–19. fázisát foglalja 
 | 18 | Kritikus checkout- és adminfolyamatok védelme, minden regisztrált HTTP-útvonalat érintő tesztfutás, CI és Chromium bővítése. [Tesztlefedettségi audit](CODEX_TEST_COVERAGE_AUDIT.md) |
 | 19 | A NestJS-modulkörök megszüntetése, a mentett meghívás auditja értesítési hiba mellett is, típusos fizetési és rendelési modellek, admin kérésmegszakítás, a production glob találatok javítása. [Kódminőségi audit](CODEX_FINAL_CODE_QUALITY_AUDIT.md) |
 
+| 20 | Forgatható, tenantkötött plugintitkosítás és ellenőrzött mentés-visszaállítás, bővebb jogosultsági mátrix és típusosítás, Builder-termékválasztás, termékindex, képi forgalom csökkentése, lejárt auth rekordok kezelése és elkülönített E2E-limit. [20. fázis](CODEX_REMAINING_IMPROVEMENTS_AUDIT.md) |
+
 ## 2. Igazolt helyi működés
+
+A 20. fázisban nyolc migráció alkalmazható üres PostgreSQL-en. A meglévő adatbázisra az új termékindex került, a megismételt migráció és a sémaellenőrzés sikerült. A helyi alkalmazások produkciós buildje, a PostgreSQL–Redis E2E és a két Chromium-csomag ellenőrzött. Az aktuális lefedettséget, teljesítményméréseket és CI-állapotot az új audit rögzíti. [20. fázis mérései](CODEX_REMAINING_IMPROVEMENTS_AUDIT.md)
+
+### A 19. fázis ellenőrzési adatai
 
 A tiszta GitHub-klónban mindkét lockfile-alapú telepítés, production build és TypeScript-ellenőrzés sikerült. PostgreSQL 15 és Redis 7 mellett hét migráció futott, az ismétlés idempotens és a séma egyezik. A kezdeti admin fiók, bejelentkezés, storefront, Builder-mentés, vendég utánvét, liveness és readiness ellenőrzött.
 
@@ -35,7 +41,9 @@ A 19. fázis eredménye 1728 backend egységteszt, 43 PostgreSQL–Redis E2E-tes
 
 ## 3. Fennmaradó kódoldali problémák
 
-A teljes backend és frontend lint továbbra is jelez adósságot. A régi API-alakokat támogató modulokban maradtak típusozatlan határok és költséges, kompatibilitási okból elérhető listák. A 136 útvonal érintése mellett részleges maradt a szerepkörök, bemenetek és erőforrásazonosítók teljes keresztszorzata. A 17. fázis 50 blokkos lelassított drag-and-drop mérése nyitott. [Kódminőségi audit](CODEX_FINAL_CODE_QUALITY_AUDIT.md#aud-103--statikus-ellenőrzés-és-fennmaradó-kódadósság) · [Frontend teljesítmény](CODEX_FRONTEND_PERFORMANCE_AUDIT.md)
+A backend és frontend lint továbbra is jelez adósságot. A production backend nem formázási jelzései csökkentek. A megmaradt teljes listák és a többéves történeti aggregátum ismert következő feladat. [Aktuális nyitott tételek](CODEX_REMAINING_IMPROVEMENTS_AUDIT.md#nyitott-tételek)
+
+ A régi API-alakokat támogató modulokban maradtak típusozatlan határok és költséges, kompatibilitási okból elérhető listák. A 136 útvonal érintése mellett részleges maradt a szerepkörök, bemenetek és erőforrásazonosítók teljes keresztszorzata. A megismételt, terhelési próbától elkülönített 4× mérésben az 50 és 500 blokkos eltérés nem ismétlődött meg. A hosszabb, valós eszközös mérés a helyi eredményt egészítheti ki. [Kódminőségi audit](CODEX_FINAL_CODE_QUALITY_AUDIT.md#aud-103--statikus-ellenőrzés-és-fennmaradó-kódadósság) · [Frontend teljesítmény](CODEX_FRONTEND_PERFORMANCE_AUDIT.md)
 
 ## 4. Projektgazda kézi elfogadási feladatai
 
@@ -47,7 +55,7 @@ A Stripe és Billingo tesztfiókok, SMTP-kézbesítés és DNS, bekapcsolt fuvar
 
 ## 6. Éles kiadást blokkoló problémák
 
-Kiadás előtt igazolni kell a korábban érintett Stripe szerverkulcs visszavonását és a cserekulcsot, a bekapcsolt szolgáltatói folyamatokat, a történeti exportok és mentések kezelését, az érzékeny jogosultságok fennmaradó ellenőrzését, valamint a hosztolt TLS-, proxy- és helyreállítási próbát. A helyi elfogadás ezek futtatása mellett külön haladhat. [Kiadási kapuk](CODEX_RELEASE_CHECKLIST.md#kiadást-blokkoló-feladatok)
+Kiadás előtt igazolni kell a pluginkulcsok elkülönített tárolását és helyreállítását, a korábban érintett Stripe szerverkulcs visszavonását és a cserekulcsot, a bekapcsolt szolgáltatói folyamatokat, a történeti exportok és mentések kezelését, az érzékeny jogosultságok fennmaradó ellenőrzését, valamint a hosztolt TLS-, proxy- és helyreállítási próbát. A helyi elfogadás ezek futtatása mellett külön haladhat. [Kiadási kapuk](CODEX_RELEASE_CHECKLIST.md#kiadást-blokkoló-feladatok)
 
 ## 7. Opcionális későbbi fejlesztések
 

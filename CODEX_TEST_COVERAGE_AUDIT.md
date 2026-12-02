@@ -96,3 +96,7 @@ A backendben `npm run test:cov -- --runInBand --coverageReporters=json-summary -
 ## 19. fázis
 
 Az aktuális 1728 backend és 27 frontend egységtesztet, 43 PostgreSQL–Redis E2E-tesztet, a megőrzött 136/136 útvonal-érintettséget és a lefedettségi trendet az AUD-104 dokumentálja. [Aktuális kódminőségi audit](CODEX_FINAL_CODE_QUALITY_AUDIT.md)
+
+## 20. fázis
+
+Az AUD-106 a visszavont író jogokat, az AUD-110 az elkülönített Redis-limitet és az új lefedettségi állapotot rögzíti. [Aktuális audit](CODEX_REMAINING_IMPROVEMENTS_AUDIT.md)

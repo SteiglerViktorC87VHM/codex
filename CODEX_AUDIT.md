@@ -389,3 +389,7 @@ Az AUD-094–098 a jelenlegi egységteszt-lefedettséget, a 136 megfigyelt HTTP-
 ## 19. fázis
 
 A NestJS modulfüggőség, a csapatmeghívás, a fizetési és webhook-projekció és az admin naplóoldal ellenőrzését az AUD-099–104 rögzíti. A teljes helyi PostgreSQL-próba 136/136 regisztrált útvonalat érint. [Aktuális kódminőségi audit](CODEX_FINAL_CODE_QUALITY_AUDIT.md)
+
+## 20. fázis
+
+Az AUD-105–110 a titkosított pluginadatokat, érzékeny tenantműveleteket, Builder-termékválasztást, termékindexet, lejárt auth adatokat és az ismételhető regressziót követi. [Aktuális audit](CODEX_REMAINING_IMPROVEMENTS_AUDIT.md)

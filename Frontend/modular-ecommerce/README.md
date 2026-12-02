@@ -15,3 +15,5 @@ Node.js 24 alatt futtasd az `npm ci` parancsot, majd másold a `.env.example` f�
 A Vercel-projekt gyökere `Frontend/modular-ecommerce`. Használj 24-es Node.js főverziót és a lockfile alapján telepíts `npm ci` paranccsal. A `NEXT_PUBLIC_` változók bekerülnek a böngészős buildbe. Értékváltoztatás után új build szükséges. A Stripe szerverkulcs, webhooktitok, adatbázis- és Redis-hozzáférés a backend futásidejű konfigurációjába tartozik.
 
 Helyi kiadásellenőrzéshez futtasd az `npm run build`, `npx tsc --noEmit` és `node --test "test/*.test.mjs"` parancsokat. A Chromium-forgatókönyveket a [helyi útmutató](../../LOCAL_SETUP.md#5-tesztelés) ismerteti.
+
+A Builder termékválasztója lapozott és a kiválasztott azonosítókat a blokkban tartja. Ehhez a 20. fázis backendje szükséges, ezért először a migrációt és az API-t telepítsd. A storefront az első képi blokkot gyorsan kéri, a további Builder-képeket a böngésző a nézethez közeledve tölti. A külső képforrások és az adat-URL-ek meglévő szabályai érvényesek. [Mérés és helyi elfogadás](../../CODEX_REMAINING_IMPROVEMENTS_AUDIT.md)
