@@ -21,11 +21,51 @@ interface Page {
   isHome: boolean;
   settings: PageSettings;
   blocks: PageBlock[];
+  cards?: CatalogCard[];
   isLoaded: boolean;
+}
+
+interface CatalogCard extends CartProduct {
+  compareAtPrice?: number | string | null;
+  createdAt: string;
+}
+
+async function loadCatalogCards(storeId: string, blocks: PageBlock[], signal: AbortSignal) {
+  const ids = new Set<string>();
+  const visit = (items: PageBlock[]) => {
+    for (const block of items) {
+      if (block.type === 'PRODUCT_GRID' && Array.isArray(block.content.productIds)) {
+        for (const id of block.content.productIds) {
+          if (typeof id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) ids.add(id);
+        }
+      }
+      if (block.children) visit(block.children);
+    }
+  };
+  visit(blocks);
+  const selectedIds = [...ids];
+  const cards: CatalogCard[] = [];
+  for (let offset = 0; offset < selectedIds.length; offset += 100) {
+    const response = await fetch(`${API_URL}/store/${storeId}/catalog-cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: selectedIds.slice(offset, offset + 100) }),
+      signal,
+    });
+    if (!response.ok) throw new Error('A termékrács nem érhető el.');
+    cards.push(...await response.json() as CatalogCard[]);
+  }
+  return cards.sort((left, right) =>
+    left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id)
+  );
 }
 
 export default function PublicShopPage() {
   const { storeId } = useParams<{ storeId: string }>();
+  return <PublicShop key={storeId} storeId={storeId} />;
+}
+
+function PublicShop({ storeId }: { storeId: string }) {
   const router = useRouter();
   
   const [storeData, setStoreData] = useState<any>(null);
@@ -52,7 +92,7 @@ export default function PublicShopPage() {
 
     async function fetchStoreAndPages() {
       try {
-        const storeResponse = await fetch(`${API_URL}/store/by-slug/${storeId}`, { signal });
+        const storeResponse = await fetch(`${API_URL}/store/by-slug/${storeId}?includeProducts=false`, { signal });
         if (!storeResponse.ok) throw new Error('A bolt nem érhető el.');
         const store = await storeResponse.json();
         const pagesResponse = await fetch(`${API_URL}/page/store/${store.id}`, { signal });
@@ -85,9 +125,10 @@ export default function PublicShopPage() {
   const activePage = pages.find(page => page.id === currentPageId) ?? pages[0];
   const activePageId = activePage?.id;
   const activePageLoaded = activePage?.isLoaded;
+  const catalogStoreId = storeData?.id;
 
   useEffect(() => {
-    if (!activePageId || activePageLoaded) return;
+    if (!catalogStoreId || !activePageId || activePageLoaded) return;
     const controller = new AbortController();
     const { signal } = controller;
     setFailedPageId(null);
@@ -97,10 +138,11 @@ export default function PublicShopPage() {
         const response = await fetch(`${API_URL}/component/page/${activePageId}`, { signal });
         if (!response.ok) throw new Error('Az oldal tartalma nem érhető el.');
         const rows = await response.json();
-        if (signal.aborted) return;
         const blocks = (rows as StoredComponent[]).map(componentToBlock);
+        const cards = await loadCatalogCards(catalogStoreId, blocks, signal);
+        if (signal.aborted) return;
         setPages(previous => previous.map(page =>
-          page.id === activePageId ? { ...page, blocks, isLoaded: true } : page
+          page.id === activePageId ? { ...page, blocks, cards, isLoaded: true } : page
         ));
       } catch {
         if (!signal.aborted) setFailedPageId(activePageId);
@@ -109,7 +151,7 @@ export default function PublicShopPage() {
 
     void fetchComponents();
     return () => controller.abort();
-  }, [activePageId, activePageLoaded, pageRetry]);
+  }, [catalogStoreId, activePageId, activePageLoaded, pageRetry]);
 
   // --- KOSÁR FUNKCIÓK ---
   const addToCart = (product: CartProduct) => {
@@ -148,7 +190,7 @@ export default function PublicShopPage() {
   );
 
   const config = storeData.config || {};
-  const products = storeData.products || [];
+  const products = activePage?.cards ?? [];
   const accent = config.primaryColor || '#2563eb';
   const accentText = contrastingText(accent);
   
@@ -250,16 +292,14 @@ export default function PublicShopPage() {
             <h3 className="text-4xl font-black mb-2 w-full">{block.content?.title}</h3>
             <div className={`h-1.5 w-16 mb-8 rounded-full ${block.styles?.textAlign === 'center' ? 'mx-auto' : block.styles?.textAlign === 'right' ? 'ml-auto' : ''}`} style={{ backgroundColor: accent, color: accentText }}></div>
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 w-full">
-              {products.filter((p: any) => block.content?.productIds?.includes(p.id)).map((p: any) => {
+              {products.filter(p => block.content?.productIds?.includes(p.id)).map(p => {
                 const priceNum = Number(p.price);
                 const compareNum =
-                  p.compareAtPrice !== null && p.compareAtPrice !== undefined && p.compareAtPrice !== ''
+                  p.compareAtPrice != null && p.compareAtPrice !== ''
                     ? Number(p.compareAtPrice)
                     : null;
                 const hasDiscount = compareNum !== null && compareNum > priceNum;
-                const categoryLabel =
-                  typeof p.category === 'object' ? p.category?.name : p.category;
-                const thumb = p.imageUrl || p.images?.[0];
+                const thumb = p.imageUrl;
 
                 return (
                   <div key={p.id} className="bg-white/5 border border-white/5 rounded-2xl p-5 flex flex-col h-full text-left group hover:bg-white/10 transition-all">
@@ -270,7 +310,7 @@ export default function PublicShopPage() {
                         <span className="text-5xl opacity-20">📦</span>
                       )}
                     </div>
-                    <p className="text-[10px] tracking-[0.2em] uppercase mb-1">{categoryLabel || 'ÁLTALÁNOS'}</p>
+                    <p className="text-[10px] tracking-[0.2em] uppercase mb-1">ÁLTALÁNOS</p>
                     <h4 className="font-bold text-lg mb-2">{p.name}</h4>
                     <div className="flex items-baseline gap-2 mb-6">
                       <p className="text-xl font-black">{priceNum.toLocaleString('hu-HU')} Ft</p>
