@@ -487,8 +487,8 @@ describe('Store and authentication HTTP contracts', () => {
     const product = await products.save({ storeId: store.id, categoryId: category.id, name: 'Last unit', price: 1500, stock: 1 });
     const body = {
       store_id: store.id, customerName: 'Test Buyer', customerEmail: 'buyer@example.test', city: 'Budapest',
-      address: 'Test 1', phone: '01000000', total: 1500, paymentMethod: 'cash',
-      items: [{ product_id: product.id, product_name: product.name, unit_price: 1500, quantity: 1 }],
+      address: 'Test 1', phone: '01000000', total: 1, paymentMethod: 'cash',
+      items: [{ product_id: product.id, product_name: product.name, unit_price: 1, quantity: 1 }],
     };
     const orderRequest = (key: string) => request(app.getHttpServer()).post('/order').set('Idempotency-Key', key).send(body);
     const staleKey = randomUUID();
@@ -512,6 +512,7 @@ describe('Store and authentication HTTP contracts', () => {
     const persistedItems = await dataSource.getRepository(OrderItem).findBy({ order: { id: replay.body.id } });
     expect(persistedItems).toEqual([expect.objectContaining({ product_id: product.id, quantity: 1 })]);
     expect(Number(persistedItems[0].unit_price)).toBe(1500);
+    expect(Number((await dataSource.getRepository(Order).findOneByOrFail({ id: replay.body.id })).total)).toBe(1500);
     expect((await products.findOneByOrFail({ id: product.id })).stock).toBe(0);
     expect(await dataSource.getRepository(Order).countBy({ store_id: store.id })).toBe(1);
   });

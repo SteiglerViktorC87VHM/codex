@@ -161,7 +161,44 @@ async function run() {
     await parallel.reload();
     await parallel.getByRole('alert').filter({ hasText: 'Nem sikerült betölteni a boltszerkesztőt' }).waitFor();
     assert.equal(await recover.count(), 0);
-    console.log('Offline draft, tab close, two editors, explicit rebase, undo/redo, account and shop isolation, discard, revocation and shop deletion verified.');
+
+    await parallel.goto(url(other.id));
+    await edit(parallel, 'Published fixture', 'Expired draft fixture');
+    await durable(parallel);
+    const expiredId = await parallel.evaluate(shop => new Promise((resolve, reject) => {
+      const opening = indexedDB.open('store-builder-drafts', 1);
+      opening.onerror = () => reject(opening.error);
+      opening.onsuccess = () => {
+        const db = opening.result;
+        const tx = db.transaction('metadata', 'readwrite');
+        const metadata = tx.objectStore('metadata');
+        const rows = metadata.getAll();
+        let draft;
+        rows.onsuccess = () => {
+          draft = rows.result.find(row => row.scope.endsWith(':' + shop));
+          if (!draft) return tx.abort();
+          metadata.put({ ...draft, savedAt: Date.now() - 8 * 24 * 60 * 60 * 1000 });
+        };
+        tx.oncomplete = () => { db.close(); resolve(draft.id); };
+        tx.onabort = () => { db.close(); reject(tx.error ?? new Error('Missing fixture draft')); };
+      };
+    }), other.id);
+    await parallel.reload();
+    await hasText(parallel, 'Published fixture');
+    assert.equal(await recover.count(), 0);
+    const expired = await parallel.evaluate(id => new Promise((resolve, reject) => {
+      const opening = indexedDB.open('store-builder-drafts', 1);
+      opening.onerror = () => reject(opening.error);
+      opening.onsuccess = () => {
+        const db = opening.result;
+        const tx = db.transaction(['metadata', 'bodies']);
+        const records = ['metadata', 'bodies'].map(name => tx.objectStore(name).get(id));
+        tx.oncomplete = () => { db.close(); resolve(records.every(record => record.result === undefined)); };
+        tx.onabort = () => { db.close(); reject(tx.error); };
+      };
+    }), expiredId);
+    assert.equal(expired, true);
+    console.log('Offline draft, tab close, two editors, explicit rebase, undo/redo, account and shop isolation, discard, revocation, shop deletion and IndexedDB expiration verified.');
   } finally { await browser.close(); await api.dispose(); }
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

@@ -125,6 +125,18 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
     await guest.getByRole('button', { name: /^Fizetés/ }).click();
     await conflict;
     await guest.getByText('Az összeg megváltozott.', { exact: false }).waitFor();
+    let orderCommittedWithoutResponse;
+    await guest.route(`${apiURL}/order`, async route => {
+      if (route.request().method() !== 'POST') return route.continue();
+      const response = await route.fetch();
+      assert.equal(response.status(), 201);
+      orderCommittedWithoutResponse = (await response.json()).id;
+      await route.abort();
+    });
+    await guest.getByRole('button', { name: /^Fizetés/ }).click();
+    await guest.getByRole('alert').filter({ hasText: 'Megszakadt a kapcsolat' }).waitFor();
+    assert.ok(orderCommittedWithoutResponse);
+    await guest.unroute(`${apiURL}/order`);
     const order = guest.waitForResponse(response =>
       response.url() === `${apiURL}/order` && response.request().method() === 'POST');
     let orderRequests = 0;
@@ -141,10 +153,13 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
     const createdOrder = await order;
     assert.equal(createdOrder.status(), 201);
     const { id: orderId } = await createdOrder.json();
+    assert.equal(orderId, orderCommittedWithoutResponse);
     const storedOrder = await api.get(`/order/${orderId}`, { headers });
     assert.equal(storedOrder.status(), 200);
     assert.equal(Number((await storedOrder.json()).total), 1600);
     assert.equal(orderRequests, 1);
+    const inventory = await api.get(`/store/by-slug/${store.slug}?productId=${item.id}`);
+    assert.equal((await inventory.json()).products[0].stock, 1);
     if (process.env.SMOKE_MAILPIT_URL) {
       const mailboxURL = new URL(process.env.SMOKE_MAILPIT_URL);
       assert.ok(['localhost', '127.0.0.1'].includes(mailboxURL.hostname));

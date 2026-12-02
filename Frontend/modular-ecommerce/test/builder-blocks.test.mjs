@@ -41,6 +41,20 @@ test('Builder ignores malformed text and navigation records, including nested co
   assert.equal(block.children[1].content.text, undefined);
 });
 
+test('resizing a nested block only replaces that block and its ancestors', () => {
+  const tree = [{ id: 'box', type: 'EMPTY_BOX', content: {}, styles: {}, children: [
+    { id: 'edited', type: 'TEXT', content: { text: 'Editable' }, styles: { height: '50px' } },
+    { id: 'sibling', type: 'TEXT', content: { text: 'Keep' }, styles: {} },
+  ] }, { id: 'outside', type: 'HERO', content: { title: 'Keep' }, styles: {} }];
+  assert.equal(syncBlockDimensions(tree, () => undefined), tree);
+  const resized = syncBlockDimensions(tree, id => id === 'edited' ? { height: '75px', width: '90px' } : undefined);
+  assert.equal(resized[0].children[1], tree[0].children[1]);
+  assert.equal(resized[1], tree[1]);
+  assert.deepEqual(blockToComponentPayload(resized[0], 0, 'page').config.children[0].styles,
+    { height: '75px', width: '90px' });
+  assert.deepEqual(tree[0].children[0].styles, { height: '50px' });
+});
+
 test('Builder images accept relative URLs, HTTPS and uploaded images', () => {
   for (const url of ['/media/logo.png', 'https://example.invalid/picture.png', 'data:image/png;base64,AAAA']) {
     assert.equal(builderImageUrl(url), url);

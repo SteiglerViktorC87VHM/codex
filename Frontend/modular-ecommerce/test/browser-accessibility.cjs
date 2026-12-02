@@ -78,6 +78,38 @@ async function run() {
     };
     const scope = await openCoupons(`/stores/${store.id}/coupons`, token);
     await scope.selectOption('SPECIFIC_PRODUCTS');
+    const search = page.getByRole('searchbox', { name: 'Termék keresése' });
+    const delayedQuery = url => url.origin === apiUrl.origin &&
+      url.pathname.endsWith('/options') && url.searchParams.get('search') === 'Kontraszt';
+    const oldResponse = Promise.withResolvers();
+    const releaseResponse = Promise.withResolvers();
+    const delivered = Promise.withResolvers();
+    await page.route(delayedQuery, async route => {
+      try {
+        const response = await route.fetch();
+        oldResponse.resolve();
+        await releaseResponse.promise;
+        // The application may already have cancelled the old request.
+        await route.fulfill({ response }).catch(() => undefined);
+      } catch (error) {
+        oldResponse.reject(error);
+      } finally {
+        delivered.resolve();
+      }
+    });
+    try {
+      await search.fill('Kontraszt');
+      await oldResponse.promise;
+      await search.fill('Nincs ilyen termék');
+      await page.getByText('Nincs találat.', { exact: true }).waitFor();
+      releaseResponse.resolve();
+      await delivered.promise;
+      assert.equal(await page.getByRole('checkbox', { name: product.name }).count(), 0);
+    } finally {
+      releaseResponse.resolve();
+      await page.unroute(delayedQuery);
+    }
+    await search.clear();
     await page.getByRole('checkbox', { name: product.name }).check();
     await page.getByRole('textbox', { name: 'Kuponkód' }).fill('ACCESS10');
     await page.getByRole('spinbutton', { name: 'Kedvezmény értéke' }).fill('10');
@@ -93,7 +125,7 @@ async function run() {
       const admin = await login(process.env.SMOKE_ADMIN_EMAIL || 'admin@platform.hu', process.env.SMOKE_ADMIN_PASSWORD);
       await openCoupons(`/admin/coupons?storeId=${encodeURIComponent(store.id)}`, admin);
     }
-    console.log('Product contrast, keyboard navigation, and named coupon forms passed axe and real coupon creation.');
+    console.log('Product contrast, keyboard navigation, named coupon forms, superseded search, and coupon creation verified.');
   } finally { await browser.close(); await api.dispose(); }
 }
 
