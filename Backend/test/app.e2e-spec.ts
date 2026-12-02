@@ -284,6 +284,16 @@ describe('Store and authentication HTTP contracts', () => {
     await Promise.all([saveBuilder(body).expect(200), saveBuilder(body).expect(200)]);
     expect(await origin.countBy({ pageId: first.id })).toBe(1);
     expect(await origin.countBy({ pageId: second.id })).toBe(1);
+    const parallel = body.pages.map((page, index) => ({
+      ...page, components: [{ type: 'text', config: { content: { text: `Parallel edit ${index}` } } }],
+    }));
+    await Promise.all(parallel.map(page => saveBuilder({ config: {}, pages: [page] }).expect(200)));
+    for (const [index, page] of parallel.entries()) {
+      const expected = { content: { text: `Parallel edit ${index}` } };
+      expect((await origin.findOneByOrFail({ pageId: page.id })).config).toEqual(expected);
+      const read = await request(app.getHttpServer()).get(`/component/page/${page.id}`).expect(200);
+      expect(read.body.map((component: Component) => component.config)).toEqual([expected]);
+    }
   });
 
   it('bounds Builder nesting and preserves the last saved components on rejected input', async () => {
