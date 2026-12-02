@@ -61,6 +61,13 @@ describe('Store and authentication HTTP contracts', () => {
       }).compile();
     app = module.createNestApplication({ rawBody: true });
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+    // Supertest sends every request from loopback. Keep the real Redis limiter
+    // and its effective client identity, but isolate independently run suites.
+    const fixtureAddress = `fd00::${randomBytes(8).toString('hex').match(/.{4}/g)?.join(':')}`;
+    app.use((req: Request, _res: Response, next: NextFunction) => {
+      Object.defineProperty(req, 'ip', { value: fixtureAddress });
+      next();
+    });
     if (process.env.E2E_ROUTE_REPORT === '1') {
       app.use((req: Request, res: Response, next: NextFunction) => {
         res.once('finish', () => {
