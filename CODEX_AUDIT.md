@@ -393,3 +393,7 @@ A NestJS modulfüggőség, a csapatmeghívás, a fizetési és webhook-projekci�
 ## 20. fázis
 
 Az AUD-105–110 a titkosított pluginadatokat, érzékeny tenantműveleteket, Builder-termékválasztást, termékindexet, lejárt auth adatokat és az ismételhető regressziót követi. [Aktuális audit](CODEX_REMAINING_IMPROVEMENTS_AUDIT.md)
+
+## 21. fázis
+
+Az AUD-111–116 rögzíti a CI tokenütközésének javítását, az időrendi analitikát, a listák optimalizálását és a szolgáltatói konfiguráció osztályozását. [Aktuális audit](CODEX_FINAL_TARGETED_FIXES.md)

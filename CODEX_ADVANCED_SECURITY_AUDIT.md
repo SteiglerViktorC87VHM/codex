@@ -56,3 +56,7 @@ A hitelesített kliens megszakítás vagy munkamenetváltás után eldobja a kio
 ## 20. fázis
 
 Az AUD-105 a teljes plugintelepítési konfiguráció nyugalmi titkosítását, rotációját és visszaállítását igazolja elkülönített PostgreSQL-en. A projektgazdai éles kulcskezelés és a legacy mezők leltára nyitott. [Aktuális audit](CODEX_REMAINING_IMPROVEMENTS_AUDIT.md)
+
+## 21. fázis
+
+Az AUD-115 szerint a mezőket deklaráló API-kulcs-manifestben az ismeretlen értékek nem jelennek meg a kezelői válaszban. Az üres vagy hiányzó manifesttel működő egyedi legacy integrációk osztályozása további szolgáltatói mezőtérképet igényel. [Aktuális audit](CODEX_FINAL_TARGETED_FIXES.md)

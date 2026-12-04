@@ -101,3 +101,7 @@ A backend alapkészlet a TypeScript-forrást és teszteket vizsgálja. Az ESLint
 - A megmaradt teljes admin címzett- és névjegyzéklisták, értékelési listák, audit szűrőértékek és legacy rendeléstörténetek külön kompatibilis lapozást vagy exportot igényelnek.
 - A nagy történeti analitika és a többéves napok jelenlegi `MM.DD` csoportosítása, a részszavas találatszám költsége, a kampányok és a Builder publikálás terhelése további célzott munkát igényel.
 - Éles engedélyezés előtt a projektgazdai kulcskezelés, a megtartott mentések, az egyedi legacy titokmezők és a szolgáltatói tesztfiókok ellenőrzése szükséges. [Kiadási kapuk](CODEX_RELEASE_CHECKLIST.md)
+
+## 21. fázis
+
+A további CI-hiba gyökérokát és a 20. fázis óta ellenőrzött változtatásokat az AUD-111–116 követi. [Aktuális audit](CODEX_FINAL_TARGETED_FIXES.md)

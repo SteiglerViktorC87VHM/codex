@@ -1,6 +1,6 @@
 # Végső regressziós és elfogadási jelentés
 
-A jelentés a `codex/audit-phase-3` fejlesztési ág 0–20. fázisát foglalja össze. Az eredeti összehasonlítási alap a `main` ág `17448fed178cc643058b9709cd25116f9a380369` commitja. A 19. fázis kiindulása `b50187b573a50aa7c514dd65e4e452aa0f4167d9`. A friss telepítési próba alapján megkezdhető a projektgazda szintetikus helyi elfogadása. [Kiadási ellenőrzőlista](CODEX_RELEASE_CHECKLIST.md)
+A jelentés a `codex/audit-phase-3` fejlesztési ág 0–21. fázisát foglalja össze. Az eredeti összehasonlítási alap a `main` ág `17448fed178cc643058b9709cd25116f9a380369` commitja. A 19. fázis kiindulása `b50187b573a50aa7c514dd65e4e452aa0f4167d9`. A friss telepítési próba alapján megkezdhető a projektgazda szintetikus helyi elfogadása. [Kiadási ellenőrzőlista](CODEX_RELEASE_CHECKLIST.md)
 
 ## 1. Befejezett fejlesztések
 
@@ -29,7 +29,13 @@ A jelentés a `codex/audit-phase-3` fejlesztési ág 0–20. fázisát foglalja 
 
 | 20 | Forgatható, tenantkötött plugintitkosítás és ellenőrzött mentés-visszaállítás, bővebb jogosultsági mátrix és típusosítás, Builder-termékválasztás, termékindex, képi forgalom csökkentése, lejárt auth rekordok kezelése és elkülönített E2E-limit. [20. fázis](CODEX_REMAINING_IMPROVEMENTS_AUDIT.md) |
 
+| 21 | A PostgreSQL CI tokenütközésének reprodukciója és javítása, többéves analitika, szűkített kezelői listák és a manifesthez kötött konfigurációvédelem. [21. fázis](CODEX_FINAL_TARGETED_FIXES.md) |
+
 ## 2. Igazolt helyi működés
+
+A 21. fázis helyi futása 1734 backend egységtesztet, 45 PostgreSQL–Redis E2E-tesztet 138/138 megfigyelt végponttal, 27 frontend tesztet, a két Chromium-csomagot, a Builder-vázlatot és az akadálymentességi próbát teljesítette. Mindkét build, típusellenőrzés és nulla találatos production függőségi audit ellenőrzött. [21. fázis bizonyítékai](CODEX_FINAL_TARGETED_FIXES.md)
+
+### A 20. fázis ellenőrzési adatai
 
 A 20. fázisban nyolc migráció alkalmazható üres PostgreSQL-en. A meglévő adatbázisra az új termékindex került, a megismételt migráció és a sémaellenőrzés sikerült. A helyi alkalmazások produkciós buildje, a PostgreSQL–Redis E2E és a két Chromium-csomag ellenőrzött. Az aktuális lefedettséget, teljesítményméréseket és CI-állapotot az új audit rögzíti. [20. fázis mérései](CODEX_REMAINING_IMPROVEMENTS_AUDIT.md)
 
@@ -41,7 +47,7 @@ A 19. fázis eredménye 1728 backend egységteszt, 43 PostgreSQL–Redis E2E-tes
 
 ## 3. Fennmaradó kódoldali problémák
 
-A backend és frontend lint továbbra is jelez adósságot. A production backend nem formázási jelzései csökkentek. A megmaradt teljes listák és a többéves történeti aggregátum ismert következő feladat. [Aktuális nyitott tételek](CODEX_REMAINING_IMPROVEMENTS_AUDIT.md#nyitott-tételek)
+A backend és frontend lint továbbra is jelez adósságot. A production backend nem formázási jelzései csökkentek. A felület többéves aggregátuma javítva. Néhány legacy névjegyzék, a bolti audit aktorválasztója és a teljes jogosultsági keresztszorzat nyitott. [Aktuális nyitott tételek](CODEX_REMAINING_IMPROVEMENTS_AUDIT.md#nyitott-tételek)
 
  A régi API-alakokat támogató modulokban maradtak típusozatlan határok és költséges, kompatibilitási okból elérhető listák. A 136 útvonal érintése mellett részleges maradt a szerepkörök, bemenetek és erőforrásazonosítók teljes keresztszorzata. A megismételt, terhelési próbától elkülönített 4× mérésben az 50 és 500 blokkos eltérés nem ismétlődött meg. A hosszabb, valós eszközös mérés a helyi eredményt egészítheti ki. [Kódminőségi audit](CODEX_FINAL_CODE_QUALITY_AUDIT.md#aud-103--statikus-ellenőrzés-és-fennmaradó-kódadósság) · [Frontend teljesítmény](CODEX_FRONTEND_PERFORMANCE_AUDIT.md)
 

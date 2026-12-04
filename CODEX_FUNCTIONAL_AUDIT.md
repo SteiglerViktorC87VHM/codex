@@ -63,3 +63,7 @@ A PostgreSQL HTTP-csomag ellenőrzi a kategória nyilvános válaszát és a ten
 ## 18. fázis
 
 A teljes PostgreSQL HTTP-mátrix minden regisztrált útvonalat érintett. Chromiumban a válasz elvesztése utáni checkout-újrapróbálkozás ugyanazt a rendelést és egyszeri készletcsökkentést eredményezett. [Tesztlefedettségi audit](CODEX_TEST_COVERAGE_AUDIT.md)
+
+## 21. fázis
+
+Az admin címzettválasztó, az értékelések, a vásárlói rendeléstörténet és az admin audit boltkeresője lapozott adatot használ. Az AUD-113 a régi végpontok kompatibilitását és a tenantpróbákat rögzíti. [Aktuális audit](CODEX_FINAL_TARGETED_FIXES.md)

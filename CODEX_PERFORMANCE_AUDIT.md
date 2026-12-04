@@ -117,3 +117,7 @@ A kétpéldányos vegyes terheléshez tartozó időbélyegzett mérés, a Postgr
 ## 17. fázis
 
 A 17. fázis a Builder- és storefront-jelölteket 50, 200 és 500 blokkon és 500 termékes bolttal mérte. A storefront az aktív oldalon kiválasztott termékek kártyamezőit kéri. A nagy Builder-mentések PostgreSQL-zárvárakozása külön vizsgálandó. [Frontend teljesítményaudit](CODEX_FRONTEND_PERFORMANCE_AUDIT.md)
+
+## 21. fázis
+
+Az AUD-112–114 a többéves PostgreSQL-aggregátumot, a listaoptimalizálásokat és a trigram próba olvasási, írási és tárolási adatait dokumentálja. [Aktuális audit](CODEX_FINAL_TARGETED_FIXES.md)
