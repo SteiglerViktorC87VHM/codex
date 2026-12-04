@@ -555,6 +555,11 @@ describe('Store and authentication HTTP contracts', () => {
       items: [{ product_id: product.id, product_name: product.name, unit_price: 1, quantity: 1 }],
     };
     const orderRequest = (key: string) => request(app.getHttpServer()).post('/order').set('Idempotency-Key', key).send(body);
+    for (const field of ['customerName', 'phone', 'city', 'address'] as const) {
+      await request(app.getHttpServer()).post('/order').set('Idempotency-Key', randomUUID())
+        .send({ ...body, [field]: '   ' }).expect(400);
+    }
+    expect(await dataSource.getRepository(Order).countBy({ store_id: store.id })).toBe(0);
     const staleKey = randomUUID();
     const stale = await request(app.getHttpServer()).post('/order').set('Idempotency-Key', staleKey)
       .send({ ...body, expectedTotal: 1400 }).expect(409);

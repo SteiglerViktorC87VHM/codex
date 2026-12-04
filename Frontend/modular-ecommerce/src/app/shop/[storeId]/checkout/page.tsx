@@ -301,6 +301,7 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: {
             <input name="name"
               autoComplete="name"
               required
+              pattern=".*\S.*"
               className="w-full bg-black/40 p-4 rounded-2xl border border-white/25"
               value={customerName}
               onChange={(e) => setCustomerName(e.target.value)}
@@ -322,6 +323,7 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: {
             <input name="phone"
               autoComplete="tel" type="tel"
               required
+              pattern=".*\S.*"
               className="w-full bg-black/40 p-4 rounded-2xl border border-white/25"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
@@ -345,6 +347,7 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: {
             <input name="city"
               autoComplete="address-level2"
               required
+              pattern=".*\S.*"
               className="w-full bg-black/40 p-4 rounded-2xl border border-white/25"
               value={city}
               onChange={(e) => setCity(e.target.value)}
@@ -355,6 +358,7 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: {
             <input name="address"
               autoComplete="street-address"
               required
+              pattern=".*\S.*"
               className="w-full bg-black/40 p-4 rounded-2xl border border-white/25"
               value={address}
               onChange={(e) => setAddress(e.target.value)}

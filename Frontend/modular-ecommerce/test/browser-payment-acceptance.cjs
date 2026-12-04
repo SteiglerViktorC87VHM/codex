@@ -191,6 +191,10 @@ async function run() {
         ['Irányítószám', 'abcd', 'patternMismatch'],
         ['Város', '', 'valueMissing'],
         ['Cím', '', 'valueMissing'],
+        ['Név', '   ', 'patternMismatch'],
+        ['Telefon', '   ', 'patternMismatch'],
+        ['Város', '   ', 'patternMismatch'],
+        ['Cím', '   ', 'patternMismatch'],
       ];
       for (const [label, value, reason] of invalid) {
         const input = page.getByLabel(label, { exact: true });

@@ -124,6 +124,11 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
       Név: 'Sample guest', Email: guestEmail, Telefon: '0612345678',
       Irányítószám: '1234', Város: 'Budapest', Cím: 'Teszt utca 1.',
     })) await guest.getByLabel(label, { exact: true }).fill(value);
+    const shippingAddress = guest.getByLabel('Cím', { exact: true });
+    await shippingAddress.fill('   ');
+    await guest.getByRole('button', { name: /^Fizetés/ }).click();
+    assert.ok(await shippingAddress.evaluate(field => field.validity.patternMismatch && field === document.activeElement));
+    await shippingAddress.fill('Teszt utca 1.');
     await guest.getByRole('button', { name: 'Kártya', exact: true }).click();
     await guest.getByRole('button', { name: /^Fizetés/ }).click();
     await guest.getByRole('alert').filter({ hasText: 'A kártyás fizetés jelenleg nem érhető el' }).waitFor();

@@ -21,6 +21,7 @@ export class CreateOrderDto {
 
   @IsString()
   @IsNotEmpty()
+  @Matches(/\S/, { message: 'A vásárló neve nem lehet üres.' })
   customerName!: string;
 
   @IsEmail()
@@ -29,6 +30,7 @@ export class CreateOrderDto {
 
   @IsString()
   @IsNotEmpty()
+  @Matches(/\S/, { message: 'A város nem lehet üres.' })
   city!: string;
 
   // Régi kliens kompatibilitás; automatikus számlázáshoz szükséges.
@@ -38,10 +40,12 @@ export class CreateOrderDto {
 
   @IsString()
   @IsNotEmpty()
+  @Matches(/\S/, { message: 'A cím nem lehet üres.' })
   address!: string;
 
   @IsString()
   @IsNotEmpty()
+  @Matches(/\S/, { message: 'A telefonszám nem lehet üres.' })
   phone!: string;
 
   @IsNumber()
