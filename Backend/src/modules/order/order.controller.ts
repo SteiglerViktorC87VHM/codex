@@ -64,9 +64,16 @@ export class OrderController {
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Get('my-orders')
-  findMyOrders(@Request() req: { user?: OrderRequestActor }) {
+  @Header('Cache-Control', 'no-store')
+  findMyOrders(
+    @Request() req: { user?: OrderRequestActor },
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
     const userId = req.user?.sub || req.user?.id || req.user?.userId;
-    return this.orderService.findOrdersByCustomer(userId);
+    const pagination = listPage(page, limit);
+    return pagination ? this.orderService.findCustomerOrderPage(userId, pagination)
+      : this.orderService.findOrdersByCustomer(userId);
   }
 
   // --- EGYEDI RENDELÉS LEKÉRÉSE (Vásárló vagy jogosult dolgozó) ---

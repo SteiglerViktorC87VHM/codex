@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { fetchWithAuth } from '../../../lib/api';
 
@@ -28,12 +28,21 @@ export default function AdminReviewsPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [onlyFlagged, setOnlyFlagged] = useState(false);
+  const scope = JSON.stringify([filteredStoreId, onlyFlagged, page, scope]);
+  const [pagination, setPagination] = useState({ scope: '', page: 1 });
+  const page = pagination.scope === scope ? pagination.page : 1;
+  const [total, setTotal] = useState(0);
+  const pendingRequest = useRef<AbortController | null>(null);
+
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const loadReviews = useCallback(
     async (silent = false) => {
+      pendingRequest.current?.abort();
+      const controller = new AbortController();
+      pendingRequest.current = controller;
       if (silent) {
         setRefreshing(true);
       } else {
@@ -41,26 +50,31 @@ export default function AdminReviewsPage() {
       }
 
       try {
-        const params = new URLSearchParams();
+        const params = new URLSearchParams({ page: String(page), limit: '30' });
         if (filteredStoreId) params.set('storeId', filteredStoreId);
         if (onlyFlagged) params.set('onlyFlagged', 'true');
         const qs = params.toString() ? `?${params.toString()}` : '';
 
-        const res = await fetchWithAuth(`/reviews/admin/all${qs}`);
-        setReviews(Array.isArray(res) ? res : []);
+        const res = await fetchWithAuth(`/reviews/admin/all${qs}`, { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        const count = typeof res?.total === 'number' ? res.total : 0;
+        const lastPage = Math.max(1, Math.ceil(count / 30));
+        if (page > lastPage) setPagination({ scope, page: lastPage });
+        setReviews(Array.isArray(res?.items) ? res.items : []);
+        setTotal(count);
         setLastUpdated(new Date());
       } catch {
-        if (!silent) setReviews([]);
+        if (!silent && !controller.signal.aborted) { setReviews([]); setTotal(0); }
       } finally {
-        setLoading(false);
-        setRefreshing(false);
+        if (!controller.signal.aborted) { setLoading(false); setRefreshing(false); }
       }
     },
-    [filteredStoreId, onlyFlagged],
+    [filteredStoreId, onlyFlagged, page, scope],
   );
 
   useEffect(() => {
-    loadReviews(false);
+    void loadReviews(false);
+    return () => pendingRequest.current?.abort();
   }, [loadReviews]);
 
   useEffect(() => {
@@ -262,6 +276,13 @@ export default function AdminReviewsPage() {
             </div>
           ))}
         </div>
+      )}
+      {(total > 30 || page > 1) && (
+        <nav aria-label="Értékelések lapozása" className="flex items-center justify-between py-4">
+          <button type="button" disabled={loading || page === 1} onClick={() => setPagination({ scope, page: page - 1 })}>Előző</button>
+          <span>{page}. oldal</span>
+          <button type="button" disabled={loading || page * 30 >= total} onClick={() => setPagination({ scope, page: page + 1 })}>Következő</button>
+        </nav>
       )}
     </div>
   );

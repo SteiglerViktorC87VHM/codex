@@ -1019,6 +1019,15 @@ describe('Store and authentication HTTP contracts', () => {
       expect(viewed.body.store).toEqual({ id: store.id, name: store.name, slug: store.slug });
       const history = await call('buyer', 'get', '/order/my-orders').expect(200);
       expect(history.body.find((entry: Order) => entry.id === ownOrder.id).store).toEqual(viewed.body.store);
+      const recentPath = '/order/my-orders?limit=1';
+      const firstOrder = await call('buyer', 'get', `${recentPath}&page=1`).expect(200).expect('Cache-Control', 'no-store');
+      const secondOrder = await call('buyer', 'get', `${recentPath}&page=2`).expect(200);
+      expect(firstOrder.body.total).toBe(2);
+      expect(secondOrder.body.total).toBe(2);
+      expect([firstOrder.body.items[0].id, secondOrder.body.items[0].id].sort()).toEqual([ownOrder.id, otherOrder.id].sort());
+      expect(Object.keys(firstOrder.body.items[0]).sort()).toEqual(['created_at', 'id', 'status', 'storeName', 'total']);
+      await call('staff', 'get', recentPath).expect(200).expect({ items: [], total: 0, page: 1, limit: 1 });
+
       await call('otherOwner', 'get', `/order/${ownOrder.id}`).expect(403);
       const { body: audit } = await call('staff', 'get', `/audit-logs/store/${store.id}`).expect(200);
       const masked = audit.logs.find((entry: AuditLog) => entry.id === log.id);
@@ -1847,6 +1856,16 @@ describe('Store and authentication HTTP contracts', () => {
       }
       await http.get(`/reviews/store/${shop.id}`).auth(foreignToken, bearer).expect(403);
       const storeReviews = await http.get(`/reviews/store/${shop.id}`).auth(token, bearer).expect(200);
+      const reviewsPath = `/reviews/store/${shop.id}`;
+      const pagedReviews = await http.get(reviewsPath).query({ page: 1, limit: 1 }).auth(token, bearer).expect(200);
+      expect(pagedReviews.body).toEqual({ items: storeReviews.body, total: 1, page: 1, limit: 1 });
+      await http.get(reviewsPath).query({ page: 2, limit: 1 }).auth(token, bearer)
+        .expect(200).expect({ items: [], total: 1, page: 2, limit: 1 });
+      await http.get(reviewsPath).query({ page: 1, storeId: foreignStore.id }).auth(foreignToken, bearer).expect(403);
+      await http.get('/reviews/admin/all').query({ page: 1, storeId: shop.id, onlyFlagged: 'true' })
+        .auth(adminToken, bearer).expect(200)
+        .expect(({ body }) => expect(body).toMatchObject({ total: 1, items: [expect.objectContaining({ storeId: shop.id })] }));
+
       expect(storeReviews.body[0]).toMatchObject({ id: review.body.id, isFlagged: true, flagReason: 'Synthetic review' });
       await http.get('/reviews/admin/all').auth(token, bearer).expect(403);
       await http.get('/reviews/admin/all').auth(adminToken, bearer).query({ storeId: 'invalid' }).expect(400);

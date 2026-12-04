@@ -1,3 +1,4 @@
+import { paginated, type ListPage } from '../../config/list-page';
 import {
   Injectable,
   NotFoundException,
@@ -157,7 +158,7 @@ export class ReviewService {
     }));
   }
 
-  async findByStore(storeId: string, user: ReviewActor | undefined, onlyFlagged = false) {
+  async findByStore(storeId: string, user: ReviewActor | undefined, onlyFlagged = false, page?: ListPage) {
     if (!this.isAdmin(user)) {
       await this.storeAccess.validateStoreAccess(storeId, reviewStoreActor(user), 'canManageReviews');
     }
@@ -177,15 +178,18 @@ export class ReviewService {
       qb.andWhere('review.isFlagged = :flagged', { flagged: true });
     }
 
-    const reviews = await qb.getMany();
-    return reviews.map((r) => ({
+    const [reviews, total] = page
+      ? await qb.addOrderBy('review.id', 'DESC').skip(page.offset).take(page.limit).getManyAndCount()
+      : [await qb.getMany(), 0] as const;
+    const items = reviews.map((r) => ({
       ...r,
       authorName: r.user?.username || 'Vásárló',
       user: undefined,
     }));
+    return page ? paginated([items, total], page) : items;
   }
 
-  async findAllForAdmin(filters?: { storeId?: string; onlyFlagged?: boolean }) {
+  async findAllForAdmin(filters?: { storeId?: string; onlyFlagged?: boolean }, page?: ListPage) {
     const qb = this.reviewRepository
       .createQueryBuilder('review')
       .withDeleted()
@@ -205,12 +209,15 @@ export class ReviewService {
       qb.andWhere('review.deletedAt IS NULL');
     }
 
-    const reviews = await qb.getMany();
-    return reviews.map((r) => ({
+    const [reviews, total] = page
+      ? await qb.addOrderBy('review.id', 'DESC').skip(page.offset).take(page.limit).getManyAndCount()
+      : [await qb.getMany(), 0] as const;
+    const items = reviews.map((r) => ({
       ...r,
       authorName: r.user?.username || 'Vásárló',
       user: undefined,
     }));
+    return page ? paginated([items, total], page) : items;
   }
 
   async create(productId: string, dto: CreateReviewDto, user: ReviewActor | undefined) {

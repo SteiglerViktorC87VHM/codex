@@ -1,13 +1,13 @@
 'use client';
-import { API_URL } from "../../../lib/api-base";
+import { fetchWithAuth } from "../../../lib/api";
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 
 interface CustomerOrder {
   id: string;
-  storeName: string;
-  total: number;
+  storeName: string | null;
+  total: number | string;
   status: 'PENDING' | 'PROCESSING' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
   created_at: string; 
 }
@@ -16,7 +16,10 @@ export default function CustomerDashboard() {
   const router = useRouter();
   const [user, setUser] = useState<{username: string, email: string} | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [page, setPage] = useState(1);
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
     const token = localStorage.getItem('token');
@@ -25,32 +28,35 @@ export default function CustomerDashboard() {
       return;
     }
     try {
-      const payload = JSON.parse(atob(token.split('.')[1]));
-      setUser({ username: payload.username || 'Vásárló', email: payload.email });
-      
-      // Vásárló valós rendeléseinek lekérése a backendről
-      fetch(`${API_URL}/order/my-orders`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      })
-      .then(res => {
-        if (!res.ok) throw new Error('Hiba történt az adatok lekérésekor');
-        return res.json();
-      })
-      .then(data => {
-        setOrders(Array.isArray(data) ? data : []);
-      })
-      .catch(err => {
-        console.error("Hiba a rendelések lekérésekor:", err);
-        setOrders([]);
-      })
-      .finally(() => {
-        setIsLoading(false);
-      });
-
-    } catch (e) {
+      const claims: unknown = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      if (!claims || typeof claims !== 'object' || !('email' in claims) || typeof claims.email !== 'string') {
+        throw new Error('Érvénytelen munkamenet.');
+      }
+      setUser({ username: 'username' in claims && typeof claims.username === 'string' && claims.username ? claims.username : 'Vásárló', email: claims.email });
+    } catch {
       router.push('/login');
     }
   }, [router]);
+
+  useEffect(() => {
+    if (!user) return;
+    const controller = new AbortController();
+    fetchWithAuth(`/order/my-orders?page=${page}&limit=30`, { signal: controller.signal })
+      .then(data => {
+        if (controller.signal.aborted) return;
+        setOrders(Array.isArray(data?.items) ? data.items : []);
+        setTotal(typeof data?.total === 'number' ? data.total : 0);
+        setLoadError(false);
+      })
+      .catch(() => { if (!controller.signal.aborted) setLoadError(true); })
+      .finally(() => { if (!controller.signal.aborted) setIsLoading(false); });
+    return () => controller.abort();
+  }, [page, user]);
+
+  const goToPage = (next: number) => {
+    setIsLoading(true);
+    setPage(next);
+  };
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -83,7 +89,7 @@ export default function CustomerDashboard() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
         <div className="bg-[#001529] p-8 rounded-[2rem] border border-blue-900/20 shadow-xl">
           <p className="text-slate-300 text-[10px] font-black uppercase mb-2">Rendelések</p>
-          <p className="text-4xl font-black">{orders.length}</p>
+          <p className="text-4xl font-black">{total}</p>
         </div>
         <div className="bg-[#001529] p-8 rounded-[2rem] border border-blue-900/20 shadow-xl">
           <p className="text-slate-300 text-[10px] font-black uppercase mb-2">Kedvencek</p>
@@ -98,7 +104,7 @@ export default function CustomerDashboard() {
       <section>
         <h3 className="text-xl font-black uppercase tracking-tight italic mb-6">Legutóbbi Vásárlások</h3>
         
-        {orders.length === 0 ? (
+        {loadError ? <p role="alert">A rendelések betöltése sikertelen.</p> : orders.length === 0 ? (
           <div className="bg-[#001529]/50 rounded-[3rem] border border-blue-900/10 py-20 text-center">
             <span className="text-5xl mb-4 opacity-10 block">📦</span>
             <p className="text-slate-300 font-bold uppercase text-sm tracking-widest">Nincsenek rendelések.</p>
@@ -115,7 +121,7 @@ export default function CustomerDashboard() {
                   </div>
                   <div>
                     <p className="text-[10px] text-slate-300 font-black uppercase tracking-widest mb-1">Összeg</p>
-                    <p className="font-black text-blue-400">{order.total ? order.total.toLocaleString('hu-HU') : 0} Ft</p>
+                    <p className="font-black text-blue-400">{Number(order.total).toLocaleString('hu-HU')} Ft</p>
                   </div>
                   <div>
                     <p className="text-[10px] text-slate-300 font-black uppercase tracking-widest mb-1">Dátum</p>
@@ -136,6 +142,13 @@ export default function CustomerDashboard() {
               </div>
             ))}
           </div>
+        )}
+        {!loadError && (total > 30 || page > 1) && (
+          <nav aria-label="Rendelések lapozása" className="flex items-center justify-between py-4">
+            <button type="button" disabled={page === 1} onClick={() => goToPage(page - 1)}>Előző</button>
+            <span>{page}. oldal</span>
+            <button type="button" disabled={page * 30 >= total} onClick={() => goToPage(page + 1)}>Következő</button>
+          </nav>
         )}
       </section>
     </>

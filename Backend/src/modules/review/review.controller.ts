@@ -1,3 +1,4 @@
+import { listPage } from '../../config/list-page';
 import type { StoreActor } from '../store-team/store-access.service';
 import {
   Controller,
@@ -38,6 +39,12 @@ class AdminReviewFilters {
   @IsOptional()
   @IsIn(['true', 'false'])
   onlyFlagged?: 'true' | 'false';
+
+  @IsOptional()
+  page?: string;
+
+  @IsOptional()
+  limit?: string;
 }
 
 @ApiTags('reviews')
@@ -94,9 +101,13 @@ export class ReviewController {
   findByStore(
     @Param('storeId', ParseUUIDPipe) storeId: string,
     @Query('onlyFlagged') onlyFlagged: string,
-    @Request() req: { user?: StoreActor },
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Request() req?: { user?: StoreActor },
   ) {
-    return this.reviewService.findByStore(storeId, req.user, onlyFlagged === 'true');
+    const pagination = listPage(page, limit);
+    return pagination ? this.reviewService.findByStore(storeId, req?.user, onlyFlagged === 'true', pagination)
+      : this.reviewService.findByStore(storeId, req?.user, onlyFlagged === 'true');
   }
 
   // Bolt nézet: hivatalos bolti válasz írása
@@ -132,10 +143,9 @@ export class ReviewController {
   @Get('admin/all')
   @Header('Cache-Control', 'no-store')
   findAllForAdmin(@Query() filters: AdminReviewFilters) {
-    return this.reviewService.findAllForAdmin({
-      storeId: filters.storeId,
-      onlyFlagged: filters.onlyFlagged === 'true',
-    });
+    const scope = { storeId: filters.storeId, onlyFlagged: filters.onlyFlagged === 'true' };
+    const pagination = listPage(filters.page, filters.limit);
+    return pagination ? this.reviewService.findAllForAdmin(scope, pagination) : this.reviewService.findAllForAdmin(scope);
   }
 
   // Platform ADMIN: jelentés elbírálása (törlés vagy elutasítás)

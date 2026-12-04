@@ -585,6 +585,20 @@ export class OrderService {
     return orders.map(orderForManagement);
   }
 
+  async findCustomerOrderPage(userId: string | undefined, page: ListPage) {
+    if (!userId) return paginated([[], 0], page);
+    const [orders, total] = await this.orderRepository.findAndCount({
+      where: { user_id: userId },
+      select: { id: true, total: true, status: true, created_at: true, store: { id: true, name: true } },
+      relations: { store: true },
+      order: { created_at: 'DESC', id: 'DESC' },
+      skip: page.offset, take: page.limit,
+    });
+    return paginated([orders.map(({ id, total, status, created_at, store }) => ({
+      id, total, status, created_at, storeName: store?.name ?? null,
+    })), total], page);
+  }
+
   async findOrdersByCustomer(userId: string | undefined) {
     if (!userId) return [];
     const orders = await this.orderRepository.find({

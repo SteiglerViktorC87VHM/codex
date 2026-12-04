@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { useParams } from 'next/navigation';
 import { fetchWithAuth } from '@/src/lib/api';
 import ForbiddenAccess from '@/src/components/ForbiddenAccess';
@@ -38,6 +38,12 @@ export default function StoreReviewsPage() {
   const [reviews, setReviews] = useState<StoreReviewItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [onlyFlagged, setOnlyFlagged] = useState(false);
+  const scope = JSON.stringify([storeId, onlyFlagged]);
+  const [pagination, setPagination] = useState({ scope: '', page: 1 });
+  const page = pagination.scope === scope ? pagination.page : 1;
+  const [total, setTotal] = useState(0);
+  const pendingRequest = useRef<AbortController | null>(null);
+
   const [isForbidden, setIsForbidden] = useState(false);
 
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
@@ -47,12 +53,20 @@ export default function StoreReviewsPage() {
 
   const loadReviews = useCallback(async () => {
     if (!storeId) return;
+    pendingRequest.current?.abort();
+    const controller = new AbortController();
+    pendingRequest.current = controller;
     setLoading(true);
     setIsForbidden(false);
     try {
-      const query = onlyFlagged ? '?onlyFlagged=true' : '';
-      const res = await fetchWithAuth(`/reviews/store/${storeId}${query}`);
-      const list = Array.isArray(res) ? res : [];
+      const query = new URLSearchParams({ page: String(page), limit: '30', onlyFlagged: String(onlyFlagged) });
+      const res = await fetchWithAuth(`/reviews/store/${storeId}?${query}`, { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      const count = typeof res?.total === 'number' ? res.total : 0;
+      const lastPage = Math.max(1, Math.ceil(count / 30));
+      if (page > lastPage) setPagination({ scope, page: lastPage });
+      setTotal(count);
+      const list: StoreReviewItem[] = Array.isArray(res?.items) ? res.items : [];
       setReviews(list);
 
       const initialReplies: Record<string, string> = {};
@@ -61,17 +75,20 @@ export default function StoreReviewsPage() {
       }
       setReplyDrafts(initialReplies);
     } catch (err: any) {
+      if (controller.signal.aborted) return;
       setReviews([]);
+      setTotal(0);
       if (isForbiddenError(err)) {
         setIsForbidden(true);
       }
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  }, [storeId, onlyFlagged]);
+  }, [storeId, onlyFlagged, page, scope]);
 
   useEffect(() => {
-    loadReviews();
+    void loadReviews();
+    return () => pendingRequest.current?.abort();
   }, [loadReviews]);
 
   const handleReply = async (reviewId: string) => {
@@ -273,6 +290,13 @@ export default function StoreReviewsPage() {
             </div>
           ))}
         </div>
+      )}
+      {(total > 30 || page > 1) && (
+        <nav aria-label="Értékelések lapozása" className="flex items-center justify-between py-4">
+          <button type="button" disabled={loading || page === 1} onClick={() => setPagination({ scope, page: page - 1 })}>Előző</button>
+          <span>{page}. oldal</span>
+          <button type="button" disabled={loading || page * 30 >= total} onClick={() => setPagination({ scope, page: page + 1 })}>Következő</button>
+        </nav>
       )}
     </div>
   );
