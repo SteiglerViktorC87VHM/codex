@@ -2,7 +2,7 @@
 
 import { Injectable, ConflictException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, ILike, FindOptionsWhere } from 'typeorm';
+import { Repository, ILike, FindOptionsWhere, QueryFailedError } from 'typeorm';
 import { Category } from './entities/category.entity';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
@@ -36,12 +36,8 @@ export class CategoryService {
       slug = this.generateSlug(name);
     }
 
-    const existingCategory = await this.categoryRepository.findOne({
-      where: { 
-        slug: slug, 
-        store: { id: storeId } 
-      },
-    });
+    const where = { slug, store: { id: storeId } };
+    const existingCategory = await this.categoryRepository.findOne({ where });
 
     if (existingCategory) {
       return existingCategory;
@@ -50,10 +46,18 @@ export class CategoryService {
     const newCategory = this.categoryRepository.create({
       ...createCategoryDto,
       slug,
-      store: { id: storeId } as any,
+      store: { id: storeId },
     });
 
-    return await this.categoryRepository.save(newCategory);
+    try {
+      return await this.categoryRepository.save(newCategory);
+    } catch (error) {
+      if (error instanceof QueryFailedError && 'code' in error.driverError && error.driverError.code === '23505') {
+        const concurrentCategory = await this.categoryRepository.findOne({ where });
+        if (concurrentCategory) return concurrentCategory;
+      }
+      throw error;
+    }
   }
   
 // --- ÚJ: KATEGÓRIÁK LEKÉRÉSE BOLTONKÉNT ---

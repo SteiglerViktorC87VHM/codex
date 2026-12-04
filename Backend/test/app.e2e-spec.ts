@@ -310,6 +310,48 @@ describe('Store and authentication HTTP contracts', () => {
     expect(await dataSource.getRepository(Category).countBy({ store: { id: foreignStore.id } })).toBe(0);
   });
 
+  it('creates products concurrently under one new category in the owning store', async () => {
+    const categoryName = `Concurrent category ${randomUUID()}`;
+    const slug = categoryName.toLowerCase().replaceAll(' ', '-');
+    const categories = dataSource.getRepository(Category);
+    const products = dataSource.getRepository(Product);
+    const parallelClients = 8;
+    let releaseFirstReads = () => {};
+    const firstReads = new Promise<void>(resolve => { releaseFirstReads = resolve; });
+    let arrivals = 0;
+    const findOne = Repository.prototype.findOne;
+    const read = jest.spyOn(Repository.prototype, 'findOne').mockImplementation(
+      async function (this: Repository<Category>, options) {
+        const row = await Reflect.apply(findOne, this, [options]) as Category | null;
+        if (this.target === Category && !row && options.where && !Array.isArray(options.where) &&
+          options.where.slug === slug && arrivals < parallelClients) {
+          if (++arrivals === parallelClients) releaseFirstReads();
+          await firstReads;
+        }
+        return row;
+      },
+    );
+    try {
+      const responses = await Promise.all(Array.from({ length: parallelClients }, (_, index) =>
+        request(app.getHttpServer()).post(`/product/store/${store.id}`)
+          .auth(token, { type: 'bearer' })
+          .send({ name: `${categoryName} ${index}`, price: 2500, stock: 7, categoryName })));
+      expect(responses.map(response => response.status)).toEqual(Array(parallelClients).fill(201));
+      const category = await categories.findOneByOrFail({ slug, store: { id: store.id } });
+      expect(await categories.countBy({ slug, store: { id: store.id } })).toBe(1);
+      expect(await categories.countBy({ slug, store: { id: foreignStore.id } })).toBe(0);
+      expect(await products.countBy({ categoryId: category.id, storeId: store.id })).toBe(parallelClients);
+    } finally {
+      releaseFirstReads();
+      read.mockRestore();
+      const category = await categories.findOneBy({ slug, store: { id: store.id } });
+      if (category) {
+        await products.delete({ categoryId: category.id, storeId: store.id });
+        await categories.delete(category.id);
+      }
+    }
+  });
+
   it('rejects a stale token when the account role has changed', async () => {
     await dataSource.getRepository(User).update(owner.id, { role: Role.USER });
     try {
