@@ -28,7 +28,7 @@ export default function AdminReviewsPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [onlyFlagged, setOnlyFlagged] = useState(false);
-  const scope = JSON.stringify([filteredStoreId, onlyFlagged, page, scope]);
+  const scope = JSON.stringify([filteredStoreId, onlyFlagged]);
   const [pagination, setPagination] = useState({ scope: '', page: 1 });
   const page = pagination.scope === scope ? pagination.page : 1;
   const [total, setTotal] = useState(0);
