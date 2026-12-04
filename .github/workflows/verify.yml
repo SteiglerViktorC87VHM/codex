@@ -100,7 +100,8 @@ jobs:
                 const expected = failure.failureMessages.find(message => message.includes('expected'));
                 const codes = expected?.match(/expected ([1-5]\d{2}) [^\n]{0,80}, got ([1-5]\d{2})/);
                 const timedOut = failure.failureMessages.some(message => /Exceeded timeout/.test(message));
-                const details = codes ? `Expected HTTP ${codes[1]}, got ${codes[2]}` : timedOut ? 'Timed out' : 'Assertion failed';
+                const matrix = failure.failureMessages.map(message => message.match(/Matrix actor=[a-zA-Z]+ route=(?:GET|POST|PATCH|DELETE) \/[a-zA-Z0-9/?=&:._-]+ expected=[1-5]\d{2} got=[1-5]\d{2}/)?.[0]).find(Boolean);
+                const details = matrix || (codes ? `Expected HTTP ${codes[1]}, got ${codes[2]}` : timedOut ? 'Timed out' : 'Assertion failed');
                 console.log(`::error title=PostgreSQL HTTP regression::${escape(failure.fullName)}. ${escape(details)}`);
               }
               if (!failures.length) console.log('::error title=PostgreSQL HTTP regression::Suite setup or teardown failed.');

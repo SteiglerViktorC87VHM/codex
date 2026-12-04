@@ -41,6 +41,12 @@ import { PasswordResetService } from '../src/modules/auth/password-reset.service
 import { Role } from '../src/modules/user/enum/role.enum';
 import { SystemSetting } from '../src/modules/system-settings/entities/system-setting.entity';
 
+// Match production session uniqueness even when fixture tokens are signed in the same second.
+function signFixtureSession(jwt: JwtService, account: User, issuedAt?: number): string {
+  return jwt.sign({ sub: account.id, role: account.role, pv: account.passwordVersion ?? 0,
+    ...(issuedAt === undefined ? {} : { iat: issuedAt }), jti: randomUUID() });
+}
+
 describe('Store and authentication HTTP contracts', () => {
   let app: INestApplication;
   let dataSource: DataSource;
@@ -817,7 +823,10 @@ describe('Store and authentication HTTP contracts', () => {
     expect(first.headers['cache-control']).toBe('no-store');
     expect(first.body.access_token).not.toBe(second.body.access_token);
     const expiredToken = jwt.sign({ sub: owner.id, role: owner.role, pv: 0 }, { expiresIn: -1 });
-    const legacyToken = jwt.sign({ sub: owner.id, role: owner.role, pv: 0 });
+    const issuedAt = Math.floor(Date.now() / 1000);
+    const legacyToken = jwt.sign({ sub: owner.id, role: owner.role, pv: 0, iat: issuedAt });
+    const independentToken = signFixtureSession(jwt, owner, issuedAt);
+    expect(independentToken).not.toBe(legacyToken);
     await http.get('/store/my-stores').auth(expiredToken, bearer).expect(401);
     await http.get('/store/my-stores').auth(legacyToken, bearer).expect(200);
     await http.post('/auth/logout').expect(401);
@@ -836,6 +845,7 @@ describe('Store and authentication HTTP contracts', () => {
     await http.get('/store/my-stores').auth(second.body.access_token, bearer).expect(200);
     await http.post('/auth/logout').auth(legacyToken, bearer).expect(204);
     await http.get('/store/my-stores').auth(legacyToken, bearer).expect(401);
+    await http.get('/store/my-stores').auth(independentToken, bearer).expect(200);
   });
 
   it('rejects malformed, unknown and expired password-reset tokens', async () => {
@@ -895,7 +905,7 @@ describe('Store and authentication HTTP contracts', () => {
     })));
     const [admin, staff, buyer] = accounts;
     const jwt = app.get(JwtService);
-    const bearer = (account: User) => jwt.sign({ sub: account.id, role: account.role, pv: 0 });
+    const bearer = (account: User) => signFixtureSession(jwt, account);
     const role = await roles.save({
       store, name: 'Matrix manager', canManageOrders: true, canManagePlugins: true,
       canManageTeam: true, canViewAuditLogs: true, canManageCustomers: true,
@@ -932,6 +942,12 @@ describe('Store and authentication HTTP contracts', () => {
       if (body) req.send(body);
       return req;
     };
+    const check = (actor: Actor, method: Method, path: string, expected: number) =>
+      call(actor, method, path).expect(({ status }) => {
+        if (status !== expected) {
+          throw new Error(`Matrix actor=${actor} route=${method.toUpperCase()} ${path} expected=${expected} got=${status}`);
+        }
+      });
     const managementReads = [
       `/order/store/${store.id}`, `/order/${ownOrder.id}/invoice-status`,
       `/order/${ownOrder.id}/invoice-billing-details`, `/installed-plugins/store/${store.id}`,
@@ -942,14 +958,14 @@ describe('Store and authentication HTTP contracts', () => {
     const adminReads = ['/order', '/installed-plugins', '/audit-logs/admin', '/auth/login-logs'];
     try {
       for (const path of managementReads) {
-        for (const actor of ['owner', 'staff', 'admin'] as const) await call(actor, 'get', path).expect(200);
-        for (const actor of ['buyer', 'otherOwner'] as const) await call(actor, 'get', path).expect(403);
-        await call('guest', 'get', path).expect(401);
+        for (const actor of ['owner', 'staff', 'admin'] as const) await check(actor, 'get', path, 200);
+        for (const actor of ['buyer', 'otherOwner'] as const) await check(actor, 'get', path, 403);
+        await check('guest', 'get', path, 401);
       }
       for (const path of adminReads) {
-        await call('admin', 'get', path).expect(200);
-        for (const actor of ['buyer', 'staff', 'owner'] as const) await call(actor, 'get', path).expect(403);
-        await call('guest', 'get', path).expect(401);
+        await check('admin', 'get', path, 200);
+        for (const actor of ['buyer', 'staff', 'owner'] as const) await check(actor, 'get', path, 403);
+        await check('guest', 'get', path, 401);
       }
       const viewed = await call('buyer', 'get', `/order/${ownOrder.id}`).expect(200);
       expect(viewed.body.store).toEqual({ id: store.id, name: store.name, slug: store.slug });
@@ -1012,7 +1028,7 @@ describe('Store and authentication HTTP contracts', () => {
       await call('owner', 'delete', removalPath).expect(200);
       expect(await members.existsBy({ id: staffMembership.id })).toBe(false);
       await call('staff', 'get', accessPath).expect(403);
-      for (const path of managementReads) await call('staff', 'get', path).expect(403);
+      for (const path of managementReads) await check('staff', 'get', path, 403);
       const revokedWrites: typeof mutations = [
         { method: 'patch', path: `/order/${ownOrder.id}?storeId=${store.id}`, body: { phone: 'synthetic revoked attempt' } },
         { method: 'post', path: `/order/${ownOrder.id}/reconcile-payment?storeId=${store.id}` },
@@ -1107,7 +1123,7 @@ describe('Store and authentication HTTP contracts', () => {
     const membership = await members.save({ store, user: delegate, role });
     const jwt = app.get(JwtService);
     const bearer = { type: 'bearer' as const };
-    const actor = (user: User) => jwt.sign({ sub: user.id, role: user.role, pv: 0 });
+    const actor = (user: User) => signFixtureSession(jwt, user);
     const install = { store_id: store.id, plugin_id: plugin.id, config: {
       apiKey: 'synthetic-api-key', credential: 'synthetic-manifest-value', blockId: 17,
       provider: { sessions: [{ refresh_token: 'synthetic-refresh-value', region: 'test' }] },
@@ -1239,7 +1255,7 @@ describe('Store and authentication HTTP contracts', () => {
     const role = await roles.save({ store: shop, name: 'Acceptance permission', canManageStore: true, canManageAnalytics: true });
     await members.save({ store: shop, user: staff, role });
     const jwt = app.get(JwtService);
-    const assignedToken = jwt.sign({ sub: staff.id, role: staff.role, pv: 0 });
+    const assignedToken = signFixtureSession(jwt, staff);
     const expiredToken = jwt.sign({ sub: staff.id, role: staff.role, pv: 0 }, { expiresIn: -60 });
     const http = request(app.getHttpServer());
     const localStore = `/store/${shop.id}`;
@@ -1626,7 +1642,7 @@ describe('Store and authentication HTTP contracts', () => {
       { user_id: muted.id, store_id: b.id, total: 500 },
     ]);
     const jwt = app.get(JwtService);
-    const actor = (user: User) => jwt.sign({ sub: user.id, role: user.role, pv: 0 });
+    const actor = (user: User) => signFixtureSession(jwt, user);
     const multi = `Multi-${key}`;
     const direct = `Direct-${key}`;
     const alert = `Alert-${key}`;
@@ -1675,7 +1691,7 @@ describe('Store and authentication HTTP contracts', () => {
       email: `name-${randomUUID()}@example.test`, username: `taken-${randomUUID()}`, password: 'unused',
     });
     const jwt = app.get(JwtService);
-    const oldToken = jwt.sign({ sub: account.id, role: account.role, pv: 0 });
+    const oldToken = signFixtureSession(jwt, account);
     const path = `/user/${account.id}`;
     const change = (currentPassword: string, newPassword: string) => http.patch('/user/change-password')
       .auth(oldToken, { type: 'bearer' }).send({ currentPassword, newPassword });
@@ -1712,8 +1728,8 @@ describe('Store and authentication HTTP contracts', () => {
     const buyer = await users.save({ email: `journey-${key}@example.test`, role: Role.USER, password: 'unused' });
     const admin = await users.save({ email: `moderation-${key}@example.test`, role: Role.ADMIN, password: 'unused' });
     const jwt = app.get(JwtService);
-    const staffToken = jwt.sign({ sub: buyer.id, role: buyer.role, pv: 0 });
-    const adminToken = jwt.sign({ sub: admin.id, role: admin.role, pv: 0 });
+    const staffToken = signFixtureSession(jwt, buyer);
+    const adminToken = signFixtureSession(jwt, admin);
     const category = await categories.save({ store: shop, name: key, slug: key });
     const product = await products.save({ storeId: shop.id, categoryId: category.id, name: key, price: 500, stock: 2 });
     const order = await orders.save({ store_id: shop.id, total: 500, status: 'PENDING', paymentMethod: 'cash' });
@@ -1723,7 +1739,7 @@ describe('Store and authentication HTTP contracts', () => {
       store: shop, name: 'Fixture manager', canManageOrders: true, canManageProducts: true,
     });
     const membership = await members.save({ store: shop, user: buyer, role });
-    const foreignToken = jwt.sign({ sub: foreignOwner.id, role: foreignOwner.role, pv: 0 });
+    const foreignToken = signFixtureSession(jwt, foreignOwner);
     const bearer = { type: 'bearer' as const };
     try {
       const coupon = await http.post(`/coupon/store/${shop.id}`).auth(token, { type: 'bearer' })
