@@ -348,15 +348,15 @@ function PublicShop({ storeId }: { storeId: string }) {
       {/* Vásárlói Fejléc */}
       <div className="bg-black/60 text-white backdrop-blur-md border-b border-white/5 px-3 md:px-12 py-3 flex gap-3 justify-between items-center sticky top-0 z-40 shadow-md">
         <div className="flex min-w-0 items-center gap-2 sm:gap-4">
-           <button type="button" aria-label={`${storeData.name} kezdőlap`} className="min-h-11 text-left" onClick={() => setCurrentPageId(pages[0]?.id)}>
+           <button type="button" aria-label={`${storeData.name} kezdőlap`} className="min-h-11 min-w-0 wrap-anywhere text-left" onClick={() => setCurrentPageId(pages[0]?.id)}>
              {logoUrl ? <img src={logoUrl} alt="" className="h-8 object-contain" /> : <span className="text-xl font-black tracking-tighter uppercase">{storeData.name}</span>}
            </button>
         </div>
         
-        <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-4">
           <button 
             onClick={() => isLogged ? router.push('/customer/dashboard') : router.push(`/login?returnTo=/shop/${storeId}`)} 
-            className="text-[10px] font-bold text-white hover:text-blue-400 uppercase border border-white/20 bg-white/5 px-5 py-2 rounded-full transition-all"
+            className="text-[10px] font-bold text-white hover:text-blue-400 uppercase border border-white/20 bg-white/5 px-2.5 sm:px-5 py-2 rounded-full transition-all"
           >
             {isLogged ? 'Saját Fiókom' : 'Bejelentkezés'}
           </button>

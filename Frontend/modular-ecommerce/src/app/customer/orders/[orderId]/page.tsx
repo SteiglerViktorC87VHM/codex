@@ -48,17 +48,17 @@ export default function CustomerOrderDetailsPage() {
   if (!order) return <div className="min-h-screen bg-[#000b1a] flex items-center justify-center text-red-500 font-black italic">A rendelés nem található!</div>;
 
   return (
-    <div className="min-h-screen bg-[#000b1a] text-white p-6 md:p-12">
+    <div className="min-h-screen bg-[#000b1a] text-white sm:p-6 md:p-12">
       <div className="max-w-6xl mx-auto space-y-8 animate-in fade-in duration-500">
         
         {/* FEJLÉC ÉS VISSZA GOMB */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
+          <div className="min-w-0">
             <Link href="/customer/dashboard" className="text-[10px] font-black tracking-widest uppercase text-blue-500 hover:text-blue-400 flex items-center gap-2 mb-4 transition-colors">
               <span>←</span> Vissza az Irányítópultra
             </Link>
             <h1 className="text-3xl font-black uppercase tracking-widest italic mb-2">Rendelésem Részletei</h1>
-            <p className="text-gray-500 text-sm font-mono">{order.id}</p>
+            <p className="text-gray-500 text-sm font-mono wrap-anywhere">{order.id}</p>
           </div>
           <div>
             {getStatusBadge(order.status)}
@@ -105,8 +105,8 @@ export default function CustomerOrderDetailsPage() {
 
           {/* JOBB OSZLOP (Termékek és Összegzés) */}
           <div className="lg:col-span-2 space-y-6">
-            <div className="bg-[#001529] p-8 rounded-[2rem] border border-blue-900/20 shadow-xl h-full flex flex-col">
-              <div className="flex items-center justify-between border-b border-blue-900/30 pb-4 mb-6">
+            <div className="bg-[#001529] p-4 sm:p-8 rounded-[2rem] border border-blue-900/20 shadow-xl h-full flex flex-col">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-blue-900/30 pb-4 mb-6">
                 <h2 className="text-sm font-black text-blue-500 uppercase tracking-widest">Rendelt Termékek</h2>
                 <span className="text-[10px] text-gray-500 font-black uppercase tracking-widest">Dátum: {new Date(order.created_at).toLocaleDateString('hu-HU')}</span>
               </div>
@@ -115,15 +115,15 @@ export default function CustomerOrderDetailsPage() {
               <div className="space-y-4 flex-1">
                 {order.items && order.items.length > 0 ? (
                   order.items.map((item: any, index: number) => (
-                    <div key={index} className="flex items-center justify-between p-4 bg-black/20 rounded-xl border border-white/5">
-                      <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 bg-black/40 rounded-lg flex items-center justify-center text-xl">📦</div>
-                        <div>
+                    <div key={index} className="flex items-center justify-between gap-2 p-3 sm:p-4 bg-black/20 rounded-xl border border-white/5">
+                      <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+                        <div className="hidden sm:flex w-10 h-10 shrink-0 bg-black/40 rounded-lg items-center justify-center text-xl">📦</div>
+                        <div className="min-w-0 wrap-anywhere">
                           <p className="text-sm font-bold text-white">Termék ID</p>
                           <p className="text-[10px] text-gray-500 font-mono mt-1">{item.product_id}</p>
                         </div>
                       </div>
-                      <div className="text-right">
+                      <div className="shrink-0 text-right">
                         <p className="text-sm font-black text-white">{item.quantity} db</p>
                         <p className="text-xs text-gray-400 mt-1">{item.unit_price} Ft / db</p>
                       </div>

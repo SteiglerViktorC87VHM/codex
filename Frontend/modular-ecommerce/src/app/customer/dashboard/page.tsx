@@ -76,11 +76,11 @@ export default function CustomerDashboard() {
       {/* KATTINTHATÓ PROFIL SZEKCIÓ */}
       <Link href="/customer/profile" className="block mb-12 group">
         <div className="flex items-center gap-4 p-4 rounded-3xl hover:bg-white/5 transition-all">
-          <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-blue-800 rounded-2xl flex items-center justify-center text-3xl shadow-2xl group-hover:scale-110 transition-transform">
+          <div className="w-16 h-16 shrink-0 bg-gradient-to-br from-blue-500 to-blue-800 rounded-2xl flex items-center justify-center text-3xl shadow-2xl group-hover:scale-110 transition-transform">
             👤
           </div>
-          <div>
-            <h2 className="text-4xl font-black uppercase italic leading-none group-hover:text-blue-400 transition-colors">Szia, {user?.username}!</h2>
+          <div className="min-w-0">
+            <h2 className="text-2xl sm:text-4xl wrap-anywhere font-black uppercase italic leading-none group-hover:text-blue-400 transition-colors">Szia, {user?.username}!</h2>
             <p className="text-blue-500 font-bold uppercase text-[10px] tracking-[0.3em] mt-2 underline decoration-blue-500/30">Profil szerkesztése →</p>
           </div>
         </div>
@@ -113,11 +113,11 @@ export default function CustomerDashboard() {
           <div className="grid grid-cols-1 gap-4">
             {orders.map(order => (
               <div key={order.id} className="bg-[#001529] p-6 rounded-[2rem] border border-blue-900/20 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-[#001529]/80 transition-all">
-                <div className="flex flex-col md:flex-row md:items-center gap-4 md:gap-8">
-                  <div className="w-12 h-12 bg-black/40 rounded-xl flex items-center justify-center text-xl">🛍️</div>
+                <div className="flex min-w-0 flex-col md:flex-row md:items-center gap-4 md:gap-8">
+                  <div className="w-12 h-12 shrink-0 bg-black/40 rounded-xl flex items-center justify-center text-xl">🛍️</div>
                   <div>
                     <p className="text-[10px] text-slate-300 font-black uppercase tracking-widest mb-1">{order.storeName || 'Webshop'}</p>
-                    <p className="font-bold text-lg">{order.id}</p>
+                    <p className="font-bold text-lg wrap-anywhere">{order.id}</p>
                   </div>
                   <div>
                     <p className="text-[10px] text-slate-300 font-black uppercase tracking-widest mb-1">Összeg</p>
