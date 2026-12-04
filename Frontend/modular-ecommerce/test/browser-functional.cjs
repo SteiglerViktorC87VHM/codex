@@ -300,6 +300,15 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
       await admin.getByRole('table').waitFor();
       await pagination.getByText('1. oldal').waitFor();
       console.log('The administrator can navigate webhook audit pages.');
+      await admin.goto(`${webURL}/admin/notifications`);
+      await admin.getByRole('button', { name: 'Célzott Felhasználók' }).click();
+      const recipientSearch = admin.getByRole('searchbox', { name: 'Célpontok keresése' });
+      await recipientSearch.fill(email);
+      await admin.getByRole('checkbox', { name: new RegExp(email) }).check();
+      await recipientSearch.fill('no-matching-synthetic-recipient');
+      await admin.getByText('Nincs találat', { exact: true }).waitFor();
+      await admin.getByRole('button', { name: /Értesítés küldése 1 kiválasztottnak/ }).waitFor();
+
     }
     assert.deepEqual(pageErrors, [], 'Unexpected browser page errors');
   } finally {

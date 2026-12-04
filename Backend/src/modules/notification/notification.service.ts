@@ -1,3 +1,5 @@
+import { paginated, type ListPage } from '../../config/list-page';
+import { ILike } from 'typeorm';
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { FindOptionsWhere, Repository } from 'typeorm';
@@ -30,6 +32,28 @@ export class NotificationService {
     private readonly systemSettingsService: SystemSettingsService,
     private readonly auditLogService: AuditLogService,
   ) {}
+
+  async listRecipientOptions(kind: 'STORE' | 'USER', search: unknown, page: ListPage) {
+    if (search !== undefined && (typeof search !== 'string' || search.length > 120)) {
+      throw new BadRequestException('Érvénytelen keresés.');
+    }
+    const term = search?.trim().replace(/[\\%_]/g, '\\$&');
+    const match = term ? ILike(`%${term}%`) : undefined;
+    const pagination = { skip: page.offset, take: page.limit };
+    if (kind === 'STORE') {
+      const [rows, total] = await this.storeRepository.findAndCount({
+        ...pagination, select: { id: true, name: true }, where: match ? { name: match } : {},
+        order: { name: 'ASC', id: 'ASC' },
+      });
+      return paginated([rows.map(({ id, name }) => ({ id, name, detail: `Bolt ID: ${id.slice(0, 8)}` })), total], page);
+    }
+    const [rows, total] = await this.userRepository.findAndCount({
+      ...pagination, select: { id: true, username: true, email: true },
+      where: match ? [{ username: match }, { email: match }] : {},
+      order: { createdAt: 'DESC', id: 'DESC' },
+    });
+    return paginated([rows.map(({ id, username, email }) => ({ id, name: username || email, detail: email })), total], page);
+  }
 
   // 1. Lekéri az értesítéseket (Ha van storeId, csak az adott boltét, ha nincs, a felhasználó összesét)
   async findAllByUser(userId: string, storeId?: string): Promise<Notification[]> {

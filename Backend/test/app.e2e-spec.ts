@@ -991,6 +991,8 @@ describe('Store and authentication HTTP contracts', () => {
       `/notifications/store/${store.id}/marketing-status`,
     ];
     const adminReads = ['/order', '/installed-plugins', '/audit-logs/admin', '/auth/login-logs'];
+    const recipients = '/notifications/recipient-options';
+
     try {
       for (const path of managementReads) {
         for (const actor of ['owner', 'staff', 'admin'] as const) await check(actor, 'get', path, 200);
@@ -1002,6 +1004,17 @@ describe('Store and authentication HTTP contracts', () => {
         for (const actor of ['buyer', 'staff', 'owner'] as const) await check(actor, 'get', path, 403);
         await check('guest', 'get', path, 401);
       }
+      const options = `${recipients}?kind=USER&search=${key}&limit=1`;
+      const firstRecipient = await call('admin', 'get', `${options}&page=1`).expect(200).expect('Cache-Control', 'no-store');
+      const secondRecipient = await call('admin', 'get', `${options}&page=2`).expect(200);
+      expect(firstRecipient.body).toMatchObject({ total: 3, limit: 1, items: [expect.objectContaining({ id: expect.any(String) })] });
+      expect(secondRecipient.body.items[0].id).not.toBe(firstRecipient.body.items[0].id);
+      expect(Object.keys(firstRecipient.body.items[0]).sort()).toEqual(['detail', 'id', 'name']);
+      await call('admin', 'get', `${recipients}?kind=STORE&search=${store.slug}`).expect(200)
+        .expect(({ body }) => expect(body.items).toContainEqual(expect.objectContaining({ id: store.id, name: store.name })));
+      for (const actor of ['buyer', 'staff', 'owner'] as const) await check(actor, 'get', options, 403);
+      await check('guest', 'get', options, 401);
+      await check('admin', 'get', `${recipients}?kind=UNKNOWN`, 400);
       const viewed = await call('buyer', 'get', `/order/${ownOrder.id}`).expect(200);
       expect(viewed.body.store).toEqual({ id: store.id, name: store.name, slug: store.slug });
       const history = await call('buyer', 'get', '/order/my-orders').expect(200);

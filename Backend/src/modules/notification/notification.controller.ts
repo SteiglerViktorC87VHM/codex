@@ -1,6 +1,8 @@
+import { listPage } from '../../config/list-page';
 import {
   Controller,
   Get,
+  Header,
   Patch,
   Delete,
   Param,
@@ -31,6 +33,20 @@ export class NotificationController {
   // =========================================================
   // --- 1. GLOBÁLIS VÁSÁRLÓI VÉGPONTOK (Nincs storeId) ---
   // =========================================================
+
+  @Get('recipient-options')
+  @Header('Cache-Control', 'no-store')
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
+  listRecipientOptions(
+    @Query('kind') kind: unknown,
+    @Query('search') search: unknown,
+    @Query('page') page: unknown,
+    @Query('limit') limit: unknown,
+  ) {
+    if (kind !== 'STORE' && kind !== 'USER') throw new BadRequestException('Érvénytelen címzett típus.');
+    return this.notificationService.listRecipientOptions(kind, search, listPage(page ?? '1', limit)!);
+  }
 
   @Get('my-notifications')
   async getMyNotifications(@Request() req) {

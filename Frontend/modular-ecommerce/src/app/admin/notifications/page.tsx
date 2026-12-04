@@ -1,4 +1,5 @@
 'use client';
+import { fetchWithAuth } from '@/src/lib/api';
 import { API_URL } from "../../../lib/api-base";
 import { useState, useEffect, useRef } from 'react';
 
@@ -11,6 +12,23 @@ interface TargetItem {
   detail: string;
 }
 
+function readTargets(value: unknown): { items: TargetItem[]; total: number } {
+  if (!value || typeof value !== 'object' || !('items' in value) || !Array.isArray(value.items) ||
+      !('total' in value) || typeof value.total !== 'number' || !Number.isSafeInteger(value.total) || value.total < 0) {
+    throw new Error('Érvénytelen címzettlista.');
+  }
+  const items: unknown[] = value.items;
+  return { total: value.total, items: items.map(item => {
+    if (!item || typeof item !== 'object' || !('id' in item) || typeof item.id !== 'string' ||
+        !('name' in item) || typeof item.name !== 'string' || !('detail' in item) || typeof item.detail !== 'string') {
+      throw new Error('Érvénytelen címzett.');
+    }
+    return { id: item.id, name: item.name, detail: item.detail };
+  }) };
+}
+
+const recipientLimit = 30;
+
 export default function AdminNotificationCenter() {
   const [activeTab, setActiveTab] = useState<TabType>('BROADCAST');
   const [message, setMessage] = useState('');
@@ -20,7 +38,8 @@ export default function AdminNotificationCenter() {
   const [broadcastTarget, setBroadcastTarget] = useState<BroadcastTarget>('ALL');
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<TargetItem[]>([]);
+  const [recipientPage, setRecipientPage] = useState(1);
+  const [searchResult, setSearchResult] = useState<{ key: string; data?: ReturnType<typeof readTargets> }>();
   const [selectedTargets, setSelectedTargets] = useState<TargetItem[]>([]); 
   
   // ÚJ: Lenyíló menü állapota és referenciája a "kattintás kívülre" érzékeléshez
@@ -37,45 +56,39 @@ export default function AdminNotificationCenter() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  const queryKey = JSON.stringify([activeTab, searchQuery, recipientPage]);
+  const activeResult = searchResult?.key === queryKey ? searchResult : undefined;
+  const searchResults = activeResult?.data?.items ?? [];
+
   useEffect(() => {
-    if (activeTab === 'STORE' || activeTab === 'USER') {
-      fetchTargets('');
-    }
+    if (activeTab === 'BROADCAST' || !isDropdownOpen) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      const params = new URLSearchParams({ kind: activeTab, search: searchQuery, page: String(recipientPage), limit: String(recipientLimit) });
+      try {
+        const data = readTargets(await fetchWithAuth(`/notifications/recipient-options?${params}`, { signal: controller.signal }));
+        if (!controller.signal.aborted) setSearchResult({ key: queryKey, data });
+      } catch {
+        if (!controller.signal.aborted) setSearchResult({ key: queryKey });
+      }
+    }, searchQuery ? 250 : 0);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [activeTab, isDropdownOpen, queryKey, recipientPage, searchQuery]);
+
+  const selectTab = (next: TabType) => {
+    if (next === activeTab) return;
+    setActiveTab(next);
     setSelectedTargets([]);
     setSearchQuery('');
+    setRecipientPage(1);
+    setSearchResult(undefined);
     setFeedback(null);
     setIsDropdownOpen(false);
-  }, [activeTab]);
-
-  const fetchTargets = async (query: string) => {
-    const token = localStorage.getItem('token');
-    const endpoint = activeTab === 'STORE' ? 'store' : 'user';
-    
-    try {
-      const res = await fetch(`${API_URL}/${endpoint}?search=${query}`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      if (res.ok) {
-        const data = await res.json();
-        const formatted = data.map((item: any) => ({
-          id: item.id,
-          name: activeTab === 'STORE' ? item.name : item.username,
-          detail: activeTab === 'STORE' ? `Bolt ID: ${item.id.substring(0,8)}` : item.email
-        }));
-        setSearchResults(formatted);
-      }
-    } catch (error) {
-      console.error('Keresési hiba', error);
-    }
   };
 
-  const toggleSelection = (item: TargetItem) => {
-    if (selectedTargets.find(t => t.id === item.id)) {
-      setSelectedTargets(selectedTargets.filter(t => t.id !== item.id));
-    } else {
-      setSelectedTargets([...selectedTargets, item]);
-    }
-  };
+  const toggleSelection = (item: TargetItem) => setSelectedTargets(current =>
+    current.some(target => target.id === item.id)
+      ? current.filter(target => target.id !== item.id) : [...current, item]);
 
   const handleSend = async () => {
     if (!message) return alert("Üzenet megadása kötelező!");
@@ -140,7 +153,7 @@ export default function AdminNotificationCenter() {
         ].map(tab => (
           <button
             key={tab.id}
-            onClick={() => setActiveTab(tab.id as TabType)}
+            onClick={() => selectTab(tab.id as TabType)}
             className={`flex-1 py-3 text-xs font-black uppercase tracking-widest rounded-lg transition-all ${
               activeTab === tab.id ? 'bg-blue-600 text-white shadow-lg' : 'text-gray-500 hover:text-white hover:bg-white/5'
             }`}
@@ -197,23 +210,22 @@ export default function AdminNotificationCenter() {
                </div>
              )}
 
-             <label className="block text-xs font-black text-gray-400 uppercase tracking-widest mb-3">
+             <label htmlFor="notification-recipient-search" className="block text-xs font-black text-gray-400 uppercase tracking-widest mb-3">
                Célpontok keresése
              </label>
              
              {/* LENYÍLÓ (DROPDOWN) KERESŐ */}
              <div className="relative" ref={dropdownRef}>
                <input 
-                 type="text" 
+                 id="notification-recipient-search"
+                 type="search"
+                 maxLength={120}
                  value={searchQuery}
-                 onFocus={() => {
-                   setIsDropdownOpen(true);
-                   if (searchResults.length === 0) fetchTargets(searchQuery);
-                 }}
+                 onFocus={() => setIsDropdownOpen(true)}
                  onChange={(e) => {
                    setSearchQuery(e.target.value);
                    setIsDropdownOpen(true);
-                   fetchTargets(e.target.value); 
+                   setRecipientPage(1);
                  }}
                  placeholder={activeTab === 'STORE' ? "Keresés bolt neve alapján..." : "Keresés név vagy email alapján..."}
                  className="w-full bg-[#000b1a] border border-blue-900/50 rounded-lg px-4 py-3 text-white text-sm focus:outline-none focus:border-blue-500 transition-colors"
@@ -222,7 +234,9 @@ export default function AdminNotificationCenter() {
                {/* LEBEGŐ (ABSOLUTE) GÖRGETHETŐ LISTA */}
                {isDropdownOpen && (
                  <div className="absolute top-full left-0 w-full mt-2 max-h-[250px] overflow-y-auto bg-[#001b36] border border-blue-900/50 rounded-xl shadow-2xl z-50 custom-scrollbar animate-in fade-in slide-in-from-top-1 duration-200">
-                   {searchResults.length === 0 ? (
+                   {!activeResult ? <div role="status" className="p-4 text-sm">Címzettek betöltése…</div>
+                     : !activeResult.data ? <div role="alert" className="p-4 text-sm">A címzettek betöltése sikertelen.</div>
+                     : searchResults.length === 0 ? (
                      <div className="p-4 text-center text-xs text-gray-500 font-bold uppercase">Nincs találat</div>
                    ) : (
                      searchResults.map(item => {
@@ -245,6 +259,14 @@ export default function AdminNotificationCenter() {
                          </label>
                        )
                      })
+                   )}
+                   {activeResult?.data && (recipientPage > 1 || activeResult.data.total > recipientLimit) && (
+                     <nav aria-label="Címzettek lapozása" className="flex items-center justify-between p-3 text-sm">
+                       <button type="button" disabled={recipientPage === 1} onClick={() => setRecipientPage(page => page - 1)}>Előző</button>
+                       <span aria-live="polite">{recipientPage}. oldal</span>
+                       <button type="button" disabled={recipientPage * recipientLimit >= activeResult.data.total}
+                         onClick={() => setRecipientPage(page => page + 1)}>Következő</button>
+                     </nav>
                    )}
                  </div>
                )}
