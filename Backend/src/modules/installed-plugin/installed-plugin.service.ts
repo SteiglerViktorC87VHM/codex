@@ -89,7 +89,7 @@ export class InstalledPluginService {
     if (identifier === 'billingo-invoice') allowed.add('blockId');
     if (identifier === 'stripe-payment') allowed.add('destinationAccountId');
     const hidden = new Set(credentials);
-    if (fields || builtIn) {
+    if (fields?.length || builtIn) {
       for (const name of Object.keys(config)) {
         if (!allowed.has(name)) hidden.add(name);
       }
