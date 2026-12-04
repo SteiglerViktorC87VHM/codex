@@ -6,7 +6,7 @@ const Stripe = require('stripe');
 
 assert.equal(process.env.NODE_ENV, 'test');
 assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes');
-assert.equal(process.env.STRIPE_SECRET_KEY, 'sk_test_browser_fixture');
+assert.ok(process.env.STRIPE_SECRET_KEY === 'sk_test_browser_fixture', 'Use the fixed synthetic Stripe key');
 assert.ok(['localhost', '127.0.0.1'].includes(process.env.DATABASE_HOST));
 assert.match(process.env.DATABASE_NAME || '', /_test$/);
 assert.ok(!process.env.DATABASE_URL, 'Use the explicit loopback database settings');
@@ -103,7 +103,7 @@ async function reply(req, res) {
   }
   if (path === '/v3/partners') {
     metrics.partners++;
-    assert.equal(req.headers['x-api-key'], 'synthetic-browser-billingo');
+    assert.ok(req.headers['x-api-key'] === 'synthetic-browser-billingo', 'Use the fixed synthetic Billingo key');
     return send(invoiceOutcome === 'partner-error' ? {} : { id: 11 });
   }
   if (path === '/v3/documents' && req.method === 'POST') {
