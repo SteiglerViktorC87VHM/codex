@@ -108,3 +108,7 @@ Kötelező a kiszivárgott Stripe kulcs cseréje és visszavonása, az engedély
 ## 22. fázis
 
 A 22. fázis production builden igazolt böngészős eredményei, a javított hibák és a fennmaradó lefedettség az [elfogadási jelentésben](CODEX_FULL_BROWSER_ACCEPTANCE_AUDIT.md) és a [tesztmátrixban](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv) követhetők.
+
+## 23. fázis
+
+A 23. fázis 25 korábban nyitott elfogadási esetet igazolt. A böngészős és adatbázisos bizonyíték, valamint a nyitott esetek az [elfogadási jelentésben](CODEX_BROWSER_ACCEPTANCE_COMPLETION.md) és a [tesztmátrixban](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv) követhetők.

@@ -89,3 +89,7 @@ A termékoldal és mindkét kuponűrlap a célzott 390 px-es axe-core futásban 
 ## 22. fázis
 
 A 320 px szélességen javított vásárlói nézeteket, az admin felhasználószerkesztő fókuszkezelését és az új axe-próbákat a [22. fázis](CODEX_FULL_BROWSER_ACCEPTANCE_AUDIT.md) rögzíti.
+
+## 23. fázis
+
+A 23. fázis 25 korábban nyitott elfogadási esetet igazolt. A böngészős és adatbázisos bizonyíték, valamint a nyitott esetek az [elfogadási jelentésben](CODEX_BROWSER_ACCEPTANCE_COMPLETION.md) és a [tesztmátrixban](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv) követhetők.

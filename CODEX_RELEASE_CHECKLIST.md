@@ -75,3 +75,7 @@ A 15. fázis vegyes futása, helyi kiesési próbái és produkciós beállítá
 ## 22. fázis
 
 A [22. fázis mátrixában](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv) a FAIL, BLOCKED és NOT TESTED állapotú tételek további ellenőrzést igényelnek. A Chromium-emulációt, a szolgáltatói tesztfiókokat és a fizikai eszközös elfogadást az [aktuális jelentés](CODEX_FULL_BROWSER_ACCEPTANCE_AUDIT.md) rögzíti.
+
+## 23. fázis
+
+A 23. fázis 25 korábban nyitott elfogadási esetet igazolt. A böngészős és adatbázisos bizonyíték, valamint a nyitott esetek az [elfogadási jelentésben](CODEX_BROWSER_ACCEPTANCE_COMPLETION.md) és a [tesztmátrixban](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv) követhetők.

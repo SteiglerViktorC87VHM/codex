@@ -59,3 +59,7 @@ A nagy katalógus felépítésekor egy új bolti kategória párhuzamos mentése
 - **Környezet és csomagok.** 72 backend egységtesztcsomagban 1734 teszt, PostgreSQL–Redis E2E-ben 46 teszt és 138 érintett regisztrált HTTP-végpont, továbbá 27 frontend Node-teszt sikerült. Mindkét production build és TypeScript-ellenőrzés, mindkét meglévő Chromium-csomag, a Builder-vázlatpróba, a kibővített axe-csomag, a nyolc migráció alkalmazása, megismétlése és sémaellenőrzése sikerült. Mindkét production npm audit nulla sérülékenységet jelzett. Firefox és WebKit telepítését a hálózati szolgáltatás 403 válasza akadályozta.
 
 A helyi és kézi GitHub Actions reprodukciós útmutató az [elfogadási tesztben](MANUAL_ACCEPTANCE_TEST.md#22-fázis--böngészős-elfogadási-futás) található. A képernyőképek és a JSONL-eredmények CI-artifactba kerülnek. A hibatrace szintetikus munkamenetadatot tartalmazhat, és csak kifejezett helyi kapcsolóval készül.
+
+## 23. fázis
+
+A 23. fázis 25 korábban nyitott elfogadási esetet igazolt. A böngészős és adatbázisos bizonyíték, valamint a nyitott esetek az [elfogadási jelentésben](CODEX_BROWSER_ACCEPTANCE_COMPLETION.md) és a [tesztmátrixban](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv) követhetők.

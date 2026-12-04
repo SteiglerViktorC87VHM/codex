@@ -71,3 +71,7 @@ Az admin címzettválasztó, az értékelések, a vásárlói rendeléstörténe
 ## 22. fázis
 
 A [böngészős elfogadás](CODEX_FULL_BROWSER_ACCEPTANCE_AUDIT.md) az aktuális oldalakat, alkalmazásműveleteket és a 21. fázison túl igazolt eseteket a [tesztmátrixhoz](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv) köti.
+
+## 23. fázis
+
+A 23. fázis 25 korábban nyitott elfogadási esetet igazolt. A böngészős és adatbázisos bizonyíték, valamint a nyitott esetek az [elfogadási jelentésben](CODEX_BROWSER_ACCEPTANCE_COMPLETION.md) és a [tesztmátrixban](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv) követhetők.

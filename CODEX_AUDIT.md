@@ -401,3 +401,7 @@ Az AUD-111–116 rögzíti a CI tokenütközésének javítását, az időrendi 
 ## 22. fázis
 
 A 22. fázis AUD-117–AUD-123 pontjai a [böngészős elfogadási jelentésben](CODEX_FULL_BROWSER_ACCEPTANCE_AUDIT.md) és a [tesztmátrixban](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv) találhatók.
+
+## 23. fázis
+
+A 23. fázis 25 korábban nyitott elfogadási esetet igazolt. A böngészős és adatbázisos bizonyíték, valamint a nyitott esetek az [elfogadási jelentésben](CODEX_BROWSER_ACCEPTANCE_COMPLETION.md) és a [tesztmátrixban](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv) követhetők.

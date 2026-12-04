@@ -75,3 +75,28 @@ node test/browser-acceptance.cjs
 A JSONL-sorok tesztazonosítót és megfigyelt böngészős eseményeket adnak. Az `AXE_SCRIPT` bővíti a célzott szabálykészlet futását. A `SMOKE_BROWSER=firefox` vagy `SMOKE_BROWSER=webkit` használatához az adott Playwright-motor telepítése szükséges. A `SMOKE_ACCEPTANCE_TRACE=yes` kapcsoló hibás futáson helyi trace-t ír. A trace-ben helyi munkamenetadat lehet, ezért a CI csak a képernyőképeket és az eredménysorokat tölti fel. A GitHub **Verify** munkafolyamatban a **Run the extended browser acceptance suite** kapcsoló indítja a hosszabb csomagot.
 
 A készpénzes rendelési próbához az artifactkönyvtár `database-fixture.json` fájljában szereplő három azonosítót add át az elkülönített adatbázishoz csatlakozó `psql`-nak. A három változó neve `store_id`, `order_id` és `product_id`. A [csak olvasó lekérdezés](Backend/test/browser-acceptance-checkout.sql) alapján egy rendelés, egy tétel, egy egység, négy megmaradt készletegység, egy idempotenciarekord és kártyás foglalás nélküli utánvét várható.
+
+## 23. fázis – A fennmaradó esetek futtatása
+
+A GitHub **Verify** munkafolyamat böngészős kapcsolója a 22. és 23. fázis teljes automatizált elfogadási csomagját futtatja. Az alapértelmezett Verify gyors tesztjei a checkout mezők és az admin időkorlátok regresszióját is lefedik. A hosszú futás JSONL-fájlokat és képernyőképeket ad artifactként.
+
+Helyben az alkalmazást a [helyi beállítás](LOCAL_SETUP.md#5-tesztelés) alapján indítsd production buildből, új, kizárólag szintetikus PostgreSQL- és Redis-példánnyal. A DB neve `_test` végződésű legyen. A korábbi böngészős változók mellett a fiók- és katalóguspróba a `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_USER`, `DATABASE_PASS`, `DATABASE_NAME` és `SMOKE_MAILPIT_URL` beállításokat használja. Az adminisztrátori próbákhoz add át a helyi szintetikus `SMOKE_ADMIN_PASSWORD` értéket. Futtasd a frontend könyvtárából:
+
+```sh
+node test/browser-account-acceptance.cjs
+node test/browser-builder-acceptance.cjs
+node test/browser-catalog-acceptance.cjs
+SMOKE_BUILDER_ROUNDS=1 SMOKE_BUILDER_INTERACTIONS=yes SMOKE_BUILDER_RENDER_PROFILE=yes SMOKE_EXPECT_DRAFT=yes node test/builder-performance.cjs
+```
+
+A fizetési próbához külön szintetikus `_test` adatbázis és Redis kell. Használd az alkalmazás és a Next build egyező loopback API-címét. A frontend buildhez a `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_browser_fixture` érték szükséges. A backend könyvtárában indítsd el külön terminálban:
+
+```sh
+export SMOKE_SYNTHETIC_DB=yes
+export SMOKE_PROVIDER_URL=http://127.0.0.1:3602
+export STRIPE_SECRET_KEY=sk_test_browser_fixture
+export STRIPE_WEBHOOK_SECRET="$(openssl rand -hex 32)"
+NODE_ENV=test SWAGGER_ENABLED=false node --require ./test/browser/providers.cjs dist/main.js
+```
+
+A másik terminálban ugyanazzal a `SMOKE_PROVIDER_URL` értékkel és az elkülönített adatbázis változóival futtasd a frontend könyvtárából a `node test/browser-payment-acceptance.cjs` parancsot. A mock logisztikai, Stripe- és Billingo-válaszokat ad loopbacken, továbbá a próbafiókokat, rendeléseket és saját webhookrekordokat a futás lezárásakor takarítja. A használt eseteket a [23. fázis eredményei](CODEX_BROWSER_ACCEPTANCE_COMPLETION.md) részletezik.
