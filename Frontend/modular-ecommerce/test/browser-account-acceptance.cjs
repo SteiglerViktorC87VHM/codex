@@ -63,7 +63,7 @@ async function run() {
     await go(page, '/login');
     await enterCredentials(page, user, secret);
     await page.getByRole('button', { name: 'Bejelentkezés', exact: true }).click();
-    await page.waitForURL(user.role === 'store_owner' ? '**/stores' : '**/customer/dashboard');
+    await page.waitForURL(user.role === 'admin' ? '**/admin' : user.role === 'store_owner' ? '**/stores' : '**/customer/dashboard');
     return await page.evaluate(() => localStorage.getItem('token'));
   }
 
@@ -257,12 +257,96 @@ async function run() {
       await page.waitForURL('**/login');
       await page.getByRole('heading', { name: 'Bejelentkezés' }).waitFor();
     });
+    if (process.env.SMOKE_ADMIN_PASSWORD) {
+      const admin = { email: process.env.SMOKE_ADMIN_EMAIL || 'admin@platform.hu', role: 'admin' };
+      await scenario('H-ADMIN-SEND', async page => {
+        await login(page, admin, process.env.SMOKE_ADMIN_PASSWORD);
+        await go(page, '/admin/notifications');
+        async function deliver(mode, endpoint, expected) {
+          const message = `p23-admin-${tag}-${mode}`;
+          await page.getByPlaceholder('Ide írd az értesítés szövegét...').fill(message);
+          const [, sent] = await Promise.all([
+            page.getByRole('button', { name: /értesítés küldése/i }).click(),
+            watch(page, 'POST', '/notifications/' + endpoint),
+          ]);
+          assert.equal(sent.status(), 201);
+          await page.getByText('Sikeres küldés!', { exact: false }).waitFor();
+          const response = await db.query('SELECT user_id FROM notifications WHERE message=$1 ORDER BY user_id', [message]);
+          assert.deepEqual(response.rows.map(row => row.user_id), [...expected].sort());
+        }
+        const recipient = page.getByRole('searchbox', { name: 'Célpontok keresése' });
+        await page.getByRole('button', { name: 'Célzott Felhasználók' }).click();
+        await recipient.fill(account.email);
+        await page.getByRole('checkbox', { name: new RegExp(account.email) }).check();
+        await deliver('user', 'send-users', [account.id]);
+
+        await page.getByRole('button', { name: 'Célzott Boltok' }).click();
+        await recipient.fill(store.name);
+        await page.getByRole('checkbox', { name: new RegExp(store.name) }).check();
+        await deliver('shop', 'send', [owner.id]);
+
+        await page.getByRole('button', { name: /Tömeges \(Broadcast\)/ }).click();
+        await page.getByRole('radio', { name: 'Csak Vásárlók' }).check();
+        const customers = await db.query("SELECT id FROM users WHERE role='user' AND email LIKE '%@example.test'");
+        const total = await db.query("SELECT count(*)::int AS count FROM users WHERE role='user'");
+        assert.equal(customers.rowCount, total.rows[0].count, 'Broadcast requires only synthetic customer accounts');
+        await deliver('broadcast', 'broadcast', customers.rows.map(user => user.id));
+      });
+
+      await scenario('H-ADMIN-SETTINGS-WRITES', async page => {
+        const adminToken = await login(page, admin, process.env.SMOKE_ADMIN_PASSWORD);
+        const headers = auth(adminToken);
+        const previous = await api.get('/system-settings', { headers });
+        const { id, ...before } = await previous.json();
+        await go(page, '/settings');
+        const maintenance = page.getByRole('switch', { name: /Karbantartási Mód/ });
+        const newStores = page.getByRole('switch', { name: /Új Boltok Létrehozásának/ });
+        const reserve = page.getByRole('spinbutton', { name: 'Kosárfoglalás lejárata (perc)' });
+        const cooldown = page.getByRole('spinbutton', { name: 'Bolti marketing cooldown (nap)' });
+        try {
+          if (before.maintenance_mode !== true) await maintenance.click();
+          if (before.allow_new_stores !== false) await newStores.click();
+          await reserve.fill('23');
+          await cooldown.fill('3');
+          const maintenanceMessage = `Szintetikus karbantartás ${tag}`;
+          await page.getByLabel(/Karbantartási üzenet/).fill(maintenanceMessage);
+          const [, saved] = await Promise.all([
+            page.getByRole('button', { name: 'Változások Mentése' }).click(),
+            watch(page, 'PATCH', '/system-settings'),
+          ]);
+          assert.ok(saved.ok());
+          await page.getByText('Beállítások sikeresen mentve!', { exact: false }).waitFor();
+          const values = await db.query(`SELECT maintenance_mode, maintenance_message, allow_new_stores,
+            cart_reservation_minutes, marketing_cooldown_days FROM system_settings WHERE id=1`);
+          assert.deepEqual(values.rows[0], {
+            maintenance_mode: true, maintenance_message: maintenanceMessage, allow_new_stores: false,
+            cart_reservation_minutes: 23, marketing_cooldown_days: 3,
+          });
+          const blockedStore = await api.post('/store', { headers: auth(token), data: { name: `Blocked fixture ${tag}` } });
+          assert.equal(blockedStore.status(), 403);
+          const blockedOrder = await api.post('/order', { data: {} });
+          assert.equal(blockedOrder.status(), 503);
+          assert.equal((await blockedOrder.json()).message, maintenanceMessage);
+          const [, clear] = await Promise.all([
+            page.getByRole('button', { name: /Rendszer Cache Ürítése/ }).click(),
+            watch(page, 'POST', '/system-settings/cache/clear'),
+          ]);
+          assert.ok(clear.ok());
+        } finally {
+          const restored = await api.patch('/system-settings', { headers, data: before });
+          assert.ok(restored.ok(), 'Could not restore isolated platform settings');
+          const state = await api.get('/system-settings', { headers });
+          assert.deepEqual(await state.json(), { id, ...before });
+        }
+      });
+    }
   } finally {
     try {
       if (store) {
         await db.query('DELETE FROM orders WHERE store_id=$1', [store.id]);
         await db.query('DELETE FROM stores WHERE id=$1', [store.id]);
       }
+      await db.query('DELETE FROM notifications WHERE message LIKE $1', [`p23-admin-${tag}-%`]);
       if (users.length) {
         await db.query('DELETE FROM notifications WHERE user_id=ANY($1)', [users]);
         await db.query('DELETE FROM users WHERE id=ANY($1)', [users]);

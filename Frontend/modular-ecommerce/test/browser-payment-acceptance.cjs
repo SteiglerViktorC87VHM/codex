@@ -381,6 +381,34 @@ async function run() {
       await buyerPage.context().close();
       await ownerPage.context().close();
     });
+    await scenario('H-ORDER-DELIVERY', async () => {
+      await configure({});
+      const before = await metrics();
+      const buyerPage = await checkout();
+      await buyerPage.getByRole('button', { name: 'Utánvét', exact: true }).click();
+      const order = await submit(buyerPage);
+      await buyerPage.waitForURL('**/customer/dashboard');
+      const ownerPage = await open(owner.token);
+      await go(ownerPage, `/stores/${store.id}/orders/${order.id}`);
+      await ownerPage.getByText('Feldolgozás alatt', { exact: true }).waitFor();
+      const send = async status => assert.equal((await mock.post('/fixture/logistics', {
+        data: { storeId: store.id, orderId: order.id, status },
+      })).status(), 201);
+      await send('SHIPPED');
+      await ownerPage.reload();
+      await ownerPage.getByText('Kiszállítva', { exact: true }).waitFor();
+      await send('DELIVERED');
+      await send('DELIVERED');
+      await ownerPage.reload();
+      await ownerPage.getByText('Kézbesítve', { exact: true }).waitFor();
+      const delivered = await inspect(order.id, product.id);
+      assert.equal(delivered.status, 'DELIVERED');
+      assert.equal(delivered.invoice, 'ISSUED');
+      assert.equal((await metrics()).documents - before.documents, 1);
+      await buyerPage.context().close();
+      await ownerPage.context().close();
+    });
+
     await scenario('H-BILLING-MOCK:safe-retry', async () => {
       await configure({ invoiceOutcome: 'partner-error' });
       const before = await metrics();
@@ -405,17 +433,21 @@ async function run() {
     });
   } finally {
     await browser.close();
-    for (const id of stores) {
-      await db.query('DELETE FROM checkout_attempts WHERE order_id IN (SELECT id FROM orders WHERE store_id=$1)', [id]);
-      await db.query('DELETE FROM product_reservations WHERE session_id IN (SELECT id::text FROM orders WHERE store_id=$1)', [id]);
-      await db.query('DELETE FROM orders WHERE store_id=$1', [id]);
-      await db.query('DELETE FROM installed_plugins WHERE store_id=$1', [id]);
-      await db.query('DELETE FROM stores WHERE id=$1', [id]);
+    try {
+      for (const id of stores) {
+        await db.query('DELETE FROM webhook_events WHERE order_id IN (SELECT id FROM orders WHERE store_id=$1)', [id]);
+        await db.query('DELETE FROM checkout_attempts WHERE order_id IN (SELECT id FROM orders WHERE store_id=$1)', [id]);
+        await db.query('DELETE FROM product_reservations WHERE session_id IN (SELECT id::text FROM orders WHERE store_id=$1)', [id]);
+        await db.query('DELETE FROM orders WHERE store_id=$1', [id]);
+        await db.query('DELETE FROM installed_plugins WHERE store_id=$1', [id]);
+        await db.query('DELETE FROM stores WHERE id=$1', [id]);
+      }
+      for (const id of users) await db.query('DELETE FROM users WHERE id=$1', [id]);
+    } finally {
+      await db.end();
+      await api.dispose();
+      await mock.dispose();
     }
-    for (const id of users) await db.query('DELETE FROM users WHERE id=$1', [id]);
-    await db.end();
-    await api.dispose();
-    await mock.dispose();
   }
 }
 

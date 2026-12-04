@@ -134,7 +134,7 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/browser" --no-save playwright@1.65.1 axe-core@4.11.2
           "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
-          (cd Backend && PORT=3600 node dist/main.js) > "$RUNNER_TEMP/backend.log" 2>&1 &
+          (cd Backend && exec env PORT=3600 node dist/main.js) > "$RUNNER_TEMP/backend.log" 2>&1 &
           api_pid=$!
           (cd Frontend/modular-ecommerce && npm run start -- --port 3601) > "$RUNNER_TEMP/frontend.log" 2>&1 &
           web_pid=$!
@@ -154,6 +154,24 @@ jobs:
             export SMOKE_ACCEPTANCE_ARTIFACTS="$RUNNER_TEMP/browser-acceptance"
             mkdir -p "$SMOKE_ACCEPTANCE_ARTIFACTS"
             node test/browser-acceptance.cjs | tee "$SMOKE_ACCEPTANCE_ARTIFACTS/results.jsonl"
+            for suite in browser-account-acceptance browser-builder-acceptance browser-catalog-acceptance; do
+              node "test/$suite.cjs" | tee "$SMOKE_ACCEPTANCE_ARTIFACTS/$suite.jsonl"
+            done
+
+            kill "$api_pid"
+            wait "$api_pid" || true
+            export DATABASE_NAME=ci_browser_provider_test
+            export REDIS_URL=redis://127.0.0.1:6379/2
+            export SMOKE_PROVIDER_URL=http://127.0.0.1:3602
+            export STRIPE_SECRET_KEY=sk_test_browser_fixture
+            STRIPE_WEBHOOK_SECRET="$(openssl rand -hex 32)"
+            export STRIPE_WEBHOOK_SECRET
+            docker exec "${{ job.services.postgres.id }}" createdb -U ci "$DATABASE_NAME"
+            (cd ../../Backend && npm run db:migrate)
+            (cd ../../Backend && exec env PORT=3600 NODE_ENV=test SWAGGER_ENABLED=false node --require ./test/browser/providers.cjs dist/main.js) > "$RUNNER_TEMP/provider-backend.log" 2>&1 &
+            api_pid=$!
+            curl -fsS --retry 20 --retry-connrefused --retry-delay 1 "$SMOKE_API_URL/health/ready"
+            node test/browser-payment-acceptance.cjs | tee "$SMOKE_ACCEPTANCE_ARTIFACTS/browser-payment-acceptance.jsonl"
           fi
       - uses: actions/upload-artifact@v4
         if: always() && inputs.browser_acceptance
@@ -161,7 +179,7 @@ jobs:
           name: browser-acceptance
           path: |
             ${{ runner.temp }}/browser-acceptance/*.png
-            ${{ runner.temp }}/browser-acceptance/results.jsonl
+            ${{ runner.temp }}/browser-acceptance/*.jsonl
           if-no-files-found: ignore
       - name: Production dependency security check
         run: |

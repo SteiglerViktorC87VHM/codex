@@ -589,13 +589,14 @@ export default function GlobalSettingsPage() {
               {/* Dinamikus rendszerparaméterek */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
                 <div className="p-4 bg-[#000b1a] rounded-2xl border border-purple-900/40">
-                  <label className="block text-xs font-bold text-purple-300 mb-1">
+                  <label htmlFor="settings-reservation-minutes" className="block text-xs font-bold text-purple-300 mb-1">
                     Kosárfoglalás lejárata (perc)
                   </label>
                   <p className="text-[11px] text-slate-300 mb-2">
                     Ennyi percig tartja fenn a rendszer a készletet online fizetés közben (1–1440).
                   </p>
                   <input
+                    id="settings-reservation-minutes"
                     type="number"
                     min={1}
                     max={1440}
@@ -611,13 +612,14 @@ export default function GlobalSettingsPage() {
                 </div>
 
                 <div className="p-4 bg-[#000b1a] rounded-2xl border border-purple-900/40">
-                  <label className="block text-xs font-bold text-purple-300 mb-1">
+                  <label htmlFor="settings-marketing-cooldown" className="block text-xs font-bold text-purple-300 mb-1">
                     Bolti marketing cooldown (nap)
                   </label>
                   <p className="text-[11px] text-slate-300 mb-2">
                     Ennyi naponta küldhet egy bolt hírlevelet a vásárlóinak (0 = nincs korlát).
                   </p>
                   <input
+                    id="settings-marketing-cooldown"
                     type="number"
                     min={0}
                     max={365}

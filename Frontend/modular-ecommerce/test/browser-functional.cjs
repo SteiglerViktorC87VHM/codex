@@ -278,6 +278,8 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
       await admin.getByRole('button', { name: 'Bejelentkezés', exact: true }).click();
       await admin.waitForURL('**/admin');
       await admin.goto(`${webURL}/settings`);
+      await admin.getByRole('spinbutton', { name: 'Kosárfoglalás lejárata (perc)' }).waitFor();
+      await admin.getByRole('spinbutton', { name: 'Bolti marketing cooldown (nap)' }).waitFor();
       await admin.getByRole('link', { name: /Webhook & Rendszernaplók/ }).click();
       await admin.waitForURL('**/admin/webhooks');
       await admin.getByRole('heading', { name: 'Rendszernaplók' }).waitFor();

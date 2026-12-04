@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { createServer } = require('node:http');
 const { dirname, join } = require('node:path');
+const { createHmac, randomBytes } = require('node:crypto');
 const Stripe = require('stripe');
 
 assert.equal(process.env.NODE_ENV, 'test');
@@ -128,6 +129,24 @@ async function reply(req, res) {
     return send({});
   }
   if (path === '/fixture' && req.method === 'GET') return send(metrics);
+  if (path === '/fixture/logistics' && req.method === 'POST') {
+    const { storeId, orderId, status } = JSON.parse(raw);
+    for (const id of [storeId, orderId]) assert.match(id, /^[a-f0-9-]{36}$/);
+    assert.ok(['SHIPPED', 'DELIVERED'].includes(status));
+    const key = randomBytes(32);
+    process.env.LOGISTICS_WEBHOOK_SECRETS = JSON.stringify({ [storeId]: key.toString('hex') });
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const payload = JSON.stringify({ order_id: orderId, status,
+      ...(status === 'DELIVERED' && { payment_method: 'cash', payment_collected: true }) });
+    const signature = createHmac('sha256', key)
+      .update(`logistics:v1\n${storeId}\n${timestamp}\n`).update(payload).digest('hex');
+    const result = await originalFetch(new URL('/webhook-events/logistics', api), {
+      method: 'POST', body: payload,
+      headers: { 'content-type': 'application/json', 'x-logistics-store-id': storeId,
+        'x-logistics-timestamp': timestamp, 'x-logistics-signature': signature },
+    });
+    return send({}, result.status);
+  }
   return send({}, 404);
 }
 
