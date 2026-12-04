@@ -124,6 +124,15 @@ async function run() {
     if (process.env.SMOKE_ADMIN_PASSWORD) {
       const admin = await login(process.env.SMOKE_ADMIN_EMAIL || 'admin@platform.hu', process.env.SMOKE_ADMIN_PASSWORD);
       await openCoupons(`/admin/coupons?storeId=${encodeURIComponent(store.id)}`, admin);
+      await page.goto(url(`/admin/users?search=${encodeURIComponent(email)}`));
+      const edit = page.getByRole('row').filter({ hasText: email }).getByRole('button', { name: 'Szerkesztés' });
+      await edit.click();
+      const dialog = page.getByRole('dialog', { name: 'Felhasználó szerkesztése' });
+      assert.equal(await dialog.getByLabel('Szerepkör', { exact: true }).inputValue(), 'STORE_OWNER');
+      await audit(page, 'Admin felhasználószerkesztő');
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'hidden' });
+      assert.ok(await edit.evaluate(node => document.activeElement === node));
     }
     console.log('Product contrast, keyboard navigation, named coupon forms, superseded search, and coupon creation verified.');
   } finally { await browser.close(); await api.dispose(); }

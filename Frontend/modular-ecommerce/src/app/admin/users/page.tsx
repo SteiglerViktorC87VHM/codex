@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import EditorDialog from '@/src/components/EditorDialog';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import ListPagination from '../../../components/ListPagination';
 import { fetchWithAuth } from '../../../lib/api';
@@ -214,13 +215,13 @@ export default function AdminUsersPage() {
       </div>
 
       <div className="bg-[#001529]/60 border border-indigo-900/30 rounded-[2rem] overflow-hidden shadow-2xl">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Felhasználók táblázata">
           {loading ? (
             <div className="p-12 text-center text-indigo-400 font-bold animate-pulse text-lg">Adatok frissítése...</div>
           ) : (
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-[#000b1a] text-[10px] text-indigo-500 font-black uppercase tracking-[0.2em] border-b border-indigo-900/30">
+                <tr className="bg-[#000b1a] text-[10px] text-indigo-300 font-black uppercase tracking-[0.2em] border-b border-indigo-900/30">
                   <th className="p-6">Felhasználó & Email</th>
                   <th className="p-6">Szerepkörök (Platform & Boltok)</th>
                   <th className="p-6">Regisztráció</th>
@@ -275,20 +276,20 @@ export default function AdminUsersPage() {
 
       <ListPagination page={page} limit={limit} total={total} changePage={changePage} />
 
-      {editingUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="bg-[#000b1a] border border-indigo-500/30 p-8 rounded-2xl shadow-2xl w-full max-w-md animate-in zoom-in-95 duration-200">
-            <h2 className="text-2xl font-black uppercase italic mb-6 text-indigo-400">Felhasználó Szerkesztése</h2>
+      <EditorDialog title="Felhasználó szerkesztése" open={Boolean(editingUser)} onClose={() => setEditingUser(null)}>
+        {editingUser && (
+          <>
             <div className="mb-6 pb-6 border-b border-indigo-900/30">
-              <p className="text-xs text-gray-500 uppercase tracking-widest mb-1">Kiválasztott fiók:</p>
-              <p className="text-lg font-mono text-gray-300">{editingUser.email}</p>
+              <p className="text-xs text-gray-300 uppercase tracking-widest mb-1">Kiválasztott fiók:</p>
+              <p className="text-lg font-mono text-gray-300 wrap-anywhere">{editingUser.email}</p>
             </div>
             
             <form onSubmit={handleUpdate} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Felhasználónév</label>
+                <label htmlFor="admin-edit-username" className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Felhasználónév</label>
                 <input 
-                  type="text" 
+                  id="admin-edit-username"
+                  type="text"
                   value={editForm.username}
                   onChange={(e) => setEditForm({...editForm, username: e.target.value})}
                   className="w-full bg-[#001529] border border-indigo-900/50 rounded-xl p-3 text-white focus:outline-none focus:border-indigo-500 transition-colors"
@@ -297,8 +298,9 @@ export default function AdminUsersPage() {
               </div>
               
               <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Szerepkör (Role)</label>
-                <select 
+                <label htmlFor="admin-edit-role" className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Szerepkör</label>
+                <select
+                  id="admin-edit-role"
                   value={editForm.role}
                   onChange={(e) => setEditForm({...editForm, role: e.target.value})}
                   className="w-full bg-[#001529] border border-indigo-900/50 rounded-xl p-3 text-white focus:outline-none focus:border-indigo-500 transition-colors cursor-pointer"
@@ -326,9 +328,9 @@ export default function AdminUsersPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </EditorDialog>
     </div>
   );
 }
