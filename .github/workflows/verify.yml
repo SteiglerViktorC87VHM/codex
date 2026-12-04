@@ -128,6 +128,7 @@ jobs:
           npx --no-install tsc --noEmit
           node --test test/*.test.mjs
       - name: Chromium regression
+        shell: bash
         env:
           FULL_BROWSER_ACCEPTANCE: ${{ inputs.browser_acceptance && 'yes' || 'no' }}
         run: |
