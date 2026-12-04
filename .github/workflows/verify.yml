@@ -4,6 +4,11 @@ on:
     branches: [main, codex/audit-phase-3]
   pull_request:
   workflow_dispatch:
+    inputs:
+      browser_acceptance:
+        description: Run the extended browser acceptance suite
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -123,6 +128,8 @@ jobs:
           npx --no-install tsc --noEmit
           node --test test/*.test.mjs
       - name: Chromium regression
+        env:
+          FULL_BROWSER_ACCEPTANCE: ${{ inputs.browser_acceptance && 'yes' || 'no' }}
         run: |
           npm install --prefix "$RUNNER_TEMP/browser" --no-save playwright@1.65.1 axe-core@4.11.2
           "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
@@ -142,6 +149,19 @@ jobs:
           node test/browser-ui.cjs
           node test/builder-drafts.cjs
           node test/browser-accessibility.cjs
+          if [ "$FULL_BROWSER_ACCEPTANCE" = yes ]; then
+            export SMOKE_ACCEPTANCE_ARTIFACTS="$RUNNER_TEMP/browser-acceptance"
+            mkdir -p "$SMOKE_ACCEPTANCE_ARTIFACTS"
+            node test/browser-acceptance.cjs | tee "$SMOKE_ACCEPTANCE_ARTIFACTS/results.jsonl"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always() && inputs.browser_acceptance
+        with:
+          name: browser-acceptance
+          path: |
+            ${{ runner.temp }}/browser-acceptance/*.png
+            ${{ runner.temp }}/browser-acceptance/results.jsonl
+          if-no-files-found: ignore
       - name: Production dependency security check
         run: |
           (cd Backend && npm audit --omit=dev --audit-level=high)

@@ -397,3 +397,7 @@ Az AUD-105–110 a titkosított pluginadatokat, érzékeny tenantműveleteket, B
 ## 21. fázis
 
 Az AUD-111–116 rögzíti a CI tokenütközésének javítását, az időrendi analitikát, a listák optimalizálását és a szolgáltatói konfiguráció osztályozását. [Aktuális audit](CODEX_FINAL_TARGETED_FIXES.md)
+
+## 22. fázis
+
+A 22. fázis AUD-117–AUD-123 pontjai a [böngészős elfogadási jelentésben](CODEX_FULL_BROWSER_ACCEPTANCE_AUDIT.md) és a [tesztmátrixban](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv) találhatók.

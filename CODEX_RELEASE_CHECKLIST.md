@@ -71,3 +71,7 @@ A 12. fázis helyi bizonyítékai és a nyitott esetek az [emelt szintű stabili
 A 13. fázis alkalmazásbiztonsági bizonyítékai, a migráció és a cookie-átállás feltételei az [emelt szintű alkalmazásbiztonsági auditban](CODEX_ADVANCED_SECURITY_AUDIT.md) szerepelnek.
 
 A 15. fázis vegyes futása, helyi kiesési próbái és produkciós beállításai a [tartós stabilitási auditban](CODEX_LONG_TERM_STABILITY_AUDIT.md) szerepelnek.
+
+## 22. fázis
+
+A [22. fázis mátrixában](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv) a FAIL, BLOCKED és NOT TESTED állapotú tételek további ellenőrzést igényelnek. A Chromium-emulációt, a szolgáltatói tesztfiókokat és a fizikai eszközös elfogadást az [aktuális jelentés](CODEX_FULL_BROWSER_ACCEPTANCE_AUDIT.md) rögzíti.

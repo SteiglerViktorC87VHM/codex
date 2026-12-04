@@ -54,3 +54,7 @@ A fázis sémamódosítás nélkül használja a meglévő nyolc migrációt. Ü
 - Bizonyos legacy névjegyzékek, a bolti audit aktorválasztója és a teljes adminisztrátori törlési, szűrési és szolgáltatói keresztszorzat részben nyitott.
 - Az ESLint örökölt jelzései, az egyedi, mezőtérkép nélküli szolgáltatók titokosztályozása és a hosztolt terhelési bizonyíték nyitott.
 - A projektgazdai kulcstár, szolgáltatói elfogadás, Stripe-kulcs visszavonása és éles retenció a korábbi kiadási feltételek szerint kezelendő. [Kiadási kapuk](CODEX_RELEASE_CHECKLIST.md)
+
+## 22. fázis
+
+Az adminisztrátori felhasználókezelés új böngészős eredményeit és a nyitva maradt kombinációkat a [22. fázis mátrixa](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv) tartalmazza.

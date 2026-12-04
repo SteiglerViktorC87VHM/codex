@@ -62,3 +62,16 @@ A következő eseteket elkülönített szolgáltatói tesztfiókokkal és szinte
 | ☐ | SMTP teszt relay, tesztcímzett és TLS | Küldj visszaállító és rendelés-visszaigazoló levelet, majd próbálj hibás hitelesítést. | Mindkét levél megérkezik a tesztcímzetthez. Hibás hitelesítésnél a hiba követhető és a titkok védettek. |
 | ☐ | Üzemeltető, elkülönített telepítési projektek | Ellenőrizd a Railway/Vercel proxyt, a Neon és Upstash TLS-t, az állapotellenőrzést és a mentés visszaállítását. | Igazolt forgalomkezelés és visszaállíthatóság, a kiadási commit CI futása rögzítve. |
 | ☐ | Használt szállítási/piactéri szolgáltató tesztkörnyezete | A szolgáltató tesztútján importáld a feedet és próbáld végig a tényleges szállítási integrációt, amennyiben része a kiadásnak. | Helyes ár, készlet és bolti URL. Szállításnál a szolgáltató által igazolt állapotváltozás. |
+
+## 22. fázis – Böngészős elfogadási futás
+
+Az [elfogadási jelentés](CODEX_FULL_BROWSER_ACCEPTANCE_AUDIT.md) és a [CSV-mátrix](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv) együtt tartalmazza a futtatott és a fennmaradó próbákat. A [helyi beállítás](LOCAL_SETUP.md#5-tesztelés) production buildje, a helyi PostgreSQL, Redis, Mailpit és a szintetikus admin beállítása után a frontend könyvtárból futtasd:
+
+```sh
+export SMOKE_ACCEPTANCE_ARTIFACTS="$(mktemp -d)"
+node test/browser-acceptance.cjs
+```
+
+A JSONL-sorok tesztazonosítót és megfigyelt böngészős eseményeket adnak. Az `AXE_SCRIPT` bővíti a célzott szabálykészlet futását. A `SMOKE_BROWSER=firefox` vagy `SMOKE_BROWSER=webkit` használatához az adott Playwright-motor telepítése szükséges. A `SMOKE_ACCEPTANCE_TRACE=yes` kapcsoló hibás futáson helyi trace-t ír. A trace-ben helyi munkamenetadat lehet, ezért a CI csak a képernyőképeket és az eredménysorokat tölti fel. A GitHub **Verify** munkafolyamatban a **Run the extended browser acceptance suite** kapcsoló indítja a hosszabb csomagot.
+
+A készpénzes rendelési próbához az artifactkönyvtár `database-fixture.json` fájljában szereplő három azonosítót add át az elkülönített adatbázishoz csatlakozó `psql`-nak. A három változó neve `store_id`, `order_id` és `product_id`. A [csak olvasó lekérdezés](Backend/test/browser-acceptance-checkout.sql) alapján egy rendelés, egy tétel, egy egység, négy megmaradt készletegység, egy idempotenciarekord és kártyás foglalás nélküli utánvét várható.

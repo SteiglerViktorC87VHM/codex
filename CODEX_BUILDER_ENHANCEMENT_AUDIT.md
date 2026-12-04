@@ -63,3 +63,7 @@ Az egyedi blokkok renderprofilja, a húzási képkockaidő és a vázlat részid
 ## 18. fázis
 
 A valódi Chromium–IndexedDB-próba a lejárt vázlat mindkét rekordjának törlését igazolja. A beágyazott méretváltozás unit tesztje a változatlan ágak megtartását és az új mentési payloadot ellenőrzi. [Tesztlefedettségi audit](CODEX_TEST_COVERAGE_AUDIT.md)
+
+## 22. fázis
+
+Az offline vázlatot és konfliktuskezelést production builden ismét ellenőrizte a [22. fázis](CODEX_FULL_BROWSER_ACCEPTANCE_AUDIT.md).

@@ -100,3 +100,7 @@ Az aktuális 1728 backend és 27 frontend egységtesztet, 43 PostgreSQL–Redis 
 ## 20. fázis
 
 Az AUD-106 a visszavont író jogokat, az AUD-110 az elkülönített Redis-limitet és az új lefedettségi állapotot rögzíti. [Aktuális audit](CODEX_REMAINING_IMPROVEMENTS_AUDIT.md)
+
+## 22. fázis
+
+A [22. fázis](CODEX_FULL_BROWSER_ACCEPTANCE_AUDIT.md) a kritikus Chromium-csomagokat kibővítette, és külön indítható böngészős elfogadási csomagot vezetett be.

@@ -104,3 +104,7 @@ A 10. fázis 8000 szintetikus rendeléses mérésében a teljes válasz 13 654 8
 ### A 11. fázis kiadási feltételei
 
 Kötelező a kiszivárgott Stripe kulcs cseréje és visszavonása, az engedélyezendő szolgáltatói integrációk tesztje, a fennmaradó érzékeny jogosultsági útvonalak ellenőrzése, a történeti mentések és exportok kezelése, valamint a hosztolt proxy/TLS és a mentés-visszaállítás igazolása. A GitHub Actions YAML és a parancsok szintaxisa ellenőrzött, a hosztolt futás API-ja 403-at adott. A CSP enforce és az opcionális Redis katalóguscache többpéldányos koherenciája nyitott. [Kiadási ellenőrzőlista](CODEX_RELEASE_CHECKLIST.md)
+
+## 22. fázis
+
+A 22. fázis production builden igazolt böngészős eredményei, a javított hibák és a fennmaradó lefedettség az [elfogadási jelentésben](CODEX_FULL_BROWSER_ACCEPTANCE_AUDIT.md) és a [tesztmátrixban](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv) követhetők.

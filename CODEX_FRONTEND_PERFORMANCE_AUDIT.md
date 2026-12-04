@@ -107,3 +107,7 @@ A 101 kártyás és a megszakított kuponkeresési regresszió sikeres. A termé
 ## 20. fázis
 
 Az AUD-107 a Builder célzott termékkártyáit és az AUD-109 az ismételt húzási, valamint a valós képbájtokkal végzett mérést tartalmazza. [Aktuális audit](CODEX_REMAINING_IMPROVEMENTS_AUDIT.md)
+
+## 22. fázis
+
+A [22. fázis](CODEX_FULL_BROWSER_ACCEPTANCE_AUDIT.md) a célzott storefront-termékkéréseket és a böngészős funkcionális határokat ellenőrizte.

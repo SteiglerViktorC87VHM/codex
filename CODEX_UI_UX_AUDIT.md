@@ -85,3 +85,7 @@ A Builder, storefront, kosár és checkout 390 px-es axe-core vizsgálata nem ta
 ## 18. fázis
 
 A termékoldal és mindkét kuponűrlap a célzott 390 px-es axe-core futásban nulla jelzést adott. A képernyőolvasós és további témás lefedettség részleges. [Tesztlefedettségi audit](CODEX_TEST_COVERAGE_AUDIT.md)
+
+## 22. fázis
+
+A 320 px szélességen javított vásárlói nézeteket, az admin felhasználószerkesztő fókuszkezelését és az új axe-próbákat a [22. fázis](CODEX_FULL_BROWSER_ACCEPTANCE_AUDIT.md) rögzíti.

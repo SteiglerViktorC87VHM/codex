@@ -67,3 +67,7 @@ A teljes PostgreSQL HTTP-mátrix minden regisztrált útvonalat érintett. Chrom
 ## 21. fázis
 
 Az admin címzettválasztó, az értékelések, a vásárlói rendeléstörténet és az admin audit boltkeresője lapozott adatot használ. Az AUD-113 a régi végpontok kompatibilitását és a tenantpróbákat rögzíti. [Aktuális audit](CODEX_FINAL_TARGETED_FIXES.md)
+
+## 22. fázis
+
+A [böngészős elfogadás](CODEX_FULL_BROWSER_ACCEPTANCE_AUDIT.md) az aktuális oldalakat, alkalmazásműveleteket és a 21. fázison túl igazolt eseteket a [tesztmátrixhoz](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv) köti.
