@@ -35,7 +35,7 @@ function StoreOverviewContent({ storeId }: { storeId: string }) {
       if (!storeId || storeId === 'undefined') return;
 
       try {
-        const data = await fetchWithAuth(`/analytics/store/${storeId}`, { signal });
+        const data = await fetchWithAuth(`/analytics/store/${storeId}?calendar=iso`, { signal });
         if (signal.aborted) return;
         setHasAccess(true);
         

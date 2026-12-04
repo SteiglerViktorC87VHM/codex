@@ -724,6 +724,11 @@ describe('Store and authentication HTTP contracts', () => {
       });
       const analytics = await app.get(AnalyticsService).getPlatformAnalytics();
       expect(analytics.platformGrowth).toEqual(growth);
+      const chronological = await app.get(AnalyticsService).getPlatformAnalytics(true);
+      const fullDays = [...new Set([...userRows, ...storeRows].map(row => row.createdAt.toISOString().slice(0, 10)))].sort();
+      expect(chronological.platformGrowth.map(row => row.date)).toEqual(fullDays);
+      expect(chronological.platformGrowth.at(-1)).toMatchObject({ users: userRows.length, stores: storeRows.length });
+
       const revenue = orderRows.filter(order => order.status !== 'CANCELLED')
         .reduce((total, order) => total + Number(order.total), 0);
       expect(analytics.globalStats.map(stat => stat.value).slice(0, 3)).toEqual([
@@ -787,6 +792,36 @@ describe('Store and authentication HTTP contracts', () => {
     await request(app.getHttpServer()).get(path).auth(token, { type: 'bearer' }).expect(200).expect(computed);
     await request(app.getHttpServer()).get(`/analytics/store/${foreignStore.id}`).auth(token, { type: 'bearer' }).expect(403);
     console.info(`Analytics 5000 orders / 15000 items: hydration ${originalMs.toFixed(1)} ms; aggregates ${optimizedMs.toFixed(1)} ms`);
+  });
+
+  it('keeps UTC daily sales distinct across years and preserves the legacy calendar', async () => {
+    const orders = dataSource.getRepository(Order);
+    const dated = [
+      ['2023-02-28T23:59:59Z', 11, 'PROCESSING'],
+      ['2024-02-28T00:00:00Z', 13, 'PENDING'],
+      ['2024-02-29T12:00:00Z', 17, 'DELIVERED'],
+      ['2024-12-31T23:59:59Z', 19, 'PROCESSING'],
+      ['2025-01-01T00:00:00Z', 23, 'PROCESSING'],
+      ['2025-01-02T00:00:00Z', 99, 'CANCELLED'],
+    ] as const;
+    const fixture = await orders.save(dated.map(([date, total, status]) => ({
+      store_id: store.id, created_at: new Date(date), total, status,
+    })));
+    const other = await orders.save({ store_id: foreignStore.id, created_at: new Date(dated[0][0]), total: 999, status: 'PROCESSING' });
+    const http = request(app.getHttpServer());
+    const path = `/analytics/store/${store.id}`;
+    try {
+      const current = await http.get(path).query({ calendar: 'iso' }).auth(token, { type: 'bearer' }).expect(200);
+      expect(current.body.salesData).toEqual(dated.slice(0, -1).map(([date, sales]) => ({ date: date.slice(0, 10), sales })));
+      expect(current.body.stats.map((row: { value: string }) => row.value)).toEqual(['83 Ft', '4 db', '0 db', '6 db']);
+      const legacy = await http.get(path).auth(token, { type: 'bearer' }).expect(200);
+      expect(legacy.body.salesData).toContainEqual({ date: '02.28', sales: 24 });
+      const missing = await http.get(`/analytics/store/${foreignStore.id}`).query({ calendar: 'iso' })
+        .auth(token, { type: 'bearer' }).expect(403);
+      expect(missing.body).not.toHaveProperty('salesData');
+    } finally {
+      await orders.delete([...fixture.map(order => order.id), other.id]);
+    }
   });
 
   it('revokes old JWTs permanently when a role changes and when the account is deleted', async () => {

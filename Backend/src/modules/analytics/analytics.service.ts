@@ -21,7 +21,7 @@ export class AnalyticsService {
     private storeAccess: StoreAccessService,
   ) {}
 
-  async getStoreAnalytics(storeId: string, user: StoreActor | undefined) {
+  async getStoreAnalytics(storeId: string, user: StoreActor | undefined, fullCalendar = false) {
     if (await this.storeAccess.validateStoreAccess(storeId, user, 'canManageAnalytics') !== true) {
       throw new ForbiddenException();
     }
@@ -29,7 +29,8 @@ export class AnalyticsService {
     const orders = () => this.orderRepository.createQueryBuilder('orders')
       .where('orders.store_id = :storeId', { storeId });
     const activeSales = () => orders().andWhere('orders.status <> :cancelled', { cancelled: 'CANCELLED' });
-    const day = "TO_CHAR(orders.created_at, 'MM.DD')";
+    // These columns store UTC wall-clock timestamps without a timezone.
+    const day = fullCalendar ? "TO_CHAR(orders.created_at, 'YYYY-MM-DD')" : "TO_CHAR(orders.created_at, 'MM.DD')";
     const category = "COALESCE(NULLIF(category.name, ''), 'Általános')";
 
     const [totals, productsCount, sales, categories] = await Promise.all([
@@ -61,15 +62,15 @@ export class AnalyticsService {
   }
 
 // --- GLOBÁLIS PLATFORM ANALITIKA (SZUPERADMIN) ---
-  async getPlatformAnalytics() {
+  async getPlatformAnalytics(fullCalendar = false) {
     const [orderTotals, successfulWebhooks, storeDates, userDates] = await Promise.all([
       this.orderRepository.createQueryBuilder('orders')
         .select('COALESCE(SUM(orders.total), 0)', 'revenue')
         .where('orders.status != :cancelled', { cancelled: 'CANCELLED' })
         .getRawOne<{ revenue: string }>(),
       this.webhookRepository.count(),
-      this.countByCalendarDay(this.storeRepository),
-      this.countByCalendarDay(this.userRepository),
+      this.countByCalendarDay(this.storeRepository, fullCalendar),
+      this.countByCalendarDay(this.userRepository, fullCalendar),
     ]);
     const platformRevenue = Number(orderTotals?.revenue ?? 0);
     const totalStoresCount = storeDates.reduce((total, row) => total + Number(row.count), 0);
@@ -110,9 +111,9 @@ export class AnalyticsService {
     };
   }
 
-  private countByCalendarDay(repository: Repository<User> | Repository<Store>) {
+  private countByCalendarDay(repository: Repository<User> | Repository<Store>, fullCalendar: boolean) {
     return repository.createQueryBuilder('record')
-      .select(`TO_CHAR(record."createdAt", 'MM.DD')`, 'date')
+      .select(`TO_CHAR(record."createdAt", '${fullCalendar ? 'YYYY-MM-DD' : 'MM.DD'}')`, 'date')
       .addSelect('COUNT(*)', 'count')
       .groupBy('1')
       .getRawMany<{ date: string; count: string }>();

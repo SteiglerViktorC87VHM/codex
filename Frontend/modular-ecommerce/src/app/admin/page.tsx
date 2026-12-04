@@ -16,7 +16,7 @@ export default function PlatformDashboard() {
     const loadPlatformData = async () => {
       try {
         // ÉLŐ ADAT: Meghívjuk az új Szuperadmin végpontot
-        const data = await fetchWithAuth('/analytics/platform', { signal });
+        const data = await fetchWithAuth('/analytics/platform?calendar=iso', { signal });
         if (signal.aborted) return;
         
         if (data && data.globalStats) {

@@ -2,12 +2,16 @@
 
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
+function calendarTick(date: string): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date.replaceAll('-', '.') : date;
+}
+
 export function PlatformGrowthChart({ platformGrowth }: { platformGrowth: Record<string, string | number>[] }) {
   return (
     <ResponsiveContainer width="100%" height="100%">
       <LineChart data={platformGrowth}>
         <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
-        <XAxis dataKey="date" stroke="#64748b" fontSize={10} tickLine={false} axisLine={false} />
+        <XAxis dataKey="date" tickFormatter={calendarTick} stroke="#64748b" fontSize={10} tickLine={false} axisLine={false} />
         <YAxis yAxisId="left" stroke="#64748b" fontSize={10} tickLine={false} axisLine={false} />
         <YAxis yAxisId="right" orientation="right" stroke="#64748b" fontSize={10} tickLine={false} axisLine={false} />
         <Tooltip
@@ -26,7 +30,7 @@ export function StoreSalesChart({ salesData }: { salesData: Record<string, strin
     <ResponsiveContainer width="100%" height="100%">
       <LineChart data={salesData}>
         <CartesianGrid strokeDasharray="3 3" stroke="#374151" vertical={false} />
-        <XAxis dataKey="date" stroke="#9ca3af" fontSize={12} tickLine={false} axisLine={false} />
+        <XAxis dataKey="date" tickFormatter={calendarTick} stroke="#9ca3af" fontSize={12} tickLine={false} axisLine={false} />
         <YAxis stroke="#9ca3af" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(val) => `${val / 1000}k`} />
         <Tooltip
           contentStyle={{ backgroundColor: '#0f172a', borderColor: '#1e293b', borderRadius: '0.5rem', color: '#fff' }}
