@@ -1174,7 +1174,9 @@ describe('Store and authentication HTTP contracts', () => {
     })));
     const plugin = await plugins.save({
       name: key, identifier: key, version: '1', sdk_version: '1',
-      ui_manifest: { authType: 'API_KEY', fields: [{ name: 'credential', type: 'password' }] },
+      ui_manifest: { authType: 'API_KEY', fields: [
+        { name: 'credential', type: 'password' }, { name: 'blockId', type: 'number' }, { name: 'display', type: 'text' },
+      ] },
     });
     const role = await roles.save({ store, name: key, canManagePlugins: true });
     const membership = await members.save({ store, user: delegate, role });
@@ -1185,6 +1187,7 @@ describe('Store and authentication HTTP contracts', () => {
       apiKey: 'synthetic-api-key', credential: 'synthetic-manifest-value', blockId: 17,
       provider: { sessions: [{ refresh_token: 'synthetic-refresh-value', region: 'test' }] },
       display: { labels: ['fixture'] },
+      legacyOption: { value: 'synthetic-undeclared-secret' },
     } };
     const previousKey = process.env.PLUGIN_CONFIG_ACTIVE_KEY;
     const previousKeys = process.env.PLUGIN_CONFIG_KEYS;
@@ -1207,6 +1210,7 @@ describe('Store and authentication HTTP contracts', () => {
       await verifyStorage(install.config);
       const checkProjection = (row: { config: unknown; configuredSecrets: string[] }, blockId: number) => {
         expect(row.config).toEqual({ blockId, display: install.config.display });
+        expect(JSON.stringify(row)).not.toContain('legacyOption');
         expect(new Set(row.configuredSecrets)).toEqual(new Set(['apiKey', 'credential', 'provider']));
       };
       checkProjection(created.body, 17);

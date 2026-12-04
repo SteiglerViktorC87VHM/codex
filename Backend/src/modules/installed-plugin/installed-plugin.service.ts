@@ -20,6 +20,7 @@ type PluginActor = StoreActor & { username?: string; email?: string };
 const credentialKeys = new Set([
   'apikey', 'secretkey', 'accesstoken', 'refreshtoken', 'clientsecret',
   'password', 'privatekey', 'webhooksecret', 'token', 'secret',
+  'apitoken', 'bearertoken', 'clienttoken', 'clientkey', 'accesskey', 'authorization', 'xapikey',
 ]);
 
 function isCredentialKey(key: string): boolean {
@@ -71,28 +72,40 @@ export class InstalledPluginService {
     }
   }
 
-  private credentialNames(config: Record<string, unknown>, manifest: Plugin['ui_manifest']): Set<string> {
-    // Keep a credential-bearing object or array together so public edits cannot
-    // drop credentials or move them to a different array element.
-    const names = Object.entries(config)
+  private configVisibility(config: Record<string, unknown>, manifest: unknown, identifier?: string) {
+    // Keep containers that hold credentials together when an unrelated field is edited.
+    const credentials = new Set(Object.entries(config)
       .filter(([key, value]) => isCredentialKey(key) || containsCredential(value))
-      .map(([key]) => key);
-    const fields = manifest?.authType === 'API_KEY' && Array.isArray(manifest.fields) ? manifest.fields : [];
-    for (const field of fields) {
-      if (field?.type === 'password' && typeof field.name === 'string') names.push(field.name);
+      .map(([key]) => key));
+    const fields: unknown[] | undefined = pluginConfigObject(manifest) && manifest.authType === 'API_KEY' && Array.isArray(manifest.fields)
+      ? manifest.fields : undefined;
+    const allowed = new Set<string>();
+    for (const field of fields ?? []) {
+      if (!pluginConfigObject(field) || typeof field.name !== 'string') continue;
+      if (field.type === 'password') credentials.add(field.name);
+      else if (['text', 'number', 'email', 'url', 'tel'].some(type => type === field.type)) allowed.add(field.name);
     }
-    return new Set(names);
+    const builtIn = identifier === 'billingo-invoice' || identifier === 'stripe-payment';
+    if (identifier === 'billingo-invoice') allowed.add('blockId');
+    if (identifier === 'stripe-payment') allowed.add('destinationAccountId');
+    const hidden = new Set(credentials);
+    if (fields || builtIn) {
+      for (const name of Object.keys(config)) {
+        if (!allowed.has(name)) hidden.add(name);
+      }
+    }
+    return { credentials, hidden };
   }
 
-  private managementView(install: InstalledPlugin, manifest = install.plugin?.ui_manifest) {
+  private managementView(install: InstalledPlugin, manifest: unknown = install.plugin?.ui_manifest, identifier = install.plugin?.identifier) {
     const { store, plugin, config: _storedConfig, ...fields } = install;
     const value = readPluginConfig(install);
     const config = pluginConfigObject(value) ? value : {};
-    const credentials = this.credentialNames(config, manifest);
+    const { credentials, hidden } = this.configVisibility(config, manifest, identifier);
     return {
       ...fields,
       config: value == null ? value : Object.fromEntries(
-        Object.entries(config).filter(([key]) => !credentials.has(key)),
+        Object.entries(config).filter(([key]) => !hidden.has(key)),
       ),
       configuredSecrets: [...credentials].filter(key => Object.hasOwn(config, key) && config[key]),
       ...(store ? { store: {
@@ -222,7 +235,7 @@ export class InstalledPluginService {
       metadata: { pluginId, pluginName: plugin.name, pluginIdentifier: plugin.identifier,
         enabled: savedPlugin.enabled ?? true, config: savedPlugin.config ?? {} },
     }));
-    return this.managementView(savedPlugin, plugin.ui_manifest);
+    return this.managementView(savedPlugin, plugin.ui_manifest, plugin.identifier);
   }
 
   // 2. Összes telepítés (Globális Szuperadmin felületre)
@@ -339,8 +352,8 @@ export class InstalledPluginService {
         let config = install.config;
         if (updateDto.config !== undefined) {
           const previousConfig = pluginConfigObject(previous) ? previous : {};
-          const credentials = this.credentialNames(previousConfig, install.plugin.ui_manifest);
-          const retained = Object.fromEntries(Object.entries(previousConfig).filter(([key]) => credentials.has(key)));
+          const { hidden } = this.configVisibility(previousConfig, install.plugin.ui_manifest, install.plugin.identifier);
+          const retained = Object.fromEntries(Object.entries(previousConfig).filter(([key]) => hidden.has(key)));
           const next = { ...retained, ...updateDto.config };
           validatePluginConfig(next);
           config = writePluginConfig(install, next);
