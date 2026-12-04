@@ -110,7 +110,7 @@ export class AuditLogService {
       .select('DISTINCT log.actorUserId', 'actorUserId')
       .where('log.storeId = :storeId', { storeId })
       .andWhere('log.actorUserId IS NOT NULL')
-      .getRawMany();
+      .getRawMany<{ actorUserId: string }>();
 
     const userIds = new Set<string>();
     if (store?.owner?.id) userIds.add(store.owner.id);
@@ -125,6 +125,7 @@ export class AuditLogService {
       userIds.size > 0
         ? await this.userRepository.find({
             where: { id: In(Array.from(userIds)) },
+            select: { id: true, username: true, email: true, role: true },
           })
         : [];
 
@@ -175,6 +176,7 @@ export class AuditLogService {
 
   async findAll(filters?: {
     storeId?: string;
+    includeStores?: boolean;
     actorUserId?: string;
     action?: string;
     entityType?: string;
@@ -205,9 +207,13 @@ export class AuditLogService {
 
     const logs = await qb.getMany();
 
-    const allStores = await this.storeRepository.find({
-      order: { name: 'ASC' },
-    });
+    const includeStores = filters?.includeStores !== false;
+    const storeIds = [...new Set(logs.flatMap(log => log.storeId ? [log.storeId] : []))];
+    const allStores = includeStores || storeIds.length > 0
+      ? await this.storeRepository.find({
+          select: { id: true, name: true },
+          ...(includeStores ? { order: { name: 'ASC' } } : { where: { id: In(storeIds) } }),
+        }) : [];
     const storeMap = new Map(allStores.map((s) => [s.id, s]));
 
     const actorIds = Array.from(
@@ -218,6 +224,7 @@ export class AuditLogService {
       actorIds.length > 0
         ? await this.userRepository.find({
             where: { id: In(actorIds) },
+            select: { id: true, username: true, email: true, role: true },
           })
         : [];
     const userMap = new Map(users.map((u) => [u.id, u]));
@@ -250,7 +257,7 @@ export class AuditLogService {
 
     return {
       logs: enrichedLogs,
-      stores: allStores.map((s) => ({ id: s.id, name: s.name })),
+      stores: includeStores ? allStores.map((s) => ({ id: s.id, name: s.name })) : [],
       actors,
     };
   }

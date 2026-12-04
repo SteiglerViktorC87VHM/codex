@@ -57,9 +57,11 @@ export class AuditLogController {
     @Query('action') action?: string,
     @Query('entityType') entityType?: string,
     @Query('limit') limit?: string,
+    @Query('includeStores') includeStores?: string,
   ) {
     return this.auditLogService.findAll({
       storeId,
+      includeStores: includeStores !== 'false',
       actorUserId,
       action,
       entityType,

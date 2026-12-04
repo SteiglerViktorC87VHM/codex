@@ -1,4 +1,5 @@
 'use client';
+import { loadRecipientOptions, recipientLimit } from '@/src/lib/recipient-options';
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { fetchWithAuth } from '../../../lib/api';
@@ -149,7 +150,13 @@ export default function AdminWebhooksPage() {
 
   // --- 2. BOLTOK LOGJAI ÁLLAPOT ---
   const [storeLogs, setStoreLogs] = useState<StoreAuditLog[]>([]);
-  const [stores, setStores] = useState<StoreOption[]>([]);
+  const [storeQuery, setStoreQuery] = useState('');
+  const [storeOptionPage, setStoreOptionPage] = useState(1);
+  const [storeOptions, setStoreOptions] = useState<{ key: string; data?: Awaited<ReturnType<typeof loadRecipientOptions>> }>();
+  const [selectedStoreOption, setSelectedStoreOption] = useState<StoreOption>();
+  const storeOptionKey = JSON.stringify([storeQuery, storeOptionPage]);
+  const activeStoreOptions = storeOptions?.key === storeOptionKey ? storeOptions : undefined;
+  const stores = activeStoreOptions?.data?.items ?? [];
   const [actors, setActors] = useState<ActorOption[]>([]);
   const [storeLogsLoading, setStoreLogsLoading] = useState(false);
 
@@ -194,10 +201,24 @@ export default function AdminWebhooksPage() {
     router.push(`${pathname}?${query}`);
   };
 
+  useEffect(() => {
+    if (activeTab !== 'store-logs') return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const data = await loadRecipientOptions('STORE', storeQuery, storeOptionPage, controller.signal);
+        if (!controller.signal.aborted) setStoreOptions({ key: storeOptionKey, data });
+      } catch {
+        if (!controller.signal.aborted) setStoreOptions({ key: storeOptionKey });
+      }
+    }, storeQuery ? 250 : 0);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [activeTab, storeQuery, storeOptionPage, storeOptionKey]);
+
   const loadStoreAuditLogs = useCallback(async (signal: AbortSignal) => {
     setStoreLogsLoading(true);
     try {
-      const query = new URLSearchParams();
+      const query = new URLSearchParams({ includeStores: 'false' });
       if (selectedStoreId) query.set('storeId', selectedStoreId);
       if (selectedActorId) query.set('actorUserId', selectedActorId);
       if (selectedEntityType) query.set('entityType', selectedEntityType);
@@ -209,7 +230,6 @@ export default function AdminWebhooksPage() {
         setStoreLogs(data);
       } else {
         setStoreLogs(Array.isArray(data?.logs) ? data.logs : []);
-        if (Array.isArray(data?.stores)) setStores(data.stores);
         if (Array.isArray(data?.actors)) setActors(data.actors);
       }
     } catch (error) {
@@ -438,21 +458,39 @@ export default function AdminWebhooksPage() {
           {/* --- BOLTOK LOGJAI SZŰRŐSÁV --- */}
           <div className="bg-[#001529]/60 border border-indigo-900/30 rounded-[2rem] p-6 shadow-2xl grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
-              <label className="block text-[10px] font-black uppercase tracking-[0.2em] text-indigo-400 mb-2">
+              <label htmlFor="audit-store-filter" className="block text-[10px] font-black uppercase tracking-[0.2em] text-indigo-400 mb-2">
                 Bolt szűrő
               </label>
+              <input type="search" aria-label="Bolt keresése az auditnaplóhoz" maxLength={120} value={storeQuery}
+                onChange={event => { setStoreQuery(event.target.value); setStoreOptionPage(1); }}
+                className="mb-2 w-full bg-[#000b1a] border border-indigo-900/50 rounded-xl p-3 text-sm text-white" />
               <select
+                id="audit-store-filter"
                 value={selectedStoreId}
-                onChange={(e) => handleStoreChange(e.target.value)}
+                onChange={event => {
+                  setSelectedStoreOption(stores.find(store => store.id === event.target.value));
+                  handleStoreChange(event.target.value);
+                }}
                 className="w-full bg-[#000b1a] border border-indigo-900/50 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-indigo-500"
               >
-                <option value="">🏪 Összes bolt ({stores.length})</option>
+                <option value="">🏪 Összes bolt</option>
+                {selectedStoreOption && !stores.some(store => store.id === selectedStoreOption.id) &&
+                  <option value={selectedStoreOption.id}>{selectedStoreOption.name}</option>}
                 {stores.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
                   </option>
                 ))}
               </select>
+              {activeStoreOptions && !activeStoreOptions.data && <p role="alert">A boltok betöltése sikertelen.</p>}
+              {activeStoreOptions?.data && (storeOptionPage > 1 || activeStoreOptions.data.total > recipientLimit) && (
+                <nav aria-label="Boltok lapozása" className="flex items-center justify-between pt-2 text-xs">
+                  <button type="button" disabled={storeOptionPage === 1} onClick={() => setStoreOptionPage(page => page - 1)}>Előző</button>
+                  <span>{storeOptionPage}. oldal</span>
+                  <button type="button" disabled={storeOptionPage * recipientLimit >= activeStoreOptions.data.total}
+                    onClick={() => setStoreOptionPage(page => page + 1)}>Következő</button>
+                </nav>
+              )}
             </div>
 
             <div>

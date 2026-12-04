@@ -300,6 +300,15 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
       await admin.getByRole('table').waitFor();
       await pagination.getByText('1. oldal').waitFor();
       console.log('The administrator can navigate webhook audit pages.');
+      await admin.getByRole('button', { name: /Boltok logjai/ }).click();
+      const auditStoreSearch = admin.getByRole('searchbox', { name: 'Bolt keresése az auditnaplóhoz' });
+      await auditStoreSearch.fill(editedName);
+      const auditStoreFilter = admin.getByLabel('Bolt szűrő', { exact: true });
+      await auditStoreFilter.selectOption({ label: editedName });
+      await auditStoreSearch.fill('no-matching-synthetic-store');
+      await admin.getByRole('option', { name: editedName }).waitFor({ state: 'attached' });
+      assert.equal(await auditStoreFilter.inputValue(), store.id);
+
       await admin.goto(`${webURL}/admin/notifications`);
       await admin.getByRole('button', { name: 'Célzott Felhasználók' }).click();
       const recipientSearch = admin.getByRole('searchbox', { name: 'Célpontok keresése' });

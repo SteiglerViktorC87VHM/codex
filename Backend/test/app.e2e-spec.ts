@@ -796,6 +796,9 @@ describe('Store and authentication HTTP contracts', () => {
 
   it('keeps UTC daily sales distinct across years and preserves the legacy calendar', async () => {
     const orders = dataSource.getRepository(Order);
+    const shops = dataSource.getRepository(Store);
+    const key = randomUUID();
+    const calendarShop = await shops.save({ name: key, slug: key, owner });
     const dated = [
       ['2023-02-28T23:59:59Z', 11, 'PROCESSING'],
       ['2024-02-28T00:00:00Z', 13, 'PENDING'],
@@ -805,11 +808,11 @@ describe('Store and authentication HTTP contracts', () => {
       ['2025-01-02T00:00:00Z', 99, 'CANCELLED'],
     ] as const;
     const fixture = await orders.save(dated.map(([date, total, status]) => ({
-      store_id: store.id, created_at: new Date(date), total, status,
+      store_id: calendarShop.id, created_at: new Date(date), total, status,
     })));
     const other = await orders.save({ store_id: foreignStore.id, created_at: new Date(dated[0][0]), total: 999, status: 'PROCESSING' });
     const http = request(app.getHttpServer());
-    const path = `/analytics/store/${store.id}`;
+    const path = `/analytics/store/${calendarShop.id}`;
     try {
       const current = await http.get(path).query({ calendar: 'iso' }).auth(token, { type: 'bearer' }).expect(200);
       expect(current.body.salesData).toEqual(dated.slice(0, -1).map(([date, sales]) => ({ date: date.slice(0, 10), sales })));
@@ -821,6 +824,7 @@ describe('Store and authentication HTTP contracts', () => {
       expect(missing.body).not.toHaveProperty('salesData');
     } finally {
       await orders.delete([...fixture.map(order => order.id), other.id]);
+      await shops.delete(calendarShop.id);
     }
   });
 
@@ -1029,6 +1033,12 @@ describe('Store and authentication HTTP contracts', () => {
       await call('staff', 'get', recentPath).expect(200).expect({ items: [], total: 0, page: 1, limit: 1 });
 
       await call('otherOwner', 'get', `/order/${ownOrder.id}`).expect(403);
+      const allStoresAudit = await call('admin', 'get', `/audit-logs/admin?storeId=${store.id}`).expect(200);
+      const auditWithoutDirectory = await call('admin', 'get',
+        `/audit-logs/admin?storeId=${store.id}&includeStores=false`).expect(200);
+      expect(allStoresAudit.body.stores).toContainEqual({ id: store.id, name: store.name });
+      expect(auditWithoutDirectory.body).toEqual({ ...allStoresAudit.body, stores: [] });
+      await check('staff', 'get', `/audit-logs/admin?storeId=${store.id}&includeStores=false`, 403);
       const { body: audit } = await call('staff', 'get', `/audit-logs/store/${store.id}`).expect(200);
       const masked = audit.logs.find((entry: AuditLog) => entry.id === log.id);
       expect(masked.metadata).toEqual({ config: { redacted: true }, retained: true });

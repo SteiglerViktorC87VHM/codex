@@ -1,33 +1,10 @@
 'use client';
-import { fetchWithAuth } from '@/src/lib/api';
+import { loadRecipientOptions, recipientLimit, type RecipientOption } from '@/src/lib/recipient-options';
 import { API_URL } from "../../../lib/api-base";
 import { useState, useEffect, useRef } from 'react';
 
 type TabType = 'BROADCAST' | 'STORE' | 'USER';
 type BroadcastTarget = 'ALL' | 'OWNERS' | 'CUSTOMERS';
-
-interface TargetItem {
-  id: string;
-  name: string;
-  detail: string;
-}
-
-function readTargets(value: unknown): { items: TargetItem[]; total: number } {
-  if (!value || typeof value !== 'object' || !('items' in value) || !Array.isArray(value.items) ||
-      !('total' in value) || typeof value.total !== 'number' || !Number.isSafeInteger(value.total) || value.total < 0) {
-    throw new Error('Érvénytelen címzettlista.');
-  }
-  const items: unknown[] = value.items;
-  return { total: value.total, items: items.map(item => {
-    if (!item || typeof item !== 'object' || !('id' in item) || typeof item.id !== 'string' ||
-        !('name' in item) || typeof item.name !== 'string' || !('detail' in item) || typeof item.detail !== 'string') {
-      throw new Error('Érvénytelen címzett.');
-    }
-    return { id: item.id, name: item.name, detail: item.detail };
-  }) };
-}
-
-const recipientLimit = 30;
 
 export default function AdminNotificationCenter() {
   const [activeTab, setActiveTab] = useState<TabType>('BROADCAST');
@@ -39,8 +16,8 @@ export default function AdminNotificationCenter() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [recipientPage, setRecipientPage] = useState(1);
-  const [searchResult, setSearchResult] = useState<{ key: string; data?: ReturnType<typeof readTargets> }>();
-  const [selectedTargets, setSelectedTargets] = useState<TargetItem[]>([]); 
+  const [searchResult, setSearchResult] = useState<{ key: string; data?: Awaited<ReturnType<typeof loadRecipientOptions>> }>();
+  const [selectedTargets, setSelectedTargets] = useState<RecipientOption[]>([]);
   
   // ÚJ: Lenyíló menü állapota és referenciája a "kattintás kívülre" érzékeléshez
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -64,9 +41,8 @@ export default function AdminNotificationCenter() {
     if (activeTab === 'BROADCAST' || !isDropdownOpen) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
-      const params = new URLSearchParams({ kind: activeTab, search: searchQuery, page: String(recipientPage), limit: String(recipientLimit) });
       try {
-        const data = readTargets(await fetchWithAuth(`/notifications/recipient-options?${params}`, { signal: controller.signal }));
+        const data = await loadRecipientOptions(activeTab, searchQuery, recipientPage, controller.signal);
         if (!controller.signal.aborted) setSearchResult({ key: queryKey, data });
       } catch {
         if (!controller.signal.aborted) setSearchResult({ key: queryKey });
@@ -86,7 +62,7 @@ export default function AdminNotificationCenter() {
     setIsDropdownOpen(false);
   };
 
-  const toggleSelection = (item: TargetItem) => setSelectedTargets(current =>
+  const toggleSelection = (item: RecipientOption) => setSelectedTargets(current =>
     current.some(target => target.id === item.id)
       ? current.filter(target => target.id !== item.id) : [...current, item]);
 
