@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { fetchWithAuth } from '@/src/lib/api';
 
@@ -643,13 +644,12 @@ export default function GlobalSettingsPage() {
                   {isClearingCache ? 'Ürítés...' : '🧹 Rendszer Cache Ürítése'}
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => router.push('/admin?tab=webhooks')}
+                <Link
+                  href="/admin/webhooks"
                   className="bg-purple-600/20 hover:bg-purple-600 text-purple-300 hover:text-white px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest transition"
                 >
                   📋 Webhook & Rendszernaplók Megtekintése
-                </button>
+                </Link>
               </div>
             </section>
           )}

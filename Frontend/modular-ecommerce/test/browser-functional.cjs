@@ -272,6 +272,10 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
       await admin.getByLabel('Jelszó', { exact: true }).fill(process.env.SMOKE_ADMIN_PASSWORD);
       await admin.getByRole('button', { name: 'Bejelentkezés', exact: true }).click();
       await admin.waitForURL('**/admin');
+      await admin.goto(`${webURL}/settings`);
+      await admin.getByRole('link', { name: /Webhook & Rendszernaplók/ }).click();
+      await admin.waitForURL('**/admin/webhooks');
+      await admin.getByRole('heading', { name: 'Rendszernaplók' }).waitFor();
       await admin.goto(`${webURL}/admin/webhooks?page=2`);
       const pagination = admin.getByRole('navigation', { name: 'Webhooknapló lapozása' });
       await pagination.getByText('2. oldal').waitFor();
