@@ -31,24 +31,13 @@ export default function CreateStorePage() {
         window.location.href = '/stores';
       }, 1500);
 
-    } catch (err: any) {
-      // --- SZIGORÚBB ÉS OKOSABB HIBAKEZELÉS ---
-      const errorText = err?.message?.toLowerCase() || '';
-      const stringifiedErr = JSON.stringify(err).toLowerCase();
-      
-      // Megnézzük a message-et, a státuszkódot, és magát az error objektumot is "forbidden", "403" vagy "jogosultság" szavakra vadászva
-      if (
-        err?.status === 403 || 
-        errorText.includes('forbidden') || 
-        errorText.includes('jogosultság') ||
-        errorText.includes('403') ||
-        stringifiedErr.includes('403') ||
-        stringifiedErr.includes('forbidden')
-      ) {
-        setError('Nincs jogosultságod a művelet végrehajtásához!');
-      } else {
-        setError(err.message || 'Hiba történt a mentés során. Lehet, hogy ez a név vagy URL már foglalt.');
-      }
+    } catch (failure) {
+      const response = failure && typeof failure === 'object' ? failure : {};
+      const rawMessage: unknown = 'message' in response ? response.message : undefined;
+      const message = Array.isArray(rawMessage)
+        ? rawMessage.filter((value): value is string => typeof value === 'string').join(' ')
+        : typeof rawMessage === 'string' ? rawMessage : '';
+      setError(message || 'Hiba történt az áruház létrehozásakor.');
     } finally {
       setLoading(false);
     }
@@ -69,7 +58,7 @@ export default function CreateStorePage() {
             
             {/* Hibajelölő doboz */}
             {error && (
-              <div className="bg-red-500/10 border border-red-500/30 text-red-400 p-4 rounded-xl text-xs font-bold text-center">
+              <div role="alert" className="bg-red-500/10 border border-red-500/30 text-red-400 p-4 rounded-xl text-xs font-bold text-center">
                 ⚠️ {error}
               </div>
             )}

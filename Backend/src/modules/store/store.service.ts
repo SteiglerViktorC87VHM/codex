@@ -1,4 +1,4 @@
-import { Injectable, ConflictException, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, Injectable, ConflictException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, ILike, FindOptionsWhere, Brackets, QueryFailedError } from 'typeorm';
 import { Store } from './entities/store.entity';
@@ -46,7 +46,7 @@ export class StoreService {
   }
 
   private generateSlug(text: string): string {
-    return text
+    const slug = text
       .toLowerCase()
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
@@ -55,6 +55,8 @@ export class StoreService {
       .replace(/\-\-+/g, '-')
       .replace(/^-+/, '')
       .replace(/-+$/, '');
+    if (!slug) throw new BadRequestException('Az áruház URL azonosítója nem lehet üres.');
+    return slug;
   }
 
 

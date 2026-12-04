@@ -164,6 +164,8 @@ describe('Store and authentication HTTP contracts', () => {
       await http.post('/store').send({ name }).expect(401);
       await http.post('/store').auth(login.access_token, { type: 'bearer' }).send({ name }).expect(403);
       await http.post('/store').auth(token, { type: 'bearer' }).send({ name: 'x' }).expect(400);
+      await http.post('/store').auth(token, { type: 'bearer' }).send({ name: '   ' }).expect(400);
+      await http.post('/store').auth(token, { type: 'bearer' }).send({ name, slug: '%%%' }).expect(400);
       const { body: created } = await http.post('/store').auth(token, { type: 'bearer' }).send({ name }).expect(201);
       expect(created).toMatchObject({ name, slug, owner: { id: owner.id } });
       const persisted = await stores.findOneOrFail({ where: { id: created.id }, relations: ['owner', 'config'] });

@@ -132,6 +132,7 @@ export default function GlobalDashboard() {
                 {/* TÖRLÉS GOMB (Ide bekötve a handleDeleteStore) */}
                 <button 
                   onClick={(e) => handleDeleteStore(e, store.id, store.name)}
+                  aria-label="Bolt törlése"
                   className="size-11 flex items-center justify-center rounded-full bg-red-600/20 text-red-200 hover:bg-red-600 hover:text-white transition"
                   title="Törlés"
                 >

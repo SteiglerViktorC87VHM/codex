@@ -1,9 +1,10 @@
-import { IsString, IsNotEmpty, IsOptional, IsObject, MinLength } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsObject, Matches, MinLength } from 'class-validator';
 
 export class CreateStoreDto {
   @IsString()
   @IsNotEmpty({ message: 'A bolt neve nem lehet üres!' })
   @MinLength(3, { message: 'A bolt nevének legalább 3 karakternek kell lennie!' })
+  @Matches(/\S/, { message: 'A bolt neve nem lehet üres!' })
   name?: string;
 
   @IsString()
