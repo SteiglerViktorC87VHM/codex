@@ -14,83 +14,85 @@ export default function StoreOverview() {
   return <StoreOverviewContent key={storeId} storeId={storeId} />;
 }
 
+interface AnalyticsStat {
+  label: string;
+  value: string;
+  change: string;
+  color: string;
+}
+
+interface StoreAnalytics {
+  stats: AnalyticsStat[];
+  salesData: { date: string; sales: number }[];
+  categoryData: { name: string; count: number }[];
+}
+
+type AnalyticsState =
+  | { status: 'loading' | 'forbidden' | 'error' }
+  | { status: 'ready'; data: StoreAnalytics };
+
+function hasAnalyticsData(value: unknown): value is StoreAnalytics {
+  if (typeof value !== 'object' || value === null) return false;
+  return 'stats' in value && Array.isArray(value.stats) &&
+    'salesData' in value && Array.isArray(value.salesData) &&
+    'categoryData' in value && Array.isArray(value.categoryData);
+}
+
 function StoreOverviewContent({ storeId }: { storeId: string }) {
-  const [loading, setLoading] = useState(true);
-  const [hasAccess, setHasAccess] = useState<boolean | null>(null);
-  
-  // Állapotok a statisztikáknak és a grafikonoknak
-  const [stats, setStats] = useState([
-    { label: 'Havi bevétel', value: '0 Ft', change: '0%', color: 'text-gray-400' },
-    { label: 'Aktív rendelések', value: '0 db', change: '0%', color: 'text-gray-400' },
-    { label: 'Termékek száma', value: '0 db', change: '0%', color: 'text-gray-400' },
-    { label: 'Látogatók', value: '0', change: '0%', color: 'text-gray-400' },
-  ]);
-  const [salesData, setSalesData] = useState<any[]>([]);
-  const [categoryData, setCategoryData] = useState<any[]>([]);
+  const [state, setState] = useState<AnalyticsState>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    const fetchAnalytics = async () => {
-      if (!storeId || storeId === 'undefined') return;
 
+    async function fetchAnalytics() {
       try {
-        const data = await fetchWithAuth(`/analytics/store/${storeId}?calendar=iso`, { signal });
+        const data: unknown = await fetchWithAuth(`/analytics/store/${storeId}?calendar=iso`, { signal });
         if (signal.aborted) return;
-        setHasAccess(true);
-        
-        if (data && Object.keys(data).length > 0) {
-          setStats(data.stats);
-          setSalesData(data.salesData);
-          setCategoryData(data.categoryData);
-        } else {
-          // Mock adatok, amíg a backend végpont el nem készül
-          setStats([
-            { label: 'Havi bevétel', value: '1.250.000 Ft', change: '+12%', color: 'text-green-400' },
-            { label: 'Aktív rendelések', value: '42 db', change: '+5%', color: 'text-blue-400' },
-            { label: 'Termékek száma', value: '18 db', change: '0%', color: 'text-purple-400' },
-            { label: 'Látogatók', value: '1,204', change: '+18%', color: 'text-orange-400' },
-          ]);
-          setSalesData([
-            { date: '09.01', sales: 120000 }, { date: '09.05', sales: 250000 },
-            { date: '09.10', sales: 180000 }, { date: '09.15', sales: 340000 },
-            { date: '09.20', sales: 410000 }, { date: '09.25', sales: 290000 },
-          ]);
-          setCategoryData([
-            { name: 'Elektronika', count: 45 },
-            { name: 'Ruházat', count: 30 },
-            { name: 'Kiegészítők', count: 18 },
-            { name: 'Otthon', count: 25 },
-          ]);
-        }
-      } catch (error: any) {
+        setState(hasAnalyticsData(data) ? { status: 'ready', data } : { status: 'error' });
+      } catch (error) {
         if (signal.aborted) return;
-        // Ha 403 Forbidden hiba érkezik, elkapjuk, és nem logoljuk pirossal a konzolba
-        if (error?.status === 403 || error?.message?.includes('Forbidden') || error?.message?.includes('jogosultságod')) {
-          setHasAccess(false);
-        } else {
-          console.error('Hiba az analitika betöltésekor', error);
-        }
-      } finally {
-        if (!signal.aborted) setLoading(false);
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+        const forbidden = typeof error === 'object' && error !== null && (
+          ('statusCode' in error && error.statusCode === 403) ||
+          ('status' in error && error.status === 403) ||
+          ('message' in error && typeof error.message === 'string' &&
+            /Forbidden|jogosultságod|\(403\)/i.test(error.message))
+        );
+        setState({ status: forbidden ? 'forbidden' : 'error' });
       }
-    };
+    }
 
     void fetchAnalytics();
     return () => controller.abort();
-  }, [storeId]);
+  }, [storeId, attempt]);
 
-  if (loading) return <div className="p-8 text-blue-400 font-bold animate-pulse">Analitika betöltése...</div>;
-
-  // Ha a csapattagnak nincs joga az analitikához, a tiltó képernyőt rendereljük
-  if (hasAccess === false) {
+  if (state.status === 'forbidden') {
     return (
-      <ForbiddenAccess 
-        title="Analitika zárolva" 
-        message="Nincs jogosultságod megtekinteni ennek a boltnak az analitikai adatait." 
+      <ForbiddenAccess
+        title="Analitika zárolva"
+        message="Nincs jogosultságod megtekinteni ennek a boltnak az analitikai adatait."
       />
     );
   }
+  if (state.status !== 'ready') {
+    return state.status === 'loading' ? (
+      <p role="status" className="p-8 text-blue-400 font-bold">Analitika betöltése…</p>
+    ) : (
+      <div className="p-8 text-white">
+        <p role="alert">Az analitika betöltése sikertelen.</p>
+        <button type="button" className="min-h-11 underline" onClick={() => {
+          setState({ status: 'loading' });
+          setAttempt(previous => previous + 1);
+        }}>
+          Újrapróbálás
+        </button>
+      </div>
+    );
+  }
+
+  const { stats, salesData, categoryData } = state.data;
 
   return (
     <div className="p-8 space-y-8 text-white">

@@ -353,6 +353,17 @@ async function run() {
     await page.getByText(orderId, { exact: true }).waitFor();
     await goto(page, storePath);
     await page.getByText('Összes rendelés', { exact: true }).waitFor();
+    const analyticsPath = `${apiURL.origin}/analytics/store/${store.id}?calendar=iso`;
+    for (const [status, payload] of [[503, { message: 'Synthetic unavailable' }], [200, {}]]) {
+      await page.route(analyticsPath, route => route.fulfill({
+        status, json: payload, headers: { 'Access-Control-Allow-Origin': webURL.origin },
+      }), { times: 1 });
+      await goto(page, storePath);
+      await page.getByRole('alert').filter({ hasText: 'Az analitika betöltése sikertelen.' }).waitFor();
+      assert.equal(await page.getByText('Összes rendelés', { exact: true }).count(), 0);
+      await page.getByRole('button', { name: 'Újrapróbálás' }).click();
+      await page.getByText('Összes rendelés', { exact: true }).waitFor();
+    }
     await goto(page, `${storePath}/marketing`);
     const campaign = `Acceptance campaign ${suffix}`;
     await page.getByRole('textbox').fill(campaign);
