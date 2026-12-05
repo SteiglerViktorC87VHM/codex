@@ -1,29 +1,43 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import EditorDialog from '@/src/components/EditorDialog';
 import { fetchWithAuth } from '../../../lib/api';
 
+interface AdminPage {
+  id: string;
+  title: string;
+  slug: string;
+  storeId: string;
+}
+
 export default function AdminPagesPage() {
-  const [pages, setPages] = useState<any[]>([]);
+  const storeId = useSearchParams().get('storeId') || '';
+  return <AdminPagesList key={storeId} storeId={storeId} />;
+}
+
+function AdminPagesList({ storeId }: { storeId: string }) {
+  const [pages, setPages] = useState<AdminPage[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   
   // Állapotok a szerkesztéshez
-  const [editingPage, setEditingPage] = useState<any>(null);
+  const [editingPage, setEditingPage] = useState<AdminPage | null>(null);
   const [editForm, setEditForm] = useState({ title: '', slug: '' });
 
-  const loadPages = async () => {
-    try {
-      const data = await fetchWithAuth('/page');
-      setPages(Array.isArray(data) ? data : []);
-    } catch (error) {
-      console.error("Hiba az oldalak lekérésekor", error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    loadPages();
-  }, []);
+    const controller = new AbortController();
+    const query = storeId ? `?${new URLSearchParams({ storeId })}` : '';
+    fetchWithAuth(`/page${query}`, { signal: controller.signal })
+      .then(data => {
+        if (!Array.isArray(data)) throw new Error('Invalid page list');
+        setPages(data);
+      })
+      .catch(() => { if (!controller.signal.aborted) setLoadError(true); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [storeId, attempt]);
 
   const handleDelete = async (id: string, title: string) => {
     if (!confirm(`Biztosan törlöd a(z) "${title}" oldalt? Ez az összes rajta lévő komponenst is eltünteti!`)) {
@@ -31,19 +45,20 @@ export default function AdminPagesPage() {
     }
     try {
       await fetchWithAuth(`/page/${id}`, { method: 'DELETE' });
-      setPages(pages.filter(p => p.id !== id));
+      setPages(current => current.filter(p => p.id !== id));
     } catch (err) {
       alert('Hiba történt a törlés során.');
     }
   };
 
-  const openEditModal = (page: any) => {
+  const openEditModal = (page: AdminPage) => {
     setEditingPage(page);
     setEditForm({ title: page.title, slug: page.slug });
   };
 
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!editingPage) return;
     try {
       const updatedPage = await fetchWithAuth(`/page/${editingPage.id}`, {
         method: 'PATCH',
@@ -51,7 +66,7 @@ export default function AdminPagesPage() {
       });
       
       // Frissítjük a listát a módosított adatokkal
-      setPages(pages.map(p => p.id === editingPage.id ? { ...p, ...editForm } : p));
+      setPages(current => current.map(p => p.id === editingPage.id ? { ...p, ...updatedPage } : p));
       setEditingPage(null);
     } catch (error) {
       alert('Hiba történt a módosítás során.');
@@ -59,6 +74,16 @@ export default function AdminPagesPage() {
   };
 
   if (loading) return <div className="p-8 text-indigo-400 font-bold animate-pulse text-xl">Oldalak betöltése...</div>;
+  if (loadError) return (
+    <div className="p-8 text-slate-300" role="alert">
+      <p>Az oldalak betöltése nem sikerült.</p>
+      <button type="button" className="mt-4 rounded-lg bg-indigo-600 px-4 py-2 text-white" onClick={() => {
+        setLoading(true);
+        setLoadError(false);
+        setAttempt(current => current + 1);
+      }}>Újrapróbálkozás</button>
+    </div>
+  );
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 text-white relative">
@@ -118,15 +143,11 @@ export default function AdminPagesPage() {
         </table>
       </div>
 
-      {/* Sötét Glassmorphic Modál a Szerkesztéshez */}
-      {editingPage && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="bg-[#000b1a] border border-indigo-500/30 p-8 rounded-2xl shadow-2xl w-full max-w-md animate-in zoom-in-95 duration-200">
-            <h2 className="text-2xl font-black uppercase italic mb-6 text-indigo-400">Oldal Szerkesztése</h2>
+      <EditorDialog title="Oldal szerkesztése" open={!!editingPage} onClose={() => setEditingPage(null)}>
             <form onSubmit={handleUpdate} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Oldal Címe (Title)</label>
-                <input 
+                <label htmlFor="admin-page-title" className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Oldal Címe (Title)</label>
+                <input id="admin-page-title"
                   type="text" 
                   value={editForm.title}
                   onChange={(e) => setEditForm({...editForm, title: e.target.value})}
@@ -135,8 +156,8 @@ export default function AdminPagesPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">URL Azonosító (Slug)</label>
-                <input 
+                <label htmlFor="admin-page-slug" className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">URL Azonosító (Slug)</label>
+                <input id="admin-page-slug"
                   type="text" 
                   value={editForm.slug}
                   onChange={(e) => setEditForm({...editForm, slug: e.target.value})}
@@ -160,9 +181,7 @@ export default function AdminPagesPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </EditorDialog>
     </div>
   );
 }
