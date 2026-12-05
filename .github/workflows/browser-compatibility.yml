@@ -1,0 +1,15 @@
+name: Browser compatibility
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  acceptance:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    uses: ./.github/workflows/verify.yml
+    with:
+      compatibility_browser: ${{ matrix.browser }}
