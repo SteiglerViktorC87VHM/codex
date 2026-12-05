@@ -69,7 +69,7 @@ A két alkalmazásjavítás meglévő végpontokra és ugyanarra a tenantmodellr
 | Integrációk & API | Telepítés, kapcsoló és beállítások, `POST/PATCH /installed-plugins` | A korábbi biztonsági változtatások a titkos és nem deklarált értékeket kihagyják a kezelői válaszból. |
 | Admin értékelések | Jelentettek szűrője, elutasítás, jóváhagyás, törlés | A jelenlegi lapozott API tenant-szűrését és a logikai törlést a 24. fázis igazolja. |
 
-A megfeleltetés a célzottan ellenőrzött oldalak forrására és jelenlegi Chromium-futására vonatkozik. Az eredeti production build ismert Suspense-hibája miatt az eredeti felület teljes dinamikus összevetése nyitva maradt.
+Az eredeti Next fejlesztői példányon és a jelenlegi production builden is megnyílt a szintetikus adminoldal. A címet és a slugot mindkét űrlap megjelenítette. A címszerkesztés és a megerősített törlés mindkét példányban HTTP 200-at adott, és a lista a megfelelő állapotot mutatta. A boltszűrő paraméterét a jelenlegi kliens továbbította. Az eredeti production build ismert Suspense-hibája miatt a teljes dinamikus összevetés nyitva maradt.
 
 ## AUD-138 – További adminműveletek
 
