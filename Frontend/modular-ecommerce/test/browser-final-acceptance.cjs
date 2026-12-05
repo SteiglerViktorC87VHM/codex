@@ -19,6 +19,7 @@ assert.ok(!process.env.DATABASE_URL);
 const tag = randomUUID().slice(0, 8);
 const password = `Synthetic-${randomUUID()}`;
 const headers = token => ({ Authorization: `Bearer ${token}` });
+let currentCase = 'fixtures';
 
 async function run() {
   const db = new Client({
@@ -30,6 +31,8 @@ async function run() {
   const users = [];
   const stores = [];
   const plugins = [];
+  const loginLogs = [];
+  const webhookLogs = [];
   async function fixture(path, data, token) {
     const response = await api.post(path, { data, headers: token ? headers(token) : {} });
     assert.equal(response.status(), 201, path);
@@ -80,6 +83,7 @@ async function run() {
     const delegateGet = path => api.get(path, { headers: headers(delegate.token) });
     const check = async (path, status) => assert.equal((await delegateGet(path)).status(), status, path);
 
+    currentCase = 'H-TEAM-COMBOS.roles-and-revocation';
     async function createRole(name, labels) {
       await go(ownerPage, `${management}/team`);
       await ownerPage.getByRole('button', { name: /Szerepkörök/ }).click();
@@ -182,7 +186,7 @@ async function run() {
 
     async function editAndDelete({ endpoint, rowName, id, dialogTitle, field, otherRowName, read }) {
       const row = name => adminPage.getByRole('row').filter({ hasText: name });
-      assert.equal(await row(otherRowName).count(), 0);
+      await row(otherRowName).waitFor({ state: 'hidden' });
       const before = await read();
       const edit = row(rowName).getByRole('button', { name: 'Szerkesztés' });
       const dialog = adminPage.getByRole('dialog', { name: dialogTitle });
@@ -220,6 +224,7 @@ async function run() {
       assert.deepEqual(after, before.filter(record => record.id !== id));
     }
 
+    currentCase = 'H-ADMIN-PAGES-CRUD.filter-edit-delete';
     const pageTitle = `Helyi oldal ${tag}`;
     const foreignTitle = `Másik oldal ${tag}`;
     const localPage = await fixture('/page', { title: pageTitle, slug: `local-${tag}`, storeId: store.id }, adminToken);
@@ -249,6 +254,7 @@ async function run() {
     });
     console.log(JSON.stringify({ id: 'H-ADMIN-PAGES-CRUD.filter-edit-delete', status: 'PASS', globalBytes, scopedBytes }));
 
+    currentCase = 'H-ADMIN-CATEGORY-CRUD.filter-edit-delete';
     const categoryName = `Próba kategória ${tag}`;
     const foreignName = `Másik kategória ${tag}`;
     const categorySlug = `separate-slug-${tag}`;
@@ -278,6 +284,7 @@ async function run() {
     });
     console.log(JSON.stringify({ id: 'H-ADMIN-CATEGORY-CRUD.filter-edit-delete', status: 'PASS' }));
 
+    currentCase = 'H-ORDERS-FILTER.pagination';
     await go(ownerPage, `${management}/orders`);
     await ownerPage.getByText('Még nincsenek rendelések ebben a boltban.', { exact: true }).waitFor();
     const orders = (await db.query(
@@ -318,6 +325,7 @@ async function run() {
     console.log(JSON.stringify({ id: 'H-ORDERS-FILTER.pagination', status: 'PASS' }));
     console.log(JSON.stringify({ id: 'H-TEAM-COMBOS.invoice-status', status: 'PASS' }));
 
+    currentCase = 'H-PLUGIN-SECRETS.masking-preservation-replacement';
     const pluginName = `Helyi integráció ${tag}`;
     const plugin = await fixture('/plugins', {
       name: pluginName, identifier: `fixture-${tag}`, version: '1', sdk_version: '1', category: 'other',
@@ -414,6 +422,7 @@ async function run() {
     checkStored(await readInstallation(), replacement, 'Második név');
     console.log(JSON.stringify({ id: 'H-PLUGIN-SECRETS.masking-preservation-replacement', status: 'PASS' }));
 
+    currentCase = 'H-PLUGIN-LIFECYCLE.install-disable-archive-reinstall';
     await go(adminPage, '/admin/plugins');
     const pluginRow = adminPage.getByRole('row').filter({ hasText: pluginName });
     const archivePath = `/plugins/${plugin.id}/toggle-archive`;
@@ -452,6 +461,7 @@ async function run() {
     assert.equal((await otherInstallation()).enabled, false);
     console.log(JSON.stringify({ id: 'H-PLUGIN-LIFECYCLE.install-disable-archive-reinstall', status: 'PASS' }));
 
+    currentCase = 'H-PREF-STORE.persistence';
     const buyer = await account('buyer', 'user');
     const buyerPage = await pageFor(buyer.token);
     await db.query('UPDATE orders SET user_id = $1 WHERE id = ANY($2::uuid[])', [buyer.id, [orders[0].id, foreignOrder.id]]);
@@ -516,6 +526,7 @@ async function run() {
     }
     console.log(JSON.stringify({ id: 'H-PREF-STORE.persistence', status: 'PASS' }));
 
+    currentCase = 'H-PROFILE-DELETE.http-only';
     const disposable = await account('disposable', 'user');
     const secondSession = await login(disposable.email, password);
     const profilePath = `/user/${disposable.id}`;
@@ -528,6 +539,7 @@ async function run() {
     }
     console.log(JSON.stringify({ id: 'H-PROFILE-DELETE.http-only', status: 'PASS' }));
 
+    currentCase = 'H-ANALYTICS-YEARS.calendar-and-empty-state';
     const calendar = await fixture('/store', { name: `Calendar ${tag}` }, owner.token);
     stores.push(calendar.id);
     const chartRoute = `/stores/${calendar.id}`;
@@ -560,6 +572,7 @@ async function run() {
     }
     console.log(JSON.stringify({ id: 'H-ANALYTICS-YEARS.calendar-and-empty-state', status: 'PASS' }));
 
+    currentCase = 'H-ADMIN-ANALYTICS.multi-year-growth';
     await db.query(`UPDATE stores SET "createdAt" = '2023-12-31 13:00:00' WHERE id = $1`, [calendar.id]);
     await db.query(`UPDATE stores SET "createdAt" = '2025-01-01 13:00:00' WHERE id = $1`, [foreign.id]);
     await db.query(`UPDATE users SET "createdAt" = '2024-02-29 12:00:00' WHERE id = $1`, [buyer.id]);
@@ -580,6 +593,7 @@ async function run() {
     await adminPage.locator('.recharts-wrapper').getByText('2024.02.29', { exact: true }).waitFor();
     console.log(JSON.stringify({ id: 'H-ADMIN-ANALYTICS.multi-year-growth', status: 'PASS' }));
 
+    currentCase = 'H-ADMIN-COUPON-CRUD.create-filter-edit-delete';
     await go(delegatePage, '/admin/coupons');
     await delegatePage.waitForURL('**/stores');
     const couponCode = `LOCAL-${tag.toUpperCase()}`;
@@ -640,6 +654,7 @@ async function run() {
     assert.deepEqual(await readCoupon(foreignCoupon.id), foreignCouponBefore);
     console.log(JSON.stringify({ id: 'H-ADMIN-COUPON-CRUD.create-filter-edit-delete', status: 'PASS' }));
 
+    currentCase = 'H-ADMIN-STORE-CRUD.search-filter-edit-delete';
     await checkProtectedDelete('/store', calendar.id);
     await go(adminPage, `/admin/stores?ownerId=${encodeURIComponent(owner.id)}`);
     const storeRow = name => adminPage.getByRole('row').filter({ hasText: name });
@@ -686,6 +701,7 @@ async function run() {
     assert.equal((await readStore(foreign.id)).name, foreign.name);
     console.log(JSON.stringify({ id: 'H-ADMIN-STORE-CRUD.search-filter-edit-delete', status: 'PASS' }));
 
+    currentCase = 'H-ADMIN-REVIEW-CRUD.filter-paginate-moderate-delete';
     const reviewCategory = await fixture('/categories', { name: `Értékelés ${tag}`, storeId: store.id }, adminToken);
     const reviewSeed = await db.query(
       `WITH catalogue AS (
@@ -714,7 +730,7 @@ async function run() {
     await adminPage.getByRole('checkbox', { name: /Élő frissítés/ }).uncheck();
     await selectStore(store.name);
     await adminPage.getByText(reviews[0].title, { exact: true }).waitFor();
-    assert.equal(await adminPage.getByText(foreignReview.title, { exact: true }).count(), 0);
+    await adminPage.getByText(foreignReview.title, { exact: true }).waitFor({ state: 'hidden' });
     const reviewPagination = adminPage.getByRole('navigation', { name: 'Értékelések lapozása' });
     const nextReviews = watch(adminPage, 'GET', '/reviews/admin/all');
     await reviewPagination.getByRole('button', { name: 'Következő' }).click();
@@ -761,13 +777,14 @@ async function run() {
     assert.deepEqual(await reviewRead(foreignReview.id), { isFlagged: true, deletedAt: null });
     console.log(JSON.stringify({ id: 'H-ADMIN-REVIEW-CRUD.filter-paginate-moderate-delete', status: 'PASS' }));
 
+    currentCase = 'H-ADMIN-PRODUCT-CRUD.search-page-edit-delete';
     await go(delegatePage, '/admin/products');
     await delegatePage.waitForURL('**/stores');
     await go(adminPage, '/admin/products');
     await selectStore(store.name);
     const productRows = (await db.query('SELECT id, name FROM products WHERE "storeId" = $1 ORDER BY "createdAt" DESC, id DESC', [store.id])).rows;
     await adminPage.getByText(productRows[0].name, { exact: true }).waitFor();
-    assert.equal(await adminPage.getByText(foreignReviewProduct.name, { exact: true }).count(), 0);
+    await adminPage.getByText(foreignReviewProduct.name, { exact: true }).waitFor({ state: 'hidden' });
     const productPageTwo = watch(adminPage, 'GET', '/product');
     await adminPage.getByRole('button', { name: 'Következő' }).click();
     const pagedProducts = await productPageTwo;
@@ -818,8 +835,174 @@ async function run() {
     assert.equal(await readProduct(targetProduct.id), undefined);
     assert.deepEqual(await readProduct(foreignReviewProduct.id), foreignProductBefore);
     console.log(JSON.stringify({ id: 'H-ADMIN-PRODUCT-CRUD.search-page-edit-delete', status: 'PASS' }));
+
+    currentCase = 'H-ADMIN-USER-COMBOS.roles-search-and-delete';
+    const pagedAccounts = (await db.query(
+      `INSERT INTO users (email, password, "createdAt")
+       SELECT $1 || number::text || '@example.test', 'unused', now() - number * interval '1 minute'
+       FROM generate_series(1, 30) AS number RETURNING id`, [`p24-user-page-${tag}-`]
+    )).rows.map(user => user.id);
+    users.push(...pagedAccounts);
+    await db.query('INSERT INTO store_member ("userId", "storeId") SELECT unnest($1::uuid[]), $2', [pagedAccounts, store.id]);
+    await go(delegatePage, '/admin/users');
+    await delegatePage.waitForURL('**/stores');
+    await go(adminPage, '/admin/users');
+    await selectStore(store.name);
+    const userRow = email => adminPage.getByRole('row').filter({ hasText: email });
+    await userRow(delegate.email).waitFor();
+    await userRow(owner.email).waitFor();
+    await userRow(otherOwner.email).waitFor({ state: 'hidden' });
+    const userIds = (await db.query(
+      'SELECT id FROM users WHERE id = ANY($1::uuid[]) ORDER BY "createdAt" DESC, id DESC',
+      [[owner.id, delegate.id, ...pagedAccounts]]
+    )).rows.map(user => user.id);
+    const usersPageTwo = watch(adminPage, 'GET', '/user');
+    await adminPage.getByRole('button', { name: 'Következő' }).click();
+    const pagedUsers = await usersPageTwo;
+    assert.equal(new URL(pagedUsers.url()).searchParams.get('page'), '2');
+    assert.deepEqual((await pagedUsers.json()).items.map(user => user.id), userIds.slice(30));
+    await adminPage.getByRole('button', { name: 'Előző' }).click();
+    await userRow(delegate.email).waitFor();
+    const userSearch = adminPage.getByPlaceholder(/Keresés név, e-mail vagy rang/);
+    async function searchUsers(value) {
+      await userSearch.fill(value);
+      await userSearch.press('Enter');
+      await adminPage.waitForURL(url => url.searchParams.get('search') === value);
+    }
+    await searchUsers(`empty-${tag}`);
+    await adminPage.getByText('Nincs regisztrált felhasználó a rendszerben a megadott szűrésekkel.', { exact: true }).waitFor();
+    await searchUsers('store_owner');
+    await userRow(owner.email).waitFor();
+    await userRow(delegate.email).waitFor({ state: 'hidden' });
+    await userRow(otherOwner.email).waitFor({ state: 'hidden' });
+    await searchUsers(delegate.email);
+    await userRow(delegate.email).waitFor();
+    const userPath = `/user/${delegate.id}`;
+    const readUser = async id => (await db.query('SELECT id, username, role, "passwordVersion" FROM users WHERE id = $1', [id])).rows[0];
+    const initialUser = await readUser(delegate.id);
+    const initialOther = await readUser(otherOwner.id);
+    const updatedUserName = `Moderált fiók ${tag}`;
+    for (const [index, role] of ['STORE_OWNER', 'ADMIN', 'USER'].entries()) {
+      await userRow(delegate.email).getByRole('button', { name: 'Szerkesztés' }).click();
+      const dialog = adminPage.getByRole('dialog', { name: 'Felhasználó szerkesztése' });
+      await dialog.getByLabel('Felhasználónév').fill(updatedUserName);
+      await dialog.getByLabel('Szerepkör').selectOption(role);
+      const updated = watch(adminPage, 'PATCH', `${userPath}/admin-update`);
+      adminPage.once('dialog', feedback => feedback.accept());
+      await dialog.getByRole('button', { name: 'Mentés' }).click();
+      assert.equal((await updated).status(), 200);
+      await dialog.waitFor({ state: 'hidden' });
+      assert.deepEqual(await readUser(delegate.id), {
+        id: delegate.id, username: updatedUserName, role: role.toLowerCase(), passwordVersion: initialUser.passwordVersion + index + 1,
+      });
+    }
+    assert.equal((await delegateGet(userPath)).status(), 401);
+    await adminPage.reload();
+    await userRow(delegate.email).getByText(updatedUserName, { exact: true }).waitFor();
+    await searchUsers(updatedUserName);
+    await userRow(delegate.email).waitFor();
+    const deniedUserDelete = await api.delete(`${userPath}/admin-delete`, { headers: headers(buyer.token) });
+    assert.equal(deniedUserDelete.status(), 403);
+    const invalidUserDelete = await api.delete('/user/invalid-id/admin-delete', { headers: adminHeaders });
+    assert.equal(invalidUserDelete.status(), 400);
+    const deleteUser = userRow(delegate.email).getByRole('button', { name: 'Törlés' });
+    adminPage.once('dialog', confirm => confirm.dismiss());
+    await deleteUser.click();
+    assert.ok(await readUser(delegate.id));
+    const userDeleted = watch(adminPage, 'DELETE', `${userPath}/admin-delete`);
+    adminPage.once('dialog', async confirm => {
+      await confirm.accept();
+      adminPage.once('dialog', feedback => feedback.accept());
+    });
+    await deleteUser.click();
+    assert.equal((await userDeleted).status(), 200);
+    await userRow(delegate.email).waitFor({ state: 'hidden' });
+    assert.equal(await readUser(delegate.id), undefined);
+    assert.deepEqual(await readUser(otherOwner.id), initialOther);
+    console.log(JSON.stringify({ id: 'H-ADMIN-USER-COMBOS.roles-search-and-delete', status: 'PASS' }));
+
+    currentCase = 'H-ADMIN-LOGS-FILTERS.webhook-and-login';
+    const webhookType = `p24-webhook-${tag}`;
+    const hiddenValue = `Synthetic-${randomUUID()}`;
+    const seededEvents = (await db.query(
+      `INSERT INTO webhook_events (event_type, payload, created_at)
+       SELECT $1, $2, now() - number * interval '1 minute' FROM generate_series(1, 51) AS number
+       RETURNING id, created_at`, [webhookType, { status: 'fixture', client_secret: hiddenValue }]
+    )).rows.sort((left, right) => right.created_at - left.created_at);
+    webhookLogs.push(...seededEvents.map(event => event.id));
+    await go(ownerPage, '/admin/webhooks');
+    await ownerPage.waitForURL('**/stores');
+    await go(adminPage, '/admin/webhooks');
+    const webhookSearch = adminPage.getByPlaceholder(/Keresés esemény típusa/);
+    await webhookSearch.fill(webhookType);
+    await webhookSearch.press('Enter');
+    const firstEvent = adminPage.getByRole('row').filter({ hasText: seededEvents[0].id });
+    await firstEvent.waitFor();
+    const webhookDetail = await Promise.all([
+      adminPage.waitForEvent('dialog').then(async alert => {
+        const message = alert.message();
+        await alert.accept();
+        return message;
+      }),
+      firstEvent.getByRole('button', { name: 'JSON' }).click(),
+    ]).then(([message]) => message);
+    assert.match(webhookDetail, /"status": "fixture"/);
+    assert.ok(!webhookDetail.includes(hiddenValue) && !webhookDetail.includes('client_secret'));
+    const webhookPageTwo = watch(adminPage, 'GET', '/webhook-events');
+    const webhookPagination = adminPage.getByRole('navigation', { name: 'Webhooknapló lapozása' });
+    await webhookPagination.getByRole('button', { name: 'Következő' }).click();
+    const nextWebhook = await webhookPageTwo;
+    assert.equal(new URL(nextWebhook.url()).searchParams.get('page'), '2');
+    assert.deepEqual((await nextWebhook.json()).items.map(event => event.id), [seededEvents[50].id]);
+    await adminPage.getByRole('row').filter({ hasText: seededEvents[50].id }).waitFor();
+    await webhookPagination.getByRole('button', { name: 'Előző' }).click();
+    await firstEvent.waitFor();
+
+    const loginMarker = `p24-audit-${tag}`;
+    const city = `Tesztváros ${tag}`;
+    const ip = '192.0.2.41';
+    const loginIds = (await db.query(
+      `INSERT INTO login_audit_logs ("attemptedEmail", success, "ipAddress", city, "userAgent") VALUES
+        ($1, true, $5, $6, 'P24 Browser Fixture/1.0'),
+        ($2, false, $5, $6, 'P24 Browser Fixture/2.0'),
+        ($3, true, '192.0.2.42', $6, 'P24 Browser Fixture/3.0'),
+        ($4, true, $5, 'Másik város', 'P24 Browser Fixture/4.0')
+        RETURNING id, "attemptedEmail"`,
+      [`${loginMarker}-success@example.test`, `${loginMarker}-failed@example.test`,
+        `${loginMarker}-other-ip@example.test`, `${loginMarker}-other-city@example.test`, ip, city]
+    )).rows;
+    loginLogs.push(...loginIds.map(log => log.id));
+    await adminPage.getByRole('button', { name: /Belépési napló/ }).click();
+    const searchLogin = adminPage.getByPlaceholder(/E-mail, név, Chrome/);
+    const ipFilter = adminPage.getByPlaceholder(/127\.0\.0\.1/);
+    const cityFilter = adminPage.getByPlaceholder(/Pécs, Szekszárd/);
+    const successFilter = adminPage.getByRole('combobox');
+    await searchLogin.fill(loginMarker);
+    await cityFilter.fill(city);
+    await ipFilter.fill(ip);
+    const filteredLogin = adminPage.waitForResponse(response => {
+      const { pathname, searchParams } = new URL(response.url());
+      return pathname === '/auth/login-logs' && searchParams.get('search') === loginMarker &&
+        searchParams.get('success') === 'true' && searchParams.get('city') === city && searchParams.get('ip') === ip;
+    });
+    await successFilter.selectOption('true');
+    assert.deepEqual((await (await filteredLogin).json()).map(entry => entry.id), [loginIds[0].id]);
+    await adminPage.getByText(`(${loginIds[0].attemptedEmail})`, { exact: true }).waitFor();
+    assert.equal(await adminPage.getByText(`(${loginIds[1].attemptedEmail})`, { exact: true }).count(), 0);
+    await adminPage.getByRole('button', { name: /User-Agent/ }).click();
+    await adminPage.getByText('P24 Browser Fixture/1.0', { exact: true }).waitFor();
+    await adminPage.getByRole('button', { name: /Bezárás/ }).click();
+    await adminPage.getByText('P24 Browser Fixture/1.0', { exact: true }).waitFor({ state: 'hidden' });
+    await successFilter.selectOption('false');
+    await adminPage.getByText(`(${loginIds[1].attemptedEmail})`, { exact: true }).waitFor();
+    await ipFilter.fill('192.0.2.99');
+    await adminPage.getByText('Nincs a szűrésnek megfelelő belépési bejegyzés.', { exact: true }).waitFor();
+    assert.equal((await api.get('/auth/login-logs', { headers: headers(buyer.token) })).status(), 403);
+    console.log(JSON.stringify({ id: 'H-ADMIN-LOGS-FILTERS.webhook-and-login', status: 'PASS' }));
   } finally {
     try {
+      if (webhookLogs.length) await db.query('DELETE FROM webhook_events WHERE id = ANY($1::uuid[])', [webhookLogs]);
+      if (loginLogs.length) await db.query('DELETE FROM login_audit_logs WHERE id = ANY($1::uuid[])', [loginLogs]);
       if (stores.length) {
         await db.query('DELETE FROM installed_plugins WHERE store_id = ANY($1::uuid[])', [stores]);
         await db.query('DELETE FROM stores WHERE id = ANY($1::uuid[])', [stores]);
@@ -833,6 +1016,7 @@ async function run() {
 }
 
 run().catch(error => {
-  console.error(error.message);
+  if (process.env.GITHUB_ACTIONS === 'true') console.error(`::error title=Phase 24 browser acceptance::${currentCase} failed`);
+  console.error(`${currentCase}: ${error.message}`);
   process.exitCode = 1;
 });

@@ -4,14 +4,14 @@ Kiindulás: `e8857da265688fbc7fbf6067e2b0ebf43498aa93` a `codex/audit-phase-3` �
 
 | Állapot | 23. fázis | 24. fázis |
 | --- | ---: | ---: |
-| PASS | 94 | 103 |
+| PASS | 94 | 105 |
 | FIXED | 11 | 12 |
 | FAIL | 0 | 0 |
-| NOT TESTED | 31 | 21 |
+| NOT TESTED | 31 | 19 |
 | BLOCKED | 6 | 6 |
 | NOT IMPLEMENTED | 4 | 4 |
 
-A kiindulási 31 nyitott esetből 10 lezárt. A helyi igazolt lefedettség 115/136, azaz 84,6%. A részleges altesztek nem változtatták meg a szülőeset állapotát.
+A kiindulási 31 nyitott esetből 12 lezárt. A helyi igazolt lefedettség 117/136, azaz 86,0%. A részleges altesztek nem változtatták meg a szülőeset állapotát.
 
 ## AUD-131 – Delegált hozzáférés és kuponkezelés
 
@@ -81,6 +81,12 @@ Az eredeti Next fejlesztői példányon és a jelenlegi production builden is me
 ## AUD-139 – Tényleges helyi kiesés
 
 A szintetikus fiók a PostgreSQL- és Redis-konténer külön leállítása előtt és után be tudott jelentkezni ugyanabban a Chromiumpéldányban. Leállított Redis mellett a bejelentkezés HTTP 503-mal elutasítva, leállított PostgreSQL mellett HTTP 500 és látható hibaüzenet. A kitöltött jelszómező mindkét hibánál megmaradt. Hibás válasz után a böngészőben nem keletkezett hitelesítési token. A szolgáltatások újraindítása után ugyanaz az űrlap HTTP 201-et kapott és megnyílt a vásárlói felület. A többi kritikus oldal tényleges kiesési kombinációi nyitva maradtak. [Kézi reprodukció](MANUAL_ACCEPTANCE_TEST.md#elkülönített-bejelentkezési-kieséspróba)
+
+## AUD-140 – Admin fiók- és naplókezelés
+
+A felhasználólista boltra, e-mailre, névre és rangra szűrt. Az üres találat és a 30+2-es lapozás egyezett a PostgreSQL-lel. A szintetikus felhasználó mindhárom platformrangra állítása, a név megőrzése újratöltés után, a régi token elutasítása és mindkét törlési ág igazolt. Az idegen bolt tulajdonosi rekordja változatlan maradt.
+
+A webhooklista 50+1 szintetikus eseményen lapozható. A részlet megjelenítette a megengedett státuszmezőt, a tárolt titok kimaradt. A belépési nézetben együttesen működött a sikeresség, e-mail, város és IP szerinti szűrés, valamint az üres eredmény és a User-Agent részlete. Ez a lista korlátozott elemszámmal működik, saját lapozó nélkül. Nem adminisztrátori lekérésre 403 érkezett.
 
 ## Környezet és regresszió
 
