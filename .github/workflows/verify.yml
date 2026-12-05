@@ -218,15 +218,15 @@ jobs:
           mkdir -p "$SMOKE_ACCEPTANCE_ARTIFACTS"
           if ! node Frontend/modular-ecommerce/test/browser-acceptance.cjs | tee "$SMOKE_ACCEPTANCE_ARTIFACTS/results.jsonl"; then
             node - "$SMOKE_ACCEPTANCE_ARTIFACTS/results.jsonl" <<'JS'
-            const ids = require('node:fs').readFileSync(process.argv[2], 'utf8')
-              .split('\n').flatMap(line => {
-                try {
-                  const { id, status } = JSON.parse(line);
-                  return status === 'FAIL' && /^[A-Z0-9-]+$/.test(id) ? [id] : [];
-                } catch { return []; }
-              });
-            console.log(`::error title=Browser acceptance::${process.env.SMOKE_BROWSER}: ${ids.length ? ids.join(', ') : 'Suite stopped before reporting a failed case'}`);
-            JS
+          const ids = require('node:fs').readFileSync(process.argv[2], 'utf8')
+            .split('\n').flatMap(line => {
+              try {
+                const { id, status } = JSON.parse(line);
+                return status === 'FAIL' && /^[A-Z0-9-]+$/.test(id) ? [id] : [];
+              } catch { return []; }
+            });
+          console.log(`::error title=Browser acceptance::${process.env.SMOKE_BROWSER}: ${ids.length ? ids.join(', ') : 'Suite stopped before reporting a failed case'}`);
+          JS
             exit 1
           fi
       - uses: actions/upload-artifact@v4
