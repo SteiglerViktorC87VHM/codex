@@ -161,16 +161,22 @@ jobs:
           export SMOKE_API_URL=http://localhost:3600 SMOKE_WEB_URL=http://localhost:3601
           export SMOKE_SYNTHETIC_DB=yes SMOKE_MAILPIT_URL=http://localhost:8025 SMOKE_CSP_ENFORCE=yes
           cd Frontend/modular-ecommerce
-          node test/browser-functional.cjs
-          node test/browser-ui.cjs
-          node test/builder-drafts.cjs
-          node test/browser-accessibility.cjs
+          run_browser_suite() {
+            if ! node "test/$1.cjs"; then
+              echo "::error title=Chromium regression::$1 failed"
+              return 1
+            fi
+          }
+          run_browser_suite browser-functional
+          run_browser_suite browser-ui
+          run_browser_suite builder-drafts
+          run_browser_suite browser-accessibility
           if [ "$FULL_BROWSER_ACCEPTANCE" = yes ]; then
             export SMOKE_ACCEPTANCE_ARTIFACTS="$RUNNER_TEMP/browser-acceptance"
             mkdir -p "$SMOKE_ACCEPTANCE_ARTIFACTS"
-            node test/browser-acceptance.cjs | tee "$SMOKE_ACCEPTANCE_ARTIFACTS/results.jsonl"
+            run_browser_suite browser-acceptance | tee "$SMOKE_ACCEPTANCE_ARTIFACTS/results.jsonl"
             for suite in browser-account-acceptance browser-builder-acceptance browser-catalog-acceptance browser-final-acceptance; do
-              node "test/$suite.cjs" | tee "$SMOKE_ACCEPTANCE_ARTIFACTS/$suite.jsonl"
+              run_browser_suite "$suite" | tee "$SMOKE_ACCEPTANCE_ARTIFACTS/$suite.jsonl"
             done
 
             kill "$api_pid"
@@ -186,7 +192,7 @@ jobs:
             (cd ../../Backend && exec env PORT=3600 NODE_ENV=test SWAGGER_ENABLED=false node --require ./test/browser/providers.cjs dist/main.js) > "$RUNNER_TEMP/provider-backend.log" 2>&1 &
             api_pid=$!
             curl -fsS --retry 20 --retry-connrefused --retry-delay 1 "$SMOKE_API_URL/health/ready"
-            node test/browser-payment-acceptance.cjs | tee "$SMOKE_ACCEPTANCE_ARTIFACTS/browser-payment-acceptance.jsonl"
+            run_browser_suite browser-payment-acceptance | tee "$SMOKE_ACCEPTANCE_ARTIFACTS/browser-payment-acceptance.jsonl"
           fi
       - name: Cross-browser acceptance
         if: inputs.compatibility_browser != ''
