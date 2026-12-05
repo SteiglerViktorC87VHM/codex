@@ -114,3 +114,10 @@ node test/browser-final-acceptance.cjs
 ```
 
 A Firefox- és WebKit-kompatibilitás kézzel indítható a **Browser compatibility** munkafolyamatból, amint a GitHub regisztrálta az alapértelmezett ágon. Addig a fejlesztési ágon a **Verify** `compatibility_browser` bemenetével külön indítható a két motor. A kompatibilitási futás a közös böngészőcsomagot hajtja végre helyi fixture-ökkel. [Eredmények és korlátok](CODEX_BROWSER_ACCEPTANCE_FINAL.md)
+
+### Elkülönített bejelentkezési kieséspróba
+
+1. Hozz létre egy szintetikus vásárlót a loopback API-n. Chromiumban ellenőrizd a friss bejelentkezést, majd töröld az adott helyi böngészőlap munkamenetét.
+2. Nyisd meg a bejelentkezést, töltsd ki a mezőket, és állítsd le az elkülönített Redis-konténert. Küldd el az űrlapot. Várt eredmény a HTTP 503, látható hibaüzenet, kitöltve maradt mezők és hiányzó `token` a helyi tárolóban.
+3. Indítsd újra a Redis-konténert, várd meg a `redis-cli ping` válaszát, majd küldd el ismét a megmaradt űrlapot. Várt eredmény a HTTP 201 és a vásárlói felület.
+4. Ismételd meg a próbát a külön PostgreSQL-konténer leállításával. A rögzített kiesési válasz HTTP 500, az oldal hibaüzenetet ad és nem keletkezik token. Újraindítás és sikeres `pg_isready` után ugyanaz az űrlap ismét HTTP 201-et kap.

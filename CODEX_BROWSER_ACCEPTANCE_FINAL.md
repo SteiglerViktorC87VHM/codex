@@ -78,6 +78,10 @@ A megfeleltetés a célzottan ellenőrzött oldalak forrására és jelenlegi Ch
 - **Kuponok.** Boltszűrés és üres lista, túl magas százalék elutasítása, létrehozás, szerkesztés, deaktiválás, újratöltés és mindkét törlési ág. Az idegen bolt kuponja változatlan.
 - **Értékelések.** Boltszűrés, 30+1 lapozás, csak jelentettek, üres lista, elutasítás, jóváhagyással törlés és közvetlen admin törlés. A törlések PostgreSQL-ben logikai törlésként jelentek meg, az idegen értékelés megmaradt.
 
+## AUD-139 – Tényleges helyi kiesés
+
+A szintetikus fiók a PostgreSQL- és Redis-konténer külön leállítása előtt és után be tudott jelentkezni ugyanabban a Chromiumpéldányban. Leállított Redis mellett a bejelentkezés HTTP 503-mal elutasítva, leállított PostgreSQL mellett HTTP 500 és látható hibaüzenet. A kitöltött jelszómező mindkét hibánál megmaradt. Hibás válasz után a böngészőben nem keletkezett hitelesítési token. A szolgáltatások újraindítása után ugyanaz az űrlap HTTP 201-et kapott és megnyílt a vásárlói felület. A többi kritikus oldal tényleges kiesési kombinációi nyitva maradtak. [Kézi reprodukció](MANUAL_ACCEPTANCE_TEST.md#elkülönített-bejelentkezési-kieséspróba)
+
 ## Környezet és regresszió
 
 Elkülönített PostgreSQL 15, Redis 7, Mailpit, loopback API és frontend, Node.js 24 és Chromium. Az új böngészős futásban a címezhető szolgáltatások csak helyi fixture-ek. A fázis alkalmazásváltozásai két frontend kezelőoldalt érintenek. Adatbázis-migráció nem készült. Megismételt migráció és sémaellenőrzés sikerült.
