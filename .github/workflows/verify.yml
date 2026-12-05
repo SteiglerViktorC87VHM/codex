@@ -154,7 +154,7 @@ jobs:
             export SMOKE_ACCEPTANCE_ARTIFACTS="$RUNNER_TEMP/browser-acceptance"
             mkdir -p "$SMOKE_ACCEPTANCE_ARTIFACTS"
             node test/browser-acceptance.cjs | tee "$SMOKE_ACCEPTANCE_ARTIFACTS/results.jsonl"
-            for suite in browser-account-acceptance browser-builder-acceptance browser-catalog-acceptance; do
+            for suite in browser-account-acceptance browser-builder-acceptance browser-catalog-acceptance browser-final-acceptance; do
               node "test/$suite.cjs" | tee "$SMOKE_ACCEPTANCE_ARTIFACTS/$suite.jsonl"
             done
 

@@ -2,6 +2,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { ProductPicker } from '@/src/components/ProductPicker';
+import StoreManagementGate from '@/src/components/StoreManagementGate';
 import { fetchWithAuth } from '../../../../lib/api';
 
 type CouponScope = 'ALL_PRODUCTS' | 'CATEGORY' | 'SPECIFIC_PRODUCTS';
@@ -52,6 +53,14 @@ function toDatetimeLocalValue(iso?: string | null): string {
 }
 
 export default function StoreCouponsPage() {
+  return (
+    <StoreManagementGate section="products" title="Kuponkezelés zárolva" message="Nincs jogosultságod a bolt kuponjainak kezeléséhez.">
+      <StoreCoupons />
+    </StoreManagementGate>
+  );
+}
+
+function StoreCoupons() {
   const params = useParams();
   const router = useRouter();
   const storeId = Array.isArray(params?.storeId) ? params.storeId[0] : params?.storeId;
@@ -59,6 +68,7 @@ export default function StoreCouponsPage() {
   const [coupons, setCoupons] = useState<CouponItem[]>([]);
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [editingCouponId, setEditingCouponId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
@@ -66,10 +76,14 @@ export default function StoreCouponsPage() {
   const loadData = useCallback(async () => {
     if (!storeId) return;
     setLoading(true);
+    setLoadError(false);
     try {
-      const couponRes = await fetchWithAuth(`/coupon/store/${storeId}`).catch(() => []);
-
-      setCoupons(Array.isArray(couponRes) ? couponRes : []);
+      const couponRes = await fetchWithAuth(`/coupon/store/${storeId}`);
+      if (!Array.isArray(couponRes)) throw new Error('Invalid coupon list');
+      setCoupons(couponRes);
+    } catch {
+      setCoupons([]);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -446,6 +460,13 @@ export default function StoreCouponsPage() {
         {loading ? (
           <div className="p-10 text-center text-blue-400 animate-pulse font-bold">
             Kuponok betöltése...
+          </div>
+        ) : loadError ? (
+          <div className="p-10 text-center text-gray-300" role="alert">
+            <p>A kuponlista betöltése nem sikerült.</p>
+            <button type="button" className="mt-4 px-4 py-2 rounded-lg bg-blue-600 text-white" onClick={loadData}>
+              Újrapróbálkozás
+            </button>
           </div>
         ) : coupons.length === 0 ? (
           <div className="p-10 text-center text-gray-500 italic">
