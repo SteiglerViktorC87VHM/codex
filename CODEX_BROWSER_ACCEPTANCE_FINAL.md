@@ -4,14 +4,14 @@ Kiindulás: `e8857da265688fbc7fbf6067e2b0ebf43498aa93` a `codex/audit-phase-3` �
 
 | Állapot | 23. fázis | 24. fázis |
 | --- | ---: | ---: |
-| PASS | 94 | 99 |
+| PASS | 94 | 103 |
 | FIXED | 11 | 12 |
 | FAIL | 0 | 0 |
-| NOT TESTED | 31 | 25 |
+| NOT TESTED | 31 | 21 |
 | BLOCKED | 6 | 6 |
 | NOT IMPLEMENTED | 4 | 4 |
 
-A kiindulási 31 nyitott esetből 6 lezárt. A helyi igazolt lefedettség 111/136, azaz 81,6%. A részleges altesztek nem változtatták meg a szülőeset állapotát.
+A kiindulási 31 nyitott esetből 10 lezárt. A helyi igazolt lefedettség 115/136, azaz 84,6%. A részleges altesztek nem változtatták meg a szülőeset állapotát.
 
 ## AUD-131 – Delegált hozzáférés és kuponkezelés
 
@@ -61,6 +61,22 @@ Az üres bolt grafikonján megjelent a „Nincs adat” felirat. Az ISO-dátumú
 A nyitott böngészős és részben implementált esetek eredeti azonosítóval szerepelnek a CSV-ben. Külön nyitott a fizetési jogosultsági mátrix, a teljes rendelésállapot-gép, a fennmaradó adminfelületek, termék- és Builder-variációk, a marketinghatás, a böngészős kiesési mátrix és a dinamikus paritás. A hat blokkolt eset kiadási feltételei elkülönítve maradtak. A négy eredetileg sem implementált funkció állapota változatlan.
 
 A két alkalmazásjavítás meglévő végpontokra és ugyanarra a tenantmodellre épül. A 23. fázis forrásalapú leltára szerint a bolti rendeléskereső, az állapotszűrő és a vásárlói fióktörlő felület az eredeti verzióban sem szerepelt. A 24. fázis nem végezte el a teljes dinamikus paritásvizsgálatot. [Eredeti összevetés](CODEX_BROWSER_ACCEPTANCE_COMPLETION.md#aud-130--eredeti-változat-fennmaradó-esetek-és-regresszió)
+
+| Eredeti felület | Eredeti és jelenlegi művelet | Célzott eltérés |
+| --- | --- | --- |
+| Globális Oldalak | Szerkesztés és törlés, cím és slug, `PATCH/DELETE /page/:id` | A közös boltválasztó a meglévő `GET /page?storeId=…` szűrőt használja. Az űrlap fókuszkezelést és társított címkéket kapott. |
+| Bolti kuponok | Létrehozás, szerkesztés, kuponkód, kedvezmény, `GET/POST /coupon/store/:storeId` és `PATCH/DELETE /coupon/:id` | A felület megnyitása a szervertől ellenőrzi a termékkezelési engedélyt. |
+| Integrációk & API | Telepítés, kapcsoló és beállítások, `POST/PATCH /installed-plugins` | A korábbi biztonsági változtatások a titkos és nem deklarált értékeket kihagyják a kezelői válaszból. |
+| Admin értékelések | Jelentettek szűrője, elutasítás, jóváhagyás, törlés | A jelenlegi lapozott API tenant-szűrését és a logikai törlést a 24. fázis igazolja. |
+
+A megfeleltetés a célzottan ellenőrzött oldalak forrására és jelenlegi Chromium-futására vonatkozik. Az eredeti production build ismert Suspense-hibája miatt az eredeti felület teljes dinamikus összevetése nyitva maradt.
+
+## AUD-138 – További adminműveletek
+
+- **Boltok.** Tulajdonos- és boltazonosító szerinti szűrés, slugkeresés, üres találat, űrlapvalidáció, névmódosítás, újratöltés és mindkét törlési ág. A célbolt rendelései a megerősített törléssel megszűntek. A másik bolt megmaradt.
+- **Termékek.** Boltszűrés, névkeresés, üres találat, 30+1 lapozás, kötelező mező, ár, akció előtti ár, készlet, újratöltés és mindkét törlési ág. A céltermék törlődött, az idegen termék változatlan.
+- **Kuponok.** Boltszűrés és üres lista, túl magas százalék elutasítása, létrehozás, szerkesztés, deaktiválás, újratöltés és mindkét törlési ág. Az idegen bolt kuponja változatlan.
+- **Értékelések.** Boltszűrés, 30+1 lapozás, csak jelentettek, üres lista, elutasítás, jóváhagyással törlés és közvetlen admin törlés. A törlések PostgreSQL-ben logikai törlésként jelentek meg, az idegen értékelés megmaradt.
 
 ## Környezet és regresszió
 

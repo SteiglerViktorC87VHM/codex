@@ -115,6 +115,7 @@ async function run() {
     await checkPermissions([403, 403, 403, 403, 403, 403, 403, 403]);
     await go(delegatePage, `${management}/coupons`);
     await heading(delegatePage, 'Kuponkezelés zárolva');
+    assert.equal(await delegatePage.getByRole('textbox', { name: 'Kuponkód' }).count(), 0);
 
     // The application changes a member's role by removing and inviting the member again.
     async function assign(previous, role) {
@@ -183,8 +184,15 @@ async function run() {
       const row = name => adminPage.getByRole('row').filter({ hasText: name });
       assert.equal(await row(otherRowName).count(), 0);
       const before = await read();
-      await row(rowName).getByRole('button', { name: 'Szerkesztés' }).click();
+      const edit = row(rowName).getByRole('button', { name: 'Szerkesztés' });
       const dialog = adminPage.getByRole('dialog', { name: dialogTitle });
+      await edit.press('Enter');
+      await dialog.waitFor();
+      assert.equal(await dialog.getByRole('heading').evaluate(node => node === document.activeElement), true);
+      await adminPage.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'hidden' });
+      assert.equal(await edit.evaluate(node => node === document.activeElement), true);
+      await edit.click();
       const input = dialog.getByLabel(field);
       await input.fill('');
       await dialog.getByRole('button', { name: 'Mentés' }).click();
@@ -571,6 +579,245 @@ async function run() {
     assert.deepEqual((await (await platform).json()).platformGrowth, growth);
     await adminPage.locator('.recharts-wrapper').getByText('2024.02.29', { exact: true }).waitFor();
     console.log(JSON.stringify({ id: 'H-ADMIN-ANALYTICS.multi-year-growth', status: 'PASS' }));
+
+    await go(delegatePage, '/admin/coupons');
+    await delegatePage.waitForURL('**/stores');
+    const couponCode = `LOCAL-${tag.toUpperCase()}`;
+    const foreignCoupon = await fixture(`/coupon/store/${foreign.id}`, {
+      code: `FOREIGN-${tag.toUpperCase()}`, discountType: 'PERCENTAGE', discountValue: 7,
+    }, otherOwner.token);
+    const readCoupon = async id => (await db.query('SELECT id, "storeId", code, "discountValue"::int, "isActive" FROM coupons WHERE id = $1', [id])).rows[0];
+    const foreignCouponBefore = await readCoupon(foreignCoupon.id);
+    await go(adminPage, '/admin/coupons');
+    await adminPage.getByRole('cell', { name: foreignCoupon.code, exact: true }).waitFor();
+    await selectStore(store.name);
+    await adminPage.getByText('Nincs megjeleníthető kupon ehhez a szűréshez.', { exact: true }).waitFor();
+    const targetStore = adminPage.getByLabel('Kuponhoz tartozó bolt');
+    assert.equal(await targetStore.isDisabled(), true);
+    assert.equal(await targetStore.inputValue(), store.id);
+    const code = adminPage.getByLabel('Kuponkód', { exact: true });
+    const discount = adminPage.getByLabel('Kedvezmény értéke', { exact: true });
+    const createCoupon = adminPage.getByRole('button', { name: /Kupon létrehozása/ });
+    await code.fill(couponCode);
+    await discount.fill('101');
+    await createCoupon.click();
+    assert.equal(await discount.evaluate(node => node.validity.rangeOverflow && node === document.activeElement), true);
+    assert.deepEqual((await db.query('SELECT id FROM coupons WHERE code = $1', [couponCode])).rows, []);
+    await discount.fill('20');
+    const couponCreated = watch(adminPage, 'POST', `/coupon/store/${store.id}`);
+    await createCoupon.click();
+    const createdCoupon = await couponCreated;
+    assert.equal(createdCoupon.status(), 201);
+    const couponId = (await createdCoupon.json()).id;
+    const couponPath = `/coupon/${couponId}`;
+    assert.deepEqual(await readCoupon(couponId), {
+      id: couponId, storeId: store.id, code: couponCode, discountValue: 20, isActive: true,
+    });
+    const couponRow = adminPage.getByRole('row').filter({ hasText: couponCode });
+    await couponRow.getByRole('button', { name: 'Szerkesztés' }).click();
+    await discount.fill('25');
+    const couponSaved = watch(adminPage, 'PATCH', couponPath);
+    await adminPage.getByRole('button', { name: 'Módosítások mentése' }).click();
+    assert.equal((await couponSaved).status(), 200);
+    await couponRow.getByRole('cell', { name: '25%', exact: true }).waitFor();
+    assert.equal((await readCoupon(couponId)).discountValue, 25);
+    const toggled = watch(adminPage, 'PATCH', couponPath);
+    await couponRow.getByRole('button', { name: 'Aktív', exact: true }).click();
+    assert.equal((await toggled).status(), 200);
+    assert.equal((await readCoupon(couponId)).isActive, false);
+    await adminPage.reload();
+    await couponRow.getByRole('button', { name: 'Inaktív', exact: true }).waitFor();
+    const deleteCoupon = couponRow.getByRole('button', { name: 'Törlés' });
+    adminPage.once('dialog', confirm => confirm.dismiss());
+    await deleteCoupon.click();
+    assert.ok(await readCoupon(couponId));
+    const couponDeleted = watch(adminPage, 'DELETE', couponPath);
+    adminPage.once('dialog', confirm => confirm.accept());
+    await deleteCoupon.click();
+    assert.equal((await couponDeleted).status(), 200);
+    await couponRow.waitFor({ state: 'hidden' });
+    assert.equal(await readCoupon(couponId), undefined);
+    assert.deepEqual(await readCoupon(foreignCoupon.id), foreignCouponBefore);
+    console.log(JSON.stringify({ id: 'H-ADMIN-COUPON-CRUD.create-filter-edit-delete', status: 'PASS' }));
+
+    await checkProtectedDelete('/store', calendar.id);
+    await go(adminPage, `/admin/stores?ownerId=${encodeURIComponent(owner.id)}`);
+    const storeRow = name => adminPage.getByRole('row').filter({ hasText: name });
+    await storeRow(calendar.name).waitFor();
+    assert.equal(await storeRow(foreign.name).count(), 0);
+    const storeSearch = adminPage.getByPlaceholder(/Keresés név vagy slug/);
+    await storeSearch.fill(`empty-${tag}`);
+    await storeSearch.press('Enter');
+    await adminPage.getByText('Nincs regisztrált bolt a megadott szűrésekkel.', { exact: true }).waitFor();
+    await storeSearch.fill(calendar.slug);
+    await storeSearch.press('Enter');
+    await storeRow(calendar.name).getByRole('button', { name: 'Szerkesztés' }).click();
+    const editor = adminPage.locator('form').filter({ has: adminPage.getByRole('button', { name: 'Mentés', exact: true }) });
+    const storeNameInput = editor.getByRole('textbox').first();
+    await storeNameInput.fill('');
+    await editor.getByRole('button', { name: 'Mentés', exact: true }).click();
+    assert.equal(await storeNameInput.evaluate(node => node.validity.valueMissing && node === document.activeElement), true);
+    const updatedStoreName = `Naptárbolt ${tag}`;
+    await storeNameInput.fill(updatedStoreName);
+    const storePatch = watch(adminPage, 'PATCH', `/store/${calendar.id}`);
+    await editor.getByRole('button', { name: 'Mentés', exact: true }).click();
+    assert.equal((await storePatch).status(), 200);
+    const readStore = async id => (await db.query('SELECT id, name, slug FROM stores WHERE id = $1', [id])).rows[0];
+    assert.equal((await readStore(calendar.id)).name, updatedStoreName);
+    await go(adminPage, `/admin/stores?storeId=${calendar.id}`);
+    await storeRow(updatedStoreName).waitFor();
+    assert.equal(await storeRow(store.name).count(), 0);
+    assert.equal(await storeRow(foreign.name).count(), 0);
+    const storeDelete = storeRow(updatedStoreName).getByRole('button', { name: 'Törlés' });
+    adminPage.once('dialog', confirm => confirm.dismiss());
+    await storeDelete.click();
+    assert.equal((await readStore(calendar.id)).name, updatedStoreName);
+    const deletedStore = watch(adminPage, 'DELETE', `/store/${calendar.id}`);
+    const acceptStoreDeletion = async dialog => {
+      await dialog.accept();
+      adminPage.once('dialog', feedback => feedback.accept());
+    };
+    adminPage.once('dialog', acceptStoreDeletion);
+    await storeDelete.click();
+    assert.equal((await deletedStore).status(), 200);
+    await storeRow(updatedStoreName).waitFor({ state: 'hidden' });
+    assert.equal(await readStore(calendar.id), undefined);
+    assert.equal((await db.query('SELECT count(*)::int AS count FROM orders WHERE store_id = $1', [calendar.id])).rows[0].count, 0);
+    assert.equal((await readStore(foreign.id)).name, foreign.name);
+    console.log(JSON.stringify({ id: 'H-ADMIN-STORE-CRUD.search-filter-edit-delete', status: 'PASS' }));
+
+    const reviewCategory = await fixture('/categories', { name: `Értékelés ${tag}`, storeId: store.id }, adminToken);
+    const reviewSeed = await db.query(
+      `WITH catalogue AS (
+         INSERT INTO products (name, price, "storeId", "categoryId")
+         SELECT $3 || '-' || number::text, 1000, $1, $2 FROM generate_series(1, 31) AS number
+         RETURNING id, name
+       ), numbered AS (
+         SELECT id, row_number() OVER (ORDER BY name)::int AS position FROM catalogue
+       )
+       INSERT INTO reviews ("productId", "storeId", "userId", rating, title, "isFlagged", "createdAt")
+       SELECT id, $1, $4, 4, $3 || '-' || position::text, position = 1, now() - position * interval '1 minute'
+       FROM numbered RETURNING id, title, "createdAt"`, [store.id, reviewCategory.id, `review-${tag}`, buyer.id]
+    );
+    const reviews = reviewSeed.rows.sort((left, right) => right.createdAt - left.createdAt);
+    const foreignReviewProduct = await fixture(`/product/store/${foreign.id}`, {
+      name: `Foreign review item ${tag}`, price: 1200, categoryName: foreignCategory.name, stock: 1,
+    }, otherOwner.token);
+    const foreignReview = (await db.query(
+      'INSERT INTO reviews ("productId", "storeId", "userId", rating, title, "isFlagged") VALUES ($1, $2, $3, 5, $4, true) RETURNING id, title',
+      [foreignReviewProduct.id, foreign.id, buyer.id, `foreign-review-${tag}`]
+    )).rows[0];
+    const reviewRead = async id => (await db.query('SELECT "isFlagged", "deletedAt" FROM reviews WHERE id = $1', [id])).rows[0];
+    await go(delegatePage, '/admin/reviews');
+    await delegatePage.waitForURL('**/stores');
+    await go(adminPage, '/admin/reviews');
+    await adminPage.getByRole('checkbox', { name: /Élő frissítés/ }).uncheck();
+    await selectStore(store.name);
+    await adminPage.getByText(reviews[0].title, { exact: true }).waitFor();
+    assert.equal(await adminPage.getByText(foreignReview.title, { exact: true }).count(), 0);
+    const reviewPagination = adminPage.getByRole('navigation', { name: 'Értékelések lapozása' });
+    const nextReviews = watch(adminPage, 'GET', '/reviews/admin/all');
+    await reviewPagination.getByRole('button', { name: 'Következő' }).click();
+    const secondPage = await nextReviews;
+    assert.equal(new URL(secondPage.url()).searchParams.get('page'), '2');
+    assert.deepEqual((await secondPage.json()).items.map(review => review.id), [reviews[30].id]);
+    await adminPage.getByText(reviews[30].title, { exact: true }).waitFor();
+    await reviewPagination.getByRole('button', { name: 'Előző' }).click();
+    await adminPage.getByText(reviews[0].title, { exact: true }).waitFor();
+    const flagged = adminPage.getByRole('checkbox', { name: 'Csak jelentettek' });
+    await flagged.check();
+    const resolve = watch(adminPage, 'POST', `/reviews/${reviews[0].id}/resolve-flag`);
+    await adminPage.getByRole('button', { name: 'Jelentés elutasítása' }).click();
+    assert.equal((await resolve).status(), 201);
+    await adminPage.getByText('Nincs megjeleníthető értékelés ehhez a szűréshez.', { exact: true }).waitFor();
+    assert.deepEqual(await reviewRead(reviews[0].id), { isFlagged: false, deletedAt: null });
+    await flagged.uncheck();
+    await adminPage.getByText(reviews[0].title, { exact: true }).waitFor();
+    const reviewCard = adminPage.locator('div.rounded-3xl').filter({
+      has: adminPage.getByText(reviews[0].title, { exact: true }),
+    });
+    const deleteReview = reviewCard.getByRole('button', { name: 'Admin törlés' });
+    adminPage.once('dialog', confirm => confirm.dismiss());
+    await deleteReview.click();
+    assert.equal((await reviewRead(reviews[0].id)).deletedAt, null);
+    const reviewDeleted = watch(adminPage, 'DELETE', `/reviews/${reviews[0].id}`);
+    adminPage.once('dialog', confirm => confirm.accept());
+    await deleteReview.click();
+    assert.equal((await reviewDeleted).status(), 200);
+    await deleteReview.waitFor({ state: 'hidden' });
+    assert.ok((await reviewRead(reviews[0].id)).deletedAt instanceof Date);
+    await db.query('UPDATE reviews SET "isFlagged" = true WHERE id = $1', [reviews[1].id]);
+    await flagged.check();
+    const approve = adminPage.getByRole('button', { name: 'Jelentés jóváhagyása (Törlés)' });
+    adminPage.once('dialog', confirm => confirm.dismiss());
+    await approve.click();
+    assert.deepEqual(await reviewRead(reviews[1].id), { isFlagged: true, deletedAt: null });
+    const approved = watch(adminPage, 'POST', `/reviews/${reviews[1].id}/resolve-flag`);
+    adminPage.once('dialog', confirm => confirm.accept());
+    await approve.click();
+    assert.equal((await approved).status(), 201);
+    await approve.waitFor({ state: 'hidden' });
+    assert.ok((await reviewRead(reviews[1].id)).deletedAt instanceof Date);
+    assert.deepEqual(await reviewRead(foreignReview.id), { isFlagged: true, deletedAt: null });
+    console.log(JSON.stringify({ id: 'H-ADMIN-REVIEW-CRUD.filter-paginate-moderate-delete', status: 'PASS' }));
+
+    await go(delegatePage, '/admin/products');
+    await delegatePage.waitForURL('**/stores');
+    await go(adminPage, '/admin/products');
+    await selectStore(store.name);
+    const productRows = (await db.query('SELECT id, name FROM products WHERE "storeId" = $1 ORDER BY "createdAt" DESC, id DESC', [store.id])).rows;
+    await adminPage.getByText(productRows[0].name, { exact: true }).waitFor();
+    assert.equal(await adminPage.getByText(foreignReviewProduct.name, { exact: true }).count(), 0);
+    const productPageTwo = watch(adminPage, 'GET', '/product');
+    await adminPage.getByRole('button', { name: 'Következő' }).click();
+    const pagedProducts = await productPageTwo;
+    assert.equal(new URL(pagedProducts.url()).searchParams.get('page'), '2');
+    assert.deepEqual((await pagedProducts.json()).items.map(item => item.id), productRows.slice(30).map(item => item.id));
+    const targetProduct = productRows[30];
+    await adminPage.getByText(targetProduct.name, { exact: true }).waitFor();
+    const productSearch = adminPage.getByPlaceholder(/Keresés termék neve/);
+    await productSearch.fill(`empty-${tag}`);
+    await productSearch.press('Enter');
+    await adminPage.getByText('Nincs termék a megadott szűrésekkel.', { exact: true }).waitFor();
+    await productSearch.fill(targetProduct.name);
+    await productSearch.press('Enter');
+    const productRow = adminPage.getByRole('row').filter({ has: adminPage.getByText(targetProduct.name, { exact: true }) });
+    await productRow.getByRole('button', { name: 'Szerkesztés' }).click();
+    const productForm = adminPage.locator('form').filter({ has: adminPage.getByRole('button', { name: 'Mentés', exact: true }) });
+    const nameInput = productForm.getByRole('textbox').first();
+    const [priceInput, listPriceInput, stockInput] = await productForm.getByRole('spinbutton').all();
+    await nameInput.fill('');
+    await productForm.getByRole('button', { name: 'Mentés', exact: true }).click();
+    assert.ok(await nameInput.evaluate(node => node.validity.valueMissing && node === document.activeElement));
+    await nameInput.fill(targetProduct.name);
+    await priceInput.fill('2250');
+    await listPriceInput.fill('2750');
+    await stockInput.fill('3');
+    const targetProductPath = `/product/${targetProduct.id}`;
+    const productSaved = watch(adminPage, 'PATCH', targetProductPath);
+    await productForm.getByRole('button', { name: 'Mentés', exact: true }).click();
+    assert.equal((await productSaved).status(), 200);
+    const readProduct = async id => (await db.query(
+      'SELECT name, price::int, "compareAtPrice"::int, stock, "storeId" FROM products WHERE id = $1', [id]
+    )).rows[0];
+    assert.deepEqual(await readProduct(targetProduct.id), {
+      name: targetProduct.name, price: 2250, compareAtPrice: 2750, stock: 3, storeId: store.id,
+    });
+    const foreignProductBefore = await readProduct(foreignReviewProduct.id);
+    await adminPage.reload();
+    await productRow.getByText('3 db', { exact: true }).waitFor();
+    const removeProduct = productRow.getByRole('button', { name: 'Törlés' });
+    adminPage.once('dialog', confirm => confirm.dismiss());
+    await removeProduct.click();
+    assert.ok(await readProduct(targetProduct.id));
+    const productDeleted = watch(adminPage, 'DELETE', targetProductPath);
+    adminPage.once('dialog', confirm => confirm.accept());
+    await removeProduct.click();
+    assert.equal((await productDeleted).status(), 200);
+    await productRow.waitFor({ state: 'hidden' });
+    assert.equal(await readProduct(targetProduct.id), undefined);
+    assert.deepEqual(await readProduct(foreignReviewProduct.id), foreignProductBefore);
+    console.log(JSON.stringify({ id: 'H-ADMIN-PRODUCT-CRUD.search-page-edit-delete', status: 'PASS' }));
   } finally {
     try {
       if (stores.length) {
