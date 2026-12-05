@@ -100,3 +100,17 @@ NODE_ENV=test SWAGGER_ENABLED=false node --require ./test/browser/providers.cjs 
 ```
 
 A másik terminálban ugyanazzal a `SMOKE_PROVIDER_URL` értékkel és az elkülönített adatbázis változóival futtasd a frontend könyvtárából a `node test/browser-payment-acceptance.cjs` parancsot. A mock logisztikai, Stripe- és Billingo-válaszokat ad loopbacken, továbbá a próbafiókokat, rendeléseket és saját webhookrekordokat a futás lezárásakor takarítja. A használt eseteket a [23. fázis eredményei](CODEX_BROWSER_ACCEPTANCE_COMPLETION.md) részletezik.
+
+## 24. fázis – Célzott elfogadás
+
+A Verify kézi futtatásán válaszd a `codex/audit-phase-3` ágat, és engedélyezd a `browser_acceptance` bemenetet. Az új eredmények a Chromium-elfogadás `browser-final-acceptance.jsonl` állományában jelennek meg. A teszt közvetlenül ellenőrzi a PostgreSQL-t, és szintetikus pluginhoz a futás során generált titkosítási kulcsot használ.
+
+Helyben építsd meg a backendet, futtasd külön lokális PostgreSQL–Redis környezetben, majd az elkülönített tesztelés változói mellé állíts be egy szintetikus pluginkulcsot. Ugyanazokat a változókat add meg a backend és a böngészős teszt folyamatának.
+
+```bash
+export PLUGIN_CONFIG_ACTIVE_KEY=browser-fixture
+export PLUGIN_CONFIG_KEYS="$(node -e 'process.stdout.write(JSON.stringify({"browser-fixture": require("node:crypto").randomBytes(32).toString("base64url")}))')"
+node test/browser-final-acceptance.cjs
+```
+
+A Firefox- és WebKit-kompatibilitás kézzel indítható a **Browser compatibility** munkafolyamatból, amint a GitHub regisztrálta az alapértelmezett ágon. Addig a fejlesztési ágon a **Verify** `compatibility_browser` bemenetével külön indítható a két motor. A kompatibilitási futás a közös böngészőcsomagot hajtja végre helyi fixture-ökkel. [Eredmények és korlátok](CODEX_BROWSER_ACCEPTANCE_FINAL.md)
