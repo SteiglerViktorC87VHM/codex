@@ -146,6 +146,9 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/browser" --no-save playwright@1.65.1 axe-core@4.11.2
           "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
+          export PLUGIN_CONFIG_ACTIVE_KEY=browser-fixture
+          PLUGIN_CONFIG_KEYS="$(node -e 'process.stdout.write(JSON.stringify({"browser-fixture": require("node:crypto").randomBytes(32).toString("base64url")}))')"
+          export PLUGIN_CONFIG_KEYS
           (cd Backend && exec env PORT=3600 node dist/main.js) > "$RUNNER_TEMP/backend.log" 2>&1 &
           api_pid=$!
           (cd Frontend/modular-ecommerce && npm run start -- --port 3601) > "$RUNNER_TEMP/frontend.log" 2>&1 &
@@ -207,7 +210,19 @@ jobs:
           export SMOKE_SYNTHETIC_DB=yes SMOKE_MAILPIT_URL=http://localhost:8025 SMOKE_CSP_ENFORCE=yes
           export SMOKE_ACCEPTANCE_ARTIFACTS="$RUNNER_TEMP/browser-acceptance"
           mkdir -p "$SMOKE_ACCEPTANCE_ARTIFACTS"
-          node Frontend/modular-ecommerce/test/browser-acceptance.cjs | tee "$SMOKE_ACCEPTANCE_ARTIFACTS/results.jsonl"
+          if ! node Frontend/modular-ecommerce/test/browser-acceptance.cjs | tee "$SMOKE_ACCEPTANCE_ARTIFACTS/results.jsonl"; then
+            node - "$SMOKE_ACCEPTANCE_ARTIFACTS/results.jsonl" <<'JS'
+            const ids = require('node:fs').readFileSync(process.argv[2], 'utf8')
+              .split('\n').flatMap(line => {
+                try {
+                  const { id, status } = JSON.parse(line);
+                  return status === 'FAIL' && /^[A-Z0-9-]+$/.test(id) ? [id] : [];
+                } catch { return []; }
+              });
+            console.log(`::error title=Browser acceptance::${process.env.SMOKE_BROWSER}: ${ids.length ? ids.join(', ') : 'Suite stopped before reporting a failed case'}`);
+            JS
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         if: always() && (inputs.browser_acceptance || inputs.compatibility_browser != '')
         with:
