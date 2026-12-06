@@ -176,8 +176,36 @@ async function run() {
     });
 
     await scenario('H-CHECKOUT-COUPONS', async page => {
-      const oneUse = await create(`/coupon/store/${store.id}`, {
-        code: 'ACCEPTONCE', discountType: 'PERCENTAGE', discountValue: 20, maxUses: 1, scope: 'ALL_PRODUCTS',
+      const ownerPage = await browser.newPage();
+      await ownerPage.route('**/*', route => [apiURL.origin, webURL.origin].includes(new URL(route.request().url()).origin)
+        ? route.continue() : route.abort());
+      await ownerPage.addInitScript(value => localStorage.setItem('token', value), token);
+      await go(ownerPage, `/stores/${store.id}/coupons`);
+      const scope = ownerPage.getByLabel('Érvényesség (mely termékekre)');
+      const type = ownerPage.getByLabel('Kedvezmény típusa');
+      const value = ownerPage.getByLabel('Kedvezmény értéke');
+      await ownerPage.getByLabel('Kuponkód').fill('ACCEPTONCE');
+      await type.selectOption('FIXED');
+      await value.fill('300');
+      await scope.selectOption('CATEGORY');
+      const category = ownerPage.getByLabel('Válassz kategóriát');
+      await category.selectOption({ label: 'Próbatermékek' });
+      const categoryId = await category.inputValue();
+      const expiry = new Date(Date.now() + 86_400_000).toISOString().slice(0, 16);
+      await ownerPage.getByLabel('Lejárat').fill(expiry);
+      await ownerPage.getByLabel('Maximális felhasználás (db)').fill('1');
+      const created = watch(ownerPage, 'POST', `/coupon/store/${store.id}`);
+      await ownerPage.getByRole('button', { name: '+ Kupon létrehozása' }).click();
+      const createdResponse = await created;
+      assert.equal(createdResponse.status(), 201);
+      const oneUse = await createdResponse.json();
+      const readCoupon = async () => (await db.query(`SELECT "discountType", "discountValue"::int, scope,
+        "categoryId", "productIds", "maxUses", "expiresAt", "isActive", "minOrderAmount"::int, "maxDiscountAmount"::int
+        FROM coupons WHERE id = $1`, [oneUse.id])).rows[0];
+      const fixed = await readCoupon();
+      assert.deepEqual({ ...fixed, expiresAt: Boolean(fixed.expiresAt > new Date()) }, {
+        discountType: 'FIXED', discountValue: 300, scope: 'CATEGORY', categoryId, productIds: null,
+        maxUses: 1, expiresAt: true, isActive: true, minOrderAmount: null, maxDiscountAmount: null,
       });
       const old = await create(`/coupon/store/${store.id}`, { code: 'ACCEPTOLD', discountType: 'PERCENTAGE', discountValue: 15 });
       await db.query('UPDATE coupons SET "expiresAt"=now() - interval \'1 minute\' WHERE id=$1', [old.id]);
@@ -202,8 +230,41 @@ async function run() {
         await basket(page).getByRole('button', { name: /Eltávolítás/ }).click();
       }
       await cart();
-      assert.ok((await apply(oneUse.code)).ok());
+      const couponRow = ownerPage.getByRole('row').filter({ hasText: oneUse.code });
+      const fixedDiscount = await apply(oneUse.code);
+      assert.ok(fixedDiscount.ok());
+      await page.getByRole('button', { name: /^Fizetés.*2\s?200 Ft$/ }).waitFor();
+      await page.getByRole('button', { name: 'Eltávolítás', exact: true }).click();
+      for (const [label, active] of [['Aktív', false], ['Inaktív', true]]) {
+        const toggle = watch(ownerPage, 'PATCH', `/coupon/${oneUse.id}`);
+        await couponRow.getByRole('button', { name: label, exact: true }).click();
+        assert.equal((await toggle).status(), 200);
+        assert.equal((await readCoupon()).isActive, active);
+        if (!active) {
+          assert.equal((await apply(oneUse.code)).status(), 400);
+          await page.getByRole('alert').filter({ hasText: /kupon|felhasznált/i }).waitFor();
+        }
+      }
+      await couponRow.getByRole('button', { name: 'Szerkesztés' }).click();
+      await type.selectOption('PERCENTAGE');
+      await value.fill('25');
+      await scope.selectOption('SPECIFIC_PRODUCTS');
+      await ownerPage.getByRole('checkbox', { name: product.name, exact: true }).check();
+      await ownerPage.getByLabel('Minimális kosárérték (Ft)').fill('2000');
+      await ownerPage.getByLabel('Maximális kedvezmény (Ft)').fill('500');
+      const edited = watch(ownerPage, 'PATCH', `/coupon/${oneUse.id}`);
+      await ownerPage.getByRole('button', { name: 'Módosítások mentése' }).click();
+      assert.equal((await edited).status(), 200);
+      assert.deepEqual(await readCoupon(), {
+        ...fixed, discountType: 'PERCENTAGE', discountValue: 25, scope: 'SPECIFIC_PRODUCTS', categoryId: null,
+        productIds: [product.id], minOrderAmount: 2000, maxDiscountAmount: 500,
+      });
+      await ownerPage.close();
+      const rechecked = watch(page, 'POST', '/coupon/validate');
+      await page.getByRole('button', { name: 'Kupon újbóli ellenőrzése' }).click();
+      assert.ok((await rechecked).ok());
       await page.getByText(/ACCEPTONCE ellenőrizve/).waitFor();
+      await page.getByRole('button', { name: /^Fizetés.*2\s?000 Ft$/ }).waitFor();
       for (const [label, value] of Object.entries({
         Név: 'Synthetic coupon', Email: `guest-${suffix}@example.test`, Telefon: '0612345678',
         Irányítószám: '1234', Város: 'Budapest', Cím: 'Teszt utca 23.',
