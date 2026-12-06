@@ -29,6 +29,13 @@ const headers = token => ({ Authorization: `Bearer ${token}` });
 const diagnostics = new Map();
 let failures = 0;
 
+function failureDetail(error) {
+  if (error.acceptanceDetail) return error.acceptanceDetail;
+  const message = error.message || '';
+  if (/^(?:page|locator)\.[a-zA-Z]+: Timeout/.test(message)) return { kind: 'timeout', operation: message.split(':')[0] };
+  return { kind: error.name };
+}
+
 async function step(id, page, action) {
   const evidence = diagnostics.get(page);
   evidence.length = 0;
@@ -38,7 +45,7 @@ async function step(id, page, action) {
     console.log(JSON.stringify({ id, status: 'PASS', evidence }));
   } catch (error) {
     failures++;
-    console.log(JSON.stringify({ id, status: 'FAIL', evidence }));
+    console.log(JSON.stringify({ id, status: 'FAIL', evidence, detail: failureDetail(error) }));
     console.error(`${id}: ${error.message}`);
     if (artifacts) await page.screenshot({ path: join(artifacts, `${id}-fail.png`) }).catch(() => {});
   }
@@ -57,7 +64,16 @@ async function open(browser) {
   const page = await context.newPage();
   const evidence = [];
   diagnostics.set(page, evidence);
-  page.on('pageerror', error => evidence.push({ type: 'pageerror', message: error.name }));
+  let documentVersion = 0;
+  const requestDocuments = new WeakMap();
+  page.on('framenavigated', frame => {
+    if (frame === page.mainFrame()) documentVersion++;
+  });
+  page.on('request', req => requestDocuments.set(req, documentVersion));
+  page.on('pageerror', error => evidence.push({
+    type: 'pageerror', message: error.name,
+    fetchError: /^(?:Fetch API cannot load\b|(?:TypeError: )?Load failed$|NetworkError when attempting to fetch resource\.$)/.test(error.message),
+  }));
   page.on('console', message => {
     const text = message.text();
     if (/violates the following Content Security Policy|refused to (execute|load|apply).+content security policy/i.test(text)) {
@@ -77,7 +93,12 @@ async function open(browser) {
   page.on('requestfailed', req => {
     const path = localPath(req.url());
     const reason = req.failure()?.errorText;
-    if (path && reason && !/ABORTED|NS_BINDING_ABORTED/.test(reason)) evidence.push({ type: 'transport', path, reason });
+    if (path && reason && !/ABORTED|NS_BINDING_ABORTED/.test(reason)) {
+      evidence.push({
+        type: 'transport', path, reason, resource: req.resourceType(), method: req.method(),
+        fromEarlierDocument: requestDocuments.get(req) < documentVersion,
+      });
+    }
   });
   if (artifacts && process.env.SMOKE_ACCEPTANCE_TRACE === 'yes') await context.tracing.start({ screenshots: true, snapshots: true, sources: false });
   return page;
@@ -123,20 +144,32 @@ async function viewportSweep(page, selector) {
         : [];
       return { viewport, documentWidth, overflow };
     });
-    assert.ok(geometry.documentWidth <= geometry.viewport + 1,
-      `Horizontal overflow at ${width}px: ${geometry.documentWidth}px (${geometry.overflow.join(', ')})`);
+    if (geometry.documentWidth > geometry.viewport + 1) {
+      throw Object.assign(new Error(`Horizontal overflow at ${width}px: ${geometry.documentWidth}px (${geometry.overflow.join(', ')})`), {
+        acceptanceDetail: { kind: 'viewport', width, ...geometry },
+      });
+    }
   }
 }
 
 async function audit(page) {
-  await page.evaluate(await readFile(axePath, 'utf8'));
+  try {
+    await page.evaluate(await readFile(axePath, 'utf8'));
+  } catch (error) {
+    error.acceptanceDetail = { kind: 'axe-injection', error: error.name, evalBlocked: /eval|unsafe-eval|Content Security Policy/i.test(error.message) };
+    throw error;
+  }
   const violations = await page.evaluate(async () => {
     const report = await window.axe.run({
       runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
     });
     return report.violations.map(rule => ({ id: rule.id, nodes: rule.nodes.map(node => node.target) }));
   });
-  assert.deepEqual(violations, []);
+  if (violations.length) {
+    const error = new Error(`Accessibility violations: ${JSON.stringify(violations)}`);
+    error.acceptanceDetail = { kind: 'axe-violations', violations };
+    throw error;
+  }
 }
 
 async function run() {
