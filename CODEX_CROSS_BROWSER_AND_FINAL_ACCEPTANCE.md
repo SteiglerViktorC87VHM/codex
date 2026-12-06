@@ -65,3 +65,11 @@ A platformadmin telepített pluginjának kategóriamódosítását az API koráb
 ## AUD-147 – Termékváltozás a vásárlási folyamatban
 
 Az ár, név és készlet böngészős szerkesztését követte a nyilvános rács, a termékrészlet, a Builder és a kupon termékválasztója. Egy külön tulajdonos hasonló nevű termékét mindkét választó kizárta. A már kosárban lévő korábbi ár után `CHECKOUT_TOTAL_CHANGED` 409 érkezett. Az új végösszeg megjelent a felületen és a PostgreSQL-ben egyetlen rendelés sem keletkezett. A vásárló ismételt jóváhagyása két darabos készlet mellett egy 3200 Ft-os utánvétes rendelést mentett és egyszer csökkentette a készletet. A másik bolt készlete változatlan. [Termék és checkout](Frontend/modular-ecommerce/test/browser-product-input.cjs)
+
+## AUD-148 – Delegált bolti értékelések
+
+Egyetlen értékeléskezelési jogú csapattag Chromiumban lapozott a 31 saját rekord között. A második oldalon válaszolt és moderációra jelölt egy bejegyzést, majd újratöltve látta a mentett ügyet. Az idegen bolt zárolt. A szerepkör visszavonása után a már megnyitott űrlap 403-at kapott, a PostgreSQL-ben megmaradt a korábbi válasz és jelzés, az idegen rekord változatlan. [Böngészős és adatbázisos próba](Frontend/modular-ecommerce/test/browser-final-acceptance.cjs)
+
+## AUD-149 – Builder méretezés és natív húzás
+
+WebKitben a beágyazott blokk natív húzása sikerült, a CSS-méretező fogantyúval végzett mozdulat szélessége változatlan maradt. A blokk most pointer capture-rel követi a megfogott fogantyút. Mozgáskor a méret csak az elemen frissül. Elengedéskor a meglévő mentési útvonal egyszer rögzíti a változást. Megszakításkor a méret visszaáll. A billentyűzetes méretmezők és a natív HTML drag-and-drop megmaradtak. A Chromium Builder-próba mentést, újratöltést, storefronton megjelenést és natív elmozdítást ellenőrzött. Az 50, 200 és 500 blokkos célzott futás mindhárom mintán a várt 133 px szélességet adta. [WebKit-reprodukció](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/47596501695) · [Builder-próba](Frontend/modular-ecommerce/test/browser-builder-acceptance.cjs)

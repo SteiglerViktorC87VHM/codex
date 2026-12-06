@@ -336,7 +336,7 @@ async function run() {
     }, adminToken);
     plugins.push(plugin.id);
     const pluginRole = await createRole('Plugin szerepkör', [/Bővítmények/]);
-    await assign(orderMember, pluginRole);
+    const pluginMember = await assign(orderMember, pluginRole);
     await go(delegatePage, `${management}/plugins`);
     const card = delegatePage.getByRole('article', { name: pluginName });
     const enabled = card.getByRole('switch', { name: `${pluginName} engedélyezése` });
@@ -779,6 +779,56 @@ async function run() {
       [foreignReviewProduct.id, foreign.id, buyer.id, `foreign-review-${tag}`]
     )).rows[0];
     const reviewRead = async id => (await db.query('SELECT "isFlagged", "deletedAt" FROM reviews WHERE id = $1', [id])).rows[0];
+    currentCase = 'H-REVIEW-STORE.delegate-reply-and-flag';
+    const reviewRole = await createRole('Értékeléskezelő szerepkör', [/Értékelések Kezelés/]);
+    await assign(pluginMember, reviewRole);
+    await go(delegatePage, `/stores/${foreign.id}/reviews`);
+    await heading(delegatePage, 'Értékelések kezelése korlátozva');
+    await go(delegatePage, `${management}/reviews`);
+    await delegatePage.getByText(reviews[0].title, { exact: true }).waitFor();
+    assert.equal(await delegatePage.getByText(foreignReview.title, { exact: true }).count(), 0);
+    const shopPagination = delegatePage.getByRole('navigation', { name: 'Értékelések lapozása' });
+    await shopPagination.getByRole('button', { name: 'Következő' }).click();
+    const shopReview = reviews[30];
+    const shopCard = delegatePage.locator('div.rounded-3xl').filter({
+      has: delegatePage.getByText(shopReview.title, { exact: true }),
+    });
+    await shopCard.waitFor();
+    assert.equal(await delegatePage.getByText(reviews[0].title, { exact: true }).count(), 0);
+    const reply = 'Helyi válasz a vásárlónak';
+    const reason = 'Helyi moderációs jelzés';
+    const shopReviewData = async () => (await db.query(
+      'SELECT "storeReply", "storeReplyByUserId", "isFlagged", "flagReason" FROM reviews WHERE id = $1',
+      [shopReview.id],
+    )).rows[0];
+    await shopCard.getByPlaceholder(/Válasz írása/).fill(reply);
+    const replied = watch(delegatePage, 'POST', `/reviews/${shopReview.id}/reply`);
+    await shopCard.getByRole('button', { name: 'Válasz mentése' }).click();
+    assert.equal((await replied).status(), 201);
+    await shopCard.getByRole('button', { name: /Jelentés adminnak/ }).click();
+    await shopCard.getByPlaceholder(/Indoklás a moderációhoz/).fill(reason);
+    const flaggedReview = watch(delegatePage, 'POST', `/reviews/${shopReview.id}/flag`);
+    await shopCard.getByRole('button', { name: 'Jelentés elküldése' }).click();
+    assert.equal((await flaggedReview).status(), 201);
+    const savedReview = { storeReply: reply, storeReplyByUserId: delegate.id, isFlagged: true, flagReason: reason };
+    assert.deepEqual(await shopReviewData(), savedReview);
+    await delegatePage.reload();
+    await delegatePage.getByRole('checkbox', { name: 'Csak jelentett értékelések' }).check();
+    await shopCard.getByText(`Jelentés oka: ${reason}`, { exact: true }).waitFor();
+    assert.equal(await shopCard.getByPlaceholder(/Válasz írása/).inputValue(), reply);
+    await shopCard.getByPlaceholder(/Válasz írása/).fill('Visszavont szerep válasza');
+    await deleteRole(reviewRole);
+    const revokedReply = watch(delegatePage, 'POST', `/reviews/${shopReview.id}/reply`);
+    await shopCard.getByRole('button', { name: 'Válasz mentése' }).click();
+    assert.equal((await revokedReply).status(), 403);
+    await heading(delegatePage, 'Értékelések kezelése korlátozva');
+    assert.deepEqual(await shopReviewData(), savedReview);
+    assert.deepEqual(await reviewRead(foreignReview.id), { isFlagged: true, deletedAt: null });
+    const clearedFlag = await api.post(`/reviews/${shopReview.id}/resolve-flag`, { headers: adminHeaders, data: { deleteReview: false } });
+    assert.equal(clearedFlag.status(), 201);
+    console.log(JSON.stringify({ id: currentCase, status: 'PASS' }));
+
+    currentCase = 'H-ADMIN-REVIEW-CRUD.filter-paginate-moderate-delete';
     await go(delegatePage, '/admin/reviews');
     await delegatePage.waitForURL('**/stores');
     await go(adminPage, '/admin/reviews');
