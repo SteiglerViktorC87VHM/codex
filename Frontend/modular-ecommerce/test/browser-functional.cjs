@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { request } = require(process.env.PLAYWRIGHT_PACKAGE || 'playwright');
-const { launchBrowser } = require('./browser-engine.cjs');
+const { launchBrowser, reportBrowserFailure } = require('./browser-engine.cjs');
 const { randomUUID } = require('node:crypto');
 
 const apiURL = process.env.SMOKE_API_URL || 'http://localhost:3500';
@@ -336,4 +336,8 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
     await browser.close();
     await api.dispose();
   }
-})().catch(error => { console.error(error); process.exitCode = 1; });
+})().catch(error => {
+  reportBrowserFailure('browser-functional', error);
+  console.error(error);
+  process.exitCode = 1;
+});

@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { request } = require(process.env.PLAYWRIGHT_PACKAGE || 'playwright');
-const { launchBrowser } = require('./browser-engine.cjs');
+const { launchBrowser, reportBrowserFailure } = require('./browser-engine.cjs');
 
 const apiURL = new URL(process.env.SMOKE_API_URL);
 const webURL = new URL(process.env.SMOKE_WEB_URL);
@@ -43,6 +43,7 @@ async function run() {
       await action(page);
       console.log(JSON.stringify({ id, status: 'PASS' }));
     } catch (error) {
+      reportBrowserFailure(id, error);
       console.error(`${id}: ${error.message}`);
       console.log(JSON.stringify({ id, status: 'FAIL' }));
       process.exitCode = 1;

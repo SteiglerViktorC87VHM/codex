@@ -8,4 +8,18 @@ function launchBrowser() {
   return engine.launch({ executablePath: name === 'chromium' ? process.env.CHROMIUM_PATH : undefined });
 }
 
-module.exports = { launchBrowser };
+function reportBrowserFailure(suite, error) {
+  if (process.env.GITHUB_ACTIONS !== 'true') return;
+  const message = error.message || '';
+  const operation = /^(?:page|locator|browserContext|response)\.[a-zA-Z]+(?=:)/.exec(message)?.[0];
+  const location = /test\/(browser-[a-z-]+\.cjs:\d+:\d+)/.exec(error.stack || '')?.[1];
+  const check = [
+    'Nested block did not move right',
+    'Native resize did not increase the width',
+    'Unexpected browser page errors',
+  ].find(label => message.startsWith(label));
+  const detail = [error.name, operation, location, check].filter(Boolean).join(' · ');
+  console.error(`::error title=Browser test ${suite}::${process.env.SMOKE_BROWSER || 'chromium'} ${detail}`);
+}
+
+module.exports = { launchBrowser, reportBrowserFailure };

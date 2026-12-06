@@ -201,10 +201,19 @@ async function run() {
       await guest.getByRole('heading', { name: 'Bejelentkezés' }).waitFor();
     });
 
-    if (axePath) await step('P22-A11Y-HOME', guest, async () => {
-      await visibleRoute(guest, '/', home);
-      await audit(guest);
-    });
+    if (axePath) {
+      const auditTab = await openTab(guest.context());
+      try {
+        await step('P22-A11Y-HOME', auditTab, async () => {
+          await visibleRoute(auditTab, '/', auditTab.getByRole('heading', { name: 'MODULAR ECOMMERCE' }));
+          await audit(auditTab);
+          await auditTab.getByRole('link', { name: 'Bejelentkezés', exact: true }).hover();
+          await audit(auditTab);
+        });
+      } finally {
+        await auditTab.close();
+      }
+    }
 
     const email = `p22-reset-${suffix}@example.test`;
     const buyer = await create(api, '/user', { email, password, role: 'user' });
