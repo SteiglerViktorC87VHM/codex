@@ -19,6 +19,8 @@ A további WebKit-annotációk a profil dokumentumára szűkítették a szakaszo
 
 Egy későbbi WebKit-futás a fizetés után megnyitott storefronton jelzett szakaszos fetch-hibát. A vendégpróba most külön ellenőrzi a rendelés utáni visszatérést és a termék megjelenését. A hiányzó bolt közvetlen checkoutját ugyanabban a böngészőkontextusban, külön dokumentumban nyitja. [WebKit](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/47598814334)
 
+A `5443c8b` WebKit-futása az adminnapló dokumentumán ismét szakaszos fetch-hibát jelzett. A beállításokból indított tényleges link, a második oldal közvetlen belépése és az értesítési oldal külön dokumentumban fut. A lapozás és a nézetváltáskor szándékosan megszakított kérés ellenőrzése megmaradt. Az ismétlődő CI-annotációk összevonása mellett minden futásidejű hiba szerepel a teszt assertionjében. [WebKit](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/47599601420)
+
 ## AUD-142 – Delegált hozzáférés és rendelésállapot
 
 A PostgreSQL–Redis E2E 150 valódi HTTP PATCH műveletet futtat. Az öt forrás- és célállapot mindhárom fizetési móddal, egyetlen rendeléskezelési joggal rendelkező csapattaggal és adminisztrátorral szerepel. A teszt minden válasz után külön ellenőrzi az állapotot, fizetési módot, összeget, számlaállapotot és a Stripe-hivatkozást. A jogosultság nélküli tag, az idegen bolt tulajdonosa és a visszavont szerepkör ugyanarra a saját fixture-re 403-at kapott. Az elutasított módosítás után az adatbázis állapota és az auditrekordok száma változatlan. [E2E](Backend/test/app.e2e-spec.ts)

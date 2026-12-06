@@ -19,6 +19,7 @@ const diagnosticPath = url => url.pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi
   const api = await request.newContext({ baseURL: apiURL });
   const browser = await launchBrowser();
   const pageErrors = [];
+  const reportedPageErrors = new Set();
   const openPage = async (options, context = undefined) => {
     const pageContext = context ?? await browser.newContext(options);
     const page = await pageContext.newPage();
@@ -32,7 +33,10 @@ const diagnosticPath = url => url.pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi
       const url = resource && URL.parse(resource);
       const source = url?.origin === apiOrigin ? 'API' : url?.origin === webOrigin ? 'frontend' : '';
       const target = source ? ` (${source} ${diagnosticPath(url)})` : '';
-      console.error(`::error title=Functional page error::${kind} on ${path}${target}`);
+      const label = `${kind} on ${path}${target}`;
+      if (reportedPageErrors.has(label)) return;
+      reportedPageErrors.add(label);
+      console.error(`::error title=Functional page error::${label}`);
     });
     return page;
   };
@@ -323,6 +327,9 @@ const diagnosticPath = url => url.pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi
       await admin.getByRole('link', { name: /Webhook & Rendszernaplók/ }).click();
       await admin.waitForURL('**/admin/webhooks');
       await admin.getByRole('heading', { name: 'Rendszernaplók' }).waitFor();
+      await admin.getByRole('table').waitFor();
+      const adminContext = admin.context();
+      admin = await openPage(undefined, adminContext);
       await admin.goto(`${webURL}/admin/webhooks?page=2`);
       const pagination = admin.getByRole('navigation', { name: 'Webhooknapló lapozása' });
       await pagination.getByText('2. oldal').waitFor();
@@ -360,6 +367,7 @@ const diagnosticPath = url => url.pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi
       await admin.getByRole('option', { name: editedName }).waitFor({ state: 'attached' });
       assert.equal(await auditStoreFilter.inputValue(), store.id);
 
+      admin = await openPage(undefined, adminContext);
       await admin.goto(`${webURL}/admin/notifications`);
       await admin.getByRole('button', { name: 'Célzott Felhasználók' }).click();
       const recipientSearch = admin.getByRole('searchbox', { name: 'Célpontok keresése' });
