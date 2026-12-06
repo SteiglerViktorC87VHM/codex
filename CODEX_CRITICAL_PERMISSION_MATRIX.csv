@@ -1,0 +1,10 @@
+operation,method,endpoint,owner,platform_admin,single_catalog_grant,combined_catalog_grant,unassigned,revoked,removed,foreign_owner,evidence
+product_create,POST,/product/store/:storeId,201,201,201,201,403,403,403,403,AUD-153
+product_update,PATCH,/product/:id?storeId=:storeId,200,200,200,200,403,403,403,403,AUD-153
+product_delete,DELETE,/product/:id?storeId=:storeId,200,200,200,200,403,403,403,403,AUD-153
+coupon_create,POST,/coupon/store/:storeId,201,201,201,201,403,403,403,403,AUD-153
+coupon_update,PATCH,/coupon/:id?storeId=:storeId,200,200,200,200,403,403,403,403,AUD-153
+coupon_delete,DELETE,/coupon/:id?storeId=:storeId,200,200,200,200,403,403,403,403,AUD-153
+standalone_category_create,POST,/categories,201,201,403,403,403,403,403,403,AUD-153
+standalone_category_update,PATCH,/categories/:id,200,200,403,403,403,403,403,403,AUD-153
+standalone_category_delete,DELETE,/categories/:id,200,200,403,403,403,403,403,403,AUD-153

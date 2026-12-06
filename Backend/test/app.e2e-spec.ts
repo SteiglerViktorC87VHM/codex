@@ -978,6 +978,109 @@ describe('Store and authentication HTTP contracts', () => {
 
   });
 
+  it('accepts catalog writes according to live store grants and preserves rows for denied writes', async () => {
+    const shops = dataSource.getRepository(Store);
+    const accounts = dataSource.getRepository(User);
+    const roles = dataSource.getRepository(StoreRole);
+    const members = dataSource.getRepository(StoreMember);
+    const products = dataSource.getRepository(Product);
+    const coupons = dataSource.getRepository(Coupon);
+    const categories = dataSource.getRepository(Category);
+    const audits = dataSource.getRepository(AuditLog);
+    const key = randomUUID();
+    const shop = await shops.save({ name: key, slug: key, owner });
+    const [admin, single, combined, unassigned, revoked, removed] = await accounts.save(
+      [Role.ADMIN, Role.USER, Role.USER, Role.USER, Role.USER, Role.USER].map((role, index) => ({
+        email: `catalog-matrix-${index}-${key}@example.test`, role, password: 'synthetic-only',
+      })),
+    );
+    const [catalog, catalogAndOrders, revokedRole] = await roles.save([
+      { name: 'Catalog', store: shop, canManageProducts: true },
+      { name: 'Catalog and orders', store: shop, canManageProducts: true, canManageOrders: true },
+      { name: 'Revoked catalog', store: shop, canManageProducts: true },
+    ]);
+    const jwt = app.get(JwtService);
+    const tokenFor = (actor: User) => signFixtureSession(jwt, actor);
+    const actors = { owner: token, admin: tokenFor(admin), single: tokenFor(single), combined: tokenFor(combined),
+      unassigned: tokenFor(unassigned), revoked: tokenFor(revoked), removed: tokenFor(removed), foreign: tokenFor(foreignOwner) };
+    const http = request(app.getHttpServer());
+    const bearer = { type: 'bearer' as const };
+    const call = (actor: keyof typeof actors, method: 'post' | 'patch' | 'delete', path: string, data?: object) => {
+      const req = http[method](path).auth(actors[actor], bearer);
+      return data ? req.send(data) : req;
+    };
+    try {
+      await members.save([
+        { store: shop, user: single, role: catalog }, { store: shop, user: combined, role: catalogAndOrders },
+        { store: shop, user: unassigned }, { store: shop, user: revoked, role: revokedRole },
+      ]);
+      const removedMember = await members.save({ store: shop, user: removed, role: catalog });
+      await call('owner', 'delete', `/store-team/store/${shop.id}/roles/${revokedRole.id}`).expect(200);
+      await call('owner', 'delete', `/store-team/store/${shop.id}/members/${removedMember.id}`).expect(200);
+
+      const makeProduct = { name: 'Catalog fixture', categoryName: 'Catalog test', price: 2500, stock: 5 };
+      const makeCoupon = { code: 'CATALOG25', discountType: 'PERCENTAGE', discountValue: 25 };
+      const productList = `/product/store/${shop.id}`;
+      const couponList = `/coupon/store/${shop.id}`;
+      for (const actor of ['owner', 'admin', 'single', 'combined'] as const) {
+        const { body: product } = await call(actor, 'post', productList, makeProduct).expect(201);
+        const { body: coupon } = await call(actor, 'post', couponList, makeCoupon).expect(201);
+        const productPath = `/product/${product.id}?storeId=${shop.id}`;
+        const couponPath = `/coupon/${coupon.id}?storeId=${shop.id}`;
+        await call(actor, 'patch', productPath, { name: 'Catalog edited' }).expect(200);
+        await call(actor, 'patch', couponPath, { discountValue: 20 }).expect(200);
+        expect(await products.findOneByOrFail({ id: product.id })).toMatchObject({ name: 'Catalog edited', stock: 5 });
+        expect(await coupons.findOneByOrFail({ id: coupon.id })).toMatchObject({ discountValue: '20.00', usedCount: 0 });
+        await call(actor, 'delete', productPath).expect(200);
+        await call(actor, 'delete', couponPath).expect(200);
+        expect(await products.existsBy({ id: product.id })).toBe(false);
+        expect(await coupons.existsBy({ id: coupon.id })).toBe(false);
+      }
+
+      const { body: product } = await call('owner', 'post', productList, makeProduct).expect(201);
+      const { body: coupon } = await call('owner', 'post', couponList, makeCoupon).expect(201);
+      const productPath = `/product/${product.id}?storeId=${shop.id}`;
+      const couponPath = `/coupon/${coupon.id}?storeId=${shop.id}`;
+      const auditCount = await audits.countBy({ storeId: shop.id });
+      for (const actor of ['unassigned', 'revoked', 'removed', 'foreign'] as const) {
+        await call(actor, 'post', productList, { ...makeProduct, name: 'Forbidden fixture' }).expect(403);
+        await call(actor, 'patch', productPath, { stock: 1, expectedStock: 5 }).expect(403);
+        await call(actor, 'delete', productPath).expect(403);
+        await call(actor, 'post', couponList, { ...makeCoupon, code: 'OTHER25' }).expect(403);
+        await call(actor, 'patch', couponPath, { discountValue: 90 }).expect(403);
+        await call(actor, 'delete', couponPath).expect(403);
+        expect(await products.findBy({ storeId: shop.id })).toEqual([
+          expect.objectContaining({ id: product.id, name: makeProduct.name, stock: 5 }),
+        ]);
+        expect(await coupons.findBy({ storeId: shop.id })).toEqual([
+          expect.objectContaining({ id: coupon.id, discountValue: '25.00', usedCount: 0 }),
+        ]);
+        expect(await audits.countBy({ storeId: shop.id })).toBe(auditCount);
+      }
+
+      const makeCategory = { storeId: shop.id, name: 'Standalone category' };
+      for (const actor of ['owner', 'admin'] as const) {
+        const { body: category } = await call(actor, 'post', '/categories', makeCategory).expect(201);
+        await call(actor, 'patch', `/categories/${category.id}`, { name: 'Standalone edited' }).expect(200);
+        expect(await categories.findOneByOrFail({ id: category.id })).toMatchObject({ name: 'Standalone edited' });
+        await call(actor, 'delete', `/categories/${category.id}`).expect(200);
+        expect(await categories.existsBy({ id: category.id })).toBe(false);
+      }
+      const { body: category } = await call('owner', 'post', '/categories', makeCategory).expect(201);
+      for (const actor of ['single', 'combined', 'unassigned', 'revoked', 'removed', 'foreign'] as const) {
+        await call(actor, 'post', '/categories', { ...makeCategory, name: 'Denied name' }).expect(403);
+        await call(actor, 'patch', `/categories/${category.id}`, { name: 'Denied name' }).expect(403);
+        await call(actor, 'delete', `/categories/${category.id}`).expect(403);
+        expect(await categories.findOneByOrFail({ id: category.id })).toMatchObject({ name: makeCategory.name });
+      }
+    } finally {
+      await audits.delete({ storeId: shop.id });
+      await products.delete({ storeId: shop.id });
+      await shops.delete(shop.id);
+      await accounts.delete([admin, single, combined, unassigned, revoked, removed].map(actor => actor.id));
+    }
+  });
+
   it('enforces every merchant and admin status transition for cash, COD and card orders', async () => {
     const orders = dataSource.getRepository(Order);
     const users = dataSource.getRepository(User);
