@@ -1,6 +1,7 @@
 'use client';
 import EditorDialog from '@/src/components/EditorDialog';
 import { API_URL } from "../../../lib/api-base";
+import { fetchWithAuth } from "../../../lib/api";
 import { useEffect, useState, useCallback } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 
@@ -45,6 +46,8 @@ export default function AdminPluginsPage() {
   
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingPlugin, setEditingPlugin] = useState<Plugin | null>(null);
+  const [saveError, setSaveError] = useState("");
+  const [saving, setSaving] = useState(false);
   
   const [form, setForm] = useState({ name: '', description: '', version: '', identifier: '', category: 'payment' });
   const [authType, setAuthType] = useState<'OAUTH' | 'API_KEY'>('API_KEY');
@@ -157,6 +160,7 @@ export default function AdminPluginsPage() {
   };
 
   const openModal = (plugin: Plugin | null = null) => {
+    setSaveError("");
     if (plugin) {
       setEditingPlugin(plugin);
       setForm({ 
@@ -202,47 +206,30 @@ export default function AdminPluginsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const token = localStorage.getItem('token');
-    if (!token) return;
+    if (saving) return;
+    setSaving(true);
+    setSaveError('');
 
     const generatedManifest: UiManifest = {
       authType,
-      ...(authType === 'OAUTH' ? { actionUrl } : { fields: dynamicFields })
-    };
-
-    const payload = {
-      ...form,
-      sdk_version: form.version || '1.0.0',
-      ui_manifest: generatedManifest, 
-      is_active: true, 
-      is_archived: false
+      ...(authType === 'OAUTH' ? { actionUrl } : { fields: dynamicFields }),
     };
 
     try {
-      if (editingPlugin) {
-        const res = await fetch(`${API_URL}/plugins/${editingPlugin.id}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-          body: JSON.stringify(payload),
-        });
-        if (res.ok) {
-          const updated = await res.json();
-          setPlugins(plugins.map(p => p.id === editingPlugin.id ? { ...p, ...updated } : p));
-        }
-      } else {
-        const res = await fetch(`${API_URL}/plugins`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-          body: JSON.stringify(payload),
-        });
-        if (res.ok) {
-          const newPlugin = await res.json();
-          setPlugins([...plugins, newPlugin]);
-        }
-      }
+      const saved: Plugin = await fetchWithAuth(editingPlugin ? `/plugins/${editingPlugin.id}` : '/plugins', {
+        method: editingPlugin ? 'PATCH' : 'POST',
+        body: JSON.stringify({ ...form, sdk_version: form.version || '1.0.0', ui_manifest: generatedManifest }),
+      });
+      setPlugins(current => editingPlugin
+        ? current.map(plugin => plugin.id === saved.id ? saved : plugin)
+        : [...current, saved]);
       setIsModalOpen(false);
-    } catch (error) {
-      alert('Hálózati hiba történt a mentés során.');
+    } catch (error: unknown) {
+      const message = error && typeof error === 'object' && 'message' in error ? error.message : undefined;
+      const details = Array.isArray(message) ? message.filter(entry => typeof entry === 'string').join(' ') : message;
+      setSaveError(typeof details === 'string' && details ? details : 'A plugin mentése sikertelen.');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -402,7 +389,7 @@ export default function AdminPluginsPage() {
         </div>
       </div>
 
-      <EditorDialog title="Plugin rögzítése" open={isModalOpen} onClose={() => setIsModalOpen(false)}>
+      <EditorDialog title="Plugin rögzítése" open={isModalOpen} onClose={() => { if (!saving) setIsModalOpen(false); }}>
         <form onSubmit={handleSubmit} className="space-y-6">
                 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -473,9 +460,10 @@ export default function AdminPluginsPage() {
                   )}
                 </div>
 
+                {saveError && <p role="alert" className="text-sm text-red-300">{saveError}</p>}
                 <div className="flex justify-end space-x-4 mt-8 pt-4 border-t border-white/5">
-                  <button type="button" onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-white">Mégse</button>
-                  <button type="submit" className="bg-indigo-600 text-white px-6 py-2 rounded-xl font-bold hover:bg-indigo-500 transition-all shadow-[0_0_10px_rgba(79,70,229,0.4)]">Mentés</button>
+                  <button type="button" disabled={saving} onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-white">Mégse</button>
+                  <button type="submit" disabled={saving} className="bg-indigo-600 text-white px-6 py-2 disabled:opacity-50 rounded-xl font-bold hover:bg-indigo-500 transition-all shadow-[0_0_10px_rgba(79,70,229,0.4)]">{saving ? 'Mentés…' : 'Mentés'}</button>
                 </div>
              </form>
       </EditorDialog>

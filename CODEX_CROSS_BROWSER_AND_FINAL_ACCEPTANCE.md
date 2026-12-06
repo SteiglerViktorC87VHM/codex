@@ -57,3 +57,7 @@ A production audit a frontendhez nulla, a backendhez öt alacsony súlyosságú 
 | H-CROSS-BROWSER | A hibák reprodukciója, külön Chromium és sikeres kibővített Firefox-futás | Az összes kritikus művelet mindhárom motoron sikeres pontos végső futást igényel |
 
 A külső Stripe és Billingo, az ismeretlen legacy pluginmezők, a külső piactér és a fizikai eszközök külön elfogadási feltételek. A Playwright WebKit futása böngészőmotor-szintű bizonyíték. A fizikai Safari/iPhone próba külön eset.
+
+## AUD-146 – Admin plugin mentési konfliktus
+
+A platformadmin telepített pluginjának kategóriamódosítását az API korábban is 409-cel utasította el. A Chromium-reprodukcióban a dialógus ekkor visszajelzés nélkül bezárult. A szerkesztő most megjeleníti az API hibáját és megtartja az adatokat, amíg a felhasználó korrigál vagy megszakítja. A böngészős létrehozás, deklarált mező, verziómódosítás és újratöltés sikeres. A katalógustörlés meglévő API-művelet. A telepített plugin törlési kérelme 409-cel, a nem adminisztrátori kérés 403-mal tért vissza. A telepítetlen rekordot az admin API törölte. Az érintett telepített plugin és mindkét bolti telepítése megmaradt. [Chromium és PostgreSQL](Frontend/modular-ecommerce/test/browser-final-acceptance.cjs)

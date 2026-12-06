@@ -461,6 +461,61 @@ async function run() {
     assert.equal((await otherInstallation()).enabled, false);
     console.log(JSON.stringify({ id: 'H-PLUGIN-LIFECYCLE.install-disable-archive-reinstall', status: 'PASS' }));
 
+    currentCase = 'H-ADMIN-PLUGIN-CRUD.catalog-write-and-delete';
+    const pluginRead = async id => (await db.query(
+      'SELECT id, name, version, category, ui_manifest FROM plugins WHERE id = $1', [id],
+    )).rows[0];
+    const catalogDialog = adminPage.getByRole('dialog', { name: 'Plugin rögzítése' });
+    const catalogSave = catalogDialog.getByRole('button', { name: 'Mentés', exact: true });
+    const installedCatalogBefore = await pluginRead(plugin.id);
+    await pluginRow.getByRole('button', { name: 'Szerk', exact: true }).click();
+    await catalogDialog.getByLabel('Plugin kategóriája').selectOption('logistics');
+    const conflict = watch(adminPage, 'PATCH', `/plugins/${plugin.id}`);
+    await catalogSave.click();
+    assert.equal((await conflict).status(), 409);
+    await catalogDialog.getByRole('alert').filter({ hasText: /Használatban lévő plugin/ }).waitFor();
+    assert.equal(await catalogDialog.getByLabel('Plugin kategóriája').inputValue(), 'logistics');
+    assert.deepEqual(await pluginRead(plugin.id), installedCatalogBefore);
+    await catalogDialog.getByRole('button', { name: 'Mégse' }).click();
+    assert.equal((await api.delete(`/plugins/${plugin.id}`, { headers: adminHeaders })).status(), 409);
+    assert.deepEqual(await pluginRead(plugin.id), installedCatalogBefore);
+    assert.deepEqual((await db.query('SELECT id FROM installed_plugins WHERE plugin_id = $1 ORDER BY id', [plugin.id])).rows.map(row => row.id), [newId, other.id].sort());
+
+    await adminPage.getByRole('button', { name: /Új Plugin Rögzítése/ }).click();
+    const catalogName = `Katalógus próba ${tag}`;
+    const catalogNameField = catalogDialog.getByLabel(/Plugin neve/);
+    await catalogSave.click();
+    assert.ok(await catalogNameField.evaluate(node => node.validity.valueMissing && node === document.activeElement));
+    await catalogNameField.fill(catalogName);
+    await catalogDialog.getByLabel(/Identifier/).fill(`catalog-${tag}`);
+    await catalogDialog.getByLabel('Plugin kategóriája').selectOption('other');
+    await catalogDialog.getByRole('button', { name: /Új beviteli mező/ }).click();
+    await catalogDialog.getByLabel(/Mező belső neve/).fill('label');
+    await catalogDialog.getByLabel(/Megjelenő címke/).fill('Megnevezés');
+    const catalogCreated = watch(adminPage, 'POST', '/plugins');
+    await catalogSave.click();
+    const made = await catalogCreated;
+    assert.equal(made.status(), 201);
+    const catalogId = (await made.json()).id;
+    plugins.push(catalogId);
+    const expectedManifest = { authType: 'API_KEY', fields: [{ name: 'label', label: 'Megnevezés', type: 'text', tooltip: '' }] };
+    assert.deepEqual((await pluginRead(catalogId)).ui_manifest, expectedManifest);
+    const catalogRow = adminPage.getByRole('row').filter({ hasText: catalogName });
+    await catalogRow.getByRole('button', { name: 'Szerk', exact: true }).click();
+    await catalogDialog.getByLabel(/Verzió/).fill('1.2.3');
+    const catalogPatched = watch(adminPage, 'PATCH', `/plugins/${catalogId}`);
+    await catalogSave.click();
+    assert.equal((await catalogPatched).status(), 200);
+    await adminPage.reload();
+    await catalogRow.getByText('v1.2.3', { exact: true }).waitFor();
+    assert.equal((await pluginRead(catalogId)).version, '1.2.3');
+    assert.equal((await api.delete(`/plugins/${catalogId}`, { headers: headers(owner.token) })).status(), 403);
+    assert.ok(await pluginRead(catalogId));
+    assert.equal((await api.delete(`/plugins/${catalogId}`, { headers: adminHeaders })).status(), 200);
+    assert.equal(await pluginRead(catalogId), undefined);
+    assert.deepEqual(await pluginRead(plugin.id), installedCatalogBefore);
+    console.log(JSON.stringify({ id: 'H-ADMIN-PLUGIN-CRUD.catalog-write-and-delete', status: 'PASS' }));
+
     currentCase = 'H-PREF-STORE.persistence';
     const buyer = await account('buyer', 'user');
     const buyerPage = await pageFor(buyer.token);
