@@ -175,7 +175,7 @@ jobs:
             export SMOKE_ACCEPTANCE_ARTIFACTS="$RUNNER_TEMP/browser-acceptance"
             mkdir -p "$SMOKE_ACCEPTANCE_ARTIFACTS"
             run_browser_suite browser-acceptance | tee "$SMOKE_ACCEPTANCE_ARTIFACTS/results.jsonl"
-            for suite in browser-account-acceptance browser-builder-acceptance browser-catalog-acceptance browser-final-acceptance; do
+            for suite in browser-account-acceptance browser-builder-acceptance browser-catalog-acceptance browser-final-acceptance browser-product-input; do
               run_browser_suite "$suite" | tee "$SMOKE_ACCEPTANCE_ARTIFACTS/$suite.jsonl"
             done
 
@@ -192,6 +192,7 @@ jobs:
             (cd ../../Backend && exec env PORT=3600 NODE_ENV=test SWAGGER_ENABLED=false node --require ./test/browser/providers.cjs dist/main.js) > "$RUNNER_TEMP/provider-backend.log" 2>&1 &
             api_pid=$!
             curl -fsS --retry 20 --retry-connrefused --retry-delay 1 "$SMOKE_API_URL/health/ready"
+            run_browser_suite browser-minimal-admin | tee "$SMOKE_ACCEPTANCE_ARTIFACTS/browser-minimal-admin.jsonl"
             run_browser_suite browser-payment-acceptance | tee "$SMOKE_ACCEPTANCE_ARTIFACTS/browser-payment-acceptance.jsonl"
           fi
       - name: Cross-browser acceptance
@@ -260,6 +261,7 @@ jobs:
           (cd ../../Backend && exec env PORT=3600 NODE_ENV=test SWAGGER_ENABLED=false node --require ./test/browser/providers.cjs dist/main.js) > "$RUNNER_TEMP/provider-backend.log" 2>&1 &
           api_pid=$!
           curl -fsS --retry 20 --retry-connrefused --retry-delay 1 "$SMOKE_API_URL/health/ready"
+          run_compatibility_suite browser-minimal-admin
           run_compatibility_suite browser-payment-acceptance
           exit "$status"
       - uses: actions/upload-artifact@v4
