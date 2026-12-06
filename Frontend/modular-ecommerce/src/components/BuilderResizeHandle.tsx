@@ -21,7 +21,8 @@ export default function BuilderResizeHandle({ blockId, horizontal, onCommit }: {
 
   const begin = (event: PointerEvent<HTMLSpanElement>) => {
     const block = event.currentTarget.parentElement;
-    if (!block || event.button !== 0 || !event.isPrimary || active.current) return;
+    if (!block || event.button !== 0 || active.current) return;
+    if (event.pointerType !== 'mouse' && !event.isPrimary) return;
     event.preventDefault();
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);

@@ -137,12 +137,25 @@ async function run() {
       assert.ok(await handle.evaluate((node, point) => document.elementFromPoint(point.x, point.y) === node,
         { x: startX, y: startY }), 'The resize grip receives input');
       const beforeResize = await nested.evaluate(node => ({ width: node.offsetWidth, height: node.offsetHeight }));
+      const observedInput = await handle.evaluateHandle(node => {
+        const events = [];
+        for (const type of ['pointerdown', 'mousedown', 'gotpointercapture', 'lostpointercapture', 'pointercancel']) {
+          node.addEventListener(type, event => {
+            events.push([type, event.button, event.isPrimary, event.target === node]);
+          }, { once: true });
+        }
+        return events;
+      });
       await page.mouse.move(startX, startY);
       await page.mouse.down();
       const captured = await nested.evaluate(node => !node.draggable);
       await page.mouse.move(startX + 26, startY + 20, { steps: 8 });
       await page.mouse.up();
       const resized = await nested.evaluate(node => ({ width: node.offsetWidth, height: node.offsetHeight }));
+      if ((!captured || resized.width <= beforeResize.width) && process.env.GITHUB_ACTIONS === 'true') {
+        console.error(`::error title=Builder grip events::${JSON.stringify(await observedInput.jsonValue())}`);
+      }
+      await observedInput.dispose();
       assert.ok(captured, 'The resize grip started tracking the pointer');
       assert.ok(resized.width > beforeResize.width && resized.height > beforeResize.height,
         'Native resize did not increase the width and height');
