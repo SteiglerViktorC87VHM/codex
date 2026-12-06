@@ -15,6 +15,8 @@ function reportBrowserFailure(suite, error) {
   const location = /test\/(browser-[a-z-]+\.cjs:\d+:\d+)/.exec(error.stack || '')?.[1];
   const check = [
     'Nested block did not move right',
+    'The resize grip receives input',
+    'The resize grip started tracking the pointer',
     'Native resize did not increase the width',
     'Unexpected browser page errors',
   ].find(label => message.startsWith(label));

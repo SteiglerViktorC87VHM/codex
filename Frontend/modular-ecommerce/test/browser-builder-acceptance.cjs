@@ -120,24 +120,33 @@ async function run() {
       await nested.click();
       const editor = panel(page).getByLabel('SZÖVEG TARTALMA');
       await editor.fill('Natív húzással létrehozott blokk');
-      const original = await nested.evaluate(node => ({ left: parseFloat(node.style.left), width: node.offsetWidth }));
+      const originalLeft = await nested.evaluate(node => parseFloat(node.style.left));
       await nested.dragTo(target, { sourcePosition: { x: 8, y: 8 }, targetPosition: { x: 125, y: 45 } });
       const moved = await nested.evaluate(node => parseFloat(node.style.left));
-      assert.ok(moved > original.left, 'Nested block did not move right');
+      assert.ok(moved > originalLeft, 'Nested block did not move right');
       await nested.dragTo(target, { sourcePosition: { x: 25, y: 25 }, targetPosition: { x: 14, y: 14 } });
       assert.deepEqual(await nested.evaluate(node => [node.style.left, node.style.top]), ['0px', '0px']);
       await nested.dragTo(target, { sourcePosition: { x: 8, y: 8 }, targetPosition: { x: 125, y: 45 } });
 
-      const grip = await nested.locator(':scope > [data-builder-resize-handle]').boundingBox();
+      const handle = nested.locator(':scope > [data-builder-resize-handle]');
+      await handle.scrollIntoViewIfNeeded();
+      const grip = await handle.boundingBox();
       assert.ok(grip, 'The resize grip is visible');
       const startX = grip.x + grip.width / 2;
       const startY = grip.y + grip.height / 2;
+      assert.ok(await handle.evaluate((node, point) => document.elementFromPoint(point.x, point.y) === node,
+        { x: startX, y: startY }), 'The resize grip receives input');
+      const beforeResize = await nested.evaluate(node => ({ width: node.offsetWidth, height: node.offsetHeight }));
       await page.mouse.move(startX, startY);
       await page.mouse.down();
+      const captured = await nested.evaluate(node => !node.draggable);
       await page.mouse.move(startX + 26, startY + 20, { steps: 8 });
       await page.mouse.up();
       const resized = await nested.evaluate(node => ({ width: node.offsetWidth, height: node.offsetHeight }));
-      assert.ok(resized.width > original.width, 'Native resize did not increase the width');
+      assert.ok(captured, 'The resize grip started tracking the pointer');
+      assert.ok(resized.width > beforeResize.width && resized.height > beforeResize.height,
+        'Native resize did not increase the width and height');
+      assert.equal(await nested.evaluate(node => node.draggable), true);
       await publish(page);
       await page.reload();
       await nested.getByText('Natív húzással létrehozott blokk', { exact: true }).waitFor();

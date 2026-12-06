@@ -9,6 +9,7 @@ type Resize = {
   height: number;
   previousWidth: string;
   previousHeight: string;
+  draggable: boolean;
 };
 
 export default function BuilderResizeHandle({ blockId, horizontal, onCommit }: {
@@ -28,7 +29,9 @@ export default function BuilderResizeHandle({ blockId, horizontal, onCommit }: {
       block, pointer: event.pointerId, x: event.clientX, y: event.clientY,
       width: block.offsetWidth, height: block.offsetHeight,
       previousWidth: block.style.width, previousHeight: block.style.height,
+      draggable: block.draggable,
     };
+    block.draggable = false;
   };
 
   const move = (event: PointerEvent<HTMLSpanElement>) => {
@@ -46,6 +49,7 @@ export default function BuilderResizeHandle({ blockId, horizontal, onCommit }: {
     event.stopPropagation();
     if (commit) move(event);
     active.current = null;
+    resize.block.draggable = resize.draggable;
     if (commit) {
       onCommit(blockId);
     } else {
@@ -57,6 +61,7 @@ export default function BuilderResizeHandle({ blockId, horizontal, onCommit }: {
   return (
     <span
       data-builder-resize-handle=""
+      draggable={false}
       aria-hidden="true"
       className={`absolute bottom-0 right-0 z-30 h-5 w-5 touch-none border-b-2 border-r-2 border-slate-400/80 ${horizontal ? 'cursor-nwse-resize' : 'cursor-ns-resize'}`}
       onPointerDown={begin}
