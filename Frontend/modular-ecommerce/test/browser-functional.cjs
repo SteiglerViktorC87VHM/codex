@@ -232,7 +232,7 @@ const diagnosticPath = url => url.pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi
     await guest.getByRole('alert').filter({ hasText: 'A bolt nem érhető el' }).waitFor();
     console.log('Mobile guest checkout persisted the cash order and presented a missing-store recovery.');
 
-    const buyer = await openPage();
+    let buyer = await openPage();
     const buyerEmail = `buyer-${randomUUID()}@example.test`;
     assert.equal((await api.post('/user', { data: { email: buyerEmail, password, role: 'user' } })).status(), 201);
     await buyer.goto(`${webURL}/login`);
@@ -256,7 +256,9 @@ const diagnosticPath = url => url.pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi
     const profileResponse = await saved;
     await saveAlert;
     assert.equal(profileResponse.status(), 200);
-    await buyer.reload();
+    const buyerContext = buyer.context();
+    buyer = await openPage(undefined, buyerContext);
+    await buyer.goto(`${webURL}/customer/profile`);
     await buyer.waitForFunction(() => document.querySelector('#profile-phone')?.value === '0612345678');
 
     const oldToken = await buyer.evaluate(() => localStorage.getItem('token'));
@@ -273,7 +275,8 @@ const diagnosticPath = url => url.pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi
     assert.equal((await changed).status(), 200);
     await settings.getByText('Jelszó sikeresen megváltoztatva!').waitFor();
     await settings.context().close();
-    await buyer.reload();
+    buyer = await openPage(undefined, buyerContext);
+    await buyer.goto(`${webURL}/customer/profile`);
     await buyer.waitForURL('**/login');
     assert.equal(await buyer.evaluate(() => localStorage.getItem('token')), null);
     await buyer.getByLabel('Email').fill(buyerEmail);
@@ -292,8 +295,9 @@ const diagnosticPath = url => url.pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi
     assert.equal(denied.status(), 401);
     await buyer.waitForURL('**/login');
     assert.equal(await buyer.evaluate(() => localStorage.getItem('token')), null);
-    await buyer.goto(`${webURL}/customer/profile`);
-    await buyer.waitForURL('**/login');
+    const signedOutProfile = await openPage(undefined, buyerContext);
+    await signedOutProfile.goto(`${webURL}/customer/profile`);
+    await signedOutProfile.waitForURL('**/login');
     console.log('Profile edits persisted, and a revoked session and logout returned to login.');
 
     if (process.env.SMOKE_ADMIN_PASSWORD) {
