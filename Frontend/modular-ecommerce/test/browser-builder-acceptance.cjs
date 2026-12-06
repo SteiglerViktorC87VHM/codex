@@ -128,10 +128,13 @@ async function run() {
       assert.deepEqual(await nested.evaluate(node => [node.style.left, node.style.top]), ['0px', '0px']);
       await nested.dragTo(target, { sourcePosition: { x: 8, y: 8 }, targetPosition: { x: 125, y: 45 } });
 
-      const boxGeometry = await nested.boundingBox();
-      await page.mouse.move(boxGeometry.x + boxGeometry.width - 4, boxGeometry.y + boxGeometry.height - 4);
+      const grip = await nested.locator(':scope > [data-builder-resize-handle]').boundingBox();
+      assert.ok(grip, 'The resize grip is visible');
+      const startX = grip.x + grip.width / 2;
+      const startY = grip.y + grip.height / 2;
+      await page.mouse.move(startX, startY);
       await page.mouse.down();
-      await page.mouse.move(boxGeometry.x + boxGeometry.width + 22, boxGeometry.y + boxGeometry.height + 16, { steps: 8 });
+      await page.mouse.move(startX + 26, startY + 20, { steps: 8 });
       await page.mouse.up();
       const resized = await nested.evaluate(node => ({ width: node.offsetWidth, height: node.offsetHeight }));
       assert.ok(resized.width > original.width, 'Native resize did not increase the width');

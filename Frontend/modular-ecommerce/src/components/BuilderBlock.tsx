@@ -3,6 +3,7 @@ import { contrastingText } from '@/src/lib/contrast';
 import { builderImageUrl, builderBlockLabel, type PageBlock } from '@/src/lib/builder-blocks';
 import type { BuilderStoreConfig } from '@/src/lib/builder-drafts';
 import { StorefrontTitle } from './StorefrontTitle';
+import BuilderResizeHandle from './BuilderResizeHandle';
 
 export interface BuilderPreviewProduct {
   id: string;
@@ -69,11 +70,9 @@ export const BuilderBlock = memo(function BuilderBlockView({
         }
       }}
       onClick={event => { event.stopPropagation(); actions.select(block.id, window.matchMedia('(pointer: coarse)').matches); }}
-      onPointerUp={(e) => { e.stopPropagation(); actions.resizeEnd(block.id); }}
-      onPointerLeave={(e) => { e.stopPropagation(); actions.resizeEnd(block.id); }}
       className={`${isNested ? 'relative m-1 group cursor-pointer transition-colors duration-300 rounded-xl border-2 flex flex-col bg-white/5' : 'relative group cursor-pointer transition-colors duration-300 rounded-[2rem] border-2 flex flex-col w-full'} ${isSelected ? 'ring-4 ring-blue-500 shadow-2xl z-20' : 'border-transparent hover:border-white/10'}`}
       style={{
-        backgroundColor: bgStyle, color: automaticText, resize: isNested ? 'both' : 'vertical', overflow: 'hidden',
+        backgroundColor: bgStyle, color: automaticText, overflow: 'hidden',
         width: block.styles.width || (isNested ? 'auto' : '100%'), height: block.styles.height || 'auto', minHeight: isNested ? '50px' : '100px',
         position: block.styles.position || 'relative', left: block.styles.left, top: block.styles.top, margin: block.styles.position === 'absolute' ? '0' : undefined
       }}
@@ -201,6 +200,7 @@ export const BuilderBlock = memo(function BuilderBlockView({
         </div>
       )}
 
+      <BuilderResizeHandle blockId={block.id} horizontal={isNested} onCommit={actions.resizeEnd} />
     </div>
   );
 });

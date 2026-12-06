@@ -190,39 +190,52 @@ async function run() {
         return { ...drag, paintCount: paint.length, paintMs: paint.reduce((sum, event) => sum + event.dur / 1000, 0) };
       } finally { cdp.off('Tracing.dataCollected', collect); }
     } : undefined;
-    const measureGeometry = (canvas, round) => canvas.getByLabel('Oldal tartalma').evaluate(async (target, round) => {
-      const box = target.querySelector('[data-block-type="EMPTY_BOX"] > div');
-      const source = box?.querySelector('[data-nested=true]');
-      if (!box || !source) throw new Error('Missing nested geometry fixture');
-      const offset = 34 + round;
-      const width = `${133 + round}px`;
-      const position = source.getBoundingClientRect();
-      const destination = box.getBoundingClientRect();
-      const dataTransfer = new DataTransfer();
-      source.dispatchEvent(new DragEvent('dragstart', {
-        bubbles: true, cancelable: true, dataTransfer, clientX: position.x + 8, clientY: position.y + 8,
-      }));
-      const dropStarted = performance.now();
-      box.dispatchEvent(new DragEvent('drop', {
-        bubbles: true, cancelable: true, dataTransfer, clientX: destination.x + offset + 8, clientY: destination.y + 32,
-      }));
-      let updated;
-      for (let frame = 0; frame < 12; frame++) {
-        await new Promise(requestAnimationFrame);
-        updated = document.getElementById(source.id);
-        if (updated && Math.abs(parseFloat(updated.style.left) - offset) <= 2) break;
-      }
-      if (!updated || !(Math.abs(parseFloat(updated.style.left) - offset) <= 2)) {
-        throw new Error(`Nested drop applied ${updated?.style.left ?? 'no position'} instead of ${offset}px (source ${dataTransfer.getData('existingBlockId') === source.id})`);
-      }
-      const dropMs = performance.now() - dropStarted;
+    const measureGeometry = async (canvas, round) => {
+      const { id, dropMs, offset } = await canvas.getByLabel('Oldal tartalma').evaluate(async (target, round) => {
+        const box = target.querySelector('[data-block-type="EMPTY_BOX"] > div');
+        const source = box?.querySelector('[data-nested=true]');
+        if (!box || !source) throw new Error('Missing nested geometry fixture');
+        const offset = 34 + round;
+        const position = source.getBoundingClientRect();
+        const destination = box.getBoundingClientRect();
+        const dataTransfer = new DataTransfer();
+        source.dispatchEvent(new DragEvent('dragstart', {
+          bubbles: true, cancelable: true, dataTransfer, clientX: position.x + 8, clientY: position.y + 8,
+        }));
+        const dropStarted = performance.now();
+        box.dispatchEvent(new DragEvent('drop', {
+          bubbles: true, cancelable: true, dataTransfer, clientX: destination.x + offset + 8, clientY: destination.y + 32,
+        }));
+        let updated;
+        for (let frame = 0; frame < 12; frame++) {
+          await new Promise(requestAnimationFrame);
+          updated = document.getElementById(source.id);
+          if (updated && Math.abs(parseFloat(updated.style.left) - offset) <= 2) break;
+        }
+        if (!updated || !(Math.abs(parseFloat(updated.style.left) - offset) <= 2)) {
+          throw new Error(`Nested drop applied ${updated?.style.left ?? 'no position'} instead of ${offset}px (source ${dataTransfer.getData('existingBlockId') === source.id})`);
+        }
+        return { id: updated.id, dropMs: performance.now() - dropStarted, offset };
+      }, round);
+      const resized = canvas.locator(`[id="${id}"]`);
+      const grip = resized.locator(':scope > [data-builder-resize-handle]');
+      await grip.scrollIntoViewIfNeeded();
+      const handle = await grip.boundingBox();
+      assert.ok(handle);
+      const x = handle.x + handle.width / 2;
+      const y = handle.y + handle.height / 2;
+      const dimensions = await resized.evaluate(el => ({ width: el.offsetWidth, height: el.offsetHeight }));
+      const dx = 133 + round - dimensions.width;
+      const dy = 76 - dimensions.height;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
       const resizeStarted = performance.now();
-      updated.style.width = width;
-      updated.style.height = '76px';
-      updated.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
-      await new Promise(requestAnimationFrame);
+      await page.mouse.move(x + dx, y + dy);
+      await page.mouse.up();
+      const width = `${133 + round}px`;
+      assert.equal(await resized.evaluate(el => el.style.width), width);
       return { dropMs, resizeMs: performance.now() - resizeStarted, width, offset };
-    }, round);
+    };
     const measureMemory = async () => {
       await cdp.send('HeapProfiler.collectGarbage');
       const heap = await cdp.send('Runtime.getHeapUsage');

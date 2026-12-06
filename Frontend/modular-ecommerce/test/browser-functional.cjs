@@ -16,7 +16,14 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
   const pageErrors = [];
   const openPage = async (options) => {
     const page = await browser.newPage(options);
-    page.on('pageerror', error => pageErrors.push(error.message.split('\n')[0]));
+    page.on('pageerror', error => {
+      pageErrors.push(error.message.split('\n')[0]);
+      if (process.env.GITHUB_ACTIONS !== 'true') return;
+      const path = new URL(page.url()).pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, ':id');
+      const kind = /^Fetch API cannot load\b/.test(error.message) || /^Fetch API cannot load\b/.test(error.name)
+        ? 'Fetch API cannot load' : error.name.replace(/[^a-zA-Z0-9 ]/g, '').slice(0, 40);
+      console.error(`::error title=Functional page error::${kind} on ${path.replace(/[^a-zA-Z0-9/_.:-]/g, '')}`);
+    });
     return page;
   };
   const email = `browser-${randomUUID()}@example.test`;
