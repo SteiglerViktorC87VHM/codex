@@ -28,6 +28,7 @@ import { UserService } from '../src/modules/user/user.service';
 import { User } from '../src/modules/user/entities/user.entity';
 import { Category } from '../src/modules/category/entities/category.entity';
 import { Product } from '../src/modules/product/entities/product.entity';
+import { Review } from '../src/modules/review/entities/review.entity';
 import { Page } from '../src/modules/page/entities/page.entity';
 import { Component } from '../src/modules/component/entities/component.entity';
 import { LoginAuditLog } from '../src/modules/auth/entities/login-audit-log.entity';
@@ -1971,6 +1972,85 @@ describe('Store and authentication HTTP contracts', () => {
       await notifications.delete({ user_id: buyer.id });
       await notifications.delete(otherUser.id!);
       await users.delete(buyer.id);
+    }
+  });
+
+  it('preserves verified and unverified buyer ratings and recalculates product aggregates', async () => {
+    const key = randomUUID();
+    const users = dataSource.getRepository(User);
+    const categories = dataSource.getRepository(Category);
+    const products = dataSource.getRepository(Product);
+    const orders = dataSource.getRepository(Order);
+    const reviews = dataSource.getRepository(Review);
+    const category = await categories.save({ store, name: key, slug: key });
+    const otherCategory = await categories.save({ store: foreignStore, name: key, slug: key });
+    const product = await products.save({ storeId: store.id, categoryId: category.id, name: key, stock: 5, price: 500 });
+    const otherProduct = await products.save({
+      storeId: foreignStore.id, categoryId: otherCategory.id, name: key, stock: 3, price: 500,
+    });
+    const [buyer, nonBuyer] = await users.save([0, 1].map(index => ({
+      role: Role.USER, email: `rating-${index}-${key}@example.test`, password: 'synthetic-only',
+    })));
+    const delivery = await orders.save({ store_id: store.id, user_id: buyer.id, total: 500, status: 'DELIVERED' });
+    await dataSource.getRepository(OrderItem).save({
+      order_id: delivery.id, product_id: product.id, product_name: product.name, quantity: 1, unit_price: 500,
+    });
+    const jwt = app.get(JwtService);
+    const bearer = { type: 'bearer' as const };
+    const http = request(app.getHttpServer());
+    const reviewPath = `/reviews/product/${product.id}`;
+    const buyerToken = signFixtureSession(jwt, buyer);
+    const nonBuyerToken = signFixtureSession(jwt, nonBuyer);
+    const reviewIds: string[] = [];
+    async function aggregate(count: number, average: number) {
+      const current = await products.findOneByOrFail({ id: product.id });
+      expect([current.reviewCount, Number(current.averageRating)]).toEqual([count, average]);
+      const foreign = await products.findOneByOrFail({ id: otherProduct.id });
+      expect([foreign.reviewCount, Number(foreign.averageRating), foreign.stock]).toEqual([0, 0, 3]);
+    }
+
+    try {
+      await http.post(reviewPath).auth(buyerToken, bearer).send({ rating: 0 }).expect(400);
+      expect(await reviews.countBy({ productId: product.id })).toBe(0);
+      const verified = await http.post(reviewPath).auth(buyerToken, bearer)
+        .send({ rating: 5, title: 'Delivered', comment: 'Synthetic review' }).expect(201);
+      const verifiedId = verified.body.id;
+      reviewIds.push(verifiedId);
+      expect(await reviews.findOneByOrFail({ id: verifiedId })).toMatchObject({
+        rating: 5, userId: buyer.id, productId: product.id, storeId: store.id, isVerifiedPurchase: true,
+        comment: 'Synthetic review',
+      });
+      await aggregate(1, 5);
+      await http.post(reviewPath).auth(buyerToken, bearer).send({ rating: 1 }).expect(409);
+      const unverified = await http.post(reviewPath).auth(nonBuyerToken, bearer).send({ rating: 3 }).expect(201);
+      const unverifiedId = unverified.body.id;
+      reviewIds.push(unverifiedId);
+      expect(await reviews.findOneByOrFail({ id: unverifiedId })).toMatchObject({ rating: 3, isVerifiedPurchase: false });
+      await aggregate(2, 4);
+
+      const editPath = `/reviews/${verifiedId}`;
+      await http.patch(editPath).auth(nonBuyerToken, bearer).send({ rating: 1 }).expect(403);
+      await http.delete(editPath).auth(nonBuyerToken, bearer).expect(403);
+      expect(await reviews.findOneByOrFail({ id: verifiedId })).toMatchObject({ rating: 5, deletedAt: null });
+      await aggregate(2, 4);
+      await http.patch(editPath).auth(buyerToken, bearer).send({ rating: 4, comment: 'Updated review' }).expect(200);
+      expect(await reviews.findOneByOrFail({ id: verifiedId })).toMatchObject({ rating: 4, comment: 'Updated review' });
+      await aggregate(2, 3.5);
+      const filtered = await http.get(reviewPath).query({ verifiedOnly: 'true' }).expect(200);
+      expect(filtered.body).toEqual([expect.objectContaining({ id: verifiedId, rating: 4, isVerifiedPurchase: true })]);
+      await http.get(`/reviews/product/${otherProduct.id}`).expect(200, []);
+      await http.delete(editPath).auth(buyerToken, bearer).expect(200);
+      expect(await reviews.findOneOrFail({ where: { id: verifiedId }, withDeleted: true }))
+        .toMatchObject({ deletedAt: expect.any(Date) });
+      await aggregate(1, 3);
+      const remaining = await http.get(reviewPath).expect(200);
+      expect(remaining.body.map((row: Review) => row.id)).toEqual([unverifiedId]);
+    } finally {
+      if (reviewIds.length) await dataSource.getRepository(AuditLog).delete({ entityId: In(reviewIds) });
+      await orders.delete(delivery.id);
+      await products.delete([product.id, otherProduct.id]);
+      await categories.delete([category.id, otherCategory.id]);
+      await users.delete([buyer.id, nonBuyer.id]);
     }
   });
 

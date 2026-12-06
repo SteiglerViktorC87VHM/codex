@@ -1,0 +1,23 @@
+parent,subtest,implemented,status,evidence
+H-PROFILE-DELETE,Saját fiók HTTP-törlése,yes,PASS,AUD-135
+H-PROFILE-DELETE,Idegen törlés elutasítása,yes,PASS,AUD-135
+H-PROFILE-DELETE,Két munkamenet érvénytelenedése,yes,PASS,AUD-135
+H-PROFILE-DELETE,Böngészős törlővezérlő,no,NOT IMPLEMENTED,AUD-135
+H-PRODUCT-FILTER,30+1 lapozás,yes,PASS,AUD-143
+H-PRODUCT-FILTER,Üres bolti terméklista,yes,PASS,AUD-143
+H-PRODUCT-FILTER,Idegen bolt termékeinek kizárása,yes,PASS,AUD-143
+H-PRODUCT-FILTER,Külön bolti termékkereső,no,NOT IMPLEMENTED,AUD-143
+H-PRODUCT-FILTER,Külön bolti kategóriaszűrő,no,NOT IMPLEMENTED,AUD-143
+H-ORDERS-FILTER,30+1 lapozás és visszalapozás,yes,PASS,AUD-133
+H-ORDERS-FILTER,Üres bolti rendeléslista,yes,PASS,AUD-133
+H-ORDERS-FILTER,Idegen bolt rendeléseinek kizárása,yes,PASS,AUD-133
+H-ORDERS-FILTER,Külön bolti rendeléskereső,no,NOT IMPLEMENTED,AUD-133
+H-ORDERS-FILTER,Külön bolti állapotszűrő,no,NOT IMPLEMENTED,AUD-133
+H-AUDIT-STORE,Aktorszűrés delegálttal,yes,PASS,AUD-150
+H-AUDIT-STORE,Entitásszűrés,yes,PASS,AUD-150
+H-AUDIT-STORE,Üres keresési eredmény,yes,PASS,AUD-150
+H-AUDIT-STORE,Tenantelkülönítés,yes,PASS,AUD-150
+H-AUDIT-STORE,Plugin-konfiguráció maszkolása,yes,PASS,AUD-150
+H-AUDIT-STORE,250 rekordnál hosszabb lista dinamikus határpróbája,yes,NOT TESTED,AUD-150
+H-AUDIT-STORE,Dátumszűrő,no,NOT IMPLEMENTED,AUD-150
+H-AUDIT-STORE,Lapozó,no,NOT IMPLEMENTED,AUD-150

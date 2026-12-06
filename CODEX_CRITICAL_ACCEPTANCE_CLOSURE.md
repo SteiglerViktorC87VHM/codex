@@ -40,3 +40,13 @@ A Dockerrel külön leállított Redis mellett az új belépés 503-at adott. A 
 ## AUD-159 – Checkout válaszhibák
 
 A hibás JSON és az üres sikeres válasz korábban nyers böngészős parse-hibát jelenített meg. A checkout most olvasható üzenetet ad a bizonytalan rendelésmentésről. A mockolt 429, üres 503, hibás és üres 201 után a cím megmaradt, a fizetési gomb újra elérhetővé vált, a kísérlet azonosítója változatlan volt, és a fixture-ben nulla rendelés keletkezett. Az elveszett valódi válasz idempotenciáját a korábbi funkcionális csomag külön igazolja. [Célzott Chromium-próba](Frontend/modular-ecommerce/test/browser-catalog-acceptance.cjs) · [HTTP-hibamátrix](CODEX_CRITICAL_HTTP_MATRIX.csv)
+
+## AUD-160 – Vásárlói értékelési szerződés
+
+A kézbesített rendeléshez kötött értékelés igazolt vásárlásként, a vásárlás nélküli értékelés ilyen jelölés nélkül tárolódott. A hibás érték 400, a duplikáció 409, másik szerző módosítása és törlése 403. A saját módosítás és törlés után a PostgreSQL-ben a várt darabszám és átlag szerepelt. A publikus HTTP-lista igazolt szűrője működött és az idegen bolt terméke változatlan maradt. Az eredeti és jelenlegi vásárlói termékoldalon nincs értékelési felület. [HTTP-próba](Backend/test/app.e2e-spec.ts)
+
+## AUD-161 – Eredeti útvonalak és részfunkciók
+
+Az eredeti és jelenlegi forrás mind a 38 oldalfájl útvonalán egyezik. A gépi leltár oldalanként felsorolja az inline TSX vezérlők darabszámát és a felismerhető literális API-hívásokat. Az importált komponensekben lévő műveletek és a dinamikusan összerakott kérések külön vizsgálatot igényelnek. A böngészős összevetés az eredeti Next.js fejlesztői és a jelenlegi production kiszolgálón igazolta a kezdőlapról a belépést, a belépőmezőket, az elfelejtett jelszó útvonalát és a regisztráció szerepválasztását. Az eredeti production build ismert Suspense-akadályát a fejlesztői példány kerülte meg. Fiókmódosítás vagy e-mailküldés nem történt ebben az összevetésben. [38 útvonal](CODEX_CRITICAL_ROUTE_PARITY.csv) · [Chromium-próba](Frontend/modular-ecommerce/test/browser-public-parity.cjs)
+
+A négy részleges szülőeset eredeti besorolása megmaradt. A részletes leltár 22 altesztet tartalmaz. A 15 implementált részfunkcióból 14 igazolt (93,3%), egy dinamikus határpróba nyitott. A hét hiányzó felületi funkció külön szerepel. [Részletes altesztállapotok](CODEX_CRITICAL_PARTIAL_ACCEPTANCE.csv)
