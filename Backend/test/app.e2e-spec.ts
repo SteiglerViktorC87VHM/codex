@@ -1081,6 +1081,91 @@ describe('Store and authentication HTTP contracts', () => {
     }
   });
 
+  it('serializes competing COD cancellations and releases one coupon use', async () => {
+    const orders = dataSource.getRepository(Order);
+    const products = dataSource.getRepository(Product);
+    const coupons = dataSource.getRepository(Coupon);
+    const audits = dataSource.getRepository(AuditLog);
+    const marker = randomUUID();
+    const category = await dataSource.getRepository(Category).save({ store, name: marker, slug: marker });
+    const product = await products.save({ storeId: store.id, categoryId: category.id, name: marker, stock: 5, price: 2500 });
+    const coupon = await coupons.save({
+      storeId: store.id, code: marker.toUpperCase(), discountType: 'FIXED', discountValue: 500,
+      scope: 'ALL_PRODUCTS', maxUses: 1, isActive: true,
+    });
+    const http = request(app.getHttpServer());
+    const created = await http.post('/order').set('Idempotency-Key', marker).send({
+      store_id: store.id, customerName: 'Synthetic COD customer', customerEmail: 'cod@example.test',
+      city: 'Budapest', address: 'Test 1', phone: '01000000', total: 2500, paymentMethod: 'cash', couponCode: marker,
+      items: [{ product_id: product.id, product_name: marker, unit_price: 2500, quantity: 1 }],
+    }).expect(201);
+    const id = created.body.id;
+    const cancel = () => http.patch(`/order/${id}`).query({ storeId: store.id })
+      .auth(token, { type: 'bearer' }).send({ status: 'CANCELLED' });
+    const lock = dataSource.createQueryRunner();
+    try {
+      expect(await orders.findOneByOrFail({ id })).toMatchObject({
+        status: 'PROCESSING', paymentMethod: 'cash', total: '2000.00', couponId: coupon.id,
+      });
+      expect(await products.findOneByOrFail({ id: product.id })).toMatchObject({ stock: 4 });
+      expect(await coupons.findOneByOrFail({ id: coupon.id })).toMatchObject({ usedCount: 1 });
+      await lock.connect();
+      await lock.startTransaction();
+      await lock.manager.findOneOrFail(Order, { where: { id }, lock: { mode: 'pessimistic_write' } });
+      const [{ pid }] = await lock.query('SELECT pg_backend_pid() AS pid');
+      const completed: { status: number; message?: string }[] = [];
+      const runCancellation = () => cancel().then(result => {
+        completed.push({ status: result.status, message: result.body.message });
+        return result.status;
+      });
+      const attempts = Promise.all([runCancellation(), runCancellation()]);
+      void attempts.catch(() => undefined);
+      try {
+        const deadline = Date.now() + 4000;
+        let waiting = 0;
+        while (waiting < 2 && !completed.length && Date.now() < deadline) {
+          const [activity] = await dataSource.query(
+            `WITH RECURSIVE blocked(pid) AS (
+               SELECT $1::int
+               UNION
+               SELECT activity.pid FROM pg_stat_activity AS activity JOIN blocked
+                 ON blocked.pid = ANY(pg_blocking_pids(activity.pid))
+               WHERE activity.datname = current_database() AND activity.wait_event_type = 'Lock'
+             )
+             SELECT count(*)::int - 1 AS waiting FROM blocked`, [pid],
+          );
+          waiting = activity.waiting;
+          if (waiting < 2) await new Promise(resolve => setTimeout(resolve, 25));
+        }
+        expect({ waiting, completed }).toEqual({ waiting: 2, completed: [] });
+      } finally {
+        await lock.rollbackTransaction();
+        await attempts;
+      }
+      expect((await attempts).sort()).toEqual([200, 409]);
+      await cancel().expect(400);
+
+      expect(await orders.findOneByOrFail({ id })).toMatchObject({
+        status: 'CANCELLED', paymentMethod: 'cash', total: '2000.00', couponReleaseState: 'RELEASED',
+        stripePaymentIntentId: null, invoiceAttemptState: null, invoiceNumber: null,
+      });
+      // The existing merchant cancellation releases the coupon. Physical stock is corrected separately.
+      expect(await products.findOneByOrFail({ id: product.id })).toMatchObject({ stock: 4 });
+      expect(await coupons.findOneByOrFail({ id: coupon.id })).toMatchObject({ usedCount: 0 });
+      expect(await dataSource.getRepository(ProductReservation).countBy({ session_id: id })).toBe(0);
+      expect(await dataSource.getRepository(CheckoutAttempt).countBy({ orderId: id })).toBe(1);
+      expect(await audits.countBy({ entityId: id, action: 'ORDER_STATUS_CHANGED' })).toBe(1);
+    } finally {
+      await lock.release();
+      await audits.delete({ entityId: id });
+      await dataSource.getRepository(CheckoutAttempt).delete({ orderId: id });
+      await orders.delete(id);
+      await coupons.delete(coupon.id);
+      await products.delete(product.id);
+      await dataSource.getRepository(Category).delete(category.id);
+    }
+  });
+
   it('enforces every merchant and admin status transition for cash, COD and card orders', async () => {
     const orders = dataSource.getRepository(Order);
     const users = dataSource.getRepository(User);
