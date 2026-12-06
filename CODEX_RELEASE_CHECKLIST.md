@@ -87,3 +87,7 @@ A célzott Chromium- és PostgreSQL-elfogadás eredményei, a delegált kuponkez
 ## 25. fázis
 
 A Chromium, Firefox és WebKit kritikus csomagjai sikeresek. A végleges commiton külön Verify-futás tartozik a teljes Chromium-elfogadáshoz és mindkét kompatibilitási motorhoz. Fizikai eszközös elfogadás, külső szolgáltatói hozzáférés és a részleges tesztmátrix sorai külön nyitott tételek. [Jelentés](CODEX_CROSS_BROWSER_AND_FINAL_ACCEPTANCE.md) · [Tesztmátrix](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv)
+
+## 26. fázis
+
+A kritikus elfogadás kiegészült az élő jogosultsági és rendelési próbákkal, a nyolc Builder-blokk megőrzési ellenőrzésével, a delegált marketinggel és a részfunkciók külön leltárával. A nyitott kombinációk és a projektgazdai átvételi feladatok a fázisjelentésben szerepelnek. [Kritikus elfogadás](CODEX_CRITICAL_ACCEPTANCE_CLOSURE.md) · [Tesztmátrix](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv)

@@ -267,11 +267,16 @@ async function run() {
       }
 
       const box = blocks.and(page.locator('[data-block-type=EMPTY_BOX]'));
-      await box.press('Enter');
-      await actions.getByRole('button', { name: 'Blokk hozzáadása a dobozhoz' }).click();
-      await palette(page).click();
-      const nested = box.locator('[data-block-type=TEXT][data-nested=true]');
-      await nested.waitFor();
+      const nestedCases = cases.filter(([type]) => type !== 'TEXT').concat(cases.filter(([type]) => type === 'TEXT'));
+      for (const [type, name] of nestedCases) {
+        await box.press('Enter');
+        await actions.getByRole('button', { name: 'Blokk hozzáadása a dobozhoz' }).click();
+        await controls(page).getByRole('button', { name }).click();
+        const nested = box.locator(`[data-block-type=${type}][data-nested=true]`);
+        await nested.waitFor();
+        await actions.getByRole('button', { name: 'Jobbra', exact: true }).click();
+        assert.equal(await nested.evaluate(node => node.style.left), '20px');
+      }
       await inspector.getByLabel('SZÖVEG TARTALMA').fill('Mátrix beágyazott blokk');
       await publish(page);
 
@@ -285,7 +290,10 @@ async function run() {
         for (const [key, value] of Object.entries(styles)) assert.equal(persisted.styles[key], value, `${type} ${key}`);
       }
       assert.equal(byBlockType('NAV').content.links[0].text, 'Mátrix menü');
-      assert.equal(byBlockType('EMPTY_BOX').children[0].content.text, 'Mátrix beágyazott blokk');
+      const savedChildren = byBlockType('EMPTY_BOX').children;
+      assert.deepEqual(savedChildren.map(child => child.type), nestedCases.map(([type]) => type));
+      assert.ok(savedChildren.every(child => child.styles.position === 'absolute' && child.styles.left === '20px'));
+      assert.equal(savedChildren.find(child => child.type === 'TEXT').content.text, 'Mátrix beágyazott blokk');
       for (const type of ['IMAGE', 'LOGO']) assert.match(byBlockType(type).content.url, /^data:image\/png;base64,/);
 
       await page.reload();

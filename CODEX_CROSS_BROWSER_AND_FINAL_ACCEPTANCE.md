@@ -123,3 +123,7 @@ A folytatás kiinduló mátrixa 106 PASS, 13 FIXED, 17 NOT TESTED, 6 BLOCKED és
 | WebKit | Kibővített kompatibilitási csomag, a natív húzást követő méretezéssel | [GitHub Verify](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/47600102778) |
 
 A próbák kiterjedtek a be- és kijelentkezésre, a mentett és visszavont munkamenetre, a vásárlói, bolti és adminfelületekre, a Builder szerkesztésére, natív húzására és méretezésére, az IndexedDB helyreállításra, az undo/redo műveletekre, a bolti témára, a kosárra, az utánvétes checkoutra és a helyi Stripe/Billingo mockra. A fizikai eszközök továbbra is külön elfogadási esetet alkotnak. [Fejlesztési ág futásai](https://github.com/SteiglerViktorC87VHM/codex/actions/workflows/verify.yml?query=branch%3Acodex%2Faudit-phase-3)
+
+## 26. fázis
+
+A kritikus elfogadás kiegészült az élő jogosultsági és rendelési próbákkal, a nyolc Builder-blokk megőrzési ellenőrzésével, a delegált marketinggel és a részfunkciók külön leltárával. A nyitott kombinációk és a projektgazdai átvételi feladatok a fázisjelentésben szerepelnek. [Kritikus elfogadás](CODEX_CRITICAL_ACCEPTANCE_CLOSURE.md) · [Tesztmátrix](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv)

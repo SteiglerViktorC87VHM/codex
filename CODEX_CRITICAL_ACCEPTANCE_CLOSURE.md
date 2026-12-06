@@ -23,7 +23,7 @@ A checkout `cash` fizetési móddal rögzítette az utánvétes rendelést. A pr
 | Termékrács | Cím és kiválasztott termék | A valódi termék megjelenik |
 | Doboz | Beágyazott szöveg | A gyermek tartalma publikálva visszatöltődik |
 
-A célzott Chromium-próba palettás hozzáadást, billentyűzetes kijelölést, közös igazítás- és háttérszín-beállítást, fogantyús magasságmódosítást, sorrendet, új azonosítójú másolatot és annak törlését ellenőrzi. Az API-ból visszaolvasott konfiguráció, az újratöltött szerkesztő, valamint a publikus tartalom, háttérszín és magasság egyezett. A felső szintű szélesség, az egyedi betűméret és a szabad koordináták felső szinten N/A. A szabad mozgatást és vízszintes méretezést a meglévő beágyazott próba ellenőrzi. A többi beágyazási konfiguráció külön részteszt. [Böngészős próba](Frontend/modular-ecommerce/test/browser-builder-acceptance.cjs)
+A célzott Chromium-próba palettás hozzáadást, billentyűzetes kijelölést, közös igazítás- és háttérszín-beállítást, fogantyús magasságmódosítást, sorrendet, új azonosítójú másolatot és annak törlését ellenőrzi. Az API-ból visszaolvasott konfiguráció, az újratöltött szerkesztő, valamint a publikus tartalom, háttérszín és magasság egyezett. A felső szintű szélesség, az egyedi betűméret és a szabad koordináták felső szinten N/A. A szabad mozgatást és vízszintes méretezést a meglévő beágyazott próba ellenőrzi. Mind a nyolc típus létrejött a dobozban, elmozdítható volt, és a mentett abszolút koordináták egyeztek. A beágyazott szöveg a publikus oldalon is megjelent. [Böngészős próba](Frontend/modular-ecommerce/test/browser-builder-acceptance.cjs)
 
 ## AUD-156 – Delegált marketing
 
@@ -50,3 +50,29 @@ A kézbesített rendeléshez kötött értékelés igazolt vásárlásként, a v
 Az eredeti és jelenlegi forrás mind a 38 oldalfájl útvonalán egyezik. A gépi leltár oldalanként felsorolja az inline TSX vezérlők darabszámát és a felismerhető literális API-hívásokat. Az importált komponensekben lévő műveletek és a dinamikusan összerakott kérések külön vizsgálatot igényelnek. A böngészős összevetés az eredeti Next.js fejlesztői és a jelenlegi production kiszolgálón igazolta a kezdőlapról a belépést, a belépőmezőket, az elfelejtett jelszó útvonalát és a regisztráció szerepválasztását. Az eredeti production build ismert Suspense-akadályát a fejlesztői példány kerülte meg. Fiókmódosítás vagy e-mailküldés nem történt ebben az összevetésben. [38 útvonal](CODEX_CRITICAL_ROUTE_PARITY.csv) · [Chromium-próba](Frontend/modular-ecommerce/test/browser-public-parity.cjs)
 
 A négy részleges szülőeset eredeti besorolása megmaradt. A részletes leltár 22 altesztet tartalmaz. A 15 implementált részfunkcióból 14 igazolt (93,3%), egy dinamikus határpróba nyitott. A hét hiányzó felületi funkció külön szerepel. [Részletes altesztállapotok](CODEX_CRITICAL_PARTIAL_ACCEPTANCE.csv)
+
+## Záró állapot
+
+| Történeti mátrix | 25. fázis | 26. fázis |
+| --- | ---: | ---: |
+| PASS | 110 | 112 |
+| FIXED | 15 | 15 |
+| FAIL | 0 | 0 |
+| NOT TESTED | 12 | 10 |
+| BLOCKED | 5 | 5 |
+| NOT IMPLEMENTED | 4 | 4 |
+| Összesen | 146 | 146 |
+
+A bővített igazolt lefedettség 127/137 (92,7%). A történeti helyi nevezőn 126/136 (92,6%). A 146 azonosító és sorrend változatlan. A részfunkció-leltár eredménye 14/15 implementált eset. A backend HTTP-csomag 51 tesztet és 138 megfigyelt regisztrált útvonalat adott. Az új migrációk száma nulla. [Mátrix](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv)
+
+A teljes szerepkörös írási és pénzügyi keresztmátrix, a rendelés-visszakészletezés üzleti feltétele, a ritkább HTTP-hibák és a további valódi kiesési műveletek nyitottak. A 38 útvonal statikus ellenőrzése mellé a teljes dinamikus működési paritás további bizonyítékot igényel. A négy eredetileg hiányzó felület és API-funkció státusza változatlan.
+
+### Projektgazdai elfogadás
+
+- **H-STRIPE-LIVE.** Stripe tesztfiókkal ellenőrizd a fizetési szándék, a szolgáltatói esemény és a rendelés egyezését.
+- **H-BILLING-LIVE.** Billingo tesztkörnyezetben ellenőrizd a partner- és dokumentumhivatkozást, valamint az egyeztetést.
+- **H-PLUGIN-LEGACY.** A régi konfigurációs mezők szintetikus másolatán ellenőrizd a maszkolást, megőrzést és újramentést.
+- **H-MARKETPLACE-EXTERNAL.** Tesztfiókkal vagy szolgáltatói ellenőrzővel igazold a feedet és az elfogadott termékmintát.
+- **H-REAL-DEVICE.** Fizikai Safari/iPhone eszközön ellenőrizd a kattintást, érintéses méretezést és checkoutot.
+
+A commitonkénti normál és teljes Chromium-, Firefox- és WebKit-futások a fejlesztési ág Verify oldalán követhetők. [GitHub Actions](https://github.com/SteiglerViktorC87VHM/codex/actions/workflows/verify.yml?query=branch%3Acodex%2Faudit-phase-3)

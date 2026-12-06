@@ -127,3 +127,11 @@ A Firefox- és WebKit-kompatibilitás kézzel indítható a **Browser compatibil
 A fejlesztési ágon a **Verify** munkafolyamat `compatibility_browser` bemenetével külön fut a Firefox és a WebKit. A teljes Chromium futáshoz a `browser_acceptance=true` kapcsoló tartozik. A kompatibilitási munkafolyamat az útvonalleltár mellett a munkamenet, a natív Builder-húzás, méretezés, IndexedDB-vázlat, undo/redo, egyedi bolttéma és a helyi szolgáltatói mock próbáit futtatja. A futások külön artefaktumot és esetszintű hibajelzést adnak.
 
 A helyi `browser-product-input.cjs` az elkülönített böngészős adatbázist használja. A `browser-minimal-admin.cjs` egy frissen migrált, egyetlen bootstrap admint tartalmazó adatbázist igényel. [Részletes elfogadási jelentés](CODEX_CROSS_BROWSER_AND_FINAL_ACCEPTANCE.md)
+
+## 26. fázis – Célzott helyi elfogadás
+
+A teljes Chromium Verify futtatja a checkout hibaválaszait, a delegált marketinget és a nyolc Builder-blokkot. A Firefox és WebKit csomag a Builder és a lokális szolgáltatói folyamatokat is ellenőrzi.
+
+A valódi szolgáltatáskiesési próbához külön `codex-p26-pg` és `codex-p26-redis` konténer, loopback 55426 és 37426 port, valamint migrált `p26_browser_test` adatbázis tartozik. A backend és a frontend helyi tesztpéldányára állított `SMOKE_API_URL`, `SMOKE_WEB_URL` és `SMOKE_SYNTHETIC_DB=yes` mellett futtasd a `node Frontend/modular-ecommerce/test/browser-infrastructure-acceptance.cjs` parancsot. A próba ideiglenesen leállítja és visszaindítja a két kijelölt konténert.
+
+A nyilvános belépési útvonalak két példányos összevetése a `browser-public-parity.cjs` próbával futtatható. A `SMOKE_ORIGINAL_WEB_URL` az eredeti fejlesztői példány, a `SMOKE_WEB_URL` a jelenlegi production kiszolgáló loopback címe. [Eredmények és projektgazdai feladatok](CODEX_CRITICAL_ACCEPTANCE_CLOSURE.md)
