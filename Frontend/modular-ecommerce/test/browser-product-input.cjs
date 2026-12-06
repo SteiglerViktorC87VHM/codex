@@ -53,10 +53,11 @@ async function run() {
     const managementPath = `/stores/${store.id}/products`;
     const page = await browser.newPage({ viewport: { width: 1200, height: 900 } });
     page.setDefaultTimeout(7500);
-    await page.route('**/*', route => {
+    const localRoute = route => {
       const { origin } = new URL(route.request().url());
       return [apiURL.origin, webURL.origin].includes(origin) ? route.continue() : route.abort();
-    });
+    };
+    await page.route('**/*', localRoute);
     await page.addInitScript(value => localStorage.setItem('token', value), token);
     const go = path => page.goto(new URL(path, webURL).href);
     const name = `Mintatermék ${tag}`;
@@ -137,6 +138,84 @@ async function run() {
     console.log(JSON.stringify({ id: 'H-PRODUCT-INPUT.form-and-api-validation', status: 'PASS' }));
 
     const foreignProduct = await create(`/product/store/${foreign.id}`, { ...payload, name: `${name} (másik bolt)` }, foreignHeaders);
+
+    const storefront = `/shop/${store.slug}`;
+    const details = `${storefront}/product/${product.id}`;
+    const guest = await browser.newPage();
+    guest.setDefaultTimeout(7500);
+    await guest.route('**/*', localRoute);
+    const visit = path => guest.goto(new URL(path, webURL).href);
+    const home = await create('/page', { title: 'Kezdőlap', slug: 'home', storeId: store.id, isHome: true }, headers);
+    const grid = await api.put(`/component/page/${home.id}/sync`, { headers, data: [
+      { type: 'PRODUCT_GRID', order: 0, config: { content: { title: 'Helyi katalógus', productIds: [product.id] }, styles: {} } },
+    ] });
+    assert.equal(grid.status(), 200);
+    await visit(storefront);
+    await guest.getByRole('heading', { name, exact: true }).waitFor();
+    await visit(details);
+    await guest.getByText('Raktáron (7 db)', { exact: false }).waitFor();
+    await guest.getByRole('button', { name: /Kosárba rakom/ }).click();
+    await guest.getByRole('link', { name: /Tovább a pénztárhoz/ }).click();
+
+    const updatedName = `${name} szerkesztve`;
+    await productName.fill(updatedName);
+    await page.getByLabel('Ár (Ft)', { exact: true }).fill('3200');
+    await page.getByLabel('Készlet (db)', { exact: true }).fill('2');
+    const updated = page.waitForResponse(response => response.request().method() === 'PATCH' &&
+      new URL(response.url()).pathname === `/product/${product.id}`);
+    page.once('dialog', feedback => feedback.accept());
+    await page.getByRole('button', { name: 'Módosítások mentése' }).click();
+    assert.equal((await updated).status(), 200);
+    await page.waitForURL(`**${managementPath}`);
+    assert.deepEqual(await productRow(), { ...valid, name: updatedName, price: '3200.00', stock: 2 });
+    await go(`/stores/${store.id}/builder`);
+    const gridBlock = page.locator('[data-block-type="PRODUCT_GRID"]');
+    await gridBlock.click();
+    const builderPicker = page.getByRole('group', { name: /Megjelenítendő termékek/ });
+    await builderPicker.getByRole('searchbox').fill(name);
+    await builderPicker.getByRole('checkbox', { name: updatedName, exact: true }).waitFor();
+    assert.equal(await builderPicker.getByRole('checkbox', { name: foreignProduct.name, exact: true }).count(), 0);
+    await go(`/stores/${store.id}/coupons`);
+    await page.getByLabel(/Érvényesség \(mely termékekre\)/).selectOption('SPECIFIC_PRODUCTS');
+    await page.getByRole('searchbox', { name: 'Termék keresése' }).fill(name);
+    await page.getByRole('checkbox', { name: updatedName, exact: true }).waitFor();
+    assert.equal(await page.getByRole('checkbox', { name: foreignProduct.name, exact: true }).count(), 0);
+
+    await visit(storefront);
+    const updatedCard = guest.getByRole('heading', { name: updatedName, exact: true });
+    await updatedCard.waitFor();
+    await updatedCard.locator('../..').getByText(`${(3200).toLocaleString('hu-HU')} Ft`, { exact: true }).waitFor();
+    await visit(details);
+    await guest.getByRole('heading', { name: updatedName, exact: true }).waitFor();
+    await guest.getByText(/Utolsó 2 darab/).waitFor();
+    await visit(`${storefront}/checkout`);
+    for (const [label, value] of Object.entries({
+      Név: 'Synthetic product customer', Email: `product-guest-${tag}@example.test`, Telefon: '0612345678',
+      Irányítószám: '1234', Város: 'Budapest', Cím: 'Teszt utca 24.',
+    })) await guest.getByLabel(label, { exact: true }).fill(value);
+    await guest.getByRole('button', { name: 'Utánvét', exact: true }).click();
+    const checkoutRequest = () => guest.waitForResponse(response =>
+      response.request().method() === 'POST' && new URL(response.url()).pathname === '/order');
+    const pay = guest.getByRole('button', { name: /^Fizetés/ });
+    const stalePrice = checkoutRequest();
+    await pay.click();
+    const conflict = await stalePrice;
+    assert.equal(conflict.status(), 409);
+    assert.equal((await conflict.json()).code, 'CHECKOUT_TOTAL_CHANGED');
+    await guest.getByRole('alert').filter({ hasText: /Az összeg megváltozott/ }).waitFor();
+    assert.equal((await db.query('SELECT count(*)::int AS orders FROM orders WHERE store_id = $1', [store.id])).rows[0].orders, 0);
+    assert.equal((await productRow()).stock, 2);
+    const orderSent = checkoutRequest();
+    await pay.click();
+    const checkout = await orderSent;
+    assert.equal(checkout.status(), 201);
+    const order = await checkout.json();
+    assert.deepEqual((await db.query('SELECT total, status FROM orders WHERE id = $1 AND store_id = $2', [order.id, store.id])).rows,
+      [{ total: '3200.00', status: 'PROCESSING' }]);
+    assert.equal((await productRow()).stock, 1);
+    assert.equal((await db.query('SELECT stock FROM products WHERE id = $1', [foreignProduct.id])).rows[0].stock, 7);
+    console.log(JSON.stringify({ id: 'H-PRODUCT-STOREFRONT.updated-price-and-stock', status: 'PASS' }));
+
     await db.query(
       `INSERT INTO products (name, price, "storeId", "categoryId")
        SELECT $1 || n::text, 1000, $2, $3 FROM generate_series(1, 30) AS n`, [`${name} #`, store.id, valid.categoryId]
@@ -158,7 +237,10 @@ async function run() {
     console.log(JSON.stringify({ id: 'H-PRODUCT-FILTER.tenant-pagination-and-empty', status: 'PASS' }));
   } finally {
     try {
-      if (stores.length) await db.query('DELETE FROM stores WHERE id = ANY($1::uuid[])', [stores]);
+      if (stores.length) {
+        await db.query('DELETE FROM checkout_attempts WHERE order_id IN (SELECT id FROM orders WHERE store_id = ANY($1::uuid[]))', [stores]);
+        await db.query('DELETE FROM stores WHERE id = ANY($1::uuid[])', [stores]);
+      }
       if (users.length) await db.query('DELETE FROM users WHERE id = ANY($1::uuid[])', [users]);
     } finally {
       await Promise.all([db.end(), browser.close(), api.dispose()]);

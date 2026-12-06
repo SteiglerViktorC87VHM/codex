@@ -61,3 +61,7 @@ A külső Stripe és Billingo, az ismeretlen legacy pluginmezők, a külső piac
 ## AUD-146 – Admin plugin mentési konfliktus
 
 A platformadmin telepített pluginjának kategóriamódosítását az API korábban is 409-cel utasította el. A Chromium-reprodukcióban a dialógus ekkor visszajelzés nélkül bezárult. A szerkesztő most megjeleníti az API hibáját és megtartja az adatokat, amíg a felhasználó korrigál vagy megszakítja. A böngészős létrehozás, deklarált mező, verziómódosítás és újratöltés sikeres. A katalógustörlés meglévő API-művelet. A telepített plugin törlési kérelme 409-cel, a nem adminisztrátori kérés 403-mal tért vissza. A telepítetlen rekordot az admin API törölte. Az érintett telepített plugin és mindkét bolti telepítése megmaradt. [Chromium és PostgreSQL](Frontend/modular-ecommerce/test/browser-final-acceptance.cjs)
+
+## AUD-147 – Termékváltozás a vásárlási folyamatban
+
+Az ár, név és készlet böngészős szerkesztését követte a nyilvános rács, a termékrészlet, a Builder és a kupon termékválasztója. Egy külön tulajdonos hasonló nevű termékét mindkét választó kizárta. A már kosárban lévő korábbi ár után `CHECKOUT_TOTAL_CHANGED` 409 érkezett. Az új végösszeg megjelent a felületen és a PostgreSQL-ben egyetlen rendelés sem keletkezett. A vásárló ismételt jóváhagyása két darabos készlet mellett egy 3200 Ft-os utánvétes rendelést mentett és egyszer csökkentette a készletet. A másik bolt készlete változatlan. [Termék és checkout](Frontend/modular-ecommerce/test/browser-product-input.cjs)
