@@ -228,8 +228,11 @@ const diagnosticPath = url => url.pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi
         await mailbox.dispose();
       }
     }
-    await guest.goto(`${webURL}/shop/missing-synthetic-shop/checkout`);
-    await guest.getByRole('alert').filter({ hasText: 'A bolt nem érhető el' }).waitFor();
+    await guest.waitForURL(`${webURL}/shop/${store.slug}`);
+    await guest.getByRole('heading', { name: item.name, exact: true }).waitFor();
+    const missingShop = await openPage(undefined, guest.context());
+    await missingShop.goto(`${webURL}/shop/missing-synthetic-shop/checkout`);
+    await missingShop.getByRole('alert').filter({ hasText: 'A bolt nem érhető el' }).waitFor();
     console.log('Mobile guest checkout persisted the cash order and presented a missing-store recovery.');
 
     let buyer = await openPage();

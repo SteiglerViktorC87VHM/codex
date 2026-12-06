@@ -17,6 +17,8 @@ A következő WebKit-futásban a fő útvonal- és axe-csomag sikerült. A kibő
 
 A további WebKit-annotációk a profil dokumentumára szűkítették a szakaszos fetch-hibákat. A profil-visszatöltés, az érvénytelenített munkamenet és a kijelentkezés utáni közvetlen belépési kísérlet külön, azonos kontextusú dokumentumot kapott. A mentett profil, a régi token elutasítása és a kijelentkezés Chromiumban sikeres. A `9eec732` commit WebKit funkcionális csomagja sikerült, a Builder pointerindítási hibája ezen a commiton is megjelent. [WebKit](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/47597986760)
 
+Egy későbbi WebKit-futás a fizetés után megnyitott storefronton jelzett szakaszos fetch-hibát. A vendégpróba most külön ellenőrzi a rendelés utáni visszatérést és a termék megjelenését. A hiányzó bolt közvetlen checkoutját ugyanabban a böngészőkontextusban, külön dokumentumban nyitja. [WebKit](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/47598814334)
+
 ## AUD-142 – Delegált hozzáférés és rendelésállapot
 
 A PostgreSQL–Redis E2E 150 valódi HTTP PATCH műveletet futtat. Az öt forrás- és célállapot mindhárom fizetési móddal, egyetlen rendeléskezelési joggal rendelkező csapattaggal és adminisztrátorral szerepel. A teszt minden válasz után külön ellenőrzi az állapotot, fizetési módot, összeget, számlaállapotot és a Stripe-hivatkozást. A jogosultság nélküli tag, az idegen bolt tulajdonosa és a visszavont szerepkör ugyanarra a saját fixture-re 403-at kapott. Az elutasított módosítás után az adatbázis állapota és az auditrekordok száma változatlan. [E2E](Backend/test/app.e2e-spec.ts)
