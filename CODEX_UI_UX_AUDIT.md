@@ -93,3 +93,7 @@ A 320 px szélességen javított vásárlói nézeteket, az admin felhasználós
 ## 23. fázis
 
 A 23. fázis 25 korábban nyitott elfogadási esetet igazolt. A böngészős és adatbázisos bizonyíték, valamint a nyitott esetek az [elfogadási jelentésben](CODEX_BROWSER_ACCEPTANCE_COMPLETION.md) és a [tesztmátrixban](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv) követhetők.
+
+## 25. fázis
+
+A motoronkénti eredmények, a PostgreSQL-alapú rendelésállapot-mátrix és a nyitott elfogadási esetek a 25. fázis jelentésében követhetők. [Jelentés](CODEX_CROSS_BROWSER_AND_FINAL_ACCEPTANCE.md) · [Tesztmátrix](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv)

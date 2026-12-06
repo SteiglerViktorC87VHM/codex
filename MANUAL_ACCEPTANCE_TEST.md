@@ -121,3 +121,9 @@ A Firefox- és WebKit-kompatibilitás kézzel indítható a **Browser compatibil
 2. Nyisd meg a bejelentkezést, töltsd ki a mezőket, és állítsd le az elkülönített Redis-konténert. Küldd el az űrlapot. Várt eredmény a HTTP 503, látható hibaüzenet, kitöltve maradt mezők és hiányzó `token` a helyi tárolóban.
 3. Indítsd újra a Redis-konténert, várd meg a `redis-cli ping` válaszát, majd küldd el ismét a megmaradt űrlapot. Várt eredmény a HTTP 201 és a vásárlói felület.
 4. Ismételd meg a próbát a külön PostgreSQL-konténer leállításával. A rögzített kiesési válasz HTTP 500, az oldal hibaüzenetet ad és nem keletkezik token. Újraindítás és sikeres `pg_isready` után ugyanaz az űrlap ismét HTTP 201-et kap.
+
+## 25. fázis – Három böngészőmotor
+
+A fejlesztési ágon a **Verify** munkafolyamat `compatibility_browser` bemenetével külön fut a Firefox és a WebKit. A teljes Chromium futáshoz a `browser_acceptance=true` kapcsoló tartozik. A kompatibilitási munkafolyamat az útvonalleltár mellett a munkamenet, a natív Builder-húzás, méretezés, IndexedDB-vázlat, undo/redo, egyedi bolttéma és a helyi szolgáltatói mock próbáit futtatja. A futások külön artefaktumot és esetszintű hibajelzést adnak.
+
+A helyi `browser-product-input.cjs` az elkülönített böngészős adatbázist használja. A `browser-minimal-admin.cjs` egy frissen migrált, egyetlen bootstrap admint tartalmazó adatbázist igényel. [Részletes elfogadási jelentés](CODEX_CROSS_BROWSER_AND_FINAL_ACCEPTANCE.md)

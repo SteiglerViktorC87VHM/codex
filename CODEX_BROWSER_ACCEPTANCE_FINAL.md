@@ -97,3 +97,7 @@ Elkülönített PostgreSQL 15, Redis 7, Mailpit, loopback API és frontend, Node
 - Mindkét production build és TypeScript-ellenőrzés sikeres.
 - Production audit: frontend 0 találat, backend 5 alacsony súlyosságú, jelenleg javítás nélküli tranzitív `minimatch` találat. Mindkét magas súlyossági küszöbbel futó ellenőrzés sikeres.
 - A külön Firefox és WebKit munkafolyamat a fejlesztési ágról még nem regisztrálható a GitHub alapértelmezett ágában. A Verify kézi kompatibilitási bemenete az adott fejlesztési commiton ténylegesen elindította mindkét motort. Az első kompatibilitási próbák hibával zárultak. [Firefox](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/47569971414) · [WebKit](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/47569971213)
+
+## 25. fázis
+
+A motoronkénti eredmények, a PostgreSQL-alapú rendelésállapot-mátrix és a nyitott elfogadási esetek a 25. fázis jelentésében követhetők. [Jelentés](CODEX_CROSS_BROWSER_AND_FINAL_ACCEPTANCE.md) · [Tesztmátrix](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv)

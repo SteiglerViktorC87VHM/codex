@@ -1,0 +1,59 @@
+# 25. fázis – Böngészőkompatibilitás és funkcionális elfogadás
+
+Kiindulás: `ef9d448b966f824c78f20f50681b174244decc81`. A megszakítás után a tiszta helyi munkafa és a távoli fejlesztési ág egyaránt a `076419cb9666ad2117006fc71db1b92905cbe9b5` commiton állt. Az eredeti 146 azonosító és a helyi lefedettség 136-os nevezője változatlan. [Tesztmátrix](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv) · [24. fázis](CODEX_BROWSER_ACCEPTANCE_FINAL.md)
+
+## AUD-141 – Böngészőmotorok, hozzáférhetőség és navigáció
+
+A 24. fázis összehasonlítási alapja Firefoxban négy, WebKitben 26 hibás eset. A részletes GitHub-napló és a Docker-böngészőkép letöltését a felhőkörnyezet 403-as korlátozása érintette. A pontosabb, strukturált diagnózist a hosztolt Playwright-újrafutások szolgáltatták. [Kiinduló Firefox](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/47572182668) · [Kiinduló WebKit](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/47572183020)
+
+- **Valódi kontraszthiba.** Firefox, `P22-A11Y-HOME`, axe `color-contrast`, a kezdőlap `.bg-blue-600` bejelentkezési linkje. A rámutatási szín sötétebb kéket kapott. Az axe most alapállapotban és rámutatás közben is fut.
+- **Axe-injektálás.** Firefoxban a `P22-A11Y-CUSTOMER` korábban a mérés előtt, a szövegként értékelt axe betöltésénél állt meg. A teszt a Playwright dokumentumindítási szkriptjét használja, és az ellenőrzés előtt megvárja a betűtípusokat. Az alkalmazás CSP-je változatlan.
+- **Dokumentum elhagyása.** A reprodukcióban a WebKit `Load request cancelled` jelzései az elhagyott oldal Next.js útvonalainak olvasására és JavaScript-csomagjaira vonatkoztak. Ugyanezekben az esetekben `Fetch API cannot load http` is jelent meg. Firefoxban a `NS_BASE_STREAM_CLOSED` a szomszédos bolti kezelőoldal GET-kérésénél is előfordult. Az önálló belépési útvonalak külön lapon futnak, azonos hitelesített böngészőkontextusban. Az interakciós próbák tényleges linkkattintást, visszatérést, munkamenetet és vázlatot használnak. A teszt futásidejű kivételre, aktív helyi transporthibára, 5xx-re és hiányzó JavaScript/CSS erőforrásra továbbra is megbukik. Az előtöltés beállítása változatlan.
+- **Keskeny rendelési nézet.** A WebKit annotációjában a viewport-eset két JavaScript-letöltés megszakítását rögzítette. A Firefox első újrafutásában a viewport-eset nem adott túlcsordulási mérőszámot. A friss lapon futtatott próba továbbra is 320, 390, 768, 1024, 1440 és 1920 pixelen méri a dokumentum szélességét.
+
+A kompatibilitási munkafolyamat a fő böngészős csomag mellett ellenőrzi a funkcionális műveleteket, az IndexedDB-vázlatot, a Builder natív húzását és méretezését, az undo/redo működést, a bolti témát és az elkülönített szolgáltatói mockot. A `84e553d` commit kibővített Firefox-futása sikeres volt. Az ugyanahhoz a commithoz tartozó WebKit-futásban a kezdőlapi előtöltési megszakítás, a funkcionális és a Builder-csomag maradt hibás. [Firefox](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/47589567291) · [WebKit](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/47589567240)
+
+## AUD-142 – Delegált hozzáférés és rendelésállapot
+
+A PostgreSQL–Redis E2E 150 valódi HTTP PATCH műveletet futtat. Az öt forrás- és célállapot mindhárom fizetési móddal, egyetlen rendeléskezelési joggal rendelkező csapattaggal és adminisztrátorral szerepel. A teszt minden válasz után külön ellenőrzi az állapotot, fizetési módot, összeget, számlaállapotot és a Stripe-hivatkozást. A jogosultság nélküli tag, az idegen bolt tulajdonosa és a visszavont szerepkör ugyanarra a saját fixture-re 403-at kapott. Az elutasított módosítás után az adatbázis állapota és az auditrekordok száma változatlan. [E2E](Backend/test/app.e2e-spec.ts)
+
+| Közvetlen PATCH, admin | PENDING | PROCESSING | SHIPPED | DELIVERED | CANCELLED |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Készpénz/utánvét, PENDING | 200 | 200 | 200 | 409 | 200 |
+| Készpénz/utánvét, PROCESSING | 400 | 200 | 200 | 409 | 200 |
+| Készpénz/utánvét, SHIPPED | 400 | 400 | 200 | 409 | 400 |
+| Készpénz/utánvét, DELIVERED | 400 | 400 | 400 | 200 | 400 |
+| Készpénz/utánvét, CANCELLED | 400 | 400 | 400 | 409 | 200 |
+| Kártya, PENDING | 200 | 400 | 400 | 400 | 400 |
+| Kártya, PROCESSING | 400 | 200 | 200 | 200 | 400 |
+| Kártya, SHIPPED | 400 | 400 | 200 | 200 | 400 |
+| Kártya, DELIVERED | 400 | 400 | 400 | 200 | 400 |
+| Kártya, CANCELLED | 400 | 400 | 400 | 400 | 200 |
+
+A delegált PENDING és PROCESSING állapotból azonos eredményt kapott. A már kiszállított, kézbesített vagy törölt rendelés közvetlen módosítása delegálttal minden célállapot esetén 400. A kézi utánvétes kézbesítés külön végpont, a Stripe- és számlaegyeztetés külön üzleti művelet. A 23. fázis helyi szolgáltatói próbái az idempotenciát, foglalást, készletet és számlázást igazolják a dokumentált esetekben. Az új táblázat mellett a teljes pénzügyi, jogosultsági és foglalási kombináció továbbra is részleges. [Korábbi fizetési elfogadás](CODEX_BROWSER_ACCEPTANCE_COMPLETION.md#aud-124--fizetés-számlázás-és-kézbesítés)
+
+## AUD-143 – Termékűrlap és bolti lapozás
+
+A módosítás előtti API egy üres nevű terméket 201-gyel elfogadott. A névnek most létrehozáskor és szerkesztéskor tartalmaznia kell látható karaktert. A szerkesztés a kötelező név, ár és készlet `null` értékét 400-zal elutasítja. A bolti űrlapok a tárolható határokat, a két tizedesjegyű árakat, a három tizedesjegyű súlyt és a készlet egész lépésközét használják. A Chromium és a közvetlen API elutasítások után a PostgreSQL változatlan állapotot mutatott. A név, ár, akció előtti ár, készlet, leírások, kategória, SKU, márka, súly, képek és specifikáció mentését ellenőriztem.
+
+A 30+1 bolti termék lapozott válasza, az üres állapot és az idegen bolt hasonló nevű termékének kizárása sikeres. A bolti terméklista külön kereső és kategóriaszűrő nélkül működik az eredeti és a jelenlegi kódban. A termékválasztók és az adminlista külön felületek. [Termékpróba](Frontend/modular-ecommerce/test/browser-product-input.cjs)
+
+## AUD-144 – Minimális admin analitika
+
+Az alkalmazás frissen migrált PostgreSQL-adatbázison indult, egyetlen bootstrap adminnal. A platformnövekedés egy naptári pontja és a négy statisztikai kártya közvetlenül egyezett az adatbázissal. Egy felhasználó, nulla bolt, nulla rendelés és bevétel, nulla webhook. A próba üzleti mintaadat nélkül fut, a szolgáltatói tesztek előtt. [Admin analitika próba](Frontend/modular-ecommerce/test/browser-minimal-admin.cjs)
+
+## AUD-145 – Függőségek és részfunkció-állapot
+
+A production audit a frontendhez nulla, a backendhez öt alacsony súlyosságú találatot adott. A jelzett láncok `@nestjs-modules/mailer → glob → minimatch` és `@nestjs/typeorm → typeorm → glob → minimatch`. A mailer a projektben rögzített sablonkönyvtár és rendelési sablon adatait használja, a Handlebars részleges sablonjainak könyvtárbejárása a tranzitív glob-hívás. A TypeORM entitásai és migrációi a kódban regisztrált osztályok. A vizsgált runtime- és migrációs beállításokból felhasználó által megadott glob-mintát nem találtam. Az npm audit ezekre a láncokra nem ajánlott kompatibilis javítást. [Mailer konfiguráció](Backend/src/modules/mail/mail.module.ts) · [Migrációs adatforrás](Backend/src/database/migration-data-source.ts)
+
+| Szülőeset | Igazolt alteszt | Nyitott vagy hiányzó rész |
+| --- | --- | --- |
+| H-TEAM-COMBOS | Olvasás és kupon-visszavonás a 24. fázisban, önálló rendeléskezelési jog a 25. fázisban | Az összes íróművelet és pénzügyi kombináció |
+| H-ORDER-STATES | Valamennyi közvetlen PATCH-átmenet, korábbi helyi kézbesítés és fizetési próbák | Teljes összevont készlet- és párhuzamossági kombináció |
+| H-ORDERS-FILTER | 30+1 lapozás, üres lista, tenantelkülönítés a 24. fázisban | A bolti felületen nincs külön kereső és állapotszűrő |
+| H-PRODUCT-FILTER | 30+1 lapozás, üres lista, tenantelkülönítés | A bolti felületen nincs külön kereső és kategóriaszűrő |
+| H-PROFILE-DELETE | Saját fiók HTTP-törlése és két aktív munkamenet érvénytelenedése a 24. fázisban | A vásárlói profilban nincs böngészős törlésvezérlő |
+| H-ADMIN-ANALYTICS | Többéves és minimális bootstrap adathalmaz | A hitelesített művelethez adminfiók szükséges |
+| H-CROSS-BROWSER | A hibák reprodukciója, külön Chromium és sikeres kibővített Firefox-futás | Az összes kritikus művelet mindhárom motoron sikeres pontos végső futást igényel |
+
+A külső Stripe és Billingo, az ismeretlen legacy pluginmezők, a külső piactér és a fizikai eszközök külön elfogadási feltételek. A Playwright WebKit futása böngészőmotor-szintű bizonyíték. A fizikai Safari/iPhone próba külön eset.
