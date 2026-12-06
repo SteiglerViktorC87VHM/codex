@@ -16,7 +16,7 @@ export default function LandingPage() {
         <div className="flex flex-col sm:flex-row gap-4 justify-center pt-6">
           <Link 
             href="/login" 
-            className="bg-blue-600 hover:bg-blue-500 text-white px-10 py-4 rounded-xl font-bold transition-all transform hover:scale-105 shadow-lg shadow-blue-900/40"
+            className="bg-blue-600 hover:bg-blue-700 text-white px-10 py-4 rounded-xl font-bold transition-all transform hover:scale-105 shadow-lg shadow-blue-900/40"
           >
             Bejelentkezés
           </Link>

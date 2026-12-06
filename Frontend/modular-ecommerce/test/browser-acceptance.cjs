@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
-const { mkdir, readFile, writeFile } = require('node:fs/promises');
+const { mkdir, writeFile } = require('node:fs/promises');
 const { join } = require('node:path');
 const { chromium, firefox, webkit, request } = require(process.env.PLAYWRIGHT_PACKAGE || 'playwright');
 
@@ -32,7 +32,8 @@ let failures = 0;
 function failureDetail(error) {
   if (error.acceptanceDetail) return error.acceptanceDetail;
   const message = error.message || '';
-  if (/^(?:page|locator)\.[a-zA-Z]+: Timeout/.test(message)) return { kind: 'timeout', operation: message.split(':')[0] };
+  const operation = /^(?:page|locator)\.[a-zA-Z]+(?=:)/.exec(message)?.[0];
+  if (operation) return { kind: /timeout/i.test(message) ? 'timeout' : error.name, operation };
   return { kind: error.name };
 }
 
@@ -41,7 +42,8 @@ async function step(id, page, action) {
   evidence.length = 0;
   try {
     await action();
-    assert.deepEqual(evidence.filter(entry => entry.hydration || ['pageerror', 'csp', 'transport'].includes(entry.type)), []);
+    assert.deepEqual(evidence.filter(entry => entry.hydration || ['pageerror', 'csp', 'transport'].includes(entry.type) ||
+      (entry.type === 'http' && (entry.status >= 500 || ['script', 'stylesheet'].includes(entry.resource)))), []);
     console.log(JSON.stringify({ id, status: 'PASS', evidence }));
   } catch (error) {
     failures++;
@@ -52,15 +54,27 @@ async function step(id, page, action) {
 }
 
 async function capture(page, name) {
-  if (artifacts) await page.screenshot({ path: join(artifacts, `${name}.png`) });
+  if (!artifacts) return;
+  try {
+    await page.screenshot({ path: join(artifacts, `${name}.png`) });
+  } catch (error) {
+    error.acceptanceDetail = { kind: 'screenshot', name, timeout: /timeout/i.test(error.message) };
+    throw error;
+  }
 }
 
 async function open(browser) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  if (axePath) await context.addInitScript({ path: axePath });
   await context.route('**/*', route => {
     const { origin } = new URL(route.request().url());
     return [webURL, apiURL].includes(origin) ? route.continue() : route.abort();
   });
+  if (artifacts && process.env.SMOKE_ACCEPTANCE_TRACE === 'yes') await context.tracing.start({ screenshots: true, snapshots: true, sources: false });
+  return openTab(context);
+}
+
+async function openTab(context) {
   const page = await context.newPage();
   const evidence = [];
   diagnostics.set(page, evidence);
@@ -88,7 +102,7 @@ async function open(browser) {
   };
   page.on('response', response => {
     const path = localPath(response.url());
-    if (path && response.status() >= 400) evidence.push({ type: 'http', status: response.status(), path });
+    if (path && response.status() >= 400) evidence.push({ type: 'http', status: response.status(), path, resource: response.request().resourceType() });
   });
   page.on('requestfailed', req => {
     const path = localPath(req.url());
@@ -100,7 +114,6 @@ async function open(browser) {
       });
     }
   });
-  if (artifacts && process.env.SMOKE_ACCEPTANCE_TRACE === 'yes') await context.tracing.start({ screenshots: true, snapshots: true, sources: false });
   return page;
 }
 
@@ -153,13 +166,8 @@ async function viewportSweep(page, selector) {
 }
 
 async function audit(page) {
-  try {
-    await page.evaluate(await readFile(axePath, 'utf8'));
-  } catch (error) {
-    error.acceptanceDetail = { kind: 'axe-injection', error: error.name, evalBlocked: /eval|unsafe-eval|Content Security Policy/i.test(error.message) };
-    throw error;
-  }
   const violations = await page.evaluate(async () => {
+    await document.fonts.ready;
     const report = await window.axe.run({
       runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
     });
@@ -275,19 +283,21 @@ async function run() {
     });
     assert.ok(order, 'Customer order required for the remaining acceptance checks');
 
-    await step('P22-CUSTOMER-ORDER-VIEWPORT', buyerPage, async () => {
-      await visibleRoute(buyerPage, '/customer/dashboard', buyerPage.getByRole('link', { name: 'Részletek' }));
-      await viewportSweep(buyerPage);
-      await capture(buyerPage, 'customer-dashboard');
-      await buyerPage.setViewportSize({ width: 320, height: 844 });
-      await capture(buyerPage, 'customer-dashboard-mobile');
+    // Direct-entry checks start in a fresh document within the same authenticated context.
+    const customerOrders = await openTab(buyerPage.context());
+    await step('P22-CUSTOMER-ORDER-VIEWPORT', customerOrders, async () => {
+      await visibleRoute(customerOrders, '/customer/dashboard', customerOrders.getByRole('link', { name: 'Részletek' }));
+      await viewportSweep(customerOrders);
+      await capture(customerOrders, 'customer-dashboard');
+      await customerOrders.setViewportSize({ width: 320, height: 844 });
+      await capture(customerOrders, 'customer-dashboard-mobile');
     });
-    if (axePath) await step('P22-A11Y-CUSTOMER', buyerPage, () => audit(buyerPage));
-    await step('P22-CUSTOMER-ORDER-DETAIL', buyerPage, async () => {
-      await buyerPage.getByRole('link', { name: 'Részletek' }).click();
-      await buyerPage.getByRole('heading', { name: 'Rendelésem Részletei' }).waitFor();
-      assert.equal(new URL(buyerPage.url()).pathname, `/customer/orders/${order.id}`);
-      await viewportSweep(buyerPage);
+    if (axePath) await step('P22-A11Y-CUSTOMER', customerOrders, () => audit(customerOrders));
+    await step('P22-CUSTOMER-ORDER-DETAIL', customerOrders, async () => {
+      await customerOrders.getByRole('link', { name: 'Részletek' }).click();
+      await customerOrders.getByRole('heading', { name: 'Rendelésem Részletei' }).waitFor();
+      assert.equal(new URL(customerOrders.url()).pathname, `/customer/orders/${order.id}`);
+      await viewportSweep(customerOrders);
     });
 
     await step('P22-PREFERENCES', buyerPage, async () => {
@@ -307,41 +317,45 @@ async function run() {
       await capture(ownerPage, 'owner-stores');
     });
     const ownerRoutes = [
-      ['DASHBOARD', '', ownerPage.getByRole('heading', { name: /Bolt Analitika/ })],
-      ['EDIT', '/edit', ownerPage.getByRole('heading', { name: /Bolt szerkesztése/ })],
-      ['BUILDER', '/builder', ownerPage.getByRole('button', { name: 'MENTÉS ADATBÁZISBA' })],
-      ['PRODUCTS', '/products', ownerPage.getByText(product.name, { exact: true })],
-      ['PRODUCT-NEW', '/products/new', ownerPage.getByRole('heading', { name: /Új termék létrehozása/i })],
-      ['PRODUCT-EDIT', `/products/${product.id}/edit`, ownerPage.getByRole('heading', { name: /Termék módosítása/ })],
-      ['ORDERS', '/orders', ownerPage.getByRole('heading', { name: 'Rendelések', exact: true })],
-      ['ORDER', `/orders/${order.id}`, ownerPage.getByRole('heading', { name: 'Rendelés Részletei' })],
-      ['COUPONS', '/coupons', ownerPage.getByRole('heading', { name: 'Kuponok', exact: true })],
-      ['TEAM', '/team', ownerPage.getByRole('heading', { name: /Csapatkezelés/ })],
-      ['PLUGINS', '/plugins', ownerPage.getByRole('heading', { name: /Integrációk & API/ })],
-      ['MARKETING', '/marketing', ownerPage.getByRole('heading', { name: /Vásárlók Elérése/ })],
-      ['REVIEWS', '/reviews', ownerPage.getByRole('heading', { name: 'Értékelések', exact: true })],
-      ['AUDIT', '/audit-logs', ownerPage.getByRole('heading', { name: /Bolt Tevékenységnapló/ })],
-      ['MARKETPLACES', '/marketplaces', ownerPage.getByRole('heading', { name: /Piactéri értékesítési/ })],
+      ['DASHBOARD', '', tab => tab.getByRole('heading', { name: /Bolt Analitika/ })],
+      ['EDIT', '/edit', tab => tab.getByRole('heading', { name: /Bolt szerkesztése/ })],
+      ['BUILDER', '/builder', tab => tab.getByRole('button', { name: 'MENTÉS ADATBÁZISBA' })],
+      ['PRODUCTS', '/products', tab => tab.getByText(product.name, { exact: true })],
+      ['PRODUCT-NEW', '/products/new', tab => tab.getByRole('heading', { name: /Új termék létrehozása/i })],
+      ['PRODUCT-EDIT', `/products/${product.id}/edit`, tab => tab.getByRole('heading', { name: /Termék módosítása/ })],
+      ['ORDERS', '/orders', tab => tab.getByRole('heading', { name: 'Rendelések', exact: true })],
+      ['ORDER', `/orders/${order.id}`, tab => tab.getByRole('heading', { name: 'Rendelés Részletei' })],
+      ['COUPONS', '/coupons', tab => tab.getByRole('heading', { name: 'Kuponok', exact: true })],
+      ['TEAM', '/team', tab => tab.getByRole('heading', { name: /Csapatkezelés/ })],
+      ['PLUGINS', '/plugins', tab => tab.getByRole('heading', { name: /Integrációk & API/ })],
+      ['MARKETING', '/marketing', tab => tab.getByRole('heading', { name: /Vásárlók Elérése/ })],
+      ['REVIEWS', '/reviews', tab => tab.getByRole('heading', { name: 'Értékelések', exact: true })],
+      ['AUDIT', '/audit-logs', tab => tab.getByRole('heading', { name: /Bolt Tevékenységnapló/ })],
+      ['MARKETPLACES', '/marketplaces', tab => tab.getByRole('heading', { name: /Piactéri értékesítési/ })],
     ];
     for (const [id, path, marker] of ownerRoutes) {
-      await step(`P22-OWNER-ROUTE-${id}`, ownerPage, async () => {
-        await visibleRoute(ownerPage, `${ownerPath}${path}`, marker);
-        if (['DASHBOARD', 'BUILDER', 'ORDER', 'PLUGINS', 'TEAM'].includes(id)) {
-          await capture(ownerPage, `owner-${id.toLowerCase()}`);
-        }
-        if (id === 'BUILDER') {
-          await ownerPage.setViewportSize({ width: 390, height: 844 });
-          await ownerPage.getByRole('button', { name: 'Menü', exact: true }).waitFor();
-          await capture(ownerPage, 'owner-builder-mobile');
-          await ownerPage.setViewportSize({ width: 1440, height: 900 });
-        }
-      });
+      const tab = await openTab(ownerPage.context());
+      try {
+        await step(`P22-OWNER-ROUTE-${id}`, tab, async () => {
+          await visibleRoute(tab, `${ownerPath}${path}`, marker(tab));
+          if (['DASHBOARD', 'BUILDER', 'ORDER', 'PLUGINS', 'TEAM'].includes(id)) {
+            await capture(tab, `owner-${id.toLowerCase()}`);
+          }
+          if (id === 'BUILDER') {
+            await tab.setViewportSize({ width: 390, height: 844 });
+            await tab.getByRole('button', { name: 'Menü', exact: true }).waitFor();
+            await capture(tab, 'owner-builder-mobile');
+          }
+        });
+      } finally {
+        await tab.close();
+      }
     }
-    await step('P22-MARKETPLACE-FEED', ownerPage, async () => {
-      const [popup] = await Promise.all([
-        ownerPage.waitForEvent('popup'),
-        ownerPage.getByRole('link', { name: /XML Megnyitása/ }).first().click(),
-      ]);
+    const marketplace = await openTab(ownerPage.context());
+    await step('P22-MARKETPLACE-FEED', marketplace, async () => {
+      const feed = marketplace.getByRole('link', { name: /XML Megnyitása/ }).first();
+      await visibleRoute(marketplace, `${ownerPath}/marketplaces`, feed);
+      const [popup] = await Promise.all([marketplace.waitForEvent('popup'), feed.click()]);
       try {
         await popup.waitForLoadState('domcontentloaded');
         assert.equal(new URL(popup.url()).origin, apiURL);
@@ -350,6 +364,7 @@ async function run() {
         await popup.close();
       }
     });
+    await marketplace.close();
 
     await step('P22-STOREFRONT-VIEWPORT', guest, async () => {
       await goto(guest, shopPath);
@@ -483,10 +498,15 @@ async function run() {
         ['SETTINGS', '/settings', /Rendszer Beállítások/],
       ];
       for (const [id, path, title] of adminRoutes) {
-        await step(`P22-ADMIN-ROUTE-${id}`, admin, async () => {
-          await visibleRoute(admin, path, admin.getByRole('heading', { name: title }).first());
-          if (id === 'DASHBOARD') await capture(admin, 'admin-dashboard');
-        });
+        const tab = await openTab(admin.context());
+        try {
+          await step(`P22-ADMIN-ROUTE-${id}`, tab, async () => {
+            await visibleRoute(tab, path, tab.getByRole('heading', { name: title }).first());
+            if (id === 'DASHBOARD') await capture(tab, 'admin-dashboard');
+          });
+        } finally {
+          await tab.close();
+        }
       }
       await step('P22-ADMIN-USER-EDIT', admin, async () => {
         const targetEmail = `p22-admin-target-${suffix}@example.test`;
