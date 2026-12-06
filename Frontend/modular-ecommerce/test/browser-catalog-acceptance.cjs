@@ -175,6 +175,39 @@ async function run() {
       await basket(page).getByRole('status').filter({ hasText: 'A kosarad jelenleg üres.' }).waitFor();
     });
 
+    await scenario('H-FAILURE-MATRIX.checkout-response', async page => {
+      await go(page, detail);
+      await add(page).click();
+      await basket(page).getByRole('link', { name: /Tovább a pénztárhoz/ }).click();
+      for (const [label, value] of Object.entries({
+        Név: 'Synthetic response test', Email: `response-${suffix}@example.test`, Telefon: '0612345678',
+        Irányítószám: '1234', Város: 'Budapest', Cím: 'Teszt utca 23.',
+      })) await page.getByLabel(label, { exact: true }).fill(value);
+      await page.getByRole('button', { name: 'Utánvét', exact: true }).click();
+      const pay = page.getByRole('button', { name: /^Fizetés/ });
+      const orderURL = new URL('/order', apiURL).href;
+      const keys = new Set();
+      const cases = [
+        [429, '{"message":"A helyi rendelési korlát aktív."}', /A helyi rendelési korlát aktív/],
+        [503, '', /Hiba történt a rendelés létrehozásakor/],
+        [201, '<invalid json>', /A rendelés válasza nem olvasható/],
+        [201, '', /A rendelés válasza nem olvasható/],
+      ];
+      for (const [status, body, text] of cases) {
+        await page.route(orderURL, async route => {
+          keys.add(route.request().headers()['idempotency-key']);
+          await route.fulfill({ status, body, contentType: 'application/json' });
+        }, { times: 1 });
+        await pay.click();
+        await page.getByRole('alert').filter({ hasText: text }).waitFor();
+        assert.equal(await page.getByLabel('Cím', { exact: true }).inputValue(), 'Teszt utca 23.');
+        assert.equal(await pay.isEnabled(), true);
+      }
+      assert.equal(keys.size, 1);
+      assert.match([...keys][0], /^[a-f0-9-]{36}$/);
+      assert.equal((await db.query('SELECT count(*)::int AS count FROM orders WHERE store_id=$1', [store.id])).rows[0].count, 0);
+    });
+
     await scenario('H-CHECKOUT-COUPONS', async page => {
       const ownerPage = await browser.newPage();
       await ownerPage.route('**/*', route => [apiURL.origin, webURL.origin].includes(new URL(route.request().url()).origin)

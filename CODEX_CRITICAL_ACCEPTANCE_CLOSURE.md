@@ -36,3 +36,7 @@ A lokális Stripe-mockon az önálló rendeléskezelő lezárta a lejárt szánd
 ## AUD-158 – Valódi helyi szolgáltatáskiesés
 
 A Dockerrel külön leállított Redis mellett az új belépés 503-at adott. A már kiadott érvényes munkamenet PostgreSQL-ellenőrzéssel tovább működött, ezért a Builder mentése 200-at adott és a publikált tartalom a tárolóból visszaolvasható volt. A külön leállított PostgreSQL mellett a Builder mentése 500-at jelzett és megőrizte a helyi vázlatot. A termékszerkesztő megtartotta a kitöltött mezőt és újra engedélyezte a mentést. Az adatbázis visszatérésekor az előző publikáció és a korábbi terméknév volt olvasható. A vázlat visszaállítása és az újrapróbált termékmentés 200-at adott, a termék készlete 5 maradt. [Helyi kieséspróba](Frontend/modular-ecommerce/test/browser-infrastructure-acceptance.cjs)
+
+## AUD-159 – Checkout válaszhibák
+
+A hibás JSON és az üres sikeres válasz korábban nyers böngészős parse-hibát jelenített meg. A checkout most olvasható üzenetet ad a bizonytalan rendelésmentésről. A mockolt 429, üres 503, hibás és üres 201 után a cím megmaradt, a fizetési gomb újra elérhetővé vált, a kísérlet azonosítója változatlan volt, és a fixture-ben nulla rendelés keletkezett. Az elveszett valódi válasz idempotenciáját a korábbi funkcionális csomag külön igazolja. [Célzott Chromium-próba](Frontend/modular-ecommerce/test/browser-catalog-acceptance.cjs) · [HTTP-hibamátrix](CODEX_CRITICAL_HTTP_MATRIX.csv)

@@ -205,7 +205,9 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: {
         throw new Error(response.status === 409 ? 'A korábbi vásárlási kísérlet adatai eltérnek. Állítsd vissza az eredeti adatokat, vagy egyeztess a bolttal.' : errData?.message || 'Hiba történt a rendelés létrehozásakor.');
       }
 
-      const createdOrder = await response.json();
+      const createdOrder = await response.json().catch(() => {
+        throw new Error('A rendelés válasza nem olvasható. A mentés eredménye bizonytalan.');
+      });
       const serverFinalTotal = Number(createdOrder?.total);
       if (createdOrder?.total == null || !Number.isSafeInteger(serverFinalTotal) || serverFinalTotal < 0) throw new Error('A rendelés mentett végösszege érvénytelen.');
 

@@ -1,0 +1,29 @@
+surface,operation,error,status,evidence
+auth,login,401,PASS,browser-account-acceptance.cjs
+auth,login,429,NOT TESTED,auth-rate-limit.guard.spec.ts tests the Redis control in isolation
+auth,login,500,PASS,AUD-139 (actual PostgreSQL stop)
+auth,login,503,PASS,AUD-139 (actual Redis stop)
+products,creation and editing,400,PASS,browser-product-input.cjs
+products,mutation without applicable role,403,PASS,AUD-153
+products,save during PostgreSQL stop,500 or 503,PASS,AUD-158
+builder,publication with outdated revision,409,PASS,builder-drafts.cjs
+builder,aborted publication,transport,PASS,browser-functional.cjs
+builder,save during PostgreSQL stop,500,PASS,AUD-158
+checkout,coupon or inventory rejection,400,PASS,browser-catalog-acceptance.cjs
+checkout,missing store,missing resource,PASS,browser-functional.cjs (visible missing-store state)
+checkout,outdated total,409,PASS,browser-product-input.cjs
+checkout,maintenance,503,PASS,browser-account-acceptance.cjs
+checkout,request interrupted before or after commit,transport,PASS,browser-functional.cjs
+checkout,rate limited mock,429,PASS,AUD-159
+checkout,empty mock error body,503,PASS,AUD-159
+checkout,invalid successful mock JSON,malformed-json,PASS,AUD-159
+checkout,empty successful mock body,empty,PASS,AUD-159
+orders,concurrent cancellation,409,PASS,AUD-154
+orders,removed role before invoice retry,403,PASS,AUD-157
+plugins,invalid or forbidden configuration,400 and 403,PASS,browser-final-acceptance.cjs
+plugins,archived installation and catalog conflict,409,PASS,browser-final-acceptance.cjs
+admin,invalid route and nonadmin mutation,400 and 403,PASS,browser-final-acceptance.cjs
+admin,switching log tab with pending webhook fetch,abort,PASS,browser-functional.cjs
+products,superseded coupon picker search,slow and stale,PASS,browser-accessibility.cjs
+checkout,guest mutation without session,401,N/A,Guest COD checkout accepts unauthenticated customers
+builder,guest draft publication,public mutation,N/A,Builder requires a merchant or admin
