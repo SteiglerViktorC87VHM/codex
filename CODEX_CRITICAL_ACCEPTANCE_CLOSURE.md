@@ -28,3 +28,7 @@ A célzott Chromium-próba palettás hozzáadást, billentyűzetes kijelölést,
 ## AUD-156 – Delegált marketing
 
 Chromiumban a jogosultság nélküli tag és az idegen bolt zárolt. Üres célközönségnél 400 érkezett, az üzenet megmaradt és újra küldhető volt. Szerepkörtörlés után a nyitva maradt űrlap 403-at kapott, kampány és értesítés nélkül. Új jogosultsággal egy kampány jött létre a megfelelő delegált aktorral, egy jogosult címzettel. A leiratkozó kimaradt, a küldési időkorlát újratöltés után is látszott. Az egyedi címzettválasztó N/A. A bolti művelet a tényleges vásárlók és preferenciák alapján képezi a címzetteket. [Chromium és PostgreSQL](Frontend/modular-ecommerce/test/browser-final-acceptance.cjs)
+
+## AUD-157 – Delegált pénzügyi műveletek
+
+A lokális Stripe-mockon az önálló rendeléskezelő lezárta a lejárt szándékot. Az idegen aktor elutasítása után a szolgáltatói számlálók és a rendelés, foglalás, készlet és checkout-kísérlet változatlan volt. A tulajdonosi ismétlés után egy visszavonáshívás és nulla új számla maradt. A helyi Billingo-próbában a delegált Chromiumban igazolta a kézbesítést, majd a számlázási hiba újrapróbálható állapotot adott. Visszavont és eltávolított szereppel az újrapróbálás 403 és változatlan számláló. Újbóli jogosultsággal egy számla készült. A tulajdonosi számlaegyeztetés korábbi szintetikus esetei is átmentek. A többi delegált pénzügyi szerepkombináció nyitott. [Szolgáltatói próba](Frontend/modular-ecommerce/test/browser-payment-acceptance.cjs) · [Gépi mátrix](CODEX_CRITICAL_PERMISSION_MATRIX.csv)

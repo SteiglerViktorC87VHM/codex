@@ -1,4 +1,4 @@
-operation,method,endpoint,owner,platform_admin,single_catalog_grant,combined_catalog_grant,unassigned,revoked,removed,foreign_owner,evidence
+operation,method,endpoint,owner,platform_admin,single_relevant_grant,combined_relevant_grant,unassigned,revoked,removed,foreign_owner,evidence
 product_create,POST,/product/store/:storeId,201,201,201,201,403,403,403,403,AUD-153
 product_update,PATCH,/product/:id?storeId=:storeId,200,200,200,200,403,403,403,403,AUD-153
 product_delete,DELETE,/product/:id?storeId=:storeId,200,200,200,200,403,403,403,403,AUD-153
@@ -8,3 +8,6 @@ coupon_delete,DELETE,/coupon/:id?storeId=:storeId,200,200,200,200,403,403,403,40
 standalone_category_create,POST,/categories,201,201,403,403,403,403,403,403,AUD-153
 standalone_category_update,PATCH,/categories/:id,200,200,403,403,403,403,403,403,AUD-153
 standalone_category_delete,DELETE,/categories/:id,200,200,403,403,403,403,403,403,AUD-153
+stripe_reconcile,POST,/order/:id/reconcile-payment,201,NOT TESTED,201,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,403,AUD-157
+invoice_retry,POST,/order/:id/retry-invoice,200,NOT TESTED,200,NOT TESTED,NOT TESTED,403,403,NOT TESTED,AUD-157
+manual_delivery,POST,/order/:id/confirm-delivery,200,NOT TESTED,200,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,AUD-157

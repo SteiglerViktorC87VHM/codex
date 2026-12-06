@@ -136,10 +136,25 @@ async function run() {
     const owner = await register('payment-owner', 'store_owner');
     const buyer = await register('payment-buyer', 'user');
     const foreign = await register('payment-foreign', 'user');
+    const clerk = await register('payment-clerk', 'user');
     const storeResponse = await api.post('/store', { headers: auth(owner.token), data: { name: `Payment fixture ${prefix}` } });
     assert.equal(storeResponse.status(), 201);
     const store = await storeResponse.json();
     stores.push(store.id);
+    const team = `/store-team/store/${store.id}`;
+    const grantFinancial = async name => {
+      const grant = await api.post(`${team}/roles`, {
+        headers: auth(owner.token), data: { name, canManageOrders: true },
+      });
+      assert.equal(grant.status(), 201);
+      return grant.json();
+    };
+    const paymentGrant = await grantFinancial('Order reconciliation');
+    const enrolled = await api.post(`${team}/members`, {
+      headers: auth(owner.token), data: { email: clerk.email, roleId: paymentGrant.id },
+    });
+    assert.equal(enrolled.status(), 201);
+    const clerkMembership = await enrolled.json();
     for (const [identifier, category, config] of [
       ['stripe-payment', 'payment', { destinationAccountId: 'acct_browserfixture' }],
       ['billingo-invoice', 'invoice', { apiKey: 'synthetic-browser-billingo', blockId: 1 }],
@@ -287,8 +302,13 @@ async function run() {
       assert.equal(active.status(), 201);
       assert.equal((await active.json()).state, 'ACTIVE');
       await db.query("UPDATE orders SET payment_attempt_expires_at = now() - interval '1 minute' WHERE id = $1", [order.id]);
-      for (let attempt = 0; attempt < 2; attempt++) {
-        const response = await api.post(path, { headers: auth(owner.token) });
+      const afterExpiry = await metrics();
+      const blocked = await api.post(path, { headers: auth(foreign.token) });
+      assert.equal(blocked.status(), 403);
+      assert.deepEqual(await metrics(), afterExpiry);
+      assert.deepEqual(await inspect(order.id, product.id), pending);
+      for (const actor of [clerk, owner]) {
+        const response = await api.post(path, { headers: auth(actor.token) });
         assert.equal(response.status(), 201);
         assert.equal((await response.json()).state, 'CANCELLED');
       }
@@ -297,6 +317,7 @@ async function run() {
       assert.equal(cancelled.reservations, 0);
       assert.equal(cancelled.stock, pending.stock);
       assert.equal((await metrics()).documents, before.documents);
+      assert.equal((await metrics()).cancellations - afterExpiry.cancellations, 1);
       await page.context().close();
     });
 
@@ -417,20 +438,35 @@ async function run() {
       await buyerPage.getByRole('button', { name: 'Utánvét', exact: true }).click();
       const order = await submit(buyerPage);
       await buyerPage.waitForURL('**/customer/dashboard');
-      const ownerPage = await open(owner.token);
-      await go(ownerPage, `/stores/${store.id}/orders/${order.id}`);
-      await ownerPage.getByRole('checkbox', { name: /Igazolom a kézbesítést/ }).check();
-      await ownerPage.getByRole('button', { name: 'Kézbesítés igazolása' }).click();
-      await ownerPage.getByRole('status').filter({ hasText: /kézbesítés rögzítve/ }).waitFor();
-      assert.equal((await inspect(order.id, product.id)).invoice, 'RETRYABLE');
+      const clerkPage = await open(clerk.token);
+      await go(clerkPage, `/stores/${store.id}/orders/${order.id}`);
+      await clerkPage.getByRole('checkbox', { name: /Igazolom a kézbesítést/ }).check();
+      await clerkPage.getByRole('button', { name: 'Kézbesítés igazolása' }).click();
+      await clerkPage.getByRole('status').filter({ hasText: /kézbesítés rögzítve/ }).waitFor();
+      const retryable = await inspect(order.id, product.id);
+      assert.equal(retryable.invoice, 'RETRYABLE');
       assert.equal((await metrics()).documents, before.documents);
       await configure({});
-      const response = await api.post(`/order/${order.id}/retry-invoice`, { headers: auth(owner.token) });
+      assert.equal((await api.delete(`${team}/roles/${paymentGrant.id}`, { headers: auth(owner.token) })).status(), 200);
+      const retryPath = `/order/${order.id}/retry-invoice`;
+      const beforeDenied = await metrics();
+      assert.equal((await api.post(retryPath, { headers: auth(clerk.token) })).status(), 403);
+      assert.deepEqual(await metrics(), beforeDenied);
+      assert.deepEqual(await inspect(order.id, product.id), retryable);
+      assert.equal((await api.delete(`${team}/members/${clerkMembership.id}`, { headers: auth(owner.token) })).status(), 200);
+      assert.equal((await api.post(retryPath, { headers: auth(clerk.token) })).status(), 403);
+      assert.deepEqual(await metrics(), beforeDenied);
+      const regrant = await grantFinancial('Invoice retry');
+      const reinstated = await api.post(`${team}/members`, {
+        headers: auth(owner.token), data: { email: clerk.email, roleId: regrant.id },
+      });
+      assert.equal(reinstated.status(), 201);
+      const response = await api.post(retryPath, { headers: auth(clerk.token) });
       assert.equal(response.status(), 200);
       assert.equal((await inspect(order.id, product.id)).invoice, 'ISSUED');
       assert.equal((await metrics()).documents - before.documents, 1);
       await buyerPage.context().close();
-      await ownerPage.context().close();
+      await clerkPage.context().close();
     });
   } finally {
     await browser.close();

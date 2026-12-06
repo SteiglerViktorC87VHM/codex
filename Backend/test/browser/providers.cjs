@@ -36,7 +36,7 @@ const intents = new Map();
 const intentKeys = new Map();
 const invoices = new Map();
 const events = new Map();
-const metrics = { intents: 0, confirmations: 0, partners: 0, documents: 0, lookups: 0 };
+const metrics = { intents: 0, confirmations: 0, intentReads: 0, cancellations: 0, partners: 0, documents: 0, lookups: 0 };
 let outcome = 'succeeded';
 let invoiceOutcome = 'succeeded';
 let delayed = false;
@@ -94,7 +94,11 @@ async function reply(req, res) {
       if (!delayed) assert.equal((await emit(intent, outcome)).status, 201);
       if (outcome !== 'succeeded') return send({ error: { message: 'A szintetikus fizetést elutasították.' } });
     }
-    if (action === 'cancel') intent.status = 'canceled';
+    if (action === 'cancel') {
+      metrics.cancellations++;
+      intent.status = 'canceled';
+    }
+    if (!action && path.startsWith('/v1/')) metrics.intentReads++;
     if (action === 'event') {
       const status = JSON.parse(raw).status;
       assert.equal((await emit(intent, status)).status, 201);
