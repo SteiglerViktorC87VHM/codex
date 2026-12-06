@@ -5,24 +5,34 @@ const { randomUUID } = require('node:crypto');
 
 const apiURL = process.env.SMOKE_API_URL || 'http://localhost:3500';
 const webURL = process.env.SMOKE_WEB_URL || 'http://localhost:3501';
+const apiOrigin = new URL(apiURL).origin;
+const webOrigin = new URL(webURL).origin;
 for (const url of [apiURL, webURL]) {
   assert.ok(['localhost', '127.0.0.1'].includes(new URL(url).hostname), 'Use isolated loopback services');
 }
 assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic database. This suite writes fixtures.');
 
+const diagnosticPath = url => url.pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, ':id')
+  .replace(/[^a-zA-Z0-9/_.:-]/g, '');
+
 (async () => {
   const api = await request.newContext({ baseURL: apiURL });
   const browser = await launchBrowser();
   const pageErrors = [];
-  const openPage = async (options) => {
-    const page = await browser.newPage(options);
+  const openPage = async (options, context = undefined) => {
+    const pageContext = context ?? await browser.newContext(options);
+    const page = await pageContext.newPage();
     page.on('pageerror', error => {
       pageErrors.push(error.message.split('\n')[0]);
       if (process.env.GITHUB_ACTIONS !== 'true') return;
-      const path = new URL(page.url()).pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, ':id');
+      const path = diagnosticPath(new URL(page.url()));
       const kind = /^Fetch API cannot load\b/.test(error.message) || /^Fetch API cannot load\b/.test(error.name)
         ? 'Fetch API cannot load' : error.name.replace(/[^a-zA-Z0-9 ]/g, '').slice(0, 40);
-      console.error(`::error title=Functional page error::${kind} on ${path.replace(/[^a-zA-Z0-9/_.:-]/g, '')}`);
+      const resource = `${error.name}:${error.message}`.match(/https?:\s*\/\/[^\s'"]+/)?.[0];
+      const url = resource && URL.parse(resource);
+      const source = url?.origin === apiOrigin ? 'API' : url?.origin === webOrigin ? 'frontend' : '';
+      const target = source ? ` (${source} ${diagnosticPath(url)})` : '';
+      console.error(`::error title=Functional page error::${kind} on ${path}${target}`);
     });
     return page;
   };
@@ -50,11 +60,16 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
     assert.equal((await registration).status(), 201);
     await page.getByLabel('Email').fill(email);
     await page.getByLabel('Jelszó', { exact: true }).fill(password);
+    const ownerStores = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return url.origin === apiOrigin && url.pathname === '/store/my-stores';
+    });
     await page.getByRole('button', { name: 'Bejelentkezés', exact: true }).click();
     await page.waitForURL('**/stores');
+    assert.equal((await ownerStores).status(), 200);
     const token = await page.evaluate(() => localStorage.getItem('token'));
     const headers = { Authorization: `Bearer ${token}` };
-    await page.goto(`${webURL}/stores/new`);
+    await page.getByRole('button', { name: '+ Új bolt' }).click();
     await page.getByLabel(/Áruház neve/).fill(`Browser shop ${randomUUID()}`);
     const creation = page.waitForResponse(response =>
       new URL(response.url()).pathname === '/store' && response.request().method() === 'POST');
@@ -62,11 +77,12 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
     const created = await creation;
     assert.equal(created.status(), 201);
     const store = await created.json();
-    await page.goto(`${webURL}/stores/${store.id}/edit`);
+    await page.getByRole('article', { name: store.name }).getByTitle('Bolt szerkesztése').click();
     const editedName = `${store.name} edited`;
     await page.getByLabel('Bolt neve').fill(editedName);
     await page.getByRole('button', { name: 'Módosítások mentése' }).click();
     await page.waitForURL('**/stores');
+    await page.getByRole('article', { name: editedName }).waitFor();
     assert.equal((await (await api.get(`/store/${store.id}`)).json()).name, editedName);
     console.log('Owner registered and created and edited a store through the browser.');
     const product = await api.post(`/product/store/${store.id}`, { headers, data: { name: 'Browser Product', categoryName: 'Browser category', stock: 2, price: 1500 } });
@@ -224,7 +240,8 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
     await buyer.getByLabel('Jelszó', { exact: true }).fill(password);
     await buyer.getByRole('button', { name: 'Bejelentkezés', exact: true }).click();
     await buyer.waitForURL('**/customer/dashboard');
-    await buyer.goto(`${webURL}/customer/profile`);
+    await buyer.getByText('Nincsenek rendelések.').waitFor();
+    await buyer.getByRole('link', { name: /Profil szerkesztése/ }).click();
     const profileSave = buyer.getByRole('button', { name: 'Változtatások mentése' });
     await profileSave.waitFor();
     await buyer.getByLabel('Email cím').waitFor();
@@ -255,7 +272,7 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
     await settings.getByRole('button', { name: 'Jelszó Frissítése' }).click();
     assert.equal((await changed).status(), 200);
     await settings.getByText('Jelszó sikeresen megváltoztatva!').waitFor();
-    await settings.close();
+    await settings.context().close();
     await buyer.reload();
     await buyer.waitForURL('**/login');
     assert.equal(await buyer.evaluate(() => localStorage.getItem('token')), null);
@@ -263,6 +280,7 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
     await buyer.getByLabel('Jelszó', { exact: true }).fill(newPassword);
     await buyer.getByRole('button', { name: 'Bejelentkezés', exact: true }).click();
     await buyer.waitForURL('**/customer/dashboard');
+    await buyer.getByText('Nincsenek rendelések.').waitFor();
     const previousSession = await buyer.evaluate(() => localStorage.getItem('token'));
     const signedOut = buyer.waitForResponse(response =>
       new URL(response.url()).pathname === '/auth/logout' && response.request().method() === 'POST');
@@ -279,12 +297,19 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes', 'Use a dedicated synthetic d
     console.log('Profile edits persisted, and a revoked session and logout returned to login.');
 
     if (process.env.SMOKE_ADMIN_PASSWORD) {
-      const admin = await openPage();
+      let admin = await openPage();
+      const analytics = admin.waitForResponse(response => {
+        const url = new URL(response.url());
+        return url.origin === apiOrigin && url.pathname === '/analytics/platform';
+      });
       await admin.goto(`${webURL}/login`);
       await admin.getByLabel('Email').fill(process.env.SMOKE_ADMIN_EMAIL || 'admin@platform.hu');
       await admin.getByLabel('Jelszó', { exact: true }).fill(process.env.SMOKE_ADMIN_PASSWORD);
       await admin.getByRole('button', { name: 'Bejelentkezés', exact: true }).click();
       await admin.waitForURL('**/admin');
+      assert.equal((await analytics).status(), 200);
+      await admin.getByRole('heading', { name: 'Platform Áttekintés' }).waitFor();
+      admin = await openPage(undefined, admin.context());
       await admin.goto(`${webURL}/settings`);
       await admin.getByRole('spinbutton', { name: 'Kosárfoglalás lejárata (perc)' }).waitFor();
       await admin.getByRole('spinbutton', { name: 'Bolti marketing cooldown (nap)' }).waitFor();
