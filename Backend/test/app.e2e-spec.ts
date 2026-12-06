@@ -1822,6 +1822,66 @@ describe('Store and authentication HTTP contracts', () => {
     }
   });
 
+  it('applies buyer and owner preferences to real order and low-stock notifications', async () => {
+    const http = request(app.getHttpServer());
+    const users = dataSource.getRepository(User);
+    const shops = dataSource.getRepository(Store);
+    const notices = dataSource.getRepository(Notification);
+    const key = randomUUID();
+    const [merchant, buyer] = await users.save([
+      { email: `preferences-merchant-${key}@example.test`, password: 'unused', role: Role.STORE_OWNER },
+      { email: `preferences-buyer-${key}@example.test`, password: 'unused', role: Role.USER },
+    ]);
+    const shop = await shops.save({ name: key, slug: key, owner: merchant });
+    const category = await dataSource.getRepository(Category).save({ store: shop, name: key, slug: key });
+    const product = await dataSource.getRepository(Product).save({
+      storeId: shop.id, categoryId: category.id, name: key, price: 1500, stock: 5,
+    });
+    const jwt = app.get(JwtService);
+    const buyerToken = signFixtureSession(jwt, buyer);
+    const merchantToken = signFixtureSession(jwt, merchant);
+    const bearer = { type: 'bearer' as const };
+    const readNotices = () => notices.findBy({ store_id: shop.id });
+    try {
+      for (const enabled of [false, true]) {
+        await http.patch('/user/preferences').auth(merchantToken, bearer)
+          .send({ preferences: { store_new_order_alert: enabled, store_low_stock_alert: enabled } }).expect(200);
+        await http.patch('/user/preferences').auth(buyerToken, bearer)
+          .send({ preferences: { email_order_updates: enabled } }).expect(200);
+        const before = new Set((await readNotices()).map(notice => notice.id));
+        const created = await http.post('/order').auth(buyerToken, bearer).set('Idempotency-Key', randomUUID()).send({
+          store_id: shop.id, customerName: 'Synthetic buyer', customerEmail: buyer.email, city: 'Budapest',
+          address: 'Test 1', phone: '01000000', total: 1500, paymentMethod: 'cash',
+          items: [{ product_id: product.id, product_name: product.name, unit_price: 1500, quantity: 1 }],
+        }).expect(201);
+        expect(created.body.status).toBe('PROCESSING');
+        const shipped = await http.patch(`/order/${created.body.id}`).query({ storeId: shop.id }).auth(merchantToken, bearer)
+          .send({ status: 'SHIPPED' }).expect(200);
+        expect(shipped.body.status).toBe('SHIPPED');
+        const delivered = (await readNotices()).filter(notice => !before.has(notice.id));
+        const buyerMessages = delivered.filter(notice => notice.user_id === buyer.id).map(notice => notice.message);
+        const merchantMessages = delivered.filter(notice => notice.user_id === merchant.id).map(notice => notice.message);
+        expect(delivered).toHaveLength(enabled ? 4 : 1);
+        expect(buyerMessages).toEqual(expect.arrayContaining([expect.stringContaining('Sikeres rendelés')]));
+        if (enabled) {
+          expect(buyerMessages).toEqual(expect.arrayContaining([expect.stringContaining('Rendelés frissítés')]));
+          expect(merchantMessages).toHaveLength(2);
+          expect(merchantMessages).toEqual(expect.arrayContaining([
+            expect.stringContaining('Új rendelés érkezett'), expect.stringContaining('Alacsony készlet'),
+          ]));
+        } else {
+          expect(merchantMessages).toHaveLength(0);
+        }
+      }
+      expect(await dataSource.getRepository(Product).findOneByOrFail({ id: product.id })).toMatchObject({ stock: 3 });
+    } finally {
+      await notices.delete({ store_id: shop.id });
+      await dataSource.getRepository(AuditLog).delete({ storeId: shop.id });
+      await shops.delete(shop.id);
+      await users.delete([merchant.id, buyer.id]);
+    }
+  });
+
   it('deduplicates bulk recipients and preserves a tenant-scoped purchased-store list', async () => {
     const http = request(app.getHttpServer());
     const users = dataSource.getRepository(User);
