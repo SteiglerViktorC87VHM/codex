@@ -200,7 +200,7 @@ export const BuilderBlock = memo(function BuilderBlockView({
         </div>
       )}
 
-      <BuilderResizeHandle blockId={block.id} horizontal={isNested} onCommit={actions.resizeEnd} />
+      <BuilderResizeHandle blockId={block.id} horizontal={isNested} selected={isSelected} onCommit={actions.resizeEnd} />
     </div>
   );
 });

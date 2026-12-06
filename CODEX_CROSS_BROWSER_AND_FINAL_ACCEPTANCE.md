@@ -91,6 +91,8 @@ WebKitben a beágyazott blokk natív húzása sikerült, a CSS-méretező fogant
 
 A célzott WebKit-eseménynapló a natív húzás után a fogantyún bal gombos `mousedown` eseményt rögzített `pointerdown` nélkül. Az egérméretezés közvetlenül ezeket az eseményeket követi az ablakon, a toll- és érintéses útvonal pointer capture-t használ. Az egérfigyelők elengedéskor, fókuszvesztéskor és az összetevő leválasztásakor megszűnnek. [WebKit-eseménynapló](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/47598515059)
 
+Az ismételt Chromium-méretezésnél a második körben a szülő üres doboz fogantyúja fedte a beágyazott szöveg fogantyúját. A találatvizsgálat a doboz fogantyúját azonosította, ezért a szöveg szélessége 133 px maradt a várt 134 px helyett. A beágyazott fogantyú alaphelyzetben elsőbbséget kap. Kijelöléskor a kijelölt blokk fogantyúja kerül előre. A teljesítménypróba az egérmozdulat előtt a tényleges találatot, a mentésnél a méretet és eltolást is ellenőrzi. Az 50, 200 és 500 blokkos mintán hat-hat művelet sikerült, a soron következő szélességek mindhárom mintán 133–138 px között egyeztek. [Builder-mérés](Frontend/modular-ecommerce/test/builder-performance.cjs)
+
 ## AUD-150 – Bolti auditnapló
 
 A több joggal rendelkező delegált Chromiumban összevonta az aktor- és entitásszűrőt, majd üres keresést futtatott. A listarekordok azonosítói, valamint a két szűrő találatszáma egyezett a tenant PostgreSQL-lekérdezéseivel. Egy másik tenant pluginrekordja hiányzott a válaszból, a közvetlen idegen lekérés 403-at kapott. Egy korábbi formátumú, szintetikus plugin-konfigurációt az API és a böngészős részlet maszkolva mutatott. A jelenlegi felület 250 rekordot tölt be, külön dátumszűrő és lapozó nélkül. Az eset részleges. [Próba](Frontend/modular-ecommerce/test/browser-final-acceptance.cjs)
@@ -114,10 +116,10 @@ A folytatás kiinduló mátrixa 106 PASS, 13 FIXED, 17 NOT TESTED, 6 BLOCKED és
 
 ### Böngészőmotoronkénti bizonyíték
 
-| Motor | Eredmény a `37e2229` alkalmazásverzión | Bizonyíték |
+| Motor | Eredmény az `e1d13a8` commiton | Bizonyíték |
 | --- | --- | --- |
-| Chromium | Teljes elfogadás | [GitHub Verify](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/47599073888) |
-| Firefox | Kibővített kompatibilitási csomag | [GitHub Verify](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/47599076581) |
-| WebKit | Kibővített kompatibilitási csomag, a natív húzást követő méretezéssel | [GitHub Verify](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/47599078501) |
+| Chromium | Teljes elfogadás | [GitHub Verify](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/47600098101) |
+| Firefox | Kibővített kompatibilitási csomag | [GitHub Verify](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/47600100207) |
+| WebKit | Kibővített kompatibilitási csomag, a natív húzást követő méretezéssel | [GitHub Verify](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/47600102778) |
 
 A próbák kiterjedtek a be- és kijelentkezésre, a mentett és visszavont munkamenetre, a vásárlói, bolti és adminfelületekre, a Builder szerkesztésére, natív húzására és méretezésére, az IndexedDB helyreállításra, az undo/redo műveletekre, a bolti témára, a kosárra, az utánvétes checkoutra és a helyi Stripe/Billingo mockra. A fizikai eszközök továbbra is külön elfogadási esetet alkotnak. [Fejlesztési ág futásai](https://github.com/SteiglerViktorC87VHM/codex/actions/workflows/verify.yml?query=branch%3Acodex%2Faudit-phase-3)

@@ -14,9 +14,10 @@ type Resize = {
 
 type Coordinates = { clientX: number; clientY: number };
 
-export default function BuilderResizeHandle({ blockId, horizontal, onCommit }: {
+export default function BuilderResizeHandle({ blockId, horizontal, selected, onCommit }: {
   blockId: string;
   horizontal: boolean;
+  selected: boolean;
   onCommit(id: string): void;
 }) {
   const active = useRef<Resize | null>(null);
@@ -94,12 +95,14 @@ export default function BuilderResizeHandle({ blockId, horizontal, onCommit }: {
     finish(resize, commit ? event : undefined);
   };
 
+  const layer = selected ? 'z-40' : horizontal ? 'z-30' : 'z-10';
+
   return (
     <span
       data-builder-resize-handle=""
       draggable={false}
       aria-hidden="true"
-      className={`absolute bottom-0 right-0 z-30 h-5 w-5 touch-none border-b-2 border-r-2 border-slate-400/80 ${horizontal ? 'cursor-nwse-resize' : 'cursor-ns-resize'}`}
+      className={`absolute bottom-0 right-0 h-5 w-5 touch-none border-b-2 border-r-2 border-slate-400/80 ${layer} ${horizontal ? 'cursor-nwse-resize' : 'cursor-ns-resize'}`}
       onMouseDown={beginMouse}
       onPointerDown={beginPointer}
       onPointerMove={event => {

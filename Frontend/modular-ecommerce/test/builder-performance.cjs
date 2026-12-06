@@ -224,6 +224,8 @@ async function run() {
       assert.ok(handle);
       const x = handle.x + handle.width / 2;
       const y = handle.y + handle.height / 2;
+      assert.ok(await grip.evaluate((el, point) => document.elementFromPoint(point.x, point.y) === el,
+        { x, y }), 'The nested resize grip receives input after repositioning');
       const dimensions = await resized.evaluate(el => ({ width: el.offsetWidth, height: el.offsetHeight }));
       const dx = 133 + round - dimensions.width;
       const dy = 76 - dimensions.height;
