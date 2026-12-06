@@ -10,10 +10,12 @@ import {
   IsBoolean,
   IsObject,
   MaxLength,
+  Matches,
 } from 'class-validator';
 
 export class CreateProductDto {
   @IsString()
+  @Matches(/\S/, { message: 'A termék neve kötelező.' })
   name: string;
 
   @IsNumber()

@@ -152,6 +152,7 @@ function EditProductPageContent({ storeId, productId }: { storeId: string; produ
           <label htmlFor="product-name" className="text-gray-400 text-xs font-bold uppercase">Termék neve</label>
             <input id="product-name"
             type="text"
+            pattern={String.raw`.*\S.*`}
             value={formData.name}
             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
             className="w-full bg-slate-800 p-3.5 rounded-xl outline-none border border-blue-900/20 mt-1"
@@ -165,6 +166,8 @@ function EditProductPageContent({ storeId, productId }: { storeId: string; produ
             <input id="product-price"
               type="number"
               min="0"
+              max="99999999.99"
+              step="0.01"
               value={formData.price}
               onChange={(e) => setFormData({ ...formData, price: e.target.value })}
               className="w-full bg-slate-800 p-3.5 rounded-xl outline-none mt-1"
@@ -176,6 +179,8 @@ function EditProductPageContent({ storeId, productId }: { storeId: string; produ
             <input id="product-compareAtPrice"
               type="number"
               min="0"
+              max="99999999.99"
+              step="0.01"
               value={formData.compareAtPrice}
               onChange={(e) => setFormData({ ...formData, compareAtPrice: e.target.value })}
               className="w-full bg-slate-800 p-3.5 rounded-xl outline-none mt-1"
@@ -186,6 +191,7 @@ function EditProductPageContent({ storeId, productId }: { storeId: string; produ
             <input id="product-stock"
               type="number"
               min="0"
+              max="2147483647"
               value={formData.stock}
               onChange={(e) => setFormData({ ...formData, stock: e.target.value })}
               className="w-full bg-slate-800 p-3.5 rounded-xl outline-none mt-1"
@@ -208,6 +214,7 @@ function EditProductPageContent({ storeId, productId }: { storeId: string; produ
             <label htmlFor="product-brand" className="text-gray-400 text-xs font-bold uppercase">Márka</label>
             <input id="product-brand"
               type="text"
+              maxLength={100}
               value={formData.brand}
               onChange={(e) => setFormData({ ...formData, brand: e.target.value })}
               className="w-full bg-slate-800 p-3.5 rounded-xl outline-none mt-1"
@@ -217,6 +224,7 @@ function EditProductPageContent({ storeId, productId }: { storeId: string; produ
             <label htmlFor="product-sku" className="text-gray-400 text-xs font-bold uppercase">Cikkszám (SKU)</label>
             <input id="product-sku"
               type="text"
+              maxLength={100}
               value={formData.sku}
               onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
               className="w-full bg-slate-800 p-3.5 rounded-xl outline-none mt-1"
@@ -228,8 +236,9 @@ function EditProductPageContent({ storeId, productId }: { storeId: string; produ
           <label htmlFor="product-weight" className="text-gray-400 text-xs font-bold uppercase">Súly (kg)</label>
             <input id="product-weight"
             type="number"
-            step="0.01"
+            step="0.001"
             min="0"
+            max="99999.999"
             value={formData.weight}
             onChange={(e) => setFormData({ ...formData, weight: e.target.value })}
             className="w-full bg-slate-800 p-3.5 rounded-xl outline-none mt-1"

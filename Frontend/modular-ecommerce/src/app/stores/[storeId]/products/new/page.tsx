@@ -144,6 +144,7 @@ function CreateProductPageContent({ storeId }: { storeId: string }) {
           <input
             required
             className="w-full bg-[#000b1a] border border-blue-900/40 rounded-xl p-4 outline-none focus:border-blue-500 font-semibold"
+            pattern={String.raw`.*\S.*`}
             aria-label="Termék neve"
             placeholder="Termék neve *"
             value={formData.name}
@@ -156,6 +157,8 @@ function CreateProductPageContent({ storeId }: { storeId: string }) {
               type="number"
               min="0"
               className="w-full bg-[#000b1a] border border-blue-900/40 rounded-xl p-4 outline-none focus:border-blue-500 font-semibold"
+              max="99999999.99"
+              step="0.01"
               aria-label="Ár (Ft)"
               placeholder="Ár (Ft) *"
               value={formData.price}
@@ -165,6 +168,8 @@ function CreateProductPageContent({ storeId }: { storeId: string }) {
               type="number"
               min="0"
               className="w-full bg-[#000b1a] border border-blue-900/40 rounded-xl p-4 outline-none focus:border-blue-500 font-semibold"
+              max="99999999.99"
+              step="0.01"
               aria-label="Akció előtti ár (Ft)"
               placeholder="Akció előtti ár (Ft)"
               value={formData.compareAtPrice}
@@ -175,6 +180,7 @@ function CreateProductPageContent({ storeId }: { storeId: string }) {
               type="number"
               min="0"
               className="w-full bg-[#000b1a] border border-blue-900/40 rounded-xl p-4 outline-none focus:border-blue-500 font-semibold"
+              max="2147483647"
               aria-label="Készlet (db)"
               placeholder="Készlet (db) *"
               value={formData.stock}
@@ -186,6 +192,7 @@ function CreateProductPageContent({ storeId }: { storeId: string }) {
             <input
               required
               className="w-full bg-[#000b1a] border border-blue-900/40 rounded-xl p-4 outline-none focus:border-blue-500 font-semibold"
+              pattern={String.raw`.*\S.*`}
               aria-label="Kategória"
               placeholder="Kategória *"
               value={formData.categoryName}
@@ -193,6 +200,7 @@ function CreateProductPageContent({ storeId }: { storeId: string }) {
             />
             <input
               className="w-full bg-[#000b1a] border border-blue-900/40 rounded-xl p-4 outline-none focus:border-blue-500 font-semibold"
+              maxLength={100}
               aria-label="Márka (pl. Nike)"
               placeholder="Márka (pl. Nike)"
               value={formData.brand}
@@ -200,6 +208,7 @@ function CreateProductPageContent({ storeId }: { storeId: string }) {
             />
             <input
               className="w-full bg-[#000b1a] border border-blue-900/40 rounded-xl p-4 outline-none focus:border-blue-500 font-semibold"
+              maxLength={100}
               aria-label="Cikkszám / SKU"
               placeholder="Cikkszám / SKU"
               value={formData.sku}
@@ -210,9 +219,10 @@ function CreateProductPageContent({ storeId }: { storeId: string }) {
           <div>
             <input
               type="number"
-              step="0.01"
+              step="0.001"
               min="0"
               className="w-full bg-[#000b1a] border border-blue-900/40 rounded-xl p-4 outline-none focus:border-blue-500 font-semibold"
+              max="99999.999"
               aria-label="Súly (kg, pl. 0.45)"
               placeholder="Súly (kg, pl. 0.45)"
               value={formData.weight}
