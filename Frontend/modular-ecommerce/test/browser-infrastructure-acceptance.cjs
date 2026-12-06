@@ -1,9 +1,10 @@
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
-const { randomUUID } = require('node:crypto');
+const { createHash, randomUUID } = require('node:crypto');
 const { setTimeout: delay } = require('node:timers/promises');
 const { request } = require(process.env.PLAYWRIGHT_PACKAGE || 'playwright');
 const { launchBrowser } = require('./browser-engine.cjs');
+const { Client } = require('../../../Backend/node_modules/pg');
 
 const apiURL = new URL(process.env.SMOKE_API_URL);
 const webURL = new URL(process.env.SMOKE_WEB_URL);
@@ -64,6 +65,21 @@ async function run() {
     const store = await create('/store', { name: email }, headers);
     const product = await create(`/product/store/${store.id}`,
       { name: 'Before product outage', categoryName: 'Outage', price: 2500, stock: 5 }, headers);
+    async function checkoutSnapshot(key) {
+      const db = new Client({
+        host: process.env.DATABASE_HOST, port: Number(process.env.DATABASE_PORT),
+        user: process.env.DATABASE_USER, password: process.env.DATABASE_PASS, database: process.env.DATABASE_NAME,
+      });
+      await db.connect();
+      try {
+        return (await db.query(`SELECT
+          (SELECT count(*)::int FROM orders WHERE store_id=$1) AS orders,
+          (SELECT count(*)::int FROM checkout_attempts WHERE key_hash=$3 OR
+            order_id IN (SELECT id FROM orders WHERE store_id=$1)) AS attempts,
+          (SELECT stock FROM products WHERE id=$2) AS stock`,
+        [store.id, product.id, key ? createHash('sha256').update(key).digest('hex') : null])).rows[0];
+      } finally { await db.end(); }
+    }
     const home = await create('/page', { storeId: store.id, title: 'Home', slug: 'home', isHome: true }, headers);
     const endpoint = `/component/page/${home.id}`;
     const initial = await api.put(`${endpoint}/sync`, {
@@ -97,6 +113,28 @@ async function run() {
       assert.equal(response.status(), 200);
       return response.json();
     };
+    const guest = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await guest.route('**/*', route => [apiURL.origin, webURL.origin].includes(new URL(route.request().url()).origin)
+      ? route.continue() : route.abort());
+    await guest.goto(new URL(`/shop/${store.slug}/product/${product.id}`, webURL).href);
+    await guest.getByRole('button', { name: /Kosárba rakom/ }).click();
+    await guest.getByRole('link', { name: /Tovább a pénztárhoz/ }).click();
+    for (const [label, value] of Object.entries({
+      Név: 'Synthetic outage visitor', Email: email, Telefon: '0612345678',
+      Irányítószám: '1234', Város: 'Budapest', Cím: 'Próba utca 26.',
+    })) await guest.getByLabel(label, { exact: true }).fill(value);
+    await guest.getByRole('button', { name: 'Utánvét', exact: true }).click();
+    const pay = guest.getByRole('button', { name: /^Fizetés/ });
+    const checkout = async () => {
+      const pending = guest.waitForResponse(response => response.request().method() === 'POST' &&
+        new URL(response.url()).pathname === '/order');
+      await pay.click();
+      const response = await pending;
+      return { status: response.status(), key: response.request().headers()['idempotency-key'] };
+    };
+    const initialCheckout = { orders: 0, attempts: 0, stock: 5 };
+    assert.deepEqual(await checkoutSnapshot(), initialCheckout);
+    let interruptedCheckout;
     const canvas = tab => tab.getByRole('region', { name: 'Szerkesztővászon' });
     const published = tab => tab.getByRole('status').filter({ hasText: 'sikeresen mentve' });
     const save = async tab => {
@@ -135,6 +173,12 @@ async function run() {
         assert.doesNotMatch(productFailure.message, /Sikeres mentés/);
         assert.equal(await productName.inputValue(), 'After product outage');
         assert.equal(await productTab.getByRole('button', { name: 'Módosítások mentése' }).isEnabled(), true);
+        interruptedCheckout = await checkout();
+        assert.ok([500, 503].includes(interruptedCheckout.status));
+        assert.match(interruptedCheckout.key, /^[a-f0-9-]{36}$/);
+        await guest.locator('form').getByRole('alert').waitFor();
+        assert.equal(await guest.getByLabel('Cím', { exact: true }).inputValue(), 'Próba utca 26.');
+        assert.equal(await pay.isEnabled(), true);
         return status;
       });
       await ready();
@@ -156,6 +200,11 @@ async function run() {
       assert.equal(updatedProduct.name, 'After product outage');
       assert.equal(updatedProduct.stock, 5);
       console.log(JSON.stringify({ operation: 'product-save', service: postgres, recovered: retry.status }));
+      assert.deepEqual(await checkoutSnapshot(interruptedCheckout.key), initialCheckout);
+      assert.deepEqual(await checkout(), { status: 201, key: interruptedCheckout.key });
+      await guest.waitForURL(new URL(`/shop/${store.slug}`, webURL).href);
+      assert.deepEqual(await checkoutSnapshot(interruptedCheckout.key), { orders: 1, attempts: 1, stock: 4 });
+      console.log(JSON.stringify({ operation: 'checkout', service: postgres, during: interruptedCheckout.status, recovered: 201 }));
       await tab.close();
       const restored = await context.newPage();
       await restored.goto(builderURL);

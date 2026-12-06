@@ -13,6 +13,7 @@ checkout,coupon or inventory rejection,400,PASS,browser-catalog-acceptance.cjs
 checkout,missing store,missing resource,PASS,browser-functional.cjs (visible missing-store state)
 checkout,outdated total,409,PASS,browser-product-input.cjs
 checkout,maintenance,503,PASS,browser-account-acceptance.cjs
+checkout,PostgreSQL outage and same-key retry,500,PASS,AUD-158
 checkout,request interrupted before or after commit,transport,PASS,browser-functional.cjs
 checkout,rate limited mock,429,PASS,AUD-159
 checkout,empty mock error body,503,PASS,AUD-159

@@ -35,7 +35,7 @@ A lokális Stripe-mockon az önálló rendeléskezelő lezárta a lejárt szánd
 
 ## AUD-158 – Valódi helyi szolgáltatáskiesés
 
-A Dockerrel külön leállított Redis mellett az új belépés 503-at adott. A már kiadott érvényes munkamenet PostgreSQL-ellenőrzéssel tovább működött, ezért a Builder mentése 200-at adott és a publikált tartalom a tárolóból visszaolvasható volt. A külön leállított PostgreSQL mellett a Builder mentése 500-at jelzett és megőrizte a helyi vázlatot. A termékszerkesztő megtartotta a kitöltött mezőt és újra engedélyezte a mentést. Az adatbázis visszatérésekor az előző publikáció és a korábbi terméknév volt olvasható. A vázlat visszaállítása és az újrapróbált termékmentés 200-at adott, a termék készlete 5 maradt. [Helyi kieséspróba](Frontend/modular-ecommerce/test/browser-infrastructure-acceptance.cjs)
+A Dockerrel külön leállított Redis mellett az új belépés 503-at adott. A már kiadott érvényes munkamenet PostgreSQL-ellenőrzéssel tovább működött, ezért a Builder mentése 200-at adott és a publikált tartalom a tárolóból visszaolvasható volt. A külön leállított PostgreSQL mellett a Builder mentése 500-at jelzett és megőrizte a helyi vázlatot. A termékszerkesztő megtartotta a kitöltött mezőt és újra engedélyezte a mentést. Az adatbázis visszatérésekor az előző publikáció és a korábbi terméknév volt olvasható. A vázlat visszaállítása és az újrapróbált termékmentés 200-at adott, a termék készlete 5 maradt. Az utánvétes checkout a PostgreSQL leállása alatt 500-at adott. Helyreállás után az adatbázis nulla rendelést, nulla checkout-kísérletet és 5 darab készletet mutatott. Ugyanazzal a vásárlási azonosítóval az újrapróbálkozás 201-et, egy rendelést, egy checkout-kísérletet és 4 darab készletet eredményezett. [Helyi kieséspróba](Frontend/modular-ecommerce/test/browser-infrastructure-acceptance.cjs)
 
 ## AUD-159 – Checkout válaszhibák
 
@@ -63,7 +63,7 @@ A négy részleges szülőeset eredeti besorolása megmaradt. A részletes lelt�
 | NOT IMPLEMENTED | 4 | 4 |
 | Összesen | 146 | 146 |
 
-A bővített igazolt lefedettség 127/137 (92,7%). A történeti helyi nevezőn 126/136 (92,6%). A 146 azonosító és sorrend változatlan. A részfunkció-leltár eredménye 14/15 implementált eset. A backend HTTP-csomag 51 tesztet és 138 megfigyelt regisztrált útvonalat adott. Az új migrációk száma nulla. [Mátrix](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv)
+A bővített igazolt lefedettség 127/137 (92,7%). A történeti helyi nevezőn 126/136 (92,6%). A 146 azonosító és sorrend változatlan. A részfunkció-leltár eredménye 14/15 implementált eset. A backend HTTP-csomag 51 tesztet és 138 megfigyelt regisztrált útvonalat adott. A 72 backend egységtesztcsomagban 1734 teszt, a frontendben 27 teszt sikerült. Mindkét build és TypeScript-ellenőrzés, valamint a helyi Builder-vázlat és akadálymentességi próba sikeres. Az új migrációk száma nulla. A production függőségi audit a frontendhez nulla, a backendhez öt alacsony súlyosságú tranzitív találatot adott, felajánlott kompatibilis javítás nélkül. [Mátrix](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv)
 
 A teljes szerepkörös írási és pénzügyi keresztmátrix, a rendelés-visszakészletezés üzleti feltétele, a ritkább HTTP-hibák és a további valódi kiesési műveletek nyitottak. A 38 útvonal statikus ellenőrzése mellé a teljes dinamikus működési paritás további bizonyítékot igényel. A négy eredetileg hiányzó felület és API-funkció státusza változatlan.
 
