@@ -171,6 +171,146 @@ async function run() {
       await page.getByText('Natív húzással létrehozott blokk', { exact: true }).waitFor();
     });
 
+    await scenario('H-BUILDER-FULL-BLOCKS', async page => {
+      const shop = await createStore();
+      const productResponse = await api.post(`/product/store/${shop.id}`, {
+        headers, data: { name: 'Mátrix próbatermék', categoryName: 'Próba', stock: 3, price: 2500 },
+      });
+      assert.equal(productResponse.status(), 201);
+      const product = await productResponse.json();
+      await go(page, builderPath(shop));
+      await canvas(page).getByRole('heading', { name: /Építse fel/ }).waitFor();
+      const inspector = panel(page);
+      const actions = inspector.getByRole('group', { name: 'Komponensműveletek' });
+      const blocks = canvas(page).locator('[data-block-type][data-nested=false]');
+      await blocks.and(page.locator('[data-block-type=HERO]')).press('Enter');
+      await actions.getByRole('button', { name: 'Törlés' }).click();
+      assert.equal(await blocks.count(), 0);
+      const image = {
+        name: 'matrix.png', mimeType: 'image/png',
+        buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/x1sAAAAASUVORK5CYII=', 'base64'),
+      };
+      const cases = [
+        ['HERO', /Főcím \(Hero\)/, 'FŐCÍM', 'title', 'Mátrix főcím'],
+        ['TEXT', /Szöveg/, 'SZÖVEG TARTALMA', 'text', 'Mátrix szöveg'],
+        ['BUTTON', /Gomb/, 'GOMB SZÖVEG', 'text', 'Mátrix gomb'],
+        ['IMAGE', /Kép/, 'KÉP ALÁÍRÁS', 'caption', 'Mátrix kép'],
+        ['LOGO', /Logó/, 'LOGÓ SZÖVEG', 'text', 'Mátrix logó'],
+        ['NAV', /Menü Linkek/, null, null, null],
+        ['PRODUCT_GRID', /Termék ?[Rr]ács/, 'SZEKCIÓ CÍME', 'title', 'Mátrix termékrács'],
+        ['EMPTY_BOX', /Üres Doboz/, null, null, null],
+      ];
+      const expected = new Map();
+      for (const [index, [type, name, field, key, value]] of cases.entries()) {
+        const block = blocks.and(page.locator(`[data-block-type=${type}]`));
+        await controls(page).getByRole('button', { name }).click();
+        await block.waitFor();
+        // Select the original through the canvas before opening its own inspector.
+        await block.press('Enter');
+        const color = `#${(32 + index).toString(16)}4056`;
+        await inspector.getByLabel('Háttérszín', { exact: true }).fill(color);
+        await inspector.getByRole('button', { name: 'Jobb', exact: true }).click();
+        const content = {};
+        const styles = { backgroundColor: color, textAlign: 'right' };
+        if (field) {
+          await inspector.getByLabel(field, { exact: true }).fill(value);
+          content[key] = value;
+        }
+        if (type === 'HERO') {
+          await inspector.getByLabel('ALCÍM', { exact: true }).fill('Mátrix alcím');
+          content.subtitle = 'Mátrix alcím';
+        }
+        if (type === 'TEXT') {
+          await inspector.getByLabel('Betűtípus').selectOption('monospace');
+          await inspector.getByLabel('Szövegszín').fill('#f0efee');
+          await inspector.getByRole('button', { name: 'B', exact: true }).click();
+          await inspector.getByRole('button', { name: 'I', exact: true }).click();
+          Object.assign(styles, { fontFamily: 'monospace', textColor: '#f0efee', fontWeight: 'bold', fontStyle: 'italic' });
+        }
+        if (type === 'NAV') await inspector.locator('input[value="Főoldal"]').fill('Mátrix menü');
+        if (type === 'PRODUCT_GRID') {
+          await inspector.getByRole('checkbox', { name: product.name, exact: true }).check();
+          content.productIds = [product.id];
+        }
+        if (type === 'LOGO' || type === 'IMAGE') {
+          await inspector.getByLabel(type === 'LOGO' ? 'Logó feltöltése' : 'Kép feltöltése').setInputFiles(image);
+          await block.getByRole('img').waitFor();
+        }
+
+        const grip = block.locator(':scope > [data-builder-resize-handle]');
+        await grip.scrollIntoViewIfNeeded();
+        const bounds = await grip.boundingBox();
+        assert.ok(bounds);
+        const x = bounds.x + bounds.width / 2;
+        const y = bounds.y + bounds.height / 2;
+        const before = await block.evaluate(node => node.offsetHeight);
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x, y + 24, { steps: 4 });
+        await page.mouse.up();
+        const dimensions = await block.evaluate(node => ({ rendered: node.offsetHeight, height: node.style.height }));
+        assert.ok(dimensions.rendered > before, `${type} height`);
+        styles.height = dimensions.height;
+
+        if (index) {
+          await actions.getByRole('button', { name: 'Feljebb' }).click();
+          assert.equal(await blocks.nth(index - 1).getAttribute('data-block-type'), type);
+        }
+        const originalId = await block.getAttribute('id');
+        await actions.getByRole('button', { name: 'Duplikálás' }).click();
+        assert.equal(await block.count(), 2);
+        assert.notEqual(await block.last().getAttribute('id'), originalId);
+        await actions.getByRole('button', { name: 'Törlés' }).click();
+        assert.equal(await block.count(), 1);
+        assert.equal(await block.getAttribute('id'), originalId);
+        expected.set(type, { styles, content });
+      }
+
+      const box = blocks.and(page.locator('[data-block-type=EMPTY_BOX]'));
+      await box.press('Enter');
+      await actions.getByRole('button', { name: 'Blokk hozzáadása a dobozhoz' }).click();
+      await palette(page).click();
+      const nested = box.locator('[data-block-type=TEXT][data-nested=true]');
+      await nested.waitFor();
+      await inspector.getByLabel('SZÖVEG TARTALMA').fill('Mátrix beágyazott blokk');
+      await publish(page);
+
+      const pages = await (await api.get(`/page/store/${shop.id}`)).json();
+      const components = await (await api.get(`/component/page/${pages.find(record => record.isHome).id}`)).json();
+      assert.equal(components.length, cases.length);
+      const byBlockType = type => components.find(component => component.type === type).config;
+      for (const [type, { content, styles }] of expected) {
+        const persisted = byBlockType(type);
+        for (const [key, value] of Object.entries(content)) assert.deepEqual(persisted.content[key], value, `${type} ${key}`);
+        for (const [key, value] of Object.entries(styles)) assert.equal(persisted.styles[key], value, `${type} ${key}`);
+      }
+      assert.equal(byBlockType('NAV').content.links[0].text, 'Mátrix menü');
+      assert.equal(byBlockType('EMPTY_BOX').children[0].content.text, 'Mátrix beágyazott blokk');
+      for (const type of ['IMAGE', 'LOGO']) assert.match(byBlockType(type).content.url, /^data:image\/png;base64,/);
+
+      await page.reload();
+      await canvas(page).getByText('Mátrix beágyazott blokk').waitFor();
+      assert.equal(await blocks.count(), cases.length);
+      for (const [type, { styles }] of expected) {
+        const block = blocks.and(page.locator(`[data-block-type=${type}]`));
+        assert.equal(await block.evaluate(element => element.style.height), styles.height);
+      }
+      await go(page, `/shop/${shop.slug}`);
+      for (const text of ['Mátrix főcím', 'Mátrix alcím', 'Mátrix szöveg', 'Mátrix gomb',
+        'Mátrix menü', 'Mátrix termékrács', 'Mátrix próbatermék', 'Mátrix beágyazott blokk']) {
+        await page.getByText(text, { exact: true }).waitFor();
+      }
+      await page.getByRole('img', { name: 'Mátrix kép', exact: true }).waitFor();
+      assert.equal(await page.locator('main img[src^="data:image/png"]').count(), 2);
+      const publicStyles = await page.locator('main div[style]').evaluateAll(nodes => nodes.map(node => ({
+        color: node.style.backgroundColor, height: node.style.height,
+      })));
+      for (const [index, [type]] of cases.entries()) {
+        assert.ok(publicStyles.some(style => style.color === `rgb(${32 + index}, 64, 86)` &&
+          style.height === expected.get(type).styles.height), `${type} public dimensions and color`);
+      }
+    });
+
     await scenario('H-BUILDER-PAGES', async page => {
       const shop = await createStore();
       await go(page, builderPath(shop));

@@ -9,3 +9,18 @@ Kilenc műveletet nyolc szerepállapotban ellenőrzött a PostgreSQL–Redis E2E
 ## AUD-154 – Párhuzamos utánvétes visszavonás
 
 A checkout `cash` fizetési móddal rögzítette az utánvétes rendelést. A próba ugyanazt a rendelési sort előre zárolta, és a PostgreSQL blokkolási láncával igazolta, hogy mindkét HTTP-kérés megérkezett a zároldás előtt. A válaszok 200 és 409, a lezárt rendelés újabb módosítására 400 érkezett. Egy auditbejegyzés, egy checkout-kísérlet és egy kuponfelszabadítás maradt, kártyás fizetési szándék, foglalás és számlázás nem keletkezett. Készlet 5 → 4 a checkoutban, majd 4 maradt. Az eredeti kód is külön kezeli a fizikai visszavételt és a rendelés státuszát. Az automatikus visszakészletezés üzleti feltétele további pontosítást igényel. [HTTP-próba](Backend/test/app.e2e-spec.ts)
+
+## AUD-155 – Nyolc Builder-blokk
+
+| Blokk | Szerkesztett tartalom | További stílus vagy művelet |
+| --- | --- | --- |
+| Főcím | Főcím és alcím | Publikus cím és alcím |
+| Szöveg | Szövegtartalom | Betűtípus, szín, félkövér, dőlt |
+| Gomb | Felirat | Publikus gomb |
+| Kép | Fájlfeltöltés és képaláírás | Publikus képelem |
+| Logó | Szöveg és fájlfeltöltés | Publikus logókép |
+| Menü | Első hivatkozás felirata | Publikus menügomb, külön aloldali navigációs regresszió |
+| Termékrács | Cím és kiválasztott termék | A valódi termék megjelenik |
+| Doboz | Beágyazott szöveg | A gyermek tartalma publikálva visszatöltődik |
+
+A célzott Chromium-próba palettás hozzáadást, billentyűzetes kijelölést, közös igazítás- és háttérszín-beállítást, fogantyús magasságmódosítást, sorrendet, új azonosítójú másolatot és annak törlését ellenőrzi. Az API-ból visszaolvasott konfiguráció, az újratöltött szerkesztő, valamint a publikus tartalom, háttérszín és magasság egyezett. A felső szintű szélesség, az egyedi betűméret és a szabad koordináták felső szinten N/A. A szabad mozgatást és vízszintes méretezést a meglévő beágyazott próba ellenőrzi. A többi beágyazási konfiguráció külön részteszt. [Böngészős próba](Frontend/modular-ecommerce/test/browser-builder-acceptance.cjs)
