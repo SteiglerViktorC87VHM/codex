@@ -86,4 +86,4 @@ A célzott Chromium- és PostgreSQL-elfogadás eredményei, a delegált kuponkez
 
 ## 25. fázis
 
-A motoronkénti eredmények, a PostgreSQL-alapú rendelésállapot-mátrix és a nyitott elfogadási esetek a 25. fázis jelentésében követhetők. [Jelentés](CODEX_CROSS_BROWSER_AND_FINAL_ACCEPTANCE.md) · [Tesztmátrix](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv)
+A Chromium, Firefox és WebKit kritikus csomagjai sikeresek. A végleges commiton külön Verify-futás tartozik a teljes Chromium-elfogadáshoz és mindkét kompatibilitási motorhoz. Fizikai eszközös elfogadás, külső szolgáltatói hozzáférés és a részleges tesztmátrix sorai külön nyitott tételek. [Jelentés](CODEX_CROSS_BROWSER_AND_FINAL_ACCEPTANCE.md) · [Tesztmátrix](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv)

@@ -67,7 +67,7 @@ A production audit a frontendhez nulla, a backendhez öt alacsony súlyosságú 
 | H-PRODUCT-FILTER | 30+1 lapozás, üres lista, tenantelkülönítés | A bolti felületen nincs külön kereső és kategóriaszűrő |
 | H-PROFILE-DELETE | Saját fiók HTTP-törlése és két aktív munkamenet érvénytelenedése a 24. fázisban | A vásárlói profilban nincs böngészős törlésvezérlő |
 | H-ADMIN-ANALYTICS | Többéves és minimális bootstrap adathalmaz | A hitelesített művelethez adminfiók szükséges |
-| H-CROSS-BROWSER | A hibák reprodukciója, külön Chromium és sikeres kibővített Firefox-futás | Az összes kritikus művelet mindhárom motoron sikeres pontos végső futást igényel |
+| H-CROSS-BROWSER | Chromium, Firefox és WebKit sikeres a kritikus folyamatokkal | A fizikai készülékpróba külön eset |
 
 A külső Stripe és Billingo, az ismeretlen legacy pluginmezők, a külső piactér és a fizikai eszközök külön elfogadási feltételek. A Playwright WebKit futása böngészőmotor-szintű bizonyíték. A fizikai Safari/iPhone próba külön eset.
 
@@ -107,4 +107,15 @@ A marketing E2E két párhuzamos üzleti kéréssel egyetlen kampányt és egy �
 
 A helyi, elkülönített PostgreSQL–Redis futásban 72 backend tesztcsomag és 1734 unit teszt, 48 HTTP E2E teszt 138 regisztrált útvonallal, valamint 27 frontend teszt ment át. Mindkét production build és TypeScript-ellenőrzés sikerült. A Chromium funkcionális csomag, a Builder IndexedDB-vázlat és konfliktuskezelés, a natív Builder-próba és az axe-ellenőrzések is sikeresek voltak. A fázis új migráció nélkül zárul. A regresszió külön szintetikus szolgáltatásokon futott. A GitHub Verify minden motorhoz külön futást rögzít az adott commiton.
 
-A folytatás kiinduló mátrixa 106 PASS, 13 FIXED, 17 NOT TESTED, 6 BLOCKED és 4 NOT IMPLEMENTED státuszt tartalmazott. A folytatás során lezárt öt helyi eset az admin plugin konfigurálása, a termékváltozás végigkövetése, a delegált bolti értékelés, a bolti kupon életciklusa és a rendelési preferenciák tényleges hatása. A helyi összehasonlításban 110 PASS, 14 FIXED, 0 FAIL, 12 NOT TESTED, 6 BLOCKED és 4 NOT IMPLEMENTED szerepel. A 136 helyben értékelhető esetből 124 sikeres (91,2%). A fizikai Safari/iPhone, a külső integrációk és a mátrixban részletezett szerepkör- és műveleti kombinációk külön bizonyítékot igényelnek. [Tesztmátrix](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv)
+A folytatás kiinduló mátrixa 106 PASS, 13 FIXED, 17 NOT TESTED, 6 BLOCKED és 4 NOT IMPLEMENTED státuszt tartalmazott. A folytatás során lezárt öt helyi eset az admin plugin konfigurálása, a termékváltozás végigkövetése, a delegált bolti értékelés, a bolti kupon életciklusa és a rendelési preferenciák tényleges hatása. A történeti, 136 helyben értékelhető esetből 124 sikeres (91,2%). A külön GitHubon futtatható kompatibilitási eset lezárásával a bővített lefedettség 125/137 (91,2%), a teljes 146 soros mátrix pedig 110 PASS, 15 FIXED, 0 FAIL, 12 NOT TESTED, 5 BLOCKED és 4 NOT IMPLEMENTED esetet tartalmaz. A fizikai Safari/iPhone, a külső integrációk és a mátrixban részletezett szerepkör- és műveleti kombinációk külön bizonyítékot igényelnek. [Tesztmátrix](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv)
+
+
+### Böngészőmotoronkénti bizonyíték
+
+| Motor | Eredmény a `37e2229` alkalmazásverzión | Bizonyíték |
+| --- | --- | --- |
+| Chromium | Teljes elfogadás | [GitHub Verify](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/47599073888) |
+| Firefox | Kibővített kompatibilitási csomag | [GitHub Verify](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/47599076581) |
+| WebKit | Kibővített kompatibilitási csomag, a natív húzást követő méretezéssel | [GitHub Verify](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/47599078501) |
+
+A próbák kiterjedtek a be- és kijelentkezésre, a mentett és visszavont munkamenetre, a vásárlói, bolti és adminfelületekre, a Builder szerkesztésére, natív húzására és méretezésére, az IndexedDB helyreállításra, az undo/redo műveletekre, a bolti témára, a kosárra, az utánvétes checkoutra és a helyi Stripe/Billingo mockra. A fizikai eszközök továbbra is külön elfogadási esetet alkotnak. [Fejlesztési ág futásai](https://github.com/SteiglerViktorC87VHM/codex/actions/workflows/verify.yml?query=branch%3Acodex%2Faudit-phase-3)
