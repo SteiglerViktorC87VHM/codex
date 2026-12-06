@@ -24,3 +24,7 @@ A checkout `cash` fizetési móddal rögzítette az utánvétes rendelést. A pr
 | Doboz | Beágyazott szöveg | A gyermek tartalma publikálva visszatöltődik |
 
 A célzott Chromium-próba palettás hozzáadást, billentyűzetes kijelölést, közös igazítás- és háttérszín-beállítást, fogantyús magasságmódosítást, sorrendet, új azonosítójú másolatot és annak törlését ellenőrzi. Az API-ból visszaolvasott konfiguráció, az újratöltött szerkesztő, valamint a publikus tartalom, háttérszín és magasság egyezett. A felső szintű szélesség, az egyedi betűméret és a szabad koordináták felső szinten N/A. A szabad mozgatást és vízszintes méretezést a meglévő beágyazott próba ellenőrzi. A többi beágyazási konfiguráció külön részteszt. [Böngészős próba](Frontend/modular-ecommerce/test/browser-builder-acceptance.cjs)
+
+## AUD-156 – Delegált marketing
+
+Chromiumban a jogosultság nélküli tag és az idegen bolt zárolt. Üres célközönségnél 400 érkezett, az üzenet megmaradt és újra küldhető volt. Szerepkörtörlés után a nyitva maradt űrlap 403-at kapott, kampány és értesítés nélkül. Új jogosultsággal egy kampány jött létre a megfelelő delegált aktorral, egy jogosult címzettel. A leiratkozó kimaradt, a küldési időkorlát újratöltés után is látszott. Az egyedi címzettválasztó N/A. A bolti művelet a tényleges vásárlók és preferenciák alapján képezi a címzetteket. [Chromium és PostgreSQL](Frontend/modular-ecommerce/test/browser-final-acceptance.cjs)

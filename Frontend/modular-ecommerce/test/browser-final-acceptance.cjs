@@ -217,6 +217,82 @@ async function run() {
     await heading(delegatePage, 'Kuponkezelés zárolva');
     console.log(JSON.stringify({ id: 'H-TEAM-COMBOS.roles-and-revocation', status: 'PASS' }));
 
+    currentCase = 'H-MARKETING-COMBINATIONS.delegate-send-and-revoke';
+    const campaignShop = await fixture('/store', { name: `Campaign ${tag}` }, owner.token);
+    stores.push(campaignShop.id);
+    const campaignPath = `/stores/${campaignShop.id}/marketing`;
+    const campaignAPI = `/notifications/store/${campaignShop.id}/marketing`;
+    const campaignTeam = `/store-team/store/${campaignShop.id}`;
+    const lockedMarketing = 'Vásárlók elérése korlátozva';
+    const assignMarketing = async () => {
+      const grant = await fixture(`${campaignTeam}/roles`, { name: 'Marketing', canManageCustomers: true }, owner.token);
+      await fixture(`${campaignTeam}/members`, { email: delegate.email, roleId: grant.id }, owner.token);
+      return grant;
+    };
+    const removeCampaignMembership = async () => {
+      const list = await api.get(`${campaignTeam}/members`, { headers: headers(owner.token) });
+      assert.equal(list.status(), 200);
+      const registered = (await list.json()).find(member => member.user?.id === delegate.id);
+      assert.ok(registered);
+      assert.equal((await api.delete(`${campaignTeam}/members/${registered.id}`, { headers: headers(owner.token) })).status(), 200);
+    };
+    await fixture(`${campaignTeam}/members`, { email: delegate.email }, owner.token);
+    await go(delegatePage, campaignPath);
+    await heading(delegatePage, lockedMarketing);
+    await removeCampaignMembership();
+    const campaignGrant = await assignMarketing();
+    await go(delegatePage, `/stores/${foreign.id}/marketing`);
+    await heading(delegatePage, lockedMarketing);
+    await go(delegatePage, campaignPath);
+    const message = delegatePage.getByRole('textbox');
+    const sendCampaign = delegatePage.getByRole('button', { name: /Értesítés Kiküldése/ });
+    const campaignMessage = `Szintetikus kampány ${tag}`;
+    const send = async status => {
+      await message.fill(campaignMessage);
+      const observed = watch(delegatePage, 'POST', campaignAPI);
+      await sendCampaign.click();
+      const response = await observed;
+      assert.equal(response.status(), status);
+      return response.json();
+    };
+    const auditCampaigns = () => db.query(`SELECT "actorUserId", metadata FROM audit_logs
+      WHERE "storeId" = $1 AND action = 'STORE_MARKETING_SENT'`, [campaignShop.id]);
+    const deliveredTo = () => db.query('SELECT user_id FROM notifications WHERE store_id = $1 AND message LIKE $2',
+      [campaignShop.id, `%${campaignMessage}`]);
+    const emptyAudience = await send(400);
+    assert.match(emptyAudience.message, /nincsenek regisztrált vásárlóid/);
+    await delegatePage.getByText(/nincsenek regisztrált vásárlóid/).waitFor();
+    assert.equal(await message.inputValue(), campaignMessage);
+    assert.equal(await sendCampaign.isEnabled(), true);
+    assert.equal((await auditCampaigns()).rowCount, 0);
+    assert.equal((await api.delete(`${campaignTeam}/roles/${campaignGrant.id}`, { headers: headers(owner.token) })).status(), 200);
+    await send(403);
+    await heading(delegatePage, lockedMarketing);
+    assert.equal((await auditCampaigns()).rowCount, 0);
+    assert.equal((await deliveredTo()).rowCount, 0);
+    await removeCampaignMembership();
+    await assignMarketing();
+
+    const recipient = await account('marketing-recipient', 'user');
+    const optedOut = await account('marketing-opt-out', 'user');
+    const preferences = await api.patch('/user/preferences', {
+      headers: headers(optedOut.token), data: { preferences: { marketing_opt_out: true } },
+    });
+    assert.equal(preferences.status(), 200);
+    await db.query('INSERT INTO orders (store_id, user_id, total) VALUES ($1, $2, 1000), ($1, $3, 1000)',
+      [campaignShop.id, recipient.id, optedOut.id]);
+    await go(delegatePage, campaignPath);
+    assert.deepEqual(await send(201), { success: true, count: 1 });
+    await delegatePage.getByRole('heading', { name: 'Anti-Spam Védelem Aktív' }).waitFor();
+    await delegatePage.reload();
+    await delegatePage.getByRole('heading', { name: 'Anti-Spam Védelem Aktív' }).waitFor();
+    assert.deepEqual((await deliveredTo()).rows, [{ user_id: recipient.id }]);
+    const { rows: campaigns } = await auditCampaigns();
+    assert.equal(campaigns.length, 1);
+    assert.equal(campaigns[0].actorUserId, delegate.id);
+    assert.equal(campaigns[0].metadata.recipientCount, 1);
+    console.log(JSON.stringify({ id: currentCase, status: 'PASS' }));
+
     const adminToken = await login(process.env.SMOKE_ADMIN_EMAIL || 'admin@platform.hu', process.env.SMOKE_ADMIN_PASSWORD);
     const adminPage = await pageFor(adminToken);
     async function checkProtectedDelete(endpoint, id) {
