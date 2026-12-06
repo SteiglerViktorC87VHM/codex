@@ -1,8 +1,8 @@
-import { useRef, type PointerEvent } from 'react';
+import { useEffect, useRef, type MouseEvent, type PointerEvent } from 'react';
 
 type Resize = {
   block: HTMLElement;
-  pointer: number;
+  pointer: number | null;
   x: number;
   y: number;
   width: number;
@@ -12,51 +12,86 @@ type Resize = {
   draggable: boolean;
 };
 
+type Coordinates = { clientX: number; clientY: number };
+
 export default function BuilderResizeHandle({ blockId, horizontal, onCommit }: {
   blockId: string;
   horizontal: boolean;
   onCommit(id: string): void;
 }) {
   const active = useRef<Resize | null>(null);
+  const mouseListeners = useRef<AbortController | null>(null);
 
-  const begin = (event: PointerEvent<HTMLSpanElement>) => {
-    const block = event.currentTarget.parentElement;
-    if (!block || event.button !== 0 || active.current) return;
-    if (event.pointerType !== 'mouse' && !event.isPrimary) return;
-    event.preventDefault();
-    event.stopPropagation();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    active.current = {
-      block, pointer: event.pointerId, x: event.clientX, y: event.clientY,
+  useEffect(() => () => mouseListeners.current?.abort(), []);
+
+  const begin = (block: HTMLElement, event: Coordinates, pointer: number | null) => {
+    const resize: Resize = {
+      block, pointer, x: event.clientX, y: event.clientY,
       width: block.offsetWidth, height: block.offsetHeight,
       previousWidth: block.style.width, previousHeight: block.style.height,
       draggable: block.draggable,
     };
+    active.current = resize;
     block.draggable = false;
+    return resize;
   };
 
-  const move = (event: PointerEvent<HTMLSpanElement>) => {
-    const resize = active.current;
-    if (!resize || resize.pointer !== event.pointerId) return;
+  const move = (resize: Resize, event: Coordinates) => {
     const dx = event.clientX - resize.x;
     const dy = event.clientY - resize.y;
     if (horizontal) resize.block.style.width = dx ? `${Math.max(1, resize.width + dx)}px` : resize.previousWidth;
     resize.block.style.height = dy ? `${Math.max(horizontal ? 50 : 100, resize.height + dy)}px` : resize.previousHeight;
   };
 
-  const finish = (event: PointerEvent<HTMLSpanElement>, commit: boolean) => {
-    const resize = active.current;
-    if (!resize || resize.pointer !== event.pointerId) return;
-    event.stopPropagation();
-    if (commit) move(event);
+  const finish = (resize: Resize, event?: Coordinates) => {
     active.current = null;
+    mouseListeners.current?.abort();
+    mouseListeners.current = null;
     resize.block.draggable = resize.draggable;
-    if (commit) {
+    if (event) {
+      move(resize, event);
       onCommit(blockId);
     } else {
       resize.block.style.width = resize.previousWidth;
       resize.block.style.height = resize.previousHeight;
     }
+  };
+
+  const beginPointer = (event: PointerEvent<HTMLSpanElement>) => {
+    const block = event.currentTarget.parentElement;
+    if (!block || event.pointerType === 'mouse' || event.button !== 0 || !event.isPrimary || active.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    begin(block, event, event.pointerId);
+  };
+
+  const beginMouse = (event: MouseEvent<HTMLSpanElement>) => {
+    const block = event.currentTarget.parentElement;
+    if (!block || event.button !== 0 || active.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const resize = begin(block, event, null);
+
+    // WebKit can deliver mouse events without pointer events immediately after native dragging.
+    const listeners = new AbortController();
+    mouseListeners.current = listeners;
+    const options = { signal: listeners.signal };
+    window.addEventListener('mousemove', next => {
+      if (next.buttons & 1) move(resize, next);
+      else finish(resize);
+    }, options);
+    window.addEventListener('mouseup', next => {
+      if (next.button === 0) finish(resize, next);
+    }, options);
+    window.addEventListener('blur', () => finish(resize), options);
+  };
+
+  const finishPointer = (event: PointerEvent<HTMLSpanElement>, commit: boolean) => {
+    const resize = active.current;
+    if (!resize || resize.pointer !== event.pointerId) return;
+    event.stopPropagation();
+    finish(resize, commit ? event : undefined);
   };
 
   return (
@@ -65,11 +100,15 @@ export default function BuilderResizeHandle({ blockId, horizontal, onCommit }: {
       draggable={false}
       aria-hidden="true"
       className={`absolute bottom-0 right-0 z-30 h-5 w-5 touch-none border-b-2 border-r-2 border-slate-400/80 ${horizontal ? 'cursor-nwse-resize' : 'cursor-ns-resize'}`}
-      onPointerDown={begin}
-      onPointerMove={move}
-      onPointerUp={event => finish(event, true)}
-      onPointerCancel={event => finish(event, false)}
-      onLostPointerCapture={event => finish(event, false)}
+      onMouseDown={beginMouse}
+      onPointerDown={beginPointer}
+      onPointerMove={event => {
+        const resize = active.current;
+        if (resize?.pointer === event.pointerId) move(resize, event);
+      }}
+      onPointerUp={event => finishPointer(event, true)}
+      onPointerCancel={event => finishPointer(event, false)}
+      onLostPointerCapture={event => finishPointer(event, false)}
       onDragStart={event => event.preventDefault()}
       onClick={event => event.stopPropagation()}
     />
