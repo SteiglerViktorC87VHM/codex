@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
-const { chromium, request } = require(process.env.PLAYWRIGHT_PACKAGE || 'playwright');
+const { request } = require(process.env.PLAYWRIGHT_PACKAGE || 'playwright');
+const { launchBrowser } = require('./browser-engine.cjs');
 
 const apiURL = new URL(process.env.SMOKE_API_URL);
 const webURL = new URL(process.env.SMOKE_WEB_URL);
@@ -12,7 +13,7 @@ assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes');
 
 async function run() {
   const api = await request.newContext({ baseURL: apiURL.href });
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  const browser = await launchBrowser();
   const email = `p23-builder-${randomUUID()}@example.test`;
   const password = randomUUID();
   const user = await api.post('/user', { data: { email, password, role: 'store_owner' } });

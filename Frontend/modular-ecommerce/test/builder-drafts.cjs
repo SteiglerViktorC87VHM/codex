@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
-const { chromium, request } = require(process.env.PLAYWRIGHT_PACKAGE || 'playwright');
+const { request } = require(process.env.PLAYWRIGHT_PACKAGE || 'playwright');
+const { launchBrowser } = require('./browser-engine.cjs');
 
 assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes');
 const apiOrigin = new URL(process.env.SMOKE_API_URL);
@@ -10,7 +11,7 @@ assert.ok(local.includes(apiOrigin.hostname) && local.includes(webOrigin.hostnam
 
 async function run() {
   const api = await request.newContext({ baseURL: apiOrigin.href });
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  const browser = await launchBrowser();
   try {
     const email = `draft-${randomUUID()}@example.test`;
     const password = randomUUID();

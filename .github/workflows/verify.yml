@@ -216,6 +216,7 @@ jobs:
           export SMOKE_SYNTHETIC_DB=yes SMOKE_MAILPIT_URL=http://localhost:8025 SMOKE_CSP_ENFORCE=yes
           export SMOKE_ACCEPTANCE_ARTIFACTS="$RUNNER_TEMP/browser-acceptance"
           mkdir -p "$SMOKE_ACCEPTANCE_ARTIFACTS"
+          status=0
           if ! node Frontend/modular-ecommerce/test/browser-acceptance.cjs | tee "$SMOKE_ACCEPTANCE_ARTIFACTS/results.jsonl"; then
             node - "$SMOKE_ACCEPTANCE_ARTIFACTS/results.jsonl" <<'JS'
           const failures = require('node:fs').readFileSync(process.argv[2], 'utf8')
@@ -235,8 +236,32 @@ jobs:
             console.log(`::error title=Browser case ${id}::${escape(JSON.stringify({ detail, events: details }).slice(0, 3500))}`);
           }
           JS
-            exit 1
+            status=1
           fi
+          cd Frontend/modular-ecommerce
+          run_compatibility_suite() {
+            if ! node "test/$1.cjs" | tee "$SMOKE_ACCEPTANCE_ARTIFACTS/$1.jsonl"; then
+              echo "::error title=Browser acceptance::$SMOKE_BROWSER: $1 failed"
+              status=1
+            fi
+          }
+          for suite in browser-functional builder-drafts browser-builder-acceptance; do
+            run_compatibility_suite "$suite"
+          done
+
+          kill "$api_pid"
+          wait "$api_pid" || true
+          export DATABASE_NAME=ci_browser_provider_test REDIS_URL=redis://127.0.0.1:6379/2
+          export SMOKE_PROVIDER_URL=http://127.0.0.1:3602 STRIPE_SECRET_KEY=sk_test_browser_fixture
+          STRIPE_WEBHOOK_SECRET="$(openssl rand -hex 32)"
+          export STRIPE_WEBHOOK_SECRET
+          docker exec "${{ job.services.postgres.id }}" createdb -U ci "$DATABASE_NAME"
+          (cd ../../Backend && npm run db:migrate)
+          (cd ../../Backend && exec env PORT=3600 NODE_ENV=test SWAGGER_ENABLED=false node --require ./test/browser/providers.cjs dist/main.js) > "$RUNNER_TEMP/provider-backend.log" 2>&1 &
+          api_pid=$!
+          curl -fsS --retry 20 --retry-connrefused --retry-delay 1 "$SMOKE_API_URL/health/ready"
+          run_compatibility_suite browser-payment-acceptance
+          exit "$status"
       - uses: actions/upload-artifact@v4
         if: always() && (inputs.browser_acceptance || inputs.compatibility_browser != '')
         with:

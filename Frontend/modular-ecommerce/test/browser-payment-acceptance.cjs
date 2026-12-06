@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
-const { chromium, request } = require(process.env.PLAYWRIGHT_PACKAGE || 'playwright');
+const { request } = require(process.env.PLAYWRIGHT_PACKAGE || 'playwright');
+const { launchBrowser } = require('./browser-engine.cjs');
 const { Client } = require('../../../Backend/node_modules/pg');
 
 const apiURL = new URL(process.env.SMOKE_API_URL);
@@ -75,7 +76,7 @@ async function run() {
   });
   const api = await request.newContext({ baseURL: apiURL.href });
   const mock = await request.newContext({ baseURL: providerURL.href });
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  const browser = await launchBrowser();
   const stores = [];
   const users = [];
   const register = async (label, role) => {
