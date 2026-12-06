@@ -33,6 +33,7 @@ async function run() {
   const plugins = [];
   const loginLogs = [];
   const webhookLogs = [];
+  const auditLogs = [];
   async function fixture(path, data, token) {
     const response = await api.post(path, { data, headers: token ? headers(token) : {} });
     assert.equal(response.status(), 201, path);
@@ -148,6 +149,51 @@ async function run() {
       await heading(delegatePage, title);
     }
 
+    currentCase = 'H-AUDIT-STORE.filter-and-redact';
+    const auditMarker = `Synthetic audit ${tag}`;
+    const privateMarker = `Fixture value ${tag}`;
+    const entry = async (storeId, actor, pluginName) => {
+      const { rows } = await db.query(
+        `INSERT INTO audit_logs ("storeId", "actorUserId", action, "entityType", metadata)
+         VALUES ($1, $2, 'PLUGIN_UPDATED', 'INSTALLED_PLUGIN', $3) RETURNING id`,
+        [storeId, actor, { pluginName, snapshot: { config: { marker: privateMarker } } }],
+      );
+      auditLogs.push(rows[0].id);
+      return rows[0].id;
+    };
+    const ownLog = await entry(store.id, owner.id, auditMarker);
+    await entry(store.id, delegate.id, `Other actor ${tag}`);
+    const foreignLog = await entry(foreign.id, otherOwner.id, `Foreign audit ${tag}`);
+    const auditResult = watch(delegatePage, 'GET', `/audit-logs/store/${store.id}`);
+    await go(delegatePage, `${management}/audit-logs`);
+    const auditResponse = await auditResult;
+    assert.equal(auditResponse.status(), 200);
+    const auditData = await auditResponse.json();
+    assert.equal(auditData.logs.some(log => log.id === foreignLog), false);
+    const { rows: expectedLogs } = await db.query(
+      'SELECT id FROM audit_logs WHERE "storeId" = $1 ORDER BY "createdAt" DESC LIMIT 250', [store.id],
+    );
+    assert.deepEqual(new Set(auditData.logs.map(log => log.id)), new Set(expectedLogs.map(log => log.id)));
+    assert.deepEqual(auditData.logs.find(log => log.id === ownLog)?.metadata.snapshot.config, { redacted: true });
+
+    await delegatePage.getByLabel('Felhasználó (ki végezte)').selectOption(owner.id);
+    await delegatePage.getByLabel('Terület', { exact: true }).selectOption('INSTALLED_PLUGIN');
+    const { rows: filtered } = await db.query(
+      `SELECT count(*)::int AS count FROM audit_logs
+       WHERE "storeId" = $1 AND "actorUserId" = $2 AND "entityType" = 'INSTALLED_PLUGIN'`,
+      [store.id, owner.id],
+    );
+    const auditDetails = delegatePage.getByRole('button', { name: /Részletek \/ Diff/ });
+    await delegatePage.getByText(auditMarker, { exact: false }).waitFor();
+    assert.equal(await auditDetails.count(), filtered[0].count);
+    await auditDetails.click();
+    assert.doesNotMatch(await delegatePage.locator('pre').textContent(), new RegExp(privateMarker));
+    assert.match(await delegatePage.locator('pre').textContent(), /"redacted": true/);
+    await delegatePage.getByLabel('Keresés felhasználóra vagy műveletre').fill('No such audit marker');
+    await delegatePage.getByText('Nincs a szűrésnek megfelelő tevékenységbejegyzés.').waitFor();
+    console.log(JSON.stringify({ id: currentCase, status: 'PASS' }));
+
+    currentCase = 'H-TEAM-COMBOS.roles-and-revocation';
     await go(delegatePage, `${management}/coupons`);
     await heading(delegatePage, 'Kuponok');
     const staleCode = `REVOKED-${tag.toUpperCase()}`;
@@ -1107,6 +1153,7 @@ async function run() {
   } finally {
     try {
       if (webhookLogs.length) await db.query('DELETE FROM webhook_events WHERE id = ANY($1::uuid[])', [webhookLogs]);
+      if (auditLogs.length) await db.query('DELETE FROM audit_logs WHERE id = ANY($1::uuid[])', [auditLogs]);
       if (loginLogs.length) await db.query('DELETE FROM login_audit_logs WHERE id = ANY($1::uuid[])', [loginLogs]);
       if (stores.length) {
         await db.query('DELETE FROM installed_plugins WHERE store_id = ANY($1::uuid[])', [stores]);

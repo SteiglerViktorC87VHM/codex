@@ -13,6 +13,8 @@ A 24. fázis összehasonlítási alapja Firefoxban négy, WebKitben 26 hibás es
 
 A kompatibilitási munkafolyamat a fő böngészős csomag mellett ellenőrzi a funkcionális műveleteket, az IndexedDB-vázlatot, a Builder natív húzását és méretezését, az undo/redo működést, a bolti témát és az elkülönített szolgáltatói mockot. A `84e553d` commit kibővített Firefox-futása sikeres volt. Az ugyanahhoz a commithoz tartozó WebKit-futásban a kezdőlapi előtöltési megszakítás, a funkcionális és a Builder-csomag maradt hibás. [Firefox](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/47589567291) · [WebKit](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/47589567240)
 
+A következő WebKit-futásban a fő útvonal- és axe-csomag sikerült. A kibővített funkcionális csomag a tulajdonosi, vásárlói és adminisztrátori irányítópultokon jelzett futásidejű fetch-hibákat. A Chromiumban ellenőrzött tesztfolyamat most megvárja a dashboardok adatait, a vásárlói profilt a tényleges linken nyitja meg, és az önálló adminbeállításokhoz azonos munkamenetű külön lapot használ. A futásidejű hibák ellenőrzése aktív maradt. [WebKit](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/47597123808)
+
 ## AUD-142 – Delegált hozzáférés és rendelésállapot
 
 A PostgreSQL–Redis E2E 150 valódi HTTP PATCH műveletet futtat. Az öt forrás- és célállapot mindhárom fizetési móddal, egyetlen rendeléskezelési joggal rendelkező csapattaggal és adminisztrátorral szerepel. A teszt minden válasz után külön ellenőrzi az állapotot, fizetési módot, összeget, számlaállapotot és a Stripe-hivatkozást. A jogosultság nélküli tag, az idegen bolt tulajdonosa és a visszavont szerepkör ugyanarra a saját fixture-re 403-at kapott. Az elutasított módosítás után az adatbázis állapota és az auditrekordok száma változatlan. [E2E](Backend/test/app.e2e-spec.ts)
@@ -31,6 +33,13 @@ A PostgreSQL–Redis E2E 150 valódi HTTP PATCH műveletet futtat. Az öt forrá
 | Kártya, CANCELLED | 400 | 400 | 400 | 400 | 200 |
 
 A delegált PENDING és PROCESSING állapotból azonos eredményt kapott. A már kiszállított, kézbesített vagy törölt rendelés közvetlen módosítása delegálttal minden célállapot esetén 400. A kézi utánvétes kézbesítés külön végpont, a Stripe- és számlaegyeztetés külön üzleti művelet. A 23. fázis helyi szolgáltatói próbái az idempotenciát, foglalást, készletet és számlázást igazolják a dokumentált esetekben. Az új táblázat mellett a teljes pénzügyi, jogosultsági és foglalási kombináció továbbra is részleges. [Korábbi fizetési elfogadás](CODEX_BROWSER_ACCEPTANCE_COMPLETION.md#aud-124--fizetés-számlázás-és-kézbesítés)
+
+| Delegált művelet | Engedélyezett szerepkör | Elutasítás és tartós állapot |
+| --- | --- | --- |
+| Rendelés közvetlen állapotmódosítása | Önálló rendeléskezelő és platformadmin, a fenti üzleti szabályok szerint | Jogosultság nélküli, visszavont szerepű és idegen tag 403, a rendelés és az auditrekordok változatlanok. |
+| Kuponmentés | A 24. fázis önálló kuponpróbájának bolti jogosultsága | A megnyitott űrlap visszavonás után 403-at kap, a kupon változatlan. |
+| Értékelés olvasása, válasz és jelzés | Egyetlen értékelési jogú tag | Az idegen és a visszavont szerepű írás elutasítva, mindkét tenant rekordjai igazoltan változatlanok. |
+| Kombinált írás, eltávolított tag, fizetési és számlaegyeztetés | Külön résztesztek alapján | A teljes kombinált műveleti mátrix nyitott. |
 
 ## AUD-143 – Termékűrlap és bolti lapozás
 
@@ -72,4 +81,14 @@ Egyetlen értékeléskezelési jogú csapattag Chromiumban lapozott a 31 saját 
 
 ## AUD-149 – Builder méretezés és natív húzás
 
-WebKitben a beágyazott blokk natív húzása sikerült, a CSS-méretező fogantyúval végzett mozdulat szélessége változatlan maradt. A blokk most pointer capture-rel követi a megfogott fogantyút. Mozgáskor a méret csak az elemen frissül. Elengedéskor a meglévő mentési útvonal egyszer rögzíti a változást. Megszakításkor a méret visszaáll. A billentyűzetes méretmezők és a natív HTML drag-and-drop megmaradtak. A Chromium Builder-próba mentést, újratöltést, storefronton megjelenést és natív elmozdítást ellenőrzött. Az 50, 200 és 500 blokkos célzott futás mindhárom mintán a várt 133 px szélességet adta. [WebKit-reprodukció](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/47596501695) · [Builder-próba](Frontend/modular-ecommerce/test/browser-builder-acceptance.cjs)
+WebKitben a beágyazott blokk natív húzása sikerült, a CSS-méretező fogantyúval végzett mozdulat szélessége változatlan maradt. A blokk most pointer capture-rel követi a megfogott fogantyút. Mozgáskor a méret csak az elemen frissül. Elengedéskor a meglévő mentési útvonal egyszer rögzíti a változást. Megszakításkor a méret visszaáll. A billentyűzetes méretmezők és a natív HTML drag-and-drop megmaradtak. A következő WebKit-próbában az első pointeres javítás után is változatlan szélességet mértünk. A méretezési mozdulat alatt az érintett blokk natív húzhatósága szünetel, elengedéskor és megszakításkor visszaáll. A Chromium Builder-próba a fogantyú tényleges találatát, a két méret változását, a húzhatóság visszaállását, a mentést, az újratöltést, a storefronton megjelenést és a natív elmozdítást ellenőrizte. Az 50, 200 és 500 blokkos célzott futás mindhárom mintán a várt 133 px szélességet adta. [WebKit-reprodukció](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/47596501695) · [Builder-próba](Frontend/modular-ecommerce/test/browser-builder-acceptance.cjs)
+
+## AUD-150 – Bolti auditnapló
+
+A több joggal rendelkező delegált Chromiumban összevonta az aktor- és entitásszűrőt, majd üres keresést futtatott. A listarekordok azonosítói, valamint a két szűrő találatszáma egyezett a tenant PostgreSQL-lekérdezéseivel. Egy másik tenant pluginrekordja hiányzott a válaszból, a közvetlen idegen lekérés 403-at kapott. Egy korábbi formátumú, szintetikus plugin-konfigurációt az API és a böngészős részlet maszkolva mutatott. A jelenlegi felület 250 rekordot tölt be, külön dátumszűrő és lapozó nélkül. Az eset részleges. [Próba](Frontend/modular-ecommerce/test/browser-final-acceptance.cjs)
+
+## Regresszió és fennmaradó elfogadás
+
+A helyi, elkülönített PostgreSQL–Redis futásban 72 backend tesztcsomag és 1734 unit teszt, 47 HTTP E2E teszt 138 regisztrált útvonallal, valamint 27 frontend teszt ment át. Mindkét production build és TypeScript-ellenőrzés sikerült. A Chromium funkcionális csomag, a Builder IndexedDB-vázlat és konfliktuskezelés, a natív Builder-próba és az axe-ellenőrzések is sikeresek voltak. A fázis új migráció nélkül zárul. A regresszió külön szintetikus szolgáltatásokon futott. A GitHub Verify minden motorhoz külön futást rögzít az adott commiton.
+
+A folytatás kiinduló mátrixa 106 PASS, 13 FIXED, 17 NOT TESTED, 6 BLOCKED és 4 NOT IMPLEMENTED státuszt tartalmazott. A folytatás során lezárt három helyi eset az admin plugin konfigurálása, a termékváltozás végigkövetése és a delegált bolti értékelés. A helyi összehasonlításban 108 PASS, 14 FIXED, 0 FAIL, 14 NOT TESTED, 6 BLOCKED és 4 NOT IMPLEMENTED szerepel. A 136 helyben értékelhető esetből 122 sikeres (89,7%). A fizikai Safari/iPhone, a külső integrációk és a mátrixban részletezett szerepkör- és műveleti kombinációk külön bizonyítékot igényelnek. [Tesztmátrix](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv)
