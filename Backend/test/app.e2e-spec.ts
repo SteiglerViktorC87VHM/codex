@@ -978,6 +978,88 @@ describe('Store and authentication HTTP contracts', () => {
 
   });
 
+  it('enforces every merchant and admin status transition for cash, COD and card orders', async () => {
+    const orders = dataSource.getRepository(Order);
+    const users = dataSource.getRepository(User);
+    const roles = dataSource.getRepository(StoreRole);
+    const members = dataSource.getRepository(StoreMember);
+    const audits = dataSource.getRepository(AuditLog);
+    const key = randomUUID();
+    const [admin, delegate, member] = await users.save([Role.ADMIN, Role.USER, Role.USER].map((role, index) => ({
+      role, email: `order-states-${index}-${key}@example.test`, password: 'unused-synthetic-hash',
+    })));
+    const role = await roles.save({ store, name: key, canManageOrders: true });
+    const [delegation, ordinaryMembership] = await members.save([{ store, user: delegate, role }, { store, user: member }]);
+    const jwt = app.get(JwtService);
+    const http = request(app.getHttpServer());
+    const patch = (id: string, next: string, actor: User) =>
+      http.patch(`/order/${id}`).query({ storeId: store.id }).auth(signFixtureSession(jwt, actor), { type: 'bearer' }).send({ status: next });
+    const states = ['PENDING', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'] as const;
+    // Columns use the order in states. The table covers the direct PATCH operation.
+    const cashAdmin = [
+      [200, 200, 200, 409, 200],
+      [400, 200, 200, 409, 200],
+      [400, 400, 200, 409, 400],
+      [400, 400, 400, 200, 400],
+      [400, 400, 400, 409, 200],
+    ];
+    const cardAdmin = [
+      [200, 400, 400, 400, 400],
+      [400, 200, 200, 200, 400],
+      [400, 400, 200, 200, 400],
+      [400, 400, 400, 200, 400],
+      [400, 400, 400, 400, 200],
+    ];
+    const orderIds: string[] = [];
+    const check = async (original: Order, next: string, actor: User, status: number) => {
+      const { id } = original;
+      const result = await patch(id, next, actor);
+      expect({ payment: original.paymentMethod, from: original.status, to: next, actor: actor.role, status: result.status })
+        .toEqual({ payment: original.paymentMethod, from: original.status, to: next, actor: actor.role, status });
+      expect(await orders.findOneByOrFail({ id })).toMatchObject({
+        status: status === 200 ? next : original.status,
+        paymentMethod: original.paymentMethod,
+        total: '500.00',
+        invoiceAttemptState: null,
+        invoiceNumber: null,
+        stripePaymentIntentId: null,
+      });
+    };
+    try {
+      for (const paymentMethod of ['cash', 'cod', 'card']) {
+        const table = paymentMethod === 'card' ? cardAdmin : cashAdmin;
+        const fixtures = await orders.save(states.flatMap(status => states.map(() => ({
+          store_id: store.id, paymentMethod, status, total: 500,
+        }))));
+        orderIds.push(...fixtures.map(order => order.id));
+        for (const [fromIndex, from] of states.entries()) {
+          for (const [toIndex, next] of states.entries()) {
+            const order = fixtures[fromIndex * states.length + toIndex];
+            await check(order, next, delegate, fromIndex >= 2 ? 400 : table[fromIndex][toIndex]);
+            await orders.update(order.id, { status: from });
+            await check(order, next, admin, table[fromIndex][toIndex]);
+          }
+        }
+      }
+      const order = await orders.save({ store_id: store.id, status: 'PROCESSING', paymentMethod: 'cash', total: 500 });
+      orderIds.push(order.id);
+      await patch(order.id, 'SHIPPED', member).expect(403);
+      await patch(order.id, 'SHIPPED', foreignOwner).expect(403);
+      await roles.delete(role.id);
+      await patch(order.id, 'SHIPPED', delegate).expect(403);
+      expect(await orders.findOneByOrFail({ id: order.id })).toMatchObject({ status: 'PROCESSING', invoiceAttemptState: null });
+      expect(await audits.countBy({ entityId: order.id })).toBe(0);
+    } finally {
+      if (orderIds.length) {
+        await audits.delete({ entityId: In(orderIds) });
+        await orders.delete(orderIds);
+      }
+      await members.delete([delegation.id, ordinaryMembership.id]);
+      await roles.delete(role.id);
+      await users.delete([admin.id, delegate.id, member.id]);
+    }
+  }, 30_000);
+
   it('enforces the PostgreSQL management matrix for both tenants and revoked grants', async () => {
     const users = dataSource.getRepository(User);
     const members = dataSource.getRepository(StoreMember);
