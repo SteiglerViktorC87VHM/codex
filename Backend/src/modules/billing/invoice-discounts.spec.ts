@@ -453,14 +453,12 @@ describe('Checkout persistence (real order and coupon services, mock DB)', () =>
     );
   });
   it('ID-29 invalid coupon snapshot fails before saving or notifying', async () => {
-    jest
-      .spyOn(coupons, 'consumeCouponInTransaction')
-      .mockResolvedValue({
-        couponCode: 'TEST',
-        discountAmount: 100,
-        finalTotal: 3900,
-        eligibleUnitsByItem: [3, 0],
-      } as any);
+    jest.spyOn(coupons, 'consumeCouponInTransaction').mockResolvedValue({
+      couponCode: 'TEST',
+      discountAmount: 100,
+      finalTotal: 3900,
+      eligibleUnitsByItem: [3, 0],
+    } as any);
     await expect(service.create(dto() as any)).rejects.toBeInstanceOf(
       BadRequestException,
     );

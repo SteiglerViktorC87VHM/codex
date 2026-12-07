@@ -479,12 +479,10 @@ describe('Billingo invoice reconciliation (real controller, JWT, services and ad
   });
   it('IC-26 ordinary READY order continues to invoice', async () => {
     row.invoiceAttemptState = 'READY';
-    const issue = jest
-      .fn()
-      .mockResolvedValue({
-        invoiceNumber: 'TEST-42',
-        providerDocumentId: '42',
-      });
+    const issue = jest.fn().mockResolvedValue({
+      invoiceNumber: 'TEST-42',
+      providerDocumentId: '42',
+    });
     factory.getProvider.mockReturnValue({ generateInvoice: issue });
     await invoices.processInvoicingForOrder(
       storeId,

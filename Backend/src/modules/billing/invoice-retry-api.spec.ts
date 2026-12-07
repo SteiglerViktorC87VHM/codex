@@ -296,17 +296,14 @@ describe('Invoice recovery API (real JWT and controller when present; real invoi
     noDispatch();
   });
   it('IA-11 status is minimal and no-store, no provider call', async () => {
-    await get()
-      .expect(200)
-      .expect('Cache-Control', 'no-store')
-      .expect({
-        orderId,
-        state: 'RETRYABLE',
-        retryAllowed: true,
-        requiresReconciliation: false,
-        invoiceNumber: null,
-        providerDocumentId: null,
-      });
+    await get().expect(200).expect('Cache-Control', 'no-store').expect({
+      orderId,
+      state: 'RETRYABLE',
+      retryAllowed: true,
+      requiresReconciliation: false,
+      invoiceNumber: null,
+      providerDocumentId: null,
+    });
     noDispatch();
     expect(audit.record).not.toHaveBeenCalled();
   });

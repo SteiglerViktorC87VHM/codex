@@ -309,15 +309,12 @@ describe('Manual delivery and logistics replay (real services/controller/JWT; mo
     unchanged();
   });
   it('MD-06 confirms collection and audits in one transaction before invoice', async () => {
-    await confirm()
-      .expect(200)
-      .expect('Cache-Control', 'no-store')
-      .expect({
-        orderId,
-        status: 'DELIVERED',
-        paymentMethod: 'bankcard',
-        alreadyConfirmed: false,
-      });
+    await confirm().expect(200).expect('Cache-Control', 'no-store').expect({
+      orderId,
+      status: 'DELIVERED',
+      paymentMethod: 'bankcard',
+      alreadyConfirmed: false,
+    });
     expect(row).toMatchObject({
       status: 'DELIVERED',
       paymentMethod: 'cash',
@@ -403,14 +400,12 @@ describe('Manual delivery and logistics replay (real services/controller/JWT; mo
   });
   it('MD-14 sequential replay has no second effect; conflicting method blocked', async () => {
     await confirm().expect(200);
-    await confirm()
-      .expect(200)
-      .expect({
-        orderId,
-        status: 'DELIVERED',
-        paymentMethod: 'bankcard',
-        alreadyConfirmed: true,
-      });
+    await confirm().expect(200).expect({
+      orderId,
+      status: 'DELIVERED',
+      paymentMethod: 'bankcard',
+      alreadyConfirmed: true,
+    });
     await confirm({ paymentCollected: true, paymentMethod: 'cash' }).expect(
       409,
     );

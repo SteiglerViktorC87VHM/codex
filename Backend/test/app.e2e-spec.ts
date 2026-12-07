@@ -1283,15 +1283,13 @@ describe('Store and authentication HTTP contracts', () => {
       total: 1500,
       stripePaymentIntentId: 'pi_phase3_fixture',
     });
-    await dataSource
-      .getRepository(OrderItem)
-      .save({
-        order_id: order.id,
-        product_id: product.id,
-        product_name: product.name,
-        quantity: 1,
-        unit_price: 1500,
-      });
+    await dataSource.getRepository(OrderItem).save({
+      order_id: order.id,
+      product_id: product.id,
+      product_name: product.name,
+      quantity: 1,
+      unit_price: 1500,
+    });
     const reservations = dataSource.getRepository(ProductReservation);
     await reservations.save({
       product,
