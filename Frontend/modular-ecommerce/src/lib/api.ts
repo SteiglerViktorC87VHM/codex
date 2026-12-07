@@ -11,7 +11,10 @@ export const fetchWithAuth = async (endpoint: string, options: RequestInit = {})
   if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   if (token) headers.set('Authorization', `Bearer ${token}`);
 
-  const response = await fetch(`${API_URL}${endpoint}`, { ...options, headers });
+  const response = await fetch(`${API_URL}${endpoint}`, { ...options, headers }).catch(error => {
+    assertCurrent();
+    throw error;
+  });
   assertCurrent();
   if (response.status === 401) {
     localStorage.removeItem('token');

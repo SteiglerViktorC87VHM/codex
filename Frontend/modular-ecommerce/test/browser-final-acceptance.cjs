@@ -354,11 +354,21 @@ async function run() {
     await checkProtectedDelete('/page', localPage.id);
     await go(delegatePage, '/admin/pages');
     await delegatePage.waitForURL('**/stores');
+    let storeOptionReads = 0;
+    await adminPage.route(new URL('/store', apiURL).href, async route => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const response = await route.fetch();
+      const options = await response.json();
+      storeOptionReads++;
+      await route.fulfill({ response, json: [{ id: 'invalid-option', name: null }, ...options] });
+    });
     const globalList = watch(adminPage, 'GET', '/page');
     await go(adminPage, '/admin/pages');
     await adminPage.getByText(foreignTitle, { exact: true }).waitFor();
     const scopedList = watch(adminPage, 'GET', '/page');
     await selectStore(store.name);
+    assert.equal(storeOptionReads, 1, 'Changing the URL filter must reuse the store choices');
+    await adminPage.unroute(new URL('/store', apiURL).href);
     const filteredPages = await scopedList;
     assert.equal(new URL(filteredPages.url()).searchParams.get('storeId'), store.id);
     assert.equal(filteredPages.status(), 200);

@@ -94,3 +94,15 @@ test('logout clears the token before contacting the server and reports a network
   assert.equal(alert.mock.callCount(), 1);
   assert.equal(storage.getItem('token'), null);
 });
+
+test('a late network rejection is discarded after switching accounts', async t => {
+  const { storage, location } = session(t);
+  const old = Promise.withResolvers();
+  t.mock.method(globalThis, 'fetch', () => old.promise);
+  const request = fetchWithAuth('/user/me');
+  storage.setItem('token', 'session-B');
+  old.reject(new TypeError('Network unavailable'));
+  await assert.rejects(request, { name: 'AbortError' });
+  assert.equal(storage.getItem('token'), 'session-B');
+  assert.equal(location.href, '/stores');
+});

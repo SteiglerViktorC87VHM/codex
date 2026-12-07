@@ -1,11 +1,11 @@
 'use client';
-import { signOut } from '@/src/lib/api';
+import { fetchWithAuth, signOut } from '@/src/lib/api';
+import { readStoreOptions, type StoreOption } from './store-options';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Suspense, useEffect, useState, useRef } from 'react';
 import { jwtDecode } from 'jwt-decode';
 import ManagementNavigation from '@/src/components/ManagementNavigation';
-import { fetchWithAuth } from '../../lib/api';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -21,8 +21,8 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
   const searchParams = useSearchParams();
   const [isAdmin, setIsAdmin] = useState(false);
 
-  const [stores, setStores] = useState<any[]>([]);
-  const [selectedStoreId, setSelectedStoreId] = useState<string>('');
+  const [stores, setStores] = useState<StoreOption[]>([]);
+  const selectedStoreId = searchParams.get('storeId') ?? '';
 
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [storeSearchText, setStoreSearchText] = useState('');
@@ -35,37 +35,29 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
       return;
     }
     try {
-      const decoded: any = jwtDecode(token);
-      if (decoded.role?.toLowerCase() !== 'admin') {
+      const { role } = jwtDecode<{ role?: unknown }>(token);
+      if (typeof role !== 'string' || role.toLowerCase() !== 'admin') {
         router.push('/stores');
-      } else {
-        setIsAdmin(true);
-        loadStores();
+        return;
       }
-    } catch (e) {
+    } catch {
       router.push('/login');
+      return;
     }
+    const controller = new AbortController();
+    setIsAdmin(true);
+    void fetchWithAuth('/store', { signal: controller.signal }).then(
+      (data: unknown) => {
+        if (!controller.signal.aborted) setStores(readStoreOptions(data));
+      },
+      error => {
+        if (!controller.signal.aborted && !(error instanceof DOMException && error.name === 'AbortError')) {
+          console.error('Nem sikerült betölteni a boltokat:', error);
+        }
+      },
+    );
+    return () => controller.abort();
   }, [router]);
-
-  const loadStores = async () => {
-    try {
-      const data = await fetchWithAuth('/store');
-      if (data && Array.isArray(data)) {
-        setStores(data);
-      }
-    } catch (error) {
-      console.error('Nem sikerült betölteni a boltokat:', error);
-    }
-  };
-
-  useEffect(() => {
-    const currentStoreId = searchParams.get('storeId');
-    if (currentStoreId) {
-      setSelectedStoreId(currentStoreId);
-    } else {
-      setSelectedStoreId('');
-    }
-  }, [searchParams]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -78,7 +70,6 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
   }, []);
 
   const selectStore = (newStoreId: string) => {
-    setSelectedStoreId(newStoreId);
     setIsDropdownOpen(false);
     setStoreSearchText('');
 
