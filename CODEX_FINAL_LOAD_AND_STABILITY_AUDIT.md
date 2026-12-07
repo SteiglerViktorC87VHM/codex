@@ -51,7 +51,17 @@ Chromium 156.0.8078.79, 1× CPU, 1440 × 1000 képpont. Boltméretenként hat sz
 | 200 | 20,09 | 1 | 0 | 16,8 | 5,6 → 6,6 | 132 → 138 | 357 → 357 |
 | 500 | 22,36 | 1 | 0 | 16,7 | 5,8 → 6,7 | 132 → 142 | 357 → 357 |
 
-Mind a 18 ciklusban nulla megmaradt mentési visszajelző időzítő. A navigáció utáni azonnali mintában 1–2 folyamatban lévő kérés volt. A kijelölés, szerkesztés és húzás megfigyelt ablakában nulla hosszú főszál-feladat volt. Az IndexedDB böngésző által becsült foglalása a Builderben 72, 80 és 92 KiB volt, méretenként változatlanul. A CDP leválasztott DOM-gyökereket is látott. A mintában egyszerre nőtt a mentett blokkállomány és a kliensnavigációs előzmény, ezért a rövid sorozatból tartós memóriaszivárgás nem állapítható meg. A külön Builder-vázlatpróba ellenőrizte az offline módot, a két fül konfliktusát és az IndexedDB lejáratát. Többórás böngészős munkamenet, elkülönített képfeltöltési és adminisztrátori/vásárlói navigációs memóriaidősor nyitott. [Chromium nyers minták](Frontend/modular-ecommerce/test/evidence/frontend-performance-phase-27.jsonl)
+Mind a 18 ciklusban nulla megmaradt mentési visszajelző időzítő. A navigáció utáni azonnali mintában 1–2 folyamatban lévő kérés volt. A kijelölés, szerkesztés és húzás megfigyelt ablakában nulla hosszú főszál-feladat volt. Az IndexedDB böngésző által becsült foglalása a Builderben 72, 80 és 92 KiB volt, méretenként változatlanul. A CDP leválasztott DOM-gyökereket is látott. A mintában egyszerre nőtt a mentett blokkállomány és a kliensnavigációs előzmény, ezért a rövid sorozatból tartós memóriaszivárgás nem állapítható meg. A külön Builder-vázlatpróba ellenőrizte az offline módot, a két fül konfliktusát és az IndexedDB lejáratát. A többórás böngészős munkamenet nyitott. [Chromium nyers minták](Frontend/modular-ecommerce/test/evidence/frontend-performance-phase-27.jsonl)
+
+A három szerep külön szintetikus fiókkontextusban, azonos dokumentumban 30–30 oda-vissza navigációt végzett. A ciklusok között két másodperc várakozás volt. A tulajdonos termékek és rendelések, az adminisztrátor termékek és kategóriák, a vásárló az irányítópult és profil között váltott. A mintákban egy dokumentum és nulla folyamatban lévő kérés szerepelt.
+
+| Fiók | Idő, s | GC utáni heap, első → utolsó, MiB | DOM-elemek | Eseményfigyelők | Hosszú főszál-feladat |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Tulajdonos | 74,6 | 4,03 → 5,03 | 149 → 149 | 345 → 345 | 5 |
+| Adminisztrátor | 69,6 | 4,10 → 4,89 | 209 → 209 | 347 → 347 | 4 |
+| Vásárló | 65,5 | 3,73 → 4,44 | 99 → 99 | 324 → 324 | 1 |
+
+A próba `SMOKE_SESSION_ROUNDS=30 SMOKE_SESSION_DWELL_MS=2000 node test/session-performance.cjs` paranccsal futtatható. A szintetikus backend, production frontend, helyi Playwright Chromium és a tesztadmin belépési adatai szükségesek. [Szerepkörös nyers minták](Frontend/modular-ecommerce/test/evidence/frontend-session-phase-27.jsonl)
 
 ## AUD-166 – A PostgreSQL-mintavétel költsége
 
