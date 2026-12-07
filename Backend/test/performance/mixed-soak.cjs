@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
-const { fork } = require('node:child_process');
+const { AsyncLocalStorage } = require('node:async_hooks');
 const { once } = require('node:events');
+const { execFileSync, fork } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { createHistogram, PerformanceObserver } = require('node:perf_hooks');
 const { setTimeout: delay } = require('node:timers/promises');
@@ -10,7 +11,7 @@ const jwt = require('jsonwebtoken');
 const Stripe = require('stripe');
 
 assert.equal(process.env.PERF_SYNTHETIC, 'yes');
-assert.match(process.env.DATABASE_NAME ?? '', /^codex_phase15[a-z0-9_]*perf$/);
+assert.match(process.env.DATABASE_NAME ?? '', /^codex_phase(?:15|27)[a-z0-9_]*perf$/);
 for (const key of ['DATABASE_HOST', 'REDIS_HOST', 'SMTP_HOST']) {
   assert.ok(['127.0.0.1', 'localhost'].includes(process.env[key]));
 }
@@ -25,7 +26,8 @@ async function serve() {
   const { MailService } = require('../../dist/modules/mail/mail.service');
   const { InvoiceService } = require('../../dist/modules/billing/invoice.service');
   const { AppModule } = require('../../dist/app.module');
-  const invoiceCounts = new Map();
+  const { CatalogCache } = require('../../dist/modules/catalog-cache');
+  const { DataSource } = require('typeorm');
   let gcCount = 0;
   let gcMs = 0;
   const observer = new PerformanceObserver(list => {
@@ -40,12 +42,14 @@ async function serve() {
     .overrideProvider(InvoiceService).useValue({
       processInvoicingForOrder: async (_store, order) => {
         const id = typeof order === 'string' ? order : order.id;
-        invoiceCounts.set(id, (invoiceCounts.get(id) ?? 0) + 1);
+        process.send({ invoice: id });
       },
     }).compile();
   const app = testing.createNestApplication({ rawBody: true, logger: ['error'] });
   app.enableShutdownHooks(['SIGTERM']);
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+  const cache = app.get(CatalogCache);
+  const pool = app.get(DataSource).driver.master;
   process.on('message', command => {
     if (command === 'gc') global.gc();
     process.send({ memory: process.memoryUsage(), cpu: process.cpuUsage(), gcCount, gcMs,
@@ -53,40 +57,74 @@ async function serve() {
         types[name] = (types[name] ?? 0) + 1;
         return types;
       }, {}),
-      invoices: command === 'finish' ? [...invoiceCounts] : undefined });
+      cache: { entries: cache.localEntries.size, bytes: cache.localBytes, counters: cache.diagnostics },
+      pgPool: { total: pool.totalCount, idle: pool.idleCount, waiting: pool.waitingCount, max: pool.options.max },
+    });
   });
   await app.listen(Number(process.env.PORT), '127.0.0.1');
   process.send('listening');
 }
 
-async function seed(db, size) {
+async function seed(db, { name, products: productCount, blocks, orders }) {
   const owner = randomUUID();
   const buyer = randomUUID();
-  const slug = 'soak-' + randomUUID();
+  const slug = 'soak-' + name;
   await db.query("INSERT INTO users (id,email,password,role) VALUES ($1,$2,'fixture','store_owner'),($3,$4,'fixture','user')",
     [owner, owner+'@example.test', buyer, buyer+'@example.test']);
   const shop = (await db.query('INSERT INTO stores (name,slug,"ownerId") VALUES ($1,$1,$2) RETURNING id', [slug, owner])).rows[0].id;
   const page = (await db.query('INSERT INTO pages (title,slug,"storeId") VALUES ($1,$1,$2) RETURNING id', [slug, shop])).rows[0].id;
   const category = (await db.query('INSERT INTO category(name,slug,"storeId") VALUES ($1,$1,$2) RETURNING id', [slug, shop])).rows[0].id;
   const products = (await db.query(`INSERT INTO products(name,price,stock,"storeId","categoryId")
-    SELECT 'Fixture '||n, 1500, 100000, $1, $2 FROM generate_series(1,$3) n RETURNING id`, [shop, category, size])).rows;
+    SELECT 'Fixture '||n, 1500, 100000, $1, $2 FROM generate_series(1,$3) n RETURNING id`, [shop, category, productCount])).rows;
+  const components = Array.from({length:blocks}, (_, index) => {
+    const content = { text:slug };
+    if (index === 1) return { type:'EMPTY_BOX',config:{content,styles:{height:80},children:[
+      { id:randomUUID(),type:'TEXT',content:{text:slug},styles:{left:'10px',top:'10px'} },
+    ]} };
+    if (index === 2) return { type:'IMAGE',config:{content:{...content,src:
+      'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'}} };
+    return { type:'TEXT',config:{content} };
+  });
   await db.query(`INSERT INTO components(type,config,"pageId","order")
-    SELECT 'TEXT',jsonb_build_object('content',jsonb_build_object('text',$1::text)), $2,n FROM generate_series(1,$3) n`, [slug,page,size]);
-  await db.query(`INSERT INTO orders(store_id,user_id,total,status)
-    SELECT $1,$2,1500,'PROCESSING' FROM generate_series(1,$3)`, [shop,buyer,size*2]);
+    SELECT row.value->>'type',row.value->'config',$1,row.ordinality-1
+    FROM jsonb_array_elements($2::jsonb) WITH ORDINALITY row`, [page,JSON.stringify(components)]);
+  await db.query(`INSERT INTO orders(store_id,user_id,total,status,created_at)
+    SELECT $1,$2,1500,'PROCESSING',now()-n*interval '3 hours' FROM generate_series(1,$3) n`, [shop,buyer,orders]);
+  await db.query(`INSERT INTO notifications(store_id,user_id,message)
+    SELECT $1,$2,'Phase 27 notice '||n FROM generate_series(1,$3) n`, [shop,buyer,Math.min(orders,2000)]);
+  await db.query(`INSERT INTO audit_logs("storeId","actorUserId",action,"entityType")
+    SELECT $1,$2,'FIXTURE_EVENT','product' FROM generate_series(1,$3)`, [shop,owner,Math.min(orders,2000)]);
+  await db.query(`INSERT INTO reviews("productId","storeId","userId",rating)
+    SELECT id,$1,$2,5 FROM products WHERE "storeId"=$1 ORDER BY id LIMIT 20`, [shop,buyer]);
+  await db.query('INSERT INTO pages (title,slug,"storeId") VALUES ($1,$1,$2)', [slug+'-extra',shop]);
   const token = (id, role) => jwt.sign({ sub: id, role, pv: 0 }, process.env.JWT_SECRET, { expiresIn: '4h' });
-  return { shop, slug, page, products, size, owner: token(owner, 'store_owner'), buyer: token(buyer, 'user') };
+  return { shop, slug, page, products, blocks, orders, components, owner: token(owner, 'store_owner'), buyer: token(buyer, 'user') };
 }
 
 const weights = [
-  ['storefront', 25], ['product', 18], ['category', 8], ['search', 12], ['builder', 12],
-  ['checkout', 5], ['order', 5], ['analytics', 5], ['inbox', 5], ['marketing', 2], ['save', 3],
+  ['storefront', 20], ['product', 13], ['category', 5], ['search', 8], ['options', 5],
+  ['builder', 12], ['checkout', 5], ['order', 5], ['analytics', 5], ['inbox', 5],
+  ['marketing', 2], ['save', 4], ['catalog', 5], ['price', 2], ['stock', 2], ['audit', 2],
 ];
-let iteration = 0;
-function choose() {
-  const selection = iteration++ * 67 % 100;
+const fixture = [
+  { name: 'small', products: 50, blocks: 50, orders: 100 },
+  { name: 'medium', products: 500, blocks: 200, orders: 1000 },
+  { name: 'large', products: 15000, blocks: 500, orders: 10000 },
+];
+function choose(iteration) {
+  const selection = iteration * 67 % 100;
   let ceiling = 0;
   return weights.find(([, weight]) => selection < (ceiling += weight))[0];
+}
+
+function newMetric() {
+  return { histogram: createHistogram(), errors: 0, timeouts: 0, bytes: 0 };
+}
+
+function summarize({ histogram, errors, timeouts, bytes }) {
+  const percentile = rank => histogram.count ? histogram.percentile(rank)/1e6 : null;
+  return { count: histogram.count, errors, timeouts, bytes, p50: percentile(50),
+    p95: percentile(95), p99: percentile(99), max: histogram.count ? histogram.max/1e6 : null };
 }
 
 async function run() {
@@ -94,6 +132,8 @@ async function run() {
   assert.ok(['off', 'redis', 'local'].includes(mode));
   const steady = Number(process.env.PERF_STEADY_SECONDS ?? 180);
   assert.ok(Number.isInteger(steady) && steady >= 5 && steady <= 3600);
+  const clientsSteady = Number(process.env.PERF_STEADY_CLIENTS ?? 25);
+  assert.ok([10, 25, 50, 100].includes(clientsSteady));
   const basePort = Number(process.env.PERF_BASE_PORT ?? 4055);
   assert.ok(Number.isInteger(basePort) && basePort >= 4055 && basePort <= 4090);
   const db = new Client({ host: process.env.DATABASE_HOST, port: Number(process.env.DATABASE_PORT),
@@ -102,6 +142,9 @@ async function run() {
   redis.on('error', () => {});
   const replicas = [];
   const secret = randomUUID();
+  const requestMetrics = new AsyncLocalStorage();
+  const invoices = new Map();
+  let iteration = 0;
   let calls = 0;
   let hits = 0;
   let misses = 0;
@@ -110,46 +153,84 @@ async function run() {
   const webhookOrders = [];
   const shippedOrders = [];
   let replays = 0;
+  let stockConflicts = 0;
   const failures = new Map();
   const report = (event, data) => console.log(JSON.stringify({ at: new Date().toISOString(), mode, event, ...data }));
 
   async function http(port, path, { method = 'GET', token, data, raw, expected = 200, headers = {} } = {}) {
-    const response = await fetch(`http://127.0.0.1:${port}${path}`, { method, signal: AbortSignal.timeout(8000),
-      headers: { ...(data || raw ? { 'Content-Type': 'application/json' } : {}),
-        ...(token ? { Authorization: 'Bearer '+token } : {}), ...headers },
-      body: raw ?? (data ? JSON.stringify(data) : undefined) });
+    const metrics = requestMetrics.getStore() ?? [];
+    const started = process.hrtime.bigint();
+    const body = raw ?? (data ? JSON.stringify(data) : undefined);
+    let bytes = Buffer.byteLength(body ?? '');
     calls++;
-    if (response.headers.get('x-cache') === 'HIT') hits++;
-    if (response.headers.get('x-cache') === 'MISS') misses++;
-    const text = await response.text();
-    if (![expected].flat().includes(response.status)) throw new Error(`${method} ${path.split('/').slice(0,2).join('/')} returned ${response.status}`);
-    return text ? JSON.parse(text) : null;
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}${path}`, { method, signal: AbortSignal.timeout(8000),
+        headers: { ...(body ? { 'Content-Type': 'application/json' } : {}),
+          ...(token ? { Authorization: 'Bearer '+token } : {}), ...headers }, body });
+      if (response.headers.get('x-cache') === 'HIT') hits++;
+      if (response.headers.get('x-cache') === 'MISS') misses++;
+      const text = await response.text();
+      bytes += Buffer.byteLength(text);
+      if (![expected].flat().includes(response.status)) {
+        throw new Error(`${method} ${path.split('/').slice(0,2).join('/')} returned ${response.status}`);
+      }
+      return text ? JSON.parse(text) : null;
+    } catch (error) {
+      for (const metric of metrics) {
+        metric.errors++;
+        if (error.name === 'TimeoutError' || error.name === 'AbortError') metric.timeouts++;
+      }
+      throw error;
+    } finally {
+      const duration = process.hrtime.bigint() - started;
+      for (const metric of metrics) {
+        metric.histogram.record(duration);
+        metric.bytes += bytes;
+      }
+    }
   }
 
   function probe(child) {
-    return Promise.race([once(child, 'message').then(([value]) => value),
+    return Promise.race([new Promise(resolve => {
+      function receive(value) {
+        if (value.invoice) return;
+        child.off('message', receive);
+        resolve(value);
+      }
+      child.on('message', receive);
+    }),
       delay(5000, undefined, { ref: false }).then(() => { throw new Error('Backend metrics timeout'); })])
       .then(value => value);
   }
 
-  async function metrics(command) {
+  const pgStatements = process.env.PERF_PG_STATEMENTS === 'yes';
+  async function metrics(command, stage) {
     const node = await Promise.all(replicas.map(child => {
       const current = probe(child);
       child.send(command);
       return current;
     }));
     const pg = (await db.query(`SELECT count(*)::int connections,
-      count(*) FILTER (WHERE state='active')::int active,
+      count(*) FILTER (WHERE state='active' AND pid<>pg_backend_pid())::int active,
+      count(*) FILTER (WHERE state='idle')::int idle,
+      count(*) FILTER (WHERE wait_event_type IS NOT NULL AND wait_event_type<>'Client')::int waiting,
       count(*) FILTER (WHERE state='idle in transaction')::int idle_transaction,
       count(*) FILTER (WHERE wait_event_type='Lock')::int lock_waits,
       count(*) FILTER (WHERE xact_start < now()-interval '10 seconds')::int long_transactions
       FROM pg_stat_activity WHERE datname=current_database()`)).rows[0];
     const stats = await redis.info();
-    const get = key => Number(new RegExp(`^${key}:(\\d+)`, 'm').exec(stats)?.[1]);
+    const get = key => Number(/^([0-9]+)$/.exec(stats.split(/\r?\n/).find(line => line.startsWith(key+':'))?.slice(key.length+1))?.[1] ?? 0);
     const pgdb = (await db.query(`SELECT deadlocks::int, temp_bytes::float,
       pg_database_size(current_database())::float AS bytes FROM pg_stat_database WHERE datname=current_database()`)).rows[0];
     const revisions = (await db.query('SELECT count(*)::int AS count FROM catalog_cache_revisions')).rows[0].count;
-    report('sample', { command, node, pg, pgdb, revisions, redisBytes: get('used_memory'),
+    const sql = pgStatements ? (await db.query(`SELECT coalesce(sum(calls),0)::float calls,
+      coalesce(sum(total_exec_time),0)::float execution_ms,
+      coalesce(max(max_exec_time),0)::float longest_ms
+      FROM pg_stat_statements WHERE dbid=(SELECT oid FROM pg_database WHERE datname=current_database())`)).rows[0] : null;
+    if (node.some(item => item.cache.entries > 128 || item.cache.bytes > 8388608)) failure = Error('LRU resource limit');
+    report('sample', { command, stage, node, pg, pgdb, sql, revisions, redisBytes: get('used_memory'),
+      redisCommands: get('total_commands_processed'), redisInput: get('total_net_input_bytes'),
+      redisOutput: get('total_net_output_bytes'), redisEvicted: get('evicted_keys'),
       redisClients: get('connected_clients'), redisExpired: get('expired_keys'),
       redisKeys: Number(/^db0:keys=(\d+)/m.exec(stats)?.[1] ?? 0), calls, hits, misses });
     if (node.some(item => item.memory.rss > 700 * 1024 ** 2) ||
@@ -160,12 +241,23 @@ async function run() {
   try {
     await db.connect();
     await redis.connect();
-    const tenants = [await seed(db, 50), await seed(db, 500)];
+    assert.equal((await db.query('SELECT count(*)::int AS count FROM stores')).rows[0].count, 0,
+      'Start each measurement in an empty migrated database');
+    if (process.env.PERF_REQUIRE_COLD === 'yes') assert.equal(await redis.dbSize(), 0, 'Use an empty dedicated Redis');
+    const tenants = [];
+    for (const size of fixture) tenants.push(await seed(db, size));
+    report('profile', { commit: execFileSync('git',['rev-parse','HEAD'],{ encoding:'utf8' }).trim(),
+      fixture, weights, tenantWeights: [50,30,20], clientsSteady, steady,
+      node: process.version, postgres: db.serverVersion ?? (await db.query('SHOW server_version')).rows[0].server_version,
+      redis: /^redis_version:([^\r\n]+)/m.exec(await redis.info('server'))?.[1] });
     for (const port of [basePort, basePort + 1]) {
       const child = fork(__filename, ['serve'], { execArgv: ['--expose-gc'], env: { ...process.env, PORT: String(port),
         STRIPE_WEBHOOK_SECRET: secret, CATALOG_CACHE_ENABLED: String(mode !== 'off'), CATALOG_LOCAL_CACHE_ENABLED: String(mode === 'local'),
-        CATALOG_CACHE_METRICS: 'true' }, stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
+        CATALOG_CACHE_METRICS: 'true' }, stdio: ['ignore', 2, 2, 'ipc'] });
       replicas.push(child);
+      child.on('message', message => {
+        if (message.invoice) invoices.set(message.invoice, (invoices.get(message.invoice) ?? 0)+1);
+      });
       await Promise.race([once(child, 'message'), delay(15_000, undefined, { ref: false }).then(() => { throw new Error('API startup timeout'); })]);
       await http(port, '/health/ready');
     }
@@ -176,6 +268,10 @@ async function run() {
       });
     }
     await http(basePort, `/notifications/store/${n.shop}/marketing`, { method: 'POST', token: tenants[1].owner, data: { message: 'Foreign' }, expected: 403 });
+    await http(basePort + 1, `/product/store/${n.shop}/options?page=1&limit=20`, { token: tenants[1].owner, expected: 403 });
+    await http(basePort + 1, `/product/${n.products[1].id}?storeId=${n.shop}`, {
+      method: 'PATCH', token: tenants[1].owner, data: { price: 9999 }, expected: 403,
+    });
 
     const orderInput = (tenant, card = false) => ({
       store_id: tenant.shop, customerName: 'Fixture', customerEmail: 'fixture@example.test', city: 'Budapest',
@@ -197,9 +293,29 @@ async function run() {
       product: (p,t) => http(p,`/store/by-slug/${t.slug}?productId=${t.products[0].id}`),
       category: (p,t) => http(p,`/categories/store/${t.shop}`),
       search: (p,t) => http(p,`/product/manage/store/${t.shop}?page=1&limit=20&search=Fixture`, { token:t.owner }),
+      options: (p,t) => http(p,`/product/store/${t.shop}/options?page=2&limit=20&search=Fixture`, { token:t.owner }),
+      catalog: (p,t,seq) => {
+        const offset = (seq % Math.floor(t.products.length/20))*20;
+        return http(p,`/store/${t.shop}/catalog-cards`, {
+          method:'POST', data:{ids:t.products.slice(offset,offset+20).map(row => row.id)},
+        });
+      },
+      audit: (p,t) => http(p,`/audit-logs/store/${t.shop}?page=1&limit=20`, { token:t.owner }),
+      price: (p,t,seq) => http(p,`/product/${t.products[1].id}?storeId=${t.shop}`, {
+        method:'PATCH', token:t.owner, data:{price:1501+seq%25},
+      }),
+      stock: async (p,t,seq) => {
+        const id = t.products[2].id;
+        const current = await http(p,`/product/manage/store/${t.shop}/${id}`, { token:t.owner });
+        const updated = await http(p,`/product/${id}?storeId=${t.shop}`, {
+          method:'PATCH', token:t.owner, data:{stock:99000+seq%25,expectedStock:current.stock}, expected:[200,409],
+        });
+        if (updated.statusCode === 409) stockConflicts++;
+        else assert.equal(updated.stock,99000+seq%25);
+      },
       builder: async (p,t) => {
         const rows = await http(p,`/component/page/${t.page}`);
-        assert.equal(rows.length, t.size);
+        assert.equal(rows.length, t.blocks);
         assert.equal(rows[0].config.content.text, t.slug);
       },
       analytics: (p,t) => http(p,`/analytics/store/${t.shop}`, { token:t.owner }),
@@ -207,15 +323,13 @@ async function run() {
       marketing: (p,t) => http(p,`/notifications/store/${t.shop}/marketing-status`, { token:t.owner }),
       order: (p,t) => http(p,`/order/store/${t.shop}?page=1&limit=20`, { token:t.owner }),
       save: (p,t) => http(p,`/component/store/${t.shop}/builder`, { method:'PUT', token:t.owner, data:{ config:{},
-        pages:[{ id:t.page,title:t.slug,slug:t.slug,components:Array.from({length:t.size}, () => ({
-          type:'TEXT',config:{content:{text:t.slug}},
-        })) }] } }),
-      checkout: async (port,t) => {
+        pages:[{ id:t.page,title:t.slug,slug:t.slug,components:t.components }] } }),
+      checkout: async (port,t,seq) => {
         const key = randomUUID();
-        const card = iteration % 9 === 0;
-        const auth = iteration % 2 === 0 ? t.buyer : undefined;
-        const replay = iteration % 5 === 0;
-        const ship = iteration % 5 === 1;
+        const card = seq % 9 === 0;
+        const auth = seq % 2 === 0 ? t.buyer : undefined;
+        const replay = seq % 5 === 0;
+        const ship = seq % 5 === 1;
         const input = orderInput(t, card);
         const checkout = p => http(p,'/order',{ method:'POST',token:auth,data:input,headers:{ 'Idempotency-Key':key },expected:201 });
         const order = await checkout(port);
@@ -252,77 +366,106 @@ async function run() {
       },
     };
 
-    for (const [label, clients, duration] of [['baseline',10,10],['ramp',25,10],['ramp-high',50,10],
-      ['peak',100,8],['steady',25,steady],['recovery',0,12]]) {
-      const seconds = process.env.PERF_QUICK === 'yes' ? Math.min(duration, 2) : duration;
-      const started = Date.now();
-      const elapsed = createHistogram();
-      const operations = {};
-      let errors = 0;
+    for (const [label, clients, duration] of [['warmup',10,10],['ramp',25,10],['ramp-high',50,10],
+      ['steady',clientsSteady,steady],['peak',100,8],['recovery',0,65]]) {
+      const seconds = process.env.PERF_QUICK === 'yes' && label !== 'steady' ? Math.min(duration, 2) : duration;
+      const started = performance.now();
+      const elapsed = newMetric();
+      const totalHttp = newMetric();
+      const operationMetrics = Object.fromEntries(weights.map(([name]) => [name,newMetric()]));
+      const httpMetrics = Object.fromEntries(weights.map(([name]) => [name,newMetric()]));
+      const tenantOperations = Object.fromEntries(fixture.map(({ name }) => [name, 0]));
       const before = { calls,hits,misses };
       const workers = Array.from({length:clients}, (_,worker) => (async () => {
         await delay(worker % 25 * 5);
-        while (Date.now() - started < seconds*1000 && !failure) {
-          const action = choose();
-          const tenant = tenants[(iteration % 10) < 6 ? 0 : 1];
+        while (performance.now() - started < seconds*1000 && !failure) {
+          const seq = iteration++;
+          const action = choose(seq);
+          const share = (Math.floor(seq/100) + seq*13) % 10;
+          const tenantIndex = share < 5 ? 0 : share < 8 ? 1 : 2;
+          const tenant = tenants[tenantIndex];
           const tick = process.hrtime.bigint();
-          try { await work[action](basePort+(worker%2),tenant); }
-          catch (error) {
-            errors++;
+          const operation = operationMetrics[action];
+          try {
+            await requestMetrics.run([totalHttp,httpMetrics[action]], () => work[action](basePort+(worker%2),tenant,seq));
+          } catch (error) {
+            operation.errors++;
+            elapsed.errors++;
+            if (error.name === 'TimeoutError' || error.name === 'AbortError') {
+              operation.timeouts++;
+              elapsed.timeouts++;
+            }
             const key = `${action}: ${error.message}`;
             failures.set(key,(failures.get(key)??0)+1);
-            if (errors >= 25) failure = Error('Soak error limit');
+            if (error instanceof assert.AssertionError || elapsed.errors >= 25) failure = Error('Soak invariant or error limit');
           }
-          elapsed.record(process.hrtime.bigint()-tick);
-          operations[action] = (operations[action] ?? 0)+1;
+          const duration = process.hrtime.bigint()-tick;
+          elapsed.histogram.record(duration);
+          operation.histogram.record(duration);
+          tenantOperations[fixture[tenantIndex].name]++;
           await delay(110+(worker%7)*7);
         }
       })());
       const monitoring = (async () => {
         do {
-          await metrics('sample');
-          await delay(Math.min(5000, seconds*1000));
-        } while (Date.now() - started < seconds*1000 && !failure);
+          await metrics('sample',label);
+          await delay(Math.min(5000, Math.max(0, seconds*1000 - (performance.now()-started))));
+        } while (performance.now() - started < seconds*1000 && !failure);
       })();
       await Promise.all([...workers, monitoring, ...(clients ? [] : [delay(seconds*1000)])]);
-      await metrics('gc');
-      const ms = Date.now()-started;
-      report('stage', { label,clients,seconds:ms/1000,operations,errors, calls:calls-before.calls,hits:hits-before.hits,misses:misses-before.misses,
-        rps:elapsed.count*1000/ms,p50:elapsed.count?elapsed.percentile(50)/1e6:null,
-        p95:elapsed.count?elapsed.percentile(95)/1e6:null,p99:elapsed.count?elapsed.percentile(99)/1e6:null,
-        failures:[...failures] });
+      const ms = performance.now()-started;
+      await metrics(label === 'recovery' ? 'gc' : 'sample',label);
+      report('stage', { label,clients,seconds:ms/1000,errors:elapsed.errors, calls:calls-before.calls,
+        hits:hits-before.hits,misses:misses-before.misses, operations: summarize(elapsed), http: summarize(totalHttp),
+        byOperation: Object.fromEntries(Object.entries(operationMetrics).map(([name,value]) => [
+          name, { operations: summarize(value), http: summarize(httpMetrics[name]) },
+        ])), tenantOperations,
+        rps:totalHttp.histogram.count*1000/ms, opsPerSecond:elapsed.histogram.count*1000/ms, failures:[...failures] });
       if (failure) throw failure;
     }
-    const end = await metrics('finish');
-    const invoices = end.flatMap(item => item.invoices ?? []);
+    await metrics('finish');
+    if (pgStatements) {
+      const statements = (await db.query(`SELECT queryid::text, calls::float, mean_exec_time AS mean_ms,
+        max_exec_time AS max_ms, total_exec_time AS total_ms FROM pg_stat_statements
+        WHERE dbid=(SELECT oid FROM pg_database WHERE datname=current_database())
+        ORDER BY total_exec_time DESC LIMIT 10`)).rows;
+      report('sql', { statements });
+    }
     const orderIds = [...checkouts.keys()];
     const shops = tenants.map(t => t.shop);
     const pg = (await db.query(`SELECT
       (SELECT count(*)::int FROM products WHERE "storeId"=ANY($1::uuid[]) AND stock<0) negative_stock,
       (SELECT count(*)::int FROM orders WHERE id=ANY($2::uuid[])) matching_orders,
       (SELECT count(*)::int FROM checkout_attempts WHERE order_id=ANY($2::uuid[])) checkout_keys,
-      (SELECT sum(100000-stock)::int FROM products WHERE "storeId"=ANY($1::uuid[])) debited_stock,
+      (SELECT sum(100000-stock)::int FROM products WHERE id=ANY($6::uuid[])) debited_stock,
+      (SELECT count(*)::int FROM orders WHERE store_id=ANY($1::uuid[])) total_orders,
       (SELECT count(*)::int FROM orders WHERE id=ANY($3::uuid[]) AND status='PROCESSING') settled,
       (SELECT count(*)::int FROM product_reservations WHERE session_id::text=ANY($3::uuid[]::text[])) remaining_reservations,
       (SELECT count(*)::int FROM catalog_cache_pending) pending_versions,
       (SELECT count(*)::int FROM orders WHERE id=ANY($4::uuid[]) AND status='SHIPPED') shipped,
       (SELECT "usedCount" FROM coupons WHERE id=$5) coupon_used,
       (SELECT count(*)::int FROM notifications WHERE store_id=ANY($1::uuid[]::text[]) AND message LIKE '%] Soak campaign') campaign_notices`,
-      [shops,orderIds,webhookOrders,shippedOrders,coupon])).rows[0];
+      [shops,orderIds,webhookOrders,shippedOrders,coupon,tenants.map(t => t.products[0].id)])).rows[0];
     assert.equal(pg.negative_stock,0);
     assert.equal(pg.matching_orders,orderIds.length);
     assert.equal(pg.checkout_keys,orderIds.length);
+    assert.equal(pg.total_orders, orderIds.length + tenants.reduce((sum,t) => sum+t.orders,0));
+    for (const tenant of tenants) {
+      const built = await http(basePort+1,`/component/page/${tenant.page}`);
+      assert.equal(built.length, tenant.blocks);
+      assert.ok(built.every(row => row.config.content.text === tenant.slug), 'Published data crossed tenants');
+    }
     assert.equal(pg.debited_stock,orderIds.length);
     assert.equal(pg.shipped,shippedOrders.length);
     assert.equal(pg.coupon_used,1);
-    assert.equal(pg.campaign_notices,2);
+    assert.equal(pg.campaign_notices,tenants.length);
     assert.equal(pg.settled,webhookOrders.length);
     assert.equal(pg.remaining_reservations,0);
     assert.equal(pg.pending_versions,0);
-    assert.equal(invoices.length,webhookOrders.length);
-    assert.deepEqual(invoices.flatMap(([id,count]) => count===1?[id]:[]).sort(),[...webhookOrders].sort());
+    assert.equal(invoices.size,webhookOrders.length);
+    assert.deepEqual([...invoices].flatMap(([id,count]) => count===1?[id]:[]).sort(),[...webhookOrders].sort());
     assert.equal(failures.size,0);
-    report('invariants',{...pg,replays,webhooks:webhookOrders.length,invoiceCalls:invoices.length});
+    report('invariants',{...pg,replays,stockConflicts,webhooks:webhookOrders.length,invoiceCalls:invoices.size});
   } finally {
     await Promise.all(replicas.map(async child => {
       if (child.exitCode !== null || child.signalCode !== null) return;
