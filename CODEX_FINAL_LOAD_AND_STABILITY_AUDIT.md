@@ -4,7 +4,7 @@ Alkalmazásforrás: `874bb05677aa8890dcc6cb29c4e1a990bceb1152`. A checkpoint új
 
 ## AUD-162 – Helyi terhelési profil és előmérés
 
-Node.js 24.22.3 és két NestJS-példány a lefordított backendből. PostgreSQL 15.20 és megosztott Redis 7.4.12 a helyi konténerekben. A munkakörnyezet cgroup-korlátja 4 CPU és 32 GiB. A PostgreSQL külön korlátja 1,5 CPU és 1 GiB, a Redisé 0,5 CPU és 256 MiB. A példányonkénti PostgreSQL-pool felső határa 10. A kapcsolatok loopbacken futottak, hosztolt hálózati késleltetés nélkül. Módonként frissen migrált PostgreSQL-adatbázis, üres Redis DB0 és egyező szintetikus adateloszlás. A rekordazonosítók példányonként generálódnak.
+Node.js 24.22.3, PostgreSQL 15.20, Redis 7.4.12 és két NestJS-példány a lefordított backendből. A munkakörnyezet ellenőrzött cgroup-korlátja 4 CPU és 32 GiB. A Dockerben megadott egyedi memóriakorlátok a konténerekből olvasva nem érvényesültek külön, ezért a mérések a közös 32 GiB korlátra és a harness védelmére támaszkodnak. A példányonkénti PostgreSQL-pool felső határa 10. A kapcsolatok loopbacken futottak, hosztolt hálózati késleltetés nélkül. Módonként frissen migrált PostgreSQL-adatbázis, üres Redis DB0 és egyező szintetikus adateloszlás. A rekordazonosítók példányonként generálódnak.
 
 | Bolt | Termék | Builder-blokk | Korábbi rendelés | Ütemezett tenantarány |
 | --- | ---: | ---: | ---: | ---: |
@@ -20,11 +20,11 @@ A többoldalas boltokban beágyazott blokk, helyi adat-URL-es kép, készlet, ku
 | B · Redis | 18,14 | 179,66 | 171,23 | 7,18 / 53,22 / 106,76 | 283/89 | 0 |
 | C · Redis és LRU | 18,14 | 174,72 | 166,40 | 9,51 / 68,94 / 122,62 | 276/90 | 0 |
 
-Az előmérés alapján az összevetés egyenletes szakasza 25 klienssel fut. A 10, 25, 50 és 100 klienses előmérési szakaszok rövid ellenőrzések. Az eredményeket a külön futó helyi próbák és a rövid megfigyelési ablak befolyásolják. Mindhárom konfigurációban egyezett az új rendelések, idempotenciakulcsok és készletlevonások száma. Az új rendelések A/B/C szerint 242/252/237, az ismétlések 48/50/47. A 27/28/27 kétszer beküldött kártyás esemény rendelésenként egy számlázói mockhívást adott. Mindhárom futás után nulla negatív készlet, függő katalógusverzió és lezárt fizetéshez tartozó maradék foglalás volt. A visszakészletezés üzleti döntése a 26. fázisban dokumentáltak szerint nyitott. [Nyers adatok](Backend/test/performance/evidence/phase27)
+Az előmérés egyenletes szakasza 25 klienssel futott. A 10, 25, 50 és 100 klienses előmérési szakaszok rövid ellenőrzések. Az eredményeket a külön futó helyi próbák és a rövid megfigyelési ablak befolyásolják. Mindhárom konfigurációban egyezett az új rendelések, idempotenciakulcsok és készletlevonások száma. Az új rendelések A/B/C szerint 242/252/237, az ismétlések 48/50/47. A 27/28/27 kétszer beküldött kártyás esemény rendelésenként egy számlázói mockhívást adott. Mindhárom futás után nulla negatív készlet, függő katalógusverzió és lezárt fizetéshez tartozó maradék foglalás volt. A visszakészletezés üzleti döntése a 26. fázisban dokumentáltak szerint nyitott. [Nyers adatok](Backend/test/performance/evidence/phase27)
 
 ## AUD-163 – Tartós mérés és cache-ajánlás
 
-Előkészítve. A produkciós alapértékek változatlanok. A hosztolt staging méréshez külön, szintetikus PostgreSQL- és Redis-környezet, azonos régió, legalább két példány, teszt szolgáltatói adapterek, és rögzített CPU-, kapcsolat- és késleltetési profil szükséges. A helyi méréstől külön kell naplózni a költséget, Redis-parancsok és adatforgalom számát, valamint a példányszám és az írási arány hatását.
+A hosszú A/B/C mérés külön konténerpárokon, módonként egy eltérő processzormagra kötve indult. A load generator, két backend, PostgreSQL és Redis a módnak kijelölt CPU 0/1/2 magot használta. Az ezt megelőző 25 klienses kalibrációban csak a load generator és a két backend volt magra kötve. A három 25 klienses HTTP p95 a kalibrációban 327/271/688 ms volt, ezért a tartós szakaszhoz 10 klienst választottam. A 25, 50 és 100 kliens eredményei külön rámpa- és csúcsszakaszhoz tartoznak. A produkciós alapértékek változatlanok. A hosztolt staging méréshez külön, szintetikus PostgreSQL- és Redis-környezet, azonos régió, legalább két példány, teszt szolgáltatói adapterek, és rögzített CPU-, kapcsolat- és késleltetési profil szükséges. A helyi méréstől külön kell naplózni a költséget, Redis-parancsok és adatforgalom számát, valamint a példányszám és az írási arány hatását.
 
 ## AUD-164 – Kiesés, helyreállás és kétpéldányos konzisztencia
 
@@ -63,7 +63,7 @@ Az első tartós előpróba alatt az ideiglenes fájlok írásait a monitorozó 
 
 ## Reprodukció
 
-Futtasd a PostgreSQL 15 konténert `shared_preload_libraries=pg_stat_statements` beállítással és a Redis 7 konténert külön, csak loopback portokra kötve. Használj minden módhoz saját üres, frissen migrált `codex_phase27<mod>perf` adatbázist, benne `CREATE EXTENSION pg_stat_statements` kiterjesztéssel. Redisből módonként új, üres tesztpéldányt vagy saját üres DB0-t használj. A mérés 4055 és 4056 portot foglal. A szokásos helyi `DATABASE_*`, `REDIS_*` és `SMTP_HOST=127.0.0.1` változók mellé szintetikus JWT-konfiguráció kell. A harness `NODE_ENV=test` mellett használható helyi TLS nélküli függőségekkel.
+Futtasd a PostgreSQL 15 konténert `shared_preload_libraries=pg_stat_statements` beállítással és a Redis 7 konténert külön, csak loopback portokra kötve. Használj minden módhoz saját üres, frissen migrált `codex_phase27<mod>perf` adatbázist, benne `CREATE EXTENSION pg_stat_statements` kiterjesztéssel. Redisből módonként új, üres tesztpéldányt vagy saját üres DB0-t használj. Az alapértelmezett két API-port 4055 és 4056. Párhuzamos ismétléshez adj módonként eltérő `PERF_BASE_PORT` értéket (4055, 4065, 4075), külön konténerpárokat és azonos méretű CPU-készleteket. Ellenőrizd a tényleges affinitást a folyamatok `/proc/<pid>/status` fájljában. A load generatort `taskset --cpu-list <mag>` előtt indítva a két gyermekfolyamat örökli az affinitást. A szokásos helyi `DATABASE_*`, `REDIS_*` és `SMTP_HOST=127.0.0.1` változók mellé szintetikus JWT-konfiguráció kell. A harness `NODE_ENV=test` mellett használható helyi TLS nélküli függőségekkel.
 
 ```sh
 cd Backend
@@ -71,8 +71,8 @@ npm run build
 npm run db:migrate
 PERF_SYNTHETIC=yes STRIPE_SECRET_KEY=sk_test_local_placeholder \
   PERF_REQUIRE_COLD=yes PERF_PG_STATEMENTS=yes PERF_MODE=off \
-  PERF_STEADY_CLIENTS=25 PERF_STEADY_SECONDS=1800 \
+  PERF_STEADY_CLIENTS=10 PERF_STEADY_SECONDS=1800 \
   node test/performance/mixed-soak.cjs > phase27-off.jsonl
 ```
 
-Ismételd meg a parancsot `redis` és `local` móddal. Az előméréshez `PERF_QUICK=yes PERF_STEADY_SECONDS=18` tartozik. A JSONL HTTP-statisztikái a választest elolvasásáig tartó időt mutatják. A bájtszám a HTTP-kérés és -válasz törzsének együttes UTF-8 mérete, a fejlécek és a kapcsolatkeretezés nélkül. Az üzleti művelet minden részlépést magában foglal. Külön sor rögzíti minden szakasz műveletenkénti eloszlását. A mintavétel normál GC mellett fut. A helyreállás végén egy külön, jelölt kényszerített GC-minta készül. A legtöbb erőforrásmutató öt másodpercenkénti pillanatfelvétel.
+A helyi PostgreSQL-en a futás után a `test/performance/soak-payment-audit.sql` olvasási próba ellenőrzi a fizetési szándékokat és az ismételt webhookokat. A helyi számlázói mockban a fizetett rendelések számlázásra kész állapotig jutnak. Ismételd meg a parancsot `redis` és `local` móddal. Az előméréshez `PERF_QUICK=yes PERF_STEADY_SECONDS=18` tartozik. A JSONL HTTP-statisztikái a választest elolvasásáig tartó időt mutatják. A bájtszám a HTTP-kérés és -válasz törzsének együttes UTF-8 mérete, a fejlécek és a kapcsolatkeretezés nélkül. Az üzleti művelet minden részlépést magában foglal. Külön sor rögzíti minden szakasz műveletenkénti eloszlását. A mintavétel normál GC mellett fut. A helyreállás végén egy külön, jelölt kényszerített GC-minta készül. A legtöbb erőforrásmutató öt másodpercenkénti pillanatfelvétel.
