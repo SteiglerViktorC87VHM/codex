@@ -94,4 +94,4 @@ A kritikus elfogadás kiegészült az élő jogosultsági és rendelési próbá
 
 ## 27. fázis
 
-A 27. fázis helyi eredményei az AUD-162–167 pontokban követhetők. A kiadási környezetben továbbra is szükséges az egyező szintetikus terhelés, a szolgáltatói tesztkörnyezet és a hálózati késleltetés mérése. A két produkciós katalóguscache-kapcsoló alapértéke kikapcsolt. [Tartós terhelési és stabilitási audit](CODEX_FINAL_LOAD_AND_STABILITY_AUDIT.md)
+Az AUD-162–167 pontokban a három, egyenként 30 perces helyi vegyes futás, a kérésmentes helyreállás, a fizetési invariánsok és a Builder hosszabb munkamenete igazolt. A kiadási környezetben továbbra is szükséges az egyező szintetikus terhelés, a szolgáltatói tesztkörnyezet és a hálózati késleltetés mérése. A két produkciós katalóguscache-kapcsoló alapértéke kikapcsolt. [Tartós terhelési és stabilitási audit](CODEX_FINAL_LOAD_AND_STABILITY_AUDIT.md)

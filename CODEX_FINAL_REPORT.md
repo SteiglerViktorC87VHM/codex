@@ -127,4 +127,4 @@ A kritikus elfogadás kiegészült az élő jogosultsági és rendelési próbá
 
 ## 27. fázis
 
-A három szintetikus boltméreten futó terhelés, a kétpéldányos helyreállítás és a Builder Chromium-idősora a 27. fázis jelentésében szerepel. A helyi backend- és frontend-regresszió sikeres. A hosztolt kapacitás és memóriastabilitás külön igazolást igényel. [Tartós terhelési és stabilitási audit](CODEX_FINAL_LOAD_AND_STABILITY_AUDIT.md)
+A három cache-konfiguráció egyenként több mint 30 perc folyamatos helyi vegyes terhelést teljesített, összesen 384 061 HTTP-kéréssel, hiba és timeout nélkül. A helyreállítás utáni üzleti invariánsok sikeresek. A Builder- és szerepkörös Chromium-idősor, valamint a helyi backend- és frontend-regresszió eredményei dokumentáltak. A hosztolt kapacitás és memóriastabilitás külön igazolást igényel. [Tartós terhelési és stabilitási audit](CODEX_FINAL_LOAD_AND_STABILITY_AUDIT.md)

@@ -1,0 +1,3 @@
+{"mode":"off","cardOrders":692,"distinctIntents":692,"invoiceReady":692,"issuedInvoices":0,"webhookAudits":1384,"webhookEventIds":692,"matchedWebhookOrders":692,"inconsistentCallbacks":0,"crossTenantOrderItems":0}
+{"mode":"redis","cardOrders":692,"distinctIntents":692,"invoiceReady":692,"issuedInvoices":0,"webhookAudits":1384,"webhookEventIds":692,"matchedWebhookOrders":692,"inconsistentCallbacks":0,"crossTenantOrderItems":0}
+{"mode":"local","cardOrders":710,"distinctIntents":710,"invoiceReady":710,"issuedInvoices":0,"webhookAudits":1420,"webhookEventIds":710,"matchedWebhookOrders":710,"inconsistentCallbacks":0,"crossTenantOrderItems":0}

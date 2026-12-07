@@ -12,6 +12,8 @@ Node.js 24.22.3, PostgreSQL 15.20, Redis 7.4.12 és két NestJS-példány a lefo
 | Közepes | 500 | 200 | 1 000 | 30% |
 | Nagy | 15 000 | 500 | 10 000 | 20% |
 
+Az A/B/C sorrendhez a `CATALOG_CACHE_ENABLED` / `CATALOG_LOCAL_CACHE_ENABLED` kapcsolók értékei rendre `false/false`, `true/false`, `true/true`. A két példány módonként ugyanazt a Redist használja.
+
 A többoldalas boltokban beágyazott blokk, helyi adat-URL-es kép, készlet, kuponverseny, értékelési, audit- és értesítési rekord szerepel. A tervezett arány 20% storefront, 13% termékrészlet, 12% Builder-olvasás, 8% termékkeresés, 5–5% kategória, termékválasztó, célzott termékkártya, checkout, rendeléslista, analitika és értesítés, 4% Builder-publikálás, valamint 2–2% termékár, készlet, auditlista és marketing. A szakaszok zárt hurkú kliensekkel működnek, műveletenként 110–152 ms gondolkodási idővel. A checkout egy része a másik példányon ismétlődik. A kártyás esemény helyi fizetési szándékot imitál, szintetikus Stripe-aláírással két példányra érkezik. A számlázói és e-mail-hívásokat a harness mockolja. A termékkártya-művelet húszas csoportokból olvas.
 
 | Cache-mód | Érvényes terhelés, s | HTTP-kérés/s | Üzleti művelet/s | HTTP p50 / p95 / p99, ms | Katalógus HIT/MISS | Hiba |
@@ -24,7 +26,65 @@ Az előmérés egyenletes szakasza 25 klienssel futott. A 10, 25, 50 és 100 kli
 
 ## AUD-163 – Tartós mérés és cache-ajánlás
 
-A hosszú A/B/C mérés külön konténerpárokon, módonként egy eltérő processzormagra kötve indult. A load generator, két backend, PostgreSQL és Redis a módnak kijelölt CPU 0/1/2 magot használta. Az ezt megelőző 25 klienses kalibrációban csak a load generator és a két backend volt magra kötve. A három 25 klienses HTTP p95 a kalibrációban 327/271/688 ms volt, ezért a tartós szakaszhoz 10 klienst választottam. A 25, 50 és 100 kliens eredményei külön rámpa- és csúcsszakaszhoz tartoznak. A három ellenőrzött rámpa adatain 10 kliensnél 198–214 ms, 25 kliensnél 395–440 ms, 50 kliensnél 752–1 235 ms közötti HTTP p95 adódott. A 30 perces szakasz futása folyamatban van. Az első minták a nyers idősorban szerepelnek. A produkciós alapértékek változatlanok. A hosztolt staging méréshez külön, szintetikus PostgreSQL- és Redis-környezet, azonos régió, legalább két példány, teszt szolgáltatói adapterek, és rögzített CPU-, kapcsolat- és késleltetési profil szükséges. A helyi méréstől külön kell naplózni a költséget, Redis-parancsok és adatforgalom számát, valamint a példányszám és az írási arány hatását.
+A hosszú A/B/C mérés külön konténerpárokon, módonként egy eltérő processzormagra kötve indult. A load generator, két backend, PostgreSQL és Redis a módnak kijelölt CPU 0/1/2 magot használta. Az ezt megelőző 25 klienses kalibrációban csak a load generator és a két backend volt magra kötve. A három 25 klienses HTTP p95 a kalibrációban 327/271/688 ms volt, ezért a tartós szakaszhoz 10 klienst választottam. A 25, 50 és 100 kliens eredményei külön rámpa- és csúcsszakaszhoz tartoznak. A három ellenőrzött rámpa adatain 10 kliensnél 198–214 ms, 25 kliensnél 395–440 ms, 50 kliensnél 752–1 235 ms közötti HTTP p95 adódott. A három mód egybefüggő szakasza és a visszaállási ellenőrzés lezárult. A produkciós alapértékek változatlanok. A hosztolt staging méréshez külön, szintetikus PostgreSQL- és Redis-környezet, azonos régió, legalább két példány, teszt szolgáltatói adapterek, és rögzített CPU-, kapcsolat- és késleltetési profil szükséges. A helyi méréstől külön kell naplózni a költséget, Redis-parancsok és adatforgalom számát, valamint a példányszám és az írási arány hatását.
+
+### Egybefüggő vegyes terhelés
+
+| Mód | Idő, s | HTTP | HTTP/s | Művelet/s | HTTP p50 / p95 / p99 / max, ms | Hiba / timeout | Törzsek, GiB | Katalógus HIT/MISS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A · kikapcsolva | 1 800,11 | 127 051 | 70,58 | 67,22 | 9,60 / 75,30 / 162,53 / 1 000,34 | 0 / 0 | 0,93 | 0/0 |
+| B · Redis | 1 800,12 | 127 106 | 70,61 | 67,25 | 9,63 / 76,35 / 161,74 / 889,19 | 0 / 0 | 0,93 | 11 423/3 104 |
+| C · Redis és LRU | 1 800,15 | 129 904 | 72,16 | 68,73 | 8,28 / 65,40 / 140,77 / 1 898,97 | 0 / 0 | 0,95 | 11 715/3 129 |
+
+Az üzleti műveletek és a műveletenkénti HTTP p50/p95/p99/max, a ritka hibák, a timeoutok és a törzsméretek a JSONL-szakaszrekordokban szerepelnek. A HTTP-hibák és az üzleti invariánsok külön ellenőrzést kaptak. A táblázat egy futás eredménye módonként. [Nyers szakaszrekordok](Backend/test/performance/evidence/phase27)
+
+### Rámpa és csúcs
+
+| Mód | 10 kliens p95, ms | 25 kliens p95, ms | 50 kliens p95, ms | 100 kliens p95, ms | 100 kliens p99, ms | 100 kliens hiba / timeout |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 214,0 | 439,9 | 1 002,4 | 1 789,9 | 2 900,4 | 0 / 0 |
+| B | 200,4 | 395,1 | 1 235,2 | 1 623,2 | 3 221,2 | 0 / 0 |
+| C | 197,7 | 400,8 | 751,8 | 1 195,4 | 2 254,4 | 0 / 0 |
+
+### Erőforrások
+
+| Mód | Backend CPU, mag | RSS-csúcs, MiB példányonként | GC utáni heap, MiB példányonként | PG csúcs: kapcsolat / zárvárás / nyitott tétlen | SQL steady | Redis csúcs, MiB / kulcs | Redis steady parancs / ki MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 0,256 | 363,8 / 369,2 | 50,7 / 50,7 | 21 / 9 / 5 | 642 028 | 1,11 / 0 | 399 / 1,90 |
+| B | 0,252 | 355,9 / 361,2 | 51,3 / 51,4 | 21 / 5 / 3 | 645 290 | 5,24 / 113 | 33 807 / 324,32 |
+| C | 0,234 | 366,2 / 360,7 | 55,0 / 55,0 | 21 / 7 / 6 | 659 651 | 5,31 / 113 | 25 364 / 91,21 |
+
+### Memóriaidősor
+
+| Mód | Heap korai ablak, MiB | Heap 10. perc, MiB | Heap 20. perc, MiB | Heap utolsó perc, MiB | Heap kényszerített GC után, MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A | 164,7 / 161,4 | 77,5 / 95,4 | 85,5 / 75,0 | 76,0 / 74,7 | 50,7 / 50,7 |
+| B | 146,8 / 153,1 | 80,5 / 80,6 | 76,8 / 76,4 | 87,2 / 76,4 | 51,3 / 51,4 |
+| C | 171,7 / 153,9 | 86,7 / 89,0 | 75,9 / 77,0 | 82,5 / 76,7 | 55,0 / 55,0 |
+
+A párok a két backendpéldányt jelölik. A futás közbeni oszlopok normál GC melletti közel egyperces ablakok mediánjai. A kényszerített GC külön, a 65 másodperces kérésmentes helyreállás után futott. A PostgreSQL-pool, a Node heap total, RSS, external, ArrayBuffer, aktív erőforrások, valamint a Redis adatforgalom és TTL teljes idősora a nyers mintákban szerepel. A Promise-ok és a futásidejű figyelők száma a normál backend futásban nem kapott külön számlálót.
+
+### Üzleti invariánsok
+
+| Mód | Új rendelés = checkout-kulcs = készletlevonás | Idempotens ismétlés | Kártyás fizetés és számlázói mock | Webhook audit esemény | Negatív készlet / maradék foglalás / idegen termék |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A | 6 222 | 1 244 | 692 | 1 384 | 0 / 0 / 0 |
+| B | 6 227 | 1 245 | 692 | 1 384 | 0 / 0 / 0 |
+| C | 6 387 | 1 277 | 710 | 1 420 | 0 / 0 / 0 |
+
+A helyi LRU példányonként 128/128 elemig és 4,09/4,04 MiB payloadig jutott. A futás vége a foglalásokat, a megmaradt cache-verziókat, a publikált tárolt komponenseket, a kétpéldányos számlázói hívásokat és az egyszer használható kupon beváltását is ellenőrizte. A fizetési állapot és az összeg egyezett, a számlázói mock a rendelést kiállításra kész állapotig vitte. [Fizetési állapot nyers ellenőrzése](Backend/test/performance/evidence/phase27/durable-payment-invariants.jsonl)
+
+Az egyenletes szakaszok összesen 384 061 HTTP-kérést dolgoztak fel. A 100 klienses csúcs alatt minden mód hibamentes maradt, a p95 1,20–1,79 másodpercre nőtt. A tartós szakasz leglassabb műveletcsoportja mindhárom módban a Builder publikálása volt, 162–205 ms HTTP p95-tel. A C mód egyedi 1 899 ms maximuma szintén Builder-publikálásnál jelentkezett. Az analitika és a checkout is a lassabb csoportok közé tartozott. A PostgreSQL-ben a minták nem mutattak holtpontot, 10 másodpercnél hosszabb tranzakciót vagy ideiglenes fájlírást. Az SQL-számlálók az alkalmazás mellett a szintetikus fizetési előkészítés és a mintavétel utasításait is tartalmazzák. A 159/162/132 készletütközés elvárt 409-es válasz volt, a készletvédelmi feltételt érvényesítve.
+
+Redis-eviction nem történt. A B/C mód 3 030/3 084 kulcslejáratot regisztrált az egyenletes szakaszban. A 65 másodperces kérésmentes helyreállás végén a vizsgált prefixen nulla Redis-katalóguskulcs és nulla feltöltési lease maradt. A helyi LRU a lejárt elemet hozzáféréskor vagy a méretkorlát elérésekor távolítja el. A terhelés végén a heap mindhárom módban a korai ablak alá tért vissza. A futás a megfigyelt backend-heapen nem mutatott folyamatos növekedést.
+
+### Feltételes cache-ajánlás
+
+- **Cache kikapcsolva.** Írásintenzív vagy ritkán újraolvasott oldalaknál az A mód az egyszerű kiindulópont. A 60% komponensírásos mintában ez adta a legalacsonyabb p95-öt.
+- **Megosztott Redis.** A B mód a meleg, sokszor újraolvasott komponensprofilban javította a késleltetést. Az egyenletes vegyes terhelésben az A/B áteresztőképessége lényegében egyezett, a B mód p95-e 1,05 ms-mal magasabb volt.
+- **Redis és helyi LRU.** A C mód a helyi vegyes profilban 13,1%-kal alacsonyabb HTTP p95-öt és 2,2%-kal nagyobb áteresztőképességet adott A-hoz képest. A B módhoz képest 71,9%-kal csökkent a Redis kimenő forgalma. Ennek költsége példányonként mintegy 4 MiB cache-payload és a ritka, hosszú publikálási válasz. A C mód nagyobb ismétlődő olvasási aránynál és igazolt Redis-forgalmi költségnél vizsgálható tovább.
+
+A CPU, a tenanteloszlás és az írási arány adott volt, konfigurációnként egy hosszú futás készült. A production kapcsolók alapértéke kikapcsolt. A döntéshez külön, hosztolt staging összevetés szükséges. A mért alkalmazásforrás `874bb05677aa8890dcc6cb29c4e1a990bceb1152`, a három mérőprogram indulási commitja `49e19484afd9186e57f1ec53e8f8499c474bc195`. A pontos script-blob és minden időbélyeg a nyers állományokban szerepel. [A/B/C összehasonlítás](Backend/test/performance/evidence/phase27/comparison.jsonl)
 
 ## AUD-164 – Kiesés, helyreállás és kétpéldányos konzisztencia
 
@@ -115,3 +175,5 @@ PERF_SYNTHETIC=yes STRIPE_SECRET_KEY=sk_test_local_placeholder \
 ```
 
 A helyi PostgreSQL-en a futás után a `test/performance/soak-payment-audit.sql` olvasási próba ellenőrzi a fizetési szándékokat és az ismételt webhookokat. A helyi számlázói mockban a fizetett rendelések számlázásra kész állapotig jutnak. Ismételd meg a parancsot `redis` és `local` móddal. Az előméréshez `PERF_QUICK=yes PERF_STEADY_SECONDS=18` tartozik. A JSONL HTTP-statisztikái a választest elolvasásáig tartó időt mutatják. A bájtszám a HTTP-kérés és -válasz törzsének együttes UTF-8 mérete, a fejlécek és a kapcsolatkeretezés nélkül. Az üzleti művelet minden részlépést magában foglal. Külön sor rögzíti minden szakasz műveletenkénti eloszlását. A mintavétel normál GC mellett fut. A helyreállás végén egy külön, jelölt kényszerített GC-minta készül. A legtöbb erőforrásmutató öt másodpercenkénti pillanatfelvétel.
+
+A célzott írásarány- és TCP-késleltetés-próba ugyanilyen helyi környezetben a `PERF_WRITE_SWEEP=yes node test/performance/catalog-load.cjs`, illetve `PERF_COMPARE_LOCAL=yes node test/performance/catalog-load.cjs` paranccsal fut. A valódi kieséspróba `PERF_DOCKER_OUTAGES=yes node test/performance/dependency-recovery.cjs` paranccsal indítható. A két, külön erre létrehozott konténer neve `codex-p27-outage-pg` és `codex-p27-outage-redis`, az adatbázisé `codex_phase15p27physicalperf`. A segédprogram a konténerek loopback portjait az indítás előtt ellenőrzi.
