@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { AuditLogService } from '../audit-log/audit-log.service';
@@ -12,6 +12,7 @@ describe('Notification inbox isolation', () => {
   const user = 'fixture-buyer';
   const store = 'fixture-shop';
   const repo = { findAndCount: jest.fn(), countBy: jest.fn(), delete: jest.fn() };
+  const recipients = { findAndCount: jest.fn() };
   let inbox: NotificationService;
 
   beforeEach(async () => {
@@ -21,7 +22,7 @@ describe('Notification inbox isolation', () => {
         NotificationService,
         { provide: getRepositoryToken(Notification), useValue: repo },
         { provide: getRepositoryToken(Store), useValue: {} },
-        { provide: getRepositoryToken(User), useValue: {} },
+        { provide: getRepositoryToken(User), useValue: recipients },
         { provide: SystemSettingsService, useValue: {} },
         { provide: AuditLogService, useValue: {} },
       ],
@@ -40,6 +41,23 @@ describe('Notification inbox isolation', () => {
     });
     expect(repo.countBy).toHaveBeenCalledWith({ user_id: user, store_id: store, is_read: false });
     expect(await inbox.findPageByUser(user, 8, 2, store)).toEqual({ items: [], total: 7, unreadCount: 5, nextOffset: null });
+  });
+
+  it('rejects unusable recipient searches before reading the account directory', async () => {
+    const page = { page: 1, limit: 10, offset: 0 };
+    await expect(inbox.listRecipientOptions('USER', ['invalid'], page)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(inbox.listRecipientOptions('USER', 'x'.repeat(121), page)).rejects.toBeInstanceOf(BadRequestException);
+    expect(recipients.findAndCount).not.toHaveBeenCalled();
+  });
+
+  it('exposes only the selected directory fields and uses email for an unnamed recipient', async () => {
+    recipients.findAndCount.mockResolvedValue([[{
+      id: user, username: null, email: 'fixture@example.test', password: 'internal fixture',
+    }], 1]);
+    expect(await inbox.listRecipientOptions('USER', 'fixture', { page: 1, limit: 10, offset: 0 })).toEqual({
+      items: [{ id: user, name: 'fixture@example.test', detail: 'fixture@example.test' }],
+      total: 1, page: 1, limit: 10,
+    });
   });
 
   it('never retries deletion without the user predicate when a notification is not found', async () => {

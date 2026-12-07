@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Order } from '../order/entities/order.entity';
@@ -67,5 +67,41 @@ describe('Store analytics boundaries', () => {
       ['orders.status <> :cancelled', { cancelled: 'CANCELLED' }],
       ['orders.status <> :cancelled', { cancelled: 'CANCELLED' }],
     ]);
+  });
+
+  it('does not read aggregates for a shop that disappeared after authorization', async () => {
+    existsBy.mockResolvedValueOnce(false);
+    await expect(analytics.getStoreAnalytics(storeId, actor)).rejects.toBeInstanceOf(NotFoundException);
+    expect(createQueryBuilder).not.toHaveBeenCalled();
+    expect(countBy).not.toHaveBeenCalled();
+  });
+
+  it('keeps platform registration and shop counts cumulative over a shared calendar', async () => {
+    const growthQuery = (rows: { date: string; count: string }[]) => ({
+      select: jest.fn().mockReturnThis(), addSelect: jest.fn().mockReturnThis(),
+      groupBy: jest.fn().mockReturnThis(), getRawMany: jest.fn().mockResolvedValue(rows),
+    });
+    const shops = growthQuery([{ date: '2025-01-03', count: '1' }, { date: '2024-01-03', count: '2' }]);
+    const users = growthQuery([{ date: '2024-01-03', count: '3' }, { date: '2025-02-01', count: '1' }]);
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        AnalyticsService,
+        { provide: StoreAccessService, useValue: { validateStoreAccess: authorize } },
+        { provide: getRepositoryToken(Order), useValue: { createQueryBuilder } },
+        { provide: getRepositoryToken(Product), useValue: {} },
+        { provide: getRepositoryToken(Store), useValue: { createQueryBuilder: () => shops } },
+        { provide: getRepositoryToken(User), useValue: { createQueryBuilder: () => users } },
+        { provide: getRepositoryToken(WebhookEvent), useValue: { count: async () => 2 } },
+      ],
+    }).compile();
+    try {
+      const result = await moduleRef.get(AnalyticsService).getPlatformAnalytics(true);
+      expect(result.platformGrowth).toEqual([
+        { date: '2024-01-03', stores: 2, users: 3 },
+        { date: '2025-01-03', stores: 3, users: 3 },
+        { date: '2025-02-01', stores: 3, users: 4 },
+      ]);
+      expect(result.globalStats.map(({ value }) => value)).toEqual(['3 db', '4 fő', '0 Ft', '2']);
+    } finally { await moduleRef.close(); }
   });
 });
