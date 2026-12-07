@@ -49,7 +49,7 @@ export class NotificationController {
   }
 
   @Get('my-notifications')
-  async getMyNotifications(@Request() req) {
+  async getMyNotifications(@Request() req: { user: { userId: string } }) {
     return this.notificationService.findAllByUser(req.user.userId);
   }
 
@@ -84,12 +84,12 @@ export class NotificationController {
   }
 
   @Patch('read-all')
-  async markMyNotificationsAsRead(@Request() req) {
+  async markMyNotificationsAsRead(@Request() req: { user: { userId: string } }) {
     return this.notificationService.markAllAsRead(req.user.userId);
   }
 
   @Delete('delete-all')
-  async deleteAllMyNotifications(@Request() req) {
+  async deleteAllMyNotifications(@Request() req: { user: { userId: string } }) {
     return this.notificationService.removeAllByUser(req.user.userId);
   }
 
@@ -98,17 +98,17 @@ export class NotificationController {
   // =========================================================
 
   @Get('store/:storeId')
-  async getStoreNotifications(@Param('storeId') storeId: string, @Request() req) {
+  async getStoreNotifications(@Param('storeId') storeId: string, @Request() req: { user: { userId: string } }) {
     return this.notificationService.findAllByUser(req.user.userId, storeId);
   }
 
   @Patch('store/:storeId/read-all')
-  async markAllAsReadForStore(@Param('storeId') storeId: string, @Request() req) {
+  async markAllAsReadForStore(@Param('storeId') storeId: string, @Request() req: { user: { userId: string } }) {
     return this.notificationService.markAllAsRead(req.user.userId, storeId);
   }
 
   @Delete('store/:storeId/delete-all')
-  async deleteAllForStore(@Param('storeId') storeId: string, @Request() req) {
+  async deleteAllForStore(@Param('storeId') storeId: string, @Request() req: { user: { userId: string } }) {
     return this.notificationService.removeAllByUser(req.user.userId, storeId);
   }
 
@@ -117,7 +117,7 @@ export class NotificationController {
   // =========================================================
 
   @Delete(':id')
-  async deleteNotification(@Param('id') id: string, @Request() req) {
+  async deleteNotification(@Param('id') id: string, @Request() req: { user: { userId: string } }) {
     await this.notificationService.removeForUser(id, req.user.userId);
     return { success: true };
   }
@@ -173,7 +173,7 @@ export class NotificationController {
   async sendStoreMarketing(
     @Param('storeId', ParseUUIDPipe) storeId: string,
     @Body() body: { message: string },
-    @Request() req,
+    @Request() req: { user: { userId: string; role?: string; email?: string } },
   ) {
     if (typeof body?.message !== 'string' || !body.message.trim()) {
       throw new BadRequestException('Az üzenet nem lehet üres!');

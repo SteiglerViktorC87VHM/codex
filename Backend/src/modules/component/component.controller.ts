@@ -1,3 +1,4 @@
+import type { StoreActor } from '../store-team/store-access.service';
 import { SaveBuilderDto } from './dto/save-builder.dto';
 import { Controller, Get, Post, Put, Body, Patch, Param, Delete, UseInterceptors, UseGuards, Request, ParseUUIDPipe, Header, Headers } from '@nestjs/common';
 import { parseBuilderRevision } from './builder-revision';
@@ -36,8 +37,8 @@ export class ComponentController {
   @Put('page/:pageId/sync')
   syncByPage(
     @Param('pageId', ParseUUIDPipe) pageId: string,
-    @Body() components: any[],
-    @Request() req
+    @Body() components: unknown,
+    @Request() req: { user?: StoreActor }
   ) {
     return this.componentService.syncByPage(pageId, components, req.user);
   }
@@ -47,7 +48,7 @@ export class ComponentController {
   @Roles(Role.STORE_OWNER, Role.ADMIN)
   @Get('store/:storeId/builder-revision')
   @Header('Cache-Control', 'no-store')
-  getBuilderRevision(@Param('storeId', ParseUUIDPipe) storeId: string, @Request() req) {
+  getBuilderRevision(@Param('storeId', ParseUUIDPipe) storeId: string, @Request() req: { user?: StoreActor }) {
     return this.componentService.getBuilderRevision(storeId, req.user);
   }
 
@@ -58,7 +59,7 @@ export class ComponentController {
   saveBuilder(
     @Param('storeId', ParseUUIDPipe) storeId: string,
     @Body() payload: SaveBuilderDto,
-    @Request() req,
+    @Request() req: { user?: StoreActor },
     @Headers('x-builder-revision') revision?: string,
   ) {
     return revision === undefined
@@ -71,7 +72,7 @@ export class ComponentController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.STORE_OWNER, Role.ADMIN)
   @Post()
-  create(@Body() createComponentDto: CreateComponentDto, @Request() req) {
+  create(@Body() createComponentDto: CreateComponentDto, @Request() req: { user?: StoreActor }) {
     return this.componentService.create(createComponentDto, req.user);
   }
 
@@ -83,7 +84,7 @@ export class ComponentController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateComponentDto: UpdateComponentDto,
-    @Request() req
+    @Request() req: { user?: StoreActor }
   ) {
     return this.componentService.update(id, updateComponentDto, req.user);
   }
@@ -93,7 +94,7 @@ export class ComponentController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.STORE_OWNER, Role.ADMIN)
   @Delete(':id')
-  remove(@Param('id', ParseUUIDPipe) id: string, @Request() req) {
+  remove(@Param('id', ParseUUIDPipe) id: string, @Request() req: { user?: StoreActor }) {
     return this.componentService.remove(id, req.user);
   }
 

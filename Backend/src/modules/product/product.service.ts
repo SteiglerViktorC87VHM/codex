@@ -1,3 +1,5 @@
+import type { CreateProductDto } from './dto/create-product.dto';
+import type { UpdateProductDto } from './dto/update-product.dto';
 import { ListPage, paginated } from '../../config/list-page';
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException, ConflictException, Inject } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
@@ -11,6 +13,19 @@ import { ProductReservation } from './entities/product-reservation.entity';
 import { NotificationService } from '../notification/notification.service';
 import { SystemSettingsService } from '../system-settings/system-settings.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+
+export type ProductActor = { userId?: string; storeId?: string; role?: string | string[]; roles?: string | string[] };
+type ProductQuery = { storeId?: string; search?: string; minPrice?: string | number; maxPrice?: string | number };
+type ProductValues<T> = Omit<T, 'compareAtPrice' | 'weight'> & {
+  compareAtPrice?: number | null | '';
+  weight?: number | null | '';
+};
+type ProductPatch = ProductValues<UpdateProductDto> & { storeId?: unknown; store_id?: unknown; store?: unknown };
+
+function isProductAdmin(actor?: ProductActor): boolean {
+  const role = actor?.role || actor?.roles;
+  return (Array.isArray(role) ? role : [role]).some(value => typeof value === 'string' && value.toUpperCase() === 'ADMIN');
+}
 
 @Injectable()
 export class ProductService {
@@ -168,7 +183,7 @@ export class ProductService {
     return product;
   }
 
-  async create(storeId: string, createProductDto: any, user: any) {
+  async create(storeId: string, createProductDto: ProductValues<CreateProductDto>, user: ProductActor | undefined) {
     this.assertValidStock(createProductDto.stock);
     const store = await this.storeService.findOne(storeId);
     if (!store) throw new NotFoundException('A bolt nem található!');
@@ -210,7 +225,7 @@ export class ProductService {
       category: category,
     });
 
-    const savedProduct = (await this.productRepository.save(product)) as unknown as Product;
+    const savedProduct = await this.productRepository.save(product);
 
     await this.cacheManager.del(`/product/store/${storeId}`);
     await this.cacheManager.del('/product');
@@ -270,15 +285,11 @@ export class ProductService {
     return product;
   }
 
-  async findAll(currentUser: any, query: any, page?: ListPage) {
+  async findAll(currentUser: ProductActor | undefined, query: ProductQuery, page?: ListPage) {
     const { storeId, search, minPrice, maxPrice } = query;
 
     // Biztonságos admin ellenőrzés (kezeli a stringet, tömböt, kis/nagybetűt)
-    const rawRoles = currentUser?.role || currentUser?.roles;
-    const userRoles = Array.isArray(rawRoles) ? rawRoles : [rawRoles];
-    const isAdmin = userRoles.some(
-      (r) => typeof r === 'string' && r.toUpperCase() === 'ADMIN',
-    );
+    const isAdmin = isProductAdmin(currentUser);
 
     const qb = this.productRepository
       .createQueryBuilder('product')
@@ -320,13 +331,8 @@ export class ProductService {
     return product;
   }
 
-  private assertProductStoreAccess(product: Product, user: any, authorizedStoreId?: string): void {
-    const rawRoles = user?.role || user?.roles;
-    const roles = Array.isArray(rawRoles) ? rawRoles : [rawRoles];
-    const isAdmin = roles.some(
-      (role) => typeof role === 'string' && role.toUpperCase() === 'ADMIN',
-    );
-    if (isAdmin) return;
+  private assertProductStoreAccess(product: Product, user: ProductActor | undefined, authorizedStoreId?: string): void {
+    if (isProductAdmin(user)) return;
 
     // A ténylegesen betöltött termék boltját kell ellenőrizni,
     // nem elég, hogy a kérésben szereplő bolthoz van jogosultság.
@@ -342,7 +348,7 @@ export class ProductService {
     }
   }
 
-  private async lockProduct(manager: EntityManager, id: string, user: any, authorizedStoreId?: string) {
+  private async lockProduct(manager: EntityManager, id: string, user: ProductActor | undefined, authorizedStoreId?: string) {
     // First lock the actual product row; only then load relations (no joined FOR UPDATE).
     const locked = await manager.findOne(Product, { where: { id }, lock: { mode: 'pessimistic_write' } });
     if (!locked) throw new NotFoundException('A termék nem található!');
@@ -370,7 +376,7 @@ export class ProductService {
     return { reserved, holds };
   }
 
-  async update(id: string, updateProductDto: any, user: any, authorizedStoreId?: string) {
+  async update(id: string, updateProductDto: ProductPatch, user: ProductActor | undefined, authorizedStoreId?: string) {
     const { updatedProduct, changes, storeId } = await this.productRepository.manager.transaction(async manager => {
       const product = await this.lockProduct(manager, id, user, authorizedStoreId);
       const storeId = product.storeId ?? product.store.id;
@@ -462,7 +468,7 @@ export class ProductService {
     return updatedProduct;
   }
 
-  async remove(id: string, user: any, authorizedStoreId?: string) {
+  async remove(id: string, user: ProductActor | undefined, authorizedStoreId?: string) {
     const { storeId, categoryId, deletedSnapshot } = await this.productRepository.manager.transaction(async manager => {
       const product = await this.lockProduct(manager, id, user, authorizedStoreId);
       const { holds } = await this.protectedHolds(manager, id);

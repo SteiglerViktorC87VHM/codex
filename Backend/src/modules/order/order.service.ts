@@ -42,7 +42,7 @@ export class OrderService {
   ) {}
 
   private extractOrderSnapshot(order: Omit<Order, "store">) {
-    const plain = { ...(order as unknown as Record<string, any>) };
+    const plain: Record<string, unknown> = { ...order };
     delete plain.items;
     delete plain.store;
     delete plain.user;
@@ -51,8 +51,8 @@ export class OrderService {
   }
 
   private buildOrderDiff(
-    beforeSnapshot: Record<string, any>,
-    afterSnapshot: Record<string, any>,
+    beforeSnapshot: Record<string, unknown>,
+    afterSnapshot: Record<string, unknown>,
     touchedKeys?: string[],
   ) {
     const diff: Record<string, { before: unknown; after: unknown }> = {};
@@ -79,7 +79,7 @@ export class OrderService {
     _amount: number,
     orderId: string,
     _storeId: string,
-    _cartItems?: any[],
+    _cartItems?: unknown[],
     _sessionId?: string,
     actor?: StoreActor,
     guestCheckoutToken?: unknown,
@@ -240,7 +240,7 @@ export class OrderService {
     return { clientSecret: result.clientSecret };
   }
 
-  async create(createOrderDto: CreateOrderDto, actor?: StoreActor, idempotencyKey?: unknown) {
+  async create(createOrderDto: CreateOrderDto & { storeId?: string }, actor?: StoreActor, idempotencyKey?: unknown) {
     if (actor != null) this.requireOrderActor(actor);
     const requestedUserId = createOrderDto.user_id;
     if (requestedUserId != null && (!actor || requestedUserId !== actor.userId)) {
@@ -255,7 +255,7 @@ export class OrderService {
       throw new BadRequestException('Nem támogatott fizetési mód!');
     }
     const isCash = paymentMethod === 'cash';
-    const storeId = (createOrderDto as any).store_id || (createOrderDto as any).storeId;
+    const storeId = createOrderDto.store_id || createOrderDto.storeId;
     if (!storeId) throw new BadRequestException('Hiányzik a bolt azonosítója!');
     // A publikus controller megköveteli a kulcsot; a korábbi belső hívások kompatibilisek.
     let keyHash: string | undefined;
@@ -284,8 +284,8 @@ export class OrderService {
         'checkout-request:v1', storeId, authenticatedUserId ?? null, paymentMethod,
         createOrderDto.customerName, createOrderDto.customerEmail, createOrderDto.phone,
         createOrderDto.city, createOrderDto.address,
-        String((createOrderDto as any).couponCode ?? '').trim().toUpperCase(),
-        (createOrderDto as any).subscribeToNewsletter ?? null,
+        String(createOrderDto.couponCode ?? '').trim().toUpperCase(),
+        createOrderDto.subscribeToNewsletter ?? null,
         [...quantities].sort(([a], [b]) => a.localeCompare(b)),
         ...(createOrderDto.shippingZip == null ? [] : [createOrderDto.shippingZip]),
       ]));
@@ -399,7 +399,7 @@ export class OrderService {
       let appliedCouponId: string | null = null;
       let discountAmount = 0;
 
-      const rawCouponCode = (createOrderDto as any).couponCode;
+      const rawCouponCode = createOrderDto.couponCode;
       if (rawCouponCode && String(rawCouponCode).trim()) {
         const couponResult = await this.couponService.consumeCouponInTransaction(
           storeId,
@@ -459,7 +459,7 @@ export class OrderService {
 
       // Felhasználói hírlevél preferenciák frissítése a checkout alapján
       if (savedOrder.user_id) {
-        const subscribeToNewsletter = (createOrderDto as any).subscribeToNewsletter;
+        const subscribeToNewsletter = createOrderDto.subscribeToNewsletter;
 
         if (storeId && typeof subscribeToNewsletter === 'boolean') {
           const user = await manager.findOne(User, { where: { id: savedOrder.user_id } });

@@ -166,8 +166,10 @@ export class InstalledPluginService {
 
   private async persist(repo: Repository<InstalledPlugin>, install: InstalledPlugin) {
     try { return await repo.save(install); }
-    catch (error: any) {
-      if (error?.code === '23505' || error?.driverError?.code === '23505') {
+    catch (error) {
+      const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+      const driver = error && typeof error === 'object' && 'driverError' in error ? error.driverError : undefined;
+      if (code === '23505' || (driver && typeof driver === 'object' && 'code' in driver && driver.code === '23505')) {
         throw new ConflictException('A plugin már telepítve van ebben a boltban.');
       }
       throw error;

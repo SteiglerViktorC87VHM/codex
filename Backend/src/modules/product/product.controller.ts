@@ -1,6 +1,6 @@
 import { listPage } from '../../config/list-page';
 import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Request, Query, Header, ParseUUIDPipe } from '@nestjs/common';
-import { ProductService } from './product.service';
+import { ProductService, type ProductActor } from './product.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -74,7 +74,7 @@ export class ProductController {
   async create(
     @Param('storeId', ParseUUIDPipe) storeId: string,
     @Body() createProductDto: CreateProductDto, 
-    @Request() req
+    @Request() req: { user?: ProductActor; authorizedStoreId?: string }
   ) {
     return await this.productService.create(storeId, createProductDto, req.user);
   }
@@ -82,7 +82,7 @@ export class ProductController {
   @Get()
   @Roles(Role.ADMIN, Role.STORE_OWNER) // Ez a platform szintű globális lista, itt marad a régi!
   async findAll(
-    @Request() req,
+    @Request() req: { user?: ProductActor },
     @Query() query: { storeId?: string; search?: string; minPrice?: number; maxPrice?: number; page?: string; limit?: string }
   ) {
     const pagination = listPage(query.page, query.limit);
@@ -101,14 +101,14 @@ export class ProductController {
   async update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateProductDto: UpdateProductDto,
-    @Request() req
+    @Request() req: { user?: ProductActor; authorizedStoreId?: string }
   ) {
     return await this.productService.update(id, updateProductDto, req.user, req.authorizedStoreId);
   }
 
   @Delete(':id')
   @RequireStorePermission('canManageProducts') // <-- ÚJ JOG! (Frontendről küldeni kell a storeId-t a Query-ben, pl: ?storeId=...)
-  async remove(@Param('id', ParseUUIDPipe) id: string, @Request() req) {
+  async remove(@Param('id', ParseUUIDPipe) id: string, @Request() req: { user?: ProductActor; authorizedStoreId?: string }) {
     return await this.productService.remove(id, req.user, req.authorizedStoreId);
   }
 }

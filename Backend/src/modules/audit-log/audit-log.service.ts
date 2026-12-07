@@ -9,12 +9,12 @@ import { auditMetadata } from './audit-metadata';
 import { Role } from '../user/enum/role.enum';
 
 export interface RecordAuditLogInput {
-  user?: any;
+  user?: { userId?: string; sub?: string; id?: string; role?: unknown; roles?: unknown } | null;
   storeId?: string | null;
   action: string;
   entityType: string;
   entityId?: string | null;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
   ipAddress?: string | null;
 }
 
@@ -39,9 +39,8 @@ export class AuditLogService {
       const actorUserId =
         input.user?.userId || input.user?.sub || input.user?.id || null;
       const rawRoles = input.user?.role || input.user?.roles;
-      const actorRole = Array.isArray(rawRoles)
-        ? rawRoles[0] || null
-        : rawRoles || null;
+      const primaryRole: unknown = Array.isArray(rawRoles) ? rawRoles[0] : rawRoles;
+      const actorRole = typeof primaryRole === 'string' && primaryRole ? primaryRole : null;
 
       const entry = this.auditLogRepository.create({
         actorUserId,

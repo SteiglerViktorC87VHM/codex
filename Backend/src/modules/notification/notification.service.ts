@@ -243,7 +243,7 @@ export class NotificationService {
   async sendStoreMarketing(
     storeId: string,
     message: string,
-    actor?: any,
+    actor?: { userId?: string; role?: string; email?: string },
   ): Promise<{ success: boolean; count: number }> {
     const settings = await this.systemSettingsService.getSettings();
     const cooldownDays = settings.marketing_cooldown_days ?? 7;
