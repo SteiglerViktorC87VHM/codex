@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { User } from '../user/entities/user.entity';
 import { UserService } from '../user/user.service';
 import { JwtService } from '@nestjs/jwt';
 import { randomUUID } from 'node:crypto';
@@ -16,11 +17,11 @@ export class AuthService {
     @InjectRepository(RevokedAccessToken) private readonly revokedTokens: Repository<RevokedAccessToken>,
   ) {}
 
-  async validateUser(email: string, pass: string): Promise<any> {
+  async validateUser(email: string, pass: string): Promise<Omit<User, 'password'> | null> {
     if (!email || !pass) return null;
     const user = await this.userService.findOneByEmail(email);
     if (user && (await bcrypt.compare(pass, user.password))) {
-      const { password, ...result } = user;
+      const { password: _password, ...result } = user;
       return result;
     }
     return null;
@@ -41,7 +42,7 @@ export class AuthService {
     `, [session.tokenHash, session.expiresAt]);
   }
 
-  async login(user: any) {
+  async login(user: Pick<User, 'id' | 'email' | 'role'> & Partial<Pick<User, 'username' | 'passwordVersion'>>) {
     const payload = {
       email: user.email,
       sub: user.id,

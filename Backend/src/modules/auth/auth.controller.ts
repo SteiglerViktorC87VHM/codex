@@ -19,6 +19,7 @@ import { RolesGuard } from './guards/roles.guard';
 import { Roles } from './decorators/roles.decorator';
 import { Role } from '../user/enum/role.enum';
 
+import type { Request } from 'express';
 import type { AccessTokenRequest } from './access-token-session';
 
 export class LoginDto {
@@ -47,9 +48,10 @@ export class AuthController {
       required: ['email', 'password'],
     },
   })
-  async login(@Body() loginDto: any, @Req() req: any) {
-    const email = typeof loginDto?.email === 'string' ? loginDto.email.trim() : '';
-    const password = typeof loginDto?.password === 'string' ? loginDto.password : '';
+  async login(@Body() body: unknown, @Req() req: Request) {
+    const input = typeof body === 'object' && body !== null ? body : {};
+    const email = 'email' in input && typeof input.email === 'string' ? input.email.trim() : '';
+    const password = 'password' in input && typeof input.password === 'string' ? input.password : '';
 
     const user = await this.authService.validateUser(email, password);
 

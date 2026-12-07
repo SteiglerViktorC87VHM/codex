@@ -17,3 +17,17 @@ describe('LoginAuditService client address', () => {
     expect(service.extractIp({ ip: 'synthetic.invalid' })).toBeNull();
   });
 });
+
+describe('LoginAuditService geolocation responses', () => {
+  const service = new LoginAuditService({} as Repository<LoginAuditLog>);
+  afterEach(() => jest.restoreAllMocks());
+
+  it('uses valid strings and drops non-text fields before persisting audit metadata', async () => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({
+      success: true, country: 'Fixture', region: { name: 'Unexpected shape' }, city: 12,
+    }));
+    await expect(service.resolveGeoLocation('192.0.2.1')).resolves.toEqual({
+      country: 'Fixture', region: null, city: null,
+    });
+  });
+});

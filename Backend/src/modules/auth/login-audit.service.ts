@@ -1,8 +1,11 @@
+import type { Request } from 'express';
 import { isIP } from 'node:net';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { LoginAuditLog } from './entities/login-audit-log.entity';
+
+type LoginAuditRequest = Partial<Pick<Request, 'ip' | 'headers'>> & { socket?: Pick<Request['socket'], 'remoteAddress'> };
 
 export interface GeoLocationInfo {
   country: string | null;
@@ -17,7 +20,7 @@ export class LoginAuditService {
     private readonly loginAuditRepo: Repository<LoginAuditLog>,
   ) {}
 
-  extractIp(req: any): string | null {
+  extractIp(req: LoginAuditRequest | null | undefined): string | null {
     const ip = req?.ip ?? req?.socket?.remoteAddress;
     if (typeof ip !== 'string') return null;
     const normalized = ip.replace(/^::ffff:/i, '');
@@ -69,14 +72,14 @@ export class LoginAuditService {
       if (!res.ok) {
         return { country: null, region: null, city: null };
       }
-      const data: any = await res.json();
-      if (data?.success === false) {
+      const data: unknown = await res.json();
+      if (typeof data !== 'object' || data === null || ('success' in data && data.success === false)) {
         return { country: null, region: null, city: null };
       }
       return {
-        country: data?.country || null,
-        region: data?.region || null,
-        city: data?.city || null,
+        country: 'country' in data && typeof data.country === 'string' ? data.country || null : null,
+        region: 'region' in data && typeof data.region === 'string' ? data.region || null : null,
+        city: 'city' in data && typeof data.city === 'string' ? data.city || null : null,
       };
     } catch {
       return { country: null, region: null, city: null };
@@ -116,7 +119,7 @@ export class LoginAuditService {
   }
 
   async recordLoginAttempt(params: {
-    req: any;
+    req: LoginAuditRequest;
     attemptedEmail?: string | null;
     user?: {
       id?: string;

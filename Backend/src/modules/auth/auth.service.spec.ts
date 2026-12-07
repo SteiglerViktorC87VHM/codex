@@ -1,3 +1,4 @@
+import { Role } from '../user/enum/role.enum';
 
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuthService } from './auth.service';
@@ -24,7 +25,7 @@ describe('AuthService', () => {
     id: 'test-user-id',
     email: 'test@example.com',
     username: 'testuser',
-    role: 'user',
+    role: Role.USER,
     password: bcrypt.hashSync(testPassword, 4),
   };
 

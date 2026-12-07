@@ -9,7 +9,9 @@ import { CreateStoreRoleDto } from './dto/create-role.dto';
 import { InviteMemberDto } from './dto/invite-member.dto';
 import { NotificationService } from '../notification/notification.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
-import { StoreAccessService, TEAM_PERMISSIONS, type TeamPermission } from './store-access.service';
+import { StoreAccessService, TEAM_PERMISSIONS, type StoreActor, type TeamPermission } from './store-access.service';
+
+type TeamActor = StoreActor & { sub?: string; id?: string };
 
 @Injectable()
 export class StoreTeamService {
@@ -33,7 +35,7 @@ export class StoreTeamService {
 
   // A csapatkezelés nem jogosít fel a saját jogokon túli jogok kiosztására.
   // A boltot a hívó metódus már betöltötte a tulajdonossal együtt.
-  private async getDelegationRole(store: Store, currentUser: any): Promise<StoreRole | null> {
+  private async getDelegationRole(store: Store, currentUser: TeamActor | undefined): Promise<StoreRole | null> {
     const isAdmin = typeof currentUser?.role === 'string' &&
       currentUser.role.toUpperCase() === 'ADMIN';
     if (isAdmin) return null;
@@ -71,7 +73,7 @@ export class StoreTeamService {
     });
   }
 
-  async createRole(storeId: string, dto: CreateStoreRoleDto, currentUser?: any) {
+  async createRole(storeId: string, dto: CreateStoreRoleDto, currentUser?: TeamActor) {
     const store = await this.storeRepo.findOne({ where: { id: storeId }, relations: ['owner'] });
     if (!store) throw new NotFoundException('A bolt nem található!');
     const actorRole = await this.getDelegationRole(store, currentUser);
@@ -110,7 +112,7 @@ export class StoreTeamService {
     return savedRole;
   }
 
-  async deleteRole(storeId: string, roleId: string, currentUser?: any) {
+  async deleteRole(storeId: string, roleId: string, currentUser?: TeamActor) {
     const role = await this.roleRepo.findOne({
       where: { id: roleId, store: { id: storeId } },
     });
@@ -149,7 +151,7 @@ export class StoreTeamService {
     return members.map(member => this.withoutMemberPassword(member));
   }
 
-  async inviteMember(storeId: string, dto: InviteMemberDto, currentUser?: any) {
+  async inviteMember(storeId: string, dto: InviteMemberDto, currentUser?: TeamActor) {
     const store = await this.storeRepo.findOne({
       where: { id: storeId },
       relations: ['owner'],
@@ -233,7 +235,7 @@ export class StoreTeamService {
     return this.withoutMemberPassword(savedMember);
   }
 
-  async removeMember(storeId: string, memberId: string, currentUser?: any) {
+  async removeMember(storeId: string, memberId: string, currentUser?: TeamActor) {
     const member = await this.memberRepo.findOne({
       where: { id: memberId, store: { id: storeId } },
       relations: ['user', 'role'],
