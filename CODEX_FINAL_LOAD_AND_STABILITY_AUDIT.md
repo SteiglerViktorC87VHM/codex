@@ -70,6 +70,16 @@ Két ellentétes futási sorrendben, egy backenddel és 25 klienssel futott a sz
 
 A Redis találati aránya már 10% komponensírásnál visszaesett. 30%-nál a B mód p95 előnye ebben a mintában eltűnt, 60%-nál mindkét cache-es mód p95-e magasabb volt. A rövid és változó eredmények alapján pontos átbillenési pont nem adható meg. A csak olvasó próba C módban közel 5,6 kB, B módban 35,3 MB Redis-forgalmat adott próbánként. A komponensprofil és a teljes kereskedelmi profil külön mérés. A 60%-os sor kevesebb HTTP-olvasást is jelent, ezért más írási arányhoz tartozó abszolút válaszidőkkel nem hasonlítható közvetlenül. [Írási arány nyers mintái](Backend/test/performance/evidence/phase27/write-sweep.jsonl)
 
+Az ugyanezen a forráson futó külön TCP-próba a PostgreSQL és Redis irányonkénti késleltetését is változtatta. Konfigurációnként négy ismétlés mediánja, az alábbi 25 klienses katalógusolvasáson. A 48 minta hibamentes. A késleltetést a helyi TCP-proxy adja hozzá, így a beállított szám a szállítási modell paramétere.
+
+| Beállított késleltetés, PG/Redis | A p95, ms | B p95, ms | C p95, ms |
+| --- | ---: | ---: | ---: |
+| 0/0 ms | 567,4 | 267,4 | 276,5 |
+| 4/0 ms | 348,4 | 250,0 | 181,3 |
+| 1/5 ms | 377,6 | 244,0 | 261,9 |
+
+A három cache-módot soron belül lehet összevetni. A próba meleg, nagyon szűk katalógusprofilt használ, a külön sorok futtatási zaját az abszolút számok is mutatják. A vegyes mérés alatti loopback ellenőrzésben a PostgreSQL `SELECT 1` p50 0,28–0,68 ms, a Redis `PING` p50 0,18–0,21 ms volt. [Katalógus TCP-késleltetés](Backend/test/performance/evidence/phase27/delayed-catalog.jsonl) · [Loopback minták](Backend/test/performance/evidence/phase27/round-trip.jsonl)
+
 ## Helyi regresszió
 
 72 backend csomag 1 734 tesztje, 51 PostgreSQL–Redis E2E-teszt és 27 frontend teszt sikerült. A HTTP-próba 138 regisztrált végpontot érintett. Mindkét build és TypeScript-ellenőrzés, két egymás utáni migráció, a sémaegyezés, a Builder-vázlatpróba és a Chromium akadálymentességi próba sikerült. A production függőségi audit a backendnél öt alacsony találatot jelzett, a frontendnél nullát. Új alkalmazásmigráció nincs.
