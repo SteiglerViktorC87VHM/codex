@@ -22,11 +22,21 @@ export function requireStripeDestination(config: unknown): string {
     throw new BadRequestException('A Stripe célfiók nincs beállítva.');
   }
   const descriptor = Object.getOwnPropertyDescriptor(config, 'destinationAccountId');
-  const destination = descriptor && 'value' in descriptor ? descriptor.value : undefined;
+  const destination: unknown = descriptor && 'value' in descriptor ? descriptor.value : undefined;
   if (typeof destination !== 'string' || !ACCOUNT_ID.test(destination)) {
     throw new BadRequestException('A Stripe célfiók nincs beállítva vagy érvénytelen.');
   }
   return destination;
+}
+
+function stripeRecord(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : undefined;
+}
+
+export function readStripeEventObject(payload: unknown): Record<string, unknown> | undefined {
+  return stripeRecord(stripeRecord(stripeRecord(payload)?.data)?.object);
 }
 
 export class StripeProvider implements IPaymentProvider {
@@ -44,7 +54,7 @@ export class StripeProvider implements IPaymentProvider {
     orderId: string,
     amount: number, 
     currency: string = 'huf', 
-    config?: any // <--- Itt fogadja az univerzális configot
+    config?: unknown
   ): Promise<{ clientSecret: string; paymentIntentId: string }> {
     if (typeof orderId !== 'string' || !isUUID(orderId)) {
       throw new BadRequestException('Érvénytelen rendelési azonosító.');
@@ -124,23 +134,21 @@ export class StripeProvider implements IPaymentProvider {
     return this.readOrCancel(intentId, true);
   }
 
-  mapWebhookEvent(rawPayload: any): UnifiedWebhookEvent | null {
-    if (rawPayload.type && rawPayload.data?.object?.object === 'payment_intent') {
-      const intent = rawPayload.data.object;
-      let unifiedStatus: 'SUCCEEDED' | 'FAILED' | 'PENDING' | 'CANCELLED' = 'PENDING';
-
-      if (rawPayload.type === 'payment_intent.succeeded') unifiedStatus = 'SUCCEEDED';
-      else if (rawPayload.type === 'payment_intent.payment_failed') unifiedStatus = 'FAILED';
-      else if (rawPayload.type === 'payment_intent.canceled') unifiedStatus = 'CANCELLED';
-
-      return {
-        provider: 'STRIPE',
-        orderId: intent.metadata?.order_id,
-        sessionId: intent.metadata?.session_id,
-        status: unifiedStatus,
-        rawPayload: rawPayload
-      };
-    }
-    return null;
+  mapWebhookEvent(rawPayload: unknown): UnifiedWebhookEvent | null {
+    const eventType = stripeRecord(rawPayload)?.type;
+    const intent = readStripeEventObject(rawPayload);
+    if (typeof eventType !== 'string' || !eventType || intent?.object !== 'payment_intent') return null;
+    const metadata = stripeRecord(intent.metadata);
+    let status: UnifiedWebhookEvent['status'] = 'PENDING';
+    if (eventType === 'payment_intent.succeeded') status = 'SUCCEEDED';
+    else if (eventType === 'payment_intent.payment_failed') status = 'FAILED';
+    else if (eventType === 'payment_intent.canceled') status = 'CANCELLED';
+    return {
+      provider: 'STRIPE',
+      orderId: typeof metadata?.order_id === 'string' ? metadata.order_id : undefined,
+      sessionId: typeof metadata?.session_id === 'string' ? metadata.session_id : undefined,
+      status,
+      rawPayload,
+    };
   }
 }

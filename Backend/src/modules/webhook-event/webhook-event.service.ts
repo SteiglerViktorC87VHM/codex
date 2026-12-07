@@ -1,3 +1,5 @@
+import { readStripeEventObject } from '../payment/providers/stripe.provider';
+import type { StoreActor } from '../store-team/store-access.service';
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Brackets, Raw } from 'typeorm';
@@ -29,7 +31,7 @@ export class WebhookEventService {
     private readonly notificationService: NotificationService,
   ) {}
 
-  private isAdmin(user: any) {
+  private isAdmin(user: StoreActor | undefined) {
     return typeof user?.role === 'string' && user.role.toLowerCase() === 'admin';
   }
 
@@ -39,7 +41,7 @@ export class WebhookEventService {
     return await this.webhookRepository.save(newEvent);
   }
 
-  async findAll(currentUser?: any, filters?: { search?: string; page?: string; limit?: string }) {
+  async findAll(currentUser?: StoreActor, filters?: { search?: string; page?: string; limit?: string }) {
     if (!currentUser?.userId) throw new ForbiddenException();
     const boundedInteger = (value: string | undefined, fallback: number, max: number) => {
       if (value === undefined) return fallback;
@@ -77,7 +79,7 @@ export class WebhookEventService {
     return paginated ? { items, page, limit, hasNext: rows.length > limit && page < 1000 } : items;
   }
   
-  async findOne(id: string, user: any) {
+  async findOne(id: string, user: StoreActor | undefined) {
     const event = await this.webhookRepository.findOne({
       where: { id },
       relations: [
@@ -117,6 +119,7 @@ async processPaymentWebhook(providerName: string, createDto: CreateWebhookEventD
     }
     const orderId = event.orderId;
     const succeeded = event.status === 'SUCCEEDED';
+    const stripeObject = readStripeEventObject(event.rawPayload);
     const nextStatus = succeeded ? 'PROCESSING' : 'CANCELLED';
 
     // A rendelés sorának zárolása megakadályozza ugyanazon rendelés
@@ -131,7 +134,7 @@ async processPaymentWebhook(providerName: string, createDto: CreateWebhookEventD
         return null;
       }
       if (lockedOrder.stripePaymentIntentId &&
-          (event.provider !== 'STRIPE' || event.rawPayload?.data?.object?.id !== lockedOrder.stripePaymentIntentId)) {
+          (event.provider !== 'STRIPE' || stripeObject?.id !== lockedOrder.stripePaymentIntentId)) {
         throw new BadRequestException('A fizetési esemény azonosítója eltér a mentett fizetéstől!');
       }
       if (!succeeded && lockedOrder.couponId != null &&
@@ -139,7 +142,7 @@ async processPaymentWebhook(providerName: string, createDto: CreateWebhookEventD
         throw new BadRequestException('A kuponnal foglalt fizetés megszakítása nem igazolt!');
       }
       if (lockedOrder.stripePaymentIntentId && event.status === 'CANCELLED') {
-        const intent = event.rawPayload?.data?.object;
+        const intent = stripeObject;
         if (intent?.currency !== 'huf' || intent?.amount !== Math.round(Number(lockedOrder.total) * 100) ||
             intent?.amount_received !== 0 || intent?.status !== 'canceled') {
           throw new BadRequestException('A fizetés végleges megszakítása nem igazolt!');
@@ -154,7 +157,7 @@ async processPaymentWebhook(providerName: string, createDto: CreateWebhookEventD
       if (succeeded) {
         // A Stripe-adapter HUF összeget a legkisebb egységben küld.
         if (event.provider === 'STRIPE') {
-          const intent = event.rawPayload?.data?.object;
+          const intent = stripeObject;
           const expected = Math.round(Number(order.total) * 100);
           if (!Number.isSafeInteger(expected) || expected <= 0 ||
               intent?.currency !== 'huf' || intent?.amount_received !== expected) {

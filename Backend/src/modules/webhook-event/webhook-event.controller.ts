@@ -1,3 +1,4 @@
+import type { StoreActor } from '../store-team/store-access.service';
 import { Controller, Header, Get, Post, Body, Param, ParseUUIDPipe, UseGuards, Request, Query } from '@nestjs/common';
 import { WebhookEventService } from './webhook-event.service';
 import { CreateWebhookEventDto } from './dto/create-webhook-event.dto';
@@ -30,7 +31,7 @@ export class WebhookEventController {
   // --- 2. KAPU: A LOGISZTIKÁNAK ÉS A PLUGINOKNAK ---
   @Post('logistics')
   @UseGuards(LogisticsWebhookGuard)
-  createLogisticsWebhook(@Body() createDto: LogisticsWebhookDto, @Request() req: any) {
+  createLogisticsWebhook(@Body() createDto: LogisticsWebhookDto, @Request() req: { verifiedLogisticsStoreId?: string }) {
     // ÚJ: Dedikált Logisztikai metódust hívunk!
     return this.webhookEventService.processLogisticsWebhook(createDto, req.verifiedLogisticsStoreId);
   }
@@ -42,7 +43,7 @@ export class WebhookEventController {
   @Header('Cache-Control', 'no-store')
   @Get()
   findAll(
-    @Request() req,
+    @Request() req: { user?: StoreActor },
     @Query('search') search?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
@@ -55,7 +56,7 @@ export class WebhookEventController {
   @UseGuards(JwtAuthGuard)
   @Header('Cache-Control', 'no-store')
   @Get(':id')
-  findOne(@Param('id', ParseUUIDPipe) id: string, @Request() req) { 
+  findOne(@Param('id', ParseUUIDPipe) id: string, @Request() req: { user?: StoreActor }) {
     return this.webhookEventService.findOne(id, req.user);
   }
 }

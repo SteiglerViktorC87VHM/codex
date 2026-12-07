@@ -161,6 +161,15 @@ describe('Stripe provider safety (real adapter and factory; mock Stripe SDK)', (
     expect(() => new StripeProvider()).toThrow(ServiceUnavailableException);
     expect(Stripe).toHaveBeenCalledTimes(1);
   });
+  it('does not expose malformed metadata as order or reservation identifiers', () => {
+    const raw = { type: 'payment_intent.succeeded', data: { object: {
+      object: 'payment_intent', metadata: { order_id: 23, session_id: ['fixture'] },
+    } } };
+    expect(provider.mapWebhookEvent(raw)).toMatchObject({
+      provider: 'STRIPE', status: 'SUCCEEDED', orderId: undefined, sessionId: undefined,
+    });
+    expect(provider.mapWebhookEvent(null)).toBeNull();
+  });
   it('SP-21 webhook event mapping remains compatible', () => {
     const raw = { type: 'payment_intent.succeeded', data: { object: { ...valid(), status: 'succeeded' } } };
     expect(provider.mapWebhookEvent(raw)).toEqual({ provider: 'STRIPE', orderId, sessionId: orderId, status: 'SUCCEEDED', rawPayload: raw });

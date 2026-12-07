@@ -1,3 +1,5 @@
+import type { Response } from 'express';
+import type { StoreActor } from '../store-team/store-access.service';
 import { BadRequestException, ConflictException, Controller, ForbiddenException, Get, Header, NotFoundException, Query, Request, Res, ServiceUnavailableException, UseGuards } from '@nestjs/common';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { isUUID } from 'class-validator';
@@ -97,7 +99,7 @@ export class StripeController {
   @Get('connect')
   @Header('Cache-Control', 'no-store')
   @Header('Referrer-Policy', 'no-referrer')
-  async connectStripe(@Query('storeId') storeId: string, @Request() req: any) {
+  async connectStripe(@Query('storeId') storeId: string, @Request() req: { user?: StoreActor }) {
     if (!uuid(storeId)) throw new BadRequestException('Érvénytelen boltazonosító.');
     if (!uuid(req?.user?.userId) || typeof req.user.role !== 'string' || !req.user.role.trim()) {
       throw new ForbiddenException('Érvényes bejelentkezés szükséges.');
@@ -158,7 +160,7 @@ export class StripeController {
   async handleStripeCallback(
     @Query('storeId') legacyStoreId: unknown,
     @Query('accountId') legacyAccountId: unknown,
-    @Res() res: any,
+    @Res() res: Response,
     @Query('state') state: unknown,
   ) {
     if (legacyStoreId !== undefined || legacyAccountId !== undefined ||

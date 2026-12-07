@@ -8,5 +8,5 @@ export class UnifiedWebhookEvent {
   orderId?: string;
   sessionId?: string; // A készletzároláshoz
   status?: UnifiedPaymentStatus;
-  rawPayload: any; // Eredeti adat megőrzése logoláshoz
+  rawPayload: unknown; // Eredeti adat megőrzése logoláshoz
 }

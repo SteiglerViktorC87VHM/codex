@@ -15,11 +15,11 @@ export interface IPaymentProvider {
     orderId: string,
     amount: number, 
     currency?: string, 
-    config?: any // <--- Itt már a plugin specifikus config objektum érkezik be
+    config?: unknown
   ): Promise<{ clientSecret: string; paymentIntentId: string }>;
 
   retrievePaymentIntent?(intentId: string): Promise<PaymentIntentState>;
   cancelPaymentIntent?(intentId: string): Promise<PaymentIntentState>;
 
-  mapWebhookEvent(rawPayload: any): UnifiedWebhookEvent | null;
+  mapWebhookEvent(rawPayload: unknown): UnifiedWebhookEvent | null;
 }
