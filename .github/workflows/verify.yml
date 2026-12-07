@@ -90,6 +90,17 @@ jobs:
           npx --no-install tsc --noEmit --incremental false
           npm test -- --maxWorkers=2 --coverage --coverageReporters=text-summary --coverageReporters=json-summary --coverageDirectory="$RUNNER_TEMP/backend-coverage"
           npm run build
+      - name: Backend type-safety lint budget
+        shell: bash
+        working-directory: Backend
+        run: |
+          report="$RUNNER_TEMP/backend-coverage/source-lint.json"
+          lint_status=0
+          ./node_modules/.bin/eslint "{src,apps,libs,test}/**/*.ts" --format json > "$report" || lint_status=$?
+          if [ "$lint_status" -gt 1 ]; then
+            exit "$lint_status"
+          fi
+          node ../.github/scripts/check-backend-lint.cjs "$report"
       - name: Verify PostgreSQL migrations
         working-directory: Backend
         run: |
