@@ -95,3 +95,7 @@ A kritikus elfogadás kiegészült az élő jogosultsági és rendelési próbá
 ## 27. fázis
 
 Az AUD-162–167 pontokban a három, egyenként 30 perces helyi vegyes futás, a kérésmentes helyreállás, a fizetési invariánsok és a Builder hosszabb munkamenete igazolt. A kiadási környezetben továbbra is szükséges az egyező szintetikus terhelés, a szolgáltatói tesztkörnyezet és a hálózati késleltetés mérése. A két produkciós katalóguscache-kapcsoló alapértéke kikapcsolt. [Tartós terhelési és stabilitási audit](CODEX_FINAL_LOAD_AND_STABILITY_AUDIT.md)
+
+## 28. fázis
+
+A helyi unit és PostgreSQL–Redis regresszió, mindkét production build és TypeScript-ellenőrzés, valamint a friss és ismételt migráció és a sémaegyezés sikerült. Új migráció nincs. A backend production audit öt alacsony találata kompatibilis automatikus javításra vár. A frontend production audit tiszta. A tényleges hosztolt kapacitás, a szolgáltatói tesztfiókok és a nyitott delegálási kombinációk külön elfogadási pontok maradnak. [Mérések és fennmaradó pontok](CODEX_FINAL_TYPE_SAFETY_AND_COVERAGE_AUDIT.md)

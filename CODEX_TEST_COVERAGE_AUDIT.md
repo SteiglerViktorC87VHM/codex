@@ -104,3 +104,7 @@ Az AUD-106 a visszavont író jogokat, az AUD-110 az elkülönített Redis-limit
 ## 22. fázis
 
 A [22. fázis](CODEX_FULL_BROWSER_ACCEPTANCE_AUDIT.md) a kritikus Chromium-csomagokat kibővítette, és külön indítható böngészős elfogadási csomagot vezetett be.
+
+## 28. fázis
+
+A teljes backend Jest-mérés ág-lefedettsége 65,60%-ról 66,66%-ra nőtt. A frontend 11 betöltött unit forrásfájlján 86,58%-ról 88,54%-ra nőtt. A helyi regresszióban 1 748 backend unit, 52 PostgreSQL–Redis E2E és 30 frontend unit teszt ment át, 138/138 megfigyelt HTTP-végponttal. A visszavont és eltávolított munkatárs korábbi munkamenetét íróműveletenként vizsgáltuk. [Mérési hatókör és modulok](CODEX_FINAL_TYPE_SAFETY_AND_COVERAGE_AUDIT.md) · [Jogosultsági mátrix](CODEX_CRITICAL_PERMISSION_MATRIX.csv)

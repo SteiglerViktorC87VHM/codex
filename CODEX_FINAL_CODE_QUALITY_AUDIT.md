@@ -91,3 +91,7 @@ A naplóoldal két production buildjét ugyanazon az originen, azonos API-val é
 A Builder mérése méretenként egy bemelegítetlen Chromium-mintát ad. A húzás mediánja 16,7 ms. Az 50/200/500 blokkos Builder heap 5,1/5,4/6,3 MiB volt. A 200 és 500 blokkos futás tartalmazott egy-egy 50 ms feletti hosszú feladatot. A fázis a Builder húzási kódját nem érintette, a 17. fázis lelassított 50 blokkos eltérése továbbra is nyitott. A fázis nem szolgáltat új tartós memóriaterhelési mérést. A korábbi 15. fázis adatai és a hosztolt bizonyíték követelménye megmaradnak. [Frontend teljesítményaudit](CODEX_FRONTEND_PERFORMANCE_AUDIT.md) · [Tartós terhelés](CODEX_LONG_TERM_STABILITY_AUDIT.md)
 
 A forrásváltozás GitHub Actions Verify futása az újrapróbálkozáson sikeres lett. Az első kísérlet a PostgreSQL HTTP-próbánál hibázott. A részletes hosztolt hibanapló letöltése 403-at adott, a kiváltó ok nyitott. [Verify futás](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/46875888794)
+
+## 28. fázis
+
+Az ismételt ESLint-mérésben az alkalmazáskód nem formázási jelzései a backendben 638-ról 266-ra, a frontendben 182-ről 180-ra csökkentek. A backend alkalmazáskód explicit `any` száma 143-ról 82-re csökkent. A külön mért tesztkód, a megmaradt React hook-jelzések és a legacy listák típusadóssága is szerepelnek az AUD-168–173 jelentésben. [Típusbiztonsági és lefedettségi audit](CODEX_FINAL_TYPE_SAFETY_AND_COVERAGE_AUDIT.md)

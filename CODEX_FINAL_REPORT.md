@@ -128,3 +128,7 @@ A kritikus elfogadás kiegészült az élő jogosultsági és rendelési próbá
 ## 27. fázis
 
 A három cache-konfiguráció egyenként több mint 30 perc folyamatos helyi vegyes terhelést teljesített, összesen 384 061 HTTP-kéréssel, hiba és timeout nélkül. A helyreállítás utáni üzleti invariánsok sikeresek. A Builder- és szerepkörös Chromium-idősor, valamint a helyi backend- és frontend-regresszió eredményei dokumentáltak. A hosztolt kapacitás és memóriastabilitás külön igazolást igényel. [Tartós terhelési és stabilitási audit](CODEX_FINAL_LOAD_AND_STABILITY_AUDIT.md)
+
+## 28. fázis
+
+A Billingo, Stripe és checkout válaszain célzott futásidejű típusellenőrzés került be. A visszavont vagy eltávolított munkatárs régi tokenjével kilenc műveletet ellenőriztünk mindkét állapotban, adatbázis- és szolgáltatói mellékhatás nélkül. A rendszer több kritikus modulja továbbra sem éri el a 85%-os ág-célt. A célzott katalóguspróbák 100 párhuzamos kliensnél változó válaszidőt adtak. [Típusbiztonsági és lefedettségi audit](CODEX_FINAL_TYPE_SAFETY_AND_COVERAGE_AUDIT.md)

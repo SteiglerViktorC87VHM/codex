@@ -421,3 +421,7 @@ A kritikus elfogadás kiegészült az élő jogosultsági és rendelési próbá
 ## 27. fázis
 
 Az AUD-162–167 a három cache-beállítás helyi terhelését, az izolált szolgáltatáskiesést, a Builder életciklusát és a PostgreSQL-mintavevő mért költségét követi. A hosztolt eredmény és a produkciós gyorsítótárazás átállítása nyitott. [Tartós terhelési és stabilitási audit](CODEX_FINAL_LOAD_AND_STABILITY_AUDIT.md)
+
+## 28. fázis
+
+Az AUD-168–173 a típusbiztonsági változásokat, az aktuális lint- és coverage-méréseket, a visszavont és eltávolított munkatárs írási próbáit, valamint a célzott cache-, Builder-, checkout- és katalógusregressziót követi. [Típusbiztonsági és lefedettségi audit](CODEX_FINAL_TYPE_SAFETY_AND_COVERAGE_AUDIT.md)
