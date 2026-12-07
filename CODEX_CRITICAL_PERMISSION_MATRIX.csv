@@ -8,6 +8,13 @@ coupon_delete,DELETE,/coupon/:id?storeId=:storeId,200,200,200,200,403,403,403,40
 standalone_category_create,POST,/categories,201,201,403,403,403,403,403,403,AUD-153
 standalone_category_update,PATCH,/categories/:id,200,200,403,403,403,403,403,403,AUD-153
 standalone_category_delete,DELETE,/categories/:id,200,200,403,403,403,403,403,403,AUD-153
-stripe_reconcile,POST,/order/:id/reconcile-payment,201,NOT TESTED,201,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,403,AUD-157
+stripe_reconcile,POST,/order/:id/reconcile-payment,201,NOT TESTED,201,NOT TESTED,NOT TESTED,403,403,403,"AUD-157, AUD-170"
 invoice_retry,POST,/order/:id/retry-invoice,200,NOT TESTED,200,NOT TESTED,NOT TESTED,403,403,NOT TESTED,AUD-157
-manual_delivery,POST,/order/:id/confirm-delivery,200,NOT TESTED,200,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,AUD-157
+manual_delivery,POST,/order/:id/confirm-delivery,200,NOT TESTED,200,NOT TESTED,NOT TESTED,403,403,NOT TESTED,"AUD-157, AUD-170"
+team_role_create,POST,/store-team/store/:storeId/roles,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,403,403,NOT TESTED,AUD-170
+team_role_delete,DELETE,/store-team/store/:storeId/roles/:roleId,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,403,403,NOT TESTED,AUD-170
+team_member_invite,POST,/store-team/store/:storeId/members,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,403,403,NOT TESTED,AUD-170
+team_member_remove,DELETE,/store-team/store/:storeId/members/:memberId,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,403,403,NOT TESTED,AUD-170
+plugin_install,POST,/installed-plugins,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,403,403,NOT TESTED,AUD-170
+plugin_update,PATCH,/installed-plugins/:id,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,403,403,NOT TESTED,AUD-170
+plugin_remove,DELETE,/installed-plugins/:id,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,403,403,NOT TESTED,AUD-170

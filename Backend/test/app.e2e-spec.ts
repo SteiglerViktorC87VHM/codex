@@ -19,6 +19,7 @@ import { ProductReservation } from '../src/modules/product/entities/product-rese
 import { OrderItem } from '../src/modules/order/entities/order-item.entity';
 import { InvoiceService } from '../src/modules/billing/invoice.service';
 import { AppModule } from '../src/app.module';
+import { PaymentFactory } from '../src/modules/payment/payment.factory';
 import { StripeController } from '../src/modules/payment/stripe.controller';
 import { StripeConnectAttempt } from '../src/modules/payment/entities/stripe-connect-attempt.entity';
 import { NotificationService } from '../src/modules/notification/notification.service';
@@ -1722,6 +1723,90 @@ describe('Store and authentication HTTP contracts', () => {
       await roles.delete(role.id);
       await dataSource.getRepository(LoginAuditLog).delete({ attemptedEmail: member.email });
       await users.delete(member.id);
+    }
+  });
+
+  it('blocks revoked and removed staff writes without changing team, plugin, or settlement state', async () => {
+    const users = dataSource.getRepository(User);
+    const roles = dataSource.getRepository(StoreRole);
+    const members = dataSource.getRepository(StoreMember);
+    const orders = dataSource.getRepository(Order);
+    const plugins = dataSource.getRepository(Plugin);
+    const installations = dataSource.getRepository(InstalledPlugin);
+    const audit = dataSource.getRepository(AuditLog);
+    const notices = dataSource.getRepository(Notification);
+    const key = randomUUID();
+    const [staff, invitee] = await users.save(['staff', 'invitee'].map(name => ({
+      email: `${name}-${key}@example.test`, password: 'unused', role: Role.USER,
+    })));
+    const delegation = await roles.save({
+      name: key, store, canManageOrders: true, canManageTeam: true, canManagePlugins: true,
+    });
+    const targetRole = await roles.save({ name: `target-${key}`, store });
+    const assignment = await members.save({ user: staff, store, role: delegation });
+    const target = await members.save({ user: invitee, store, role: targetRole });
+    const definition = await plugins.save({ name: key, identifier: key, version: '1', sdk_version: '1' });
+    const installed = await installations.save({ store_id: store.id, plugin_id: definition.id, enabled: true });
+    const order = await orders.save({ store_id: store.id, total: 2500, status: 'SHIPPED', paymentMethod: 'cash' });
+    const card = await orders.save({
+      store_id: store.id, total: 2500, status: 'PENDING', paymentMethod: 'card',
+      stripePaymentIntentId: `pi_${key.replaceAll('-', '')}`, paymentAttemptExpiresAt: new Date(0),
+    });
+    const payment = jest.spyOn(PaymentFactory, 'getProvider').mockImplementation(() => {
+      throw new Error('Forbidden requests must stop before selecting a payment provider');
+    });
+    const invoice = jest.spyOn(app.get(InvoiceService), 'processInvoicingForOrder').mockResolvedValue(null);
+    const teamPath = `/store-team/store/${store.id}`;
+    const http = request(app.getHttpServer());
+    const bearer = signFixtureSession(app.get(JwtService), staff);
+    const authenticated = (method: 'post' | 'patch' | 'delete', path: string) => http[method](path)
+      .auth(bearer, { type: 'bearer' });
+    try {
+      await http.get(`${teamPath}/members`).auth(bearer, { type: 'bearer' }).expect(200);
+      const auditCount = await audit.countBy({ storeId: store.id });
+      const noticeCount = await notices.countBy({ store_id: store.id });
+      const roleCount = await roles.countBy({ store: { id: store.id } });
+      const memberCount = await members.countBy({ store: { id: store.id } });
+      for (const removed of [false, true]) {
+        if (removed) await members.delete(assignment.id);
+        else await roles.delete(delegation.id);
+
+        await authenticated('post', `${teamPath}/roles`).send({ name: 'Denied role' }).expect(403);
+        await authenticated('delete', `${teamPath}/roles/${targetRole.id}`).expect(403);
+        await authenticated('post', `${teamPath}/members`).send({ email: invitee.email }).expect(403);
+        await authenticated('delete', `${teamPath}/members/${target.id}`).expect(403);
+        await authenticated('post', '/installed-plugins')
+          .send({ store_id: store.id, plugin_id: definition.id, enabled: false }).expect(403);
+        await authenticated('patch', `/installed-plugins/${installed.id}`).send({ enabled: false }).expect(403);
+        await authenticated('delete', `/installed-plugins/${installed.id}`).expect(403);
+        await authenticated('post', `/order/${order.id}/confirm-delivery`)
+          .send({ paymentCollected: true, paymentMethod: 'cash' }).expect(403);
+        await authenticated('post', `/order/${card.id}/reconcile-payment?storeId=${store.id}`).expect(403);
+        expect(await roles.countBy({ store: { id: store.id } })).toBe(roleCount - 1);
+        expect(await members.countBy({ store: { id: store.id } })).toBe(memberCount - Number(removed));
+        expect(await members.existsBy({ id: target.id, role: { id: targetRole.id } })).toBe(true);
+        expect(await installations.countBy({ store_id: store.id, plugin_id: definition.id })).toBe(1);
+        expect(await installations.findOneByOrFail({ id: installed.id })).toMatchObject({ enabled: true });
+        expect(await orders.findOneByOrFail({ id: order.id })).toMatchObject({
+          status: 'SHIPPED', invoiceAttemptState: null, invoicePaymentMethod: null,
+        });
+        expect(await audit.countBy({ storeId: store.id })).toBe(auditCount);
+        expect(await notices.countBy({ store_id: store.id })).toBe(noticeCount);
+        expect(await orders.findOneByOrFail({ id: card.id })).toMatchObject({
+          status: 'PENDING', stripePaymentIntentId: card.stripePaymentIntentId,
+        });
+        expect(invoice).not.toHaveBeenCalled();
+        expect(payment).not.toHaveBeenCalled();
+      }
+    } finally {
+      payment.mockRestore();
+      invoice.mockRestore();
+      await orders.delete([order.id, card.id]);
+      await installations.delete(installed.id);
+      await plugins.delete(definition.id);
+      await members.delete([assignment.id, target.id]);
+      await roles.delete([delegation.id, targetRole.id]);
+      await users.delete([staff.id, invitee.id]);
     }
   });
 
