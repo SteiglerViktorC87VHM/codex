@@ -1,5 +1,5 @@
 import { Controller, Get, Post, Body, Request, UseGuards, Patch, Param, Delete, ParseUUIDPipe, Query, Header, HttpCode } from '@nestjs/common';
-import { StoreService } from './store.service';
+import { StoreService, type StoreRequestActor } from './store.service';
 import { CreateStoreDto } from './dto/create-store.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -20,7 +20,7 @@ export class StoreController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Get('my-stores')
   @Roles(Role.STORE_OWNER, Role.ADMIN)
-  findAllMyStores(@Request() req) {
+  findAllMyStores(@Request() req: { user: StoreRequestActor }) {
     return this.storeService.findAllByUser(req.user.userId);
   }
 
@@ -59,7 +59,7 @@ export class StoreController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Post()
   @Roles(Role.STORE_OWNER, Role.ADMIN) 
-  create(@Body() createStoreDto: CreateStoreDto, @Request() req) {
+  create(@Body() createStoreDto: CreateStoreDto, @Request() req: { user: StoreRequestActor }) {
     return this.storeService.create(createStoreDto, req.user); 
   }
 
@@ -67,7 +67,7 @@ export class StoreController {
   @Get()
   @Roles(Role.ADMIN, Role.STORE_OWNER)
   findAll(
-    @Request() req,
+    @Request() req: { user: StoreRequestActor },
     @Query('storeId') storeId?: string, 
     @Query('ownerId') ownerId?: string,
     @Query('search') search?: string
@@ -83,7 +83,7 @@ export class StoreController {
   async update(
     @Param('storeId', ParseUUIDPipe) storeId: string, // <--- id lecserélve storeId-ra
     @Body() updateStoreDto: UpdateStoreDto, 
-    @Request() req 
+    @Request() req: { user: StoreRequestActor }
   ) {
     return await this.storeService.update(storeId, updateStoreDto, req.user);
   }
@@ -91,7 +91,7 @@ export class StoreController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Delete(':id')
   @Roles(Role.STORE_OWNER, Role.ADMIN)
-  async remove(@Param('id', ParseUUIDPipe) id: string, @Request() req) {
+  async remove(@Param('id', ParseUUIDPipe) id: string, @Request() req: { user: StoreRequestActor }) {
     return await this.storeService.remove(id, req.user);
   }
 }

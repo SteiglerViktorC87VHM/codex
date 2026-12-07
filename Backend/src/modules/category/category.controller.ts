@@ -1,7 +1,7 @@
 import { StorePermissionGuard } from '../auth/guards/store-permission.guard';
 import { RequireStorePermission } from '../auth/decorators/require-store-permission.decorator';
 import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Request, ParseUUIDPipe, Query } from '@nestjs/common';
-import { CategoryService } from './category.service';
+import { CategoryService, type CategoryActor } from './category.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -30,7 +30,7 @@ export class CategoryController {
   @Roles(Role.ADMIN, Role.STORE_OWNER) // Beengedjük a tulajdonosokat is
   @Get()
   findAllGlobal(
-    @Request() req,
+    @Request() req: { user: CategoryActor },
     @Query('storeId') storeId?: string,
     @Query('search') search?: string
   ) {
@@ -53,7 +53,7 @@ export class CategoryController {
   update(
     @Param('id', ParseUUIDPipe) id: string, 
     @Body() updateCategoryDto: UpdateCategoryDto,
-    @Request() req 
+    @Request() req: { user: CategoryActor }
   ) {
     return this.categoryService.update(id, updateCategoryDto, req.user);
   }
@@ -64,7 +64,7 @@ export class CategoryController {
   @Delete(':id')
   remove(
     @Param('id', ParseUUIDPipe) id: string, 
-    @Request() req
+    @Request() req: { user: CategoryActor }
   ) {
     return this.categoryService.remove(id, req.user);
   }

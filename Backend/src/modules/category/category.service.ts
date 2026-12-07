@@ -7,6 +7,15 @@ import { Category } from './entities/category.entity';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 
+export type CategoryActor = { userId?: string; storeId?: string; role?: string | string[]; roles?: string | string[] };
+
+function isCategoryAdmin(actor?: CategoryActor): boolean {
+  const role = actor?.role || actor?.roles;
+  return Array.isArray(role)
+    ? role.some(value => typeof value === 'string' && value.toUpperCase() === 'ADMIN')
+    : typeof role === 'string' && role.toUpperCase() === 'ADMIN';
+}
+
 const categoryStoreFields = { id: true, name: true, slug: true, description: true } as const;
 
 @Injectable()
@@ -22,8 +31,8 @@ export class CategoryService {
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .replace(/\s+/g, '-')
-      .replace(/[^\w\-]+/g, '')
-      .replace(/\-\-+/g, '-')
+      .replace(/[^\w-]+/g, '')
+      .replace(/--+/g, '-')
       .replace(/^-+/, '')
       .replace(/-+$/, '');
   }
@@ -71,13 +80,11 @@ export class CategoryService {
 
 
 
-async findAllGlobal(currentUser: any, filters?: { storeId?: string; search?: string }) {
+async findAllGlobal(currentUser: CategoryActor | undefined, filters?: { storeId?: string; search?: string }) {
     const baseWhere: FindOptionsWhere<Category> = {};
     
     // --- BIZTONSÁGOS ADMIN ELLENŐRZÉS ---
-    const rawRoles = currentUser?.role || currentUser?.roles;
-    const userRoles = Array.isArray(rawRoles) ? rawRoles : [rawRoles];
-    const isAdmin = userRoles.some(r => typeof r === 'string' && r.toUpperCase() === 'ADMIN');
+    const isAdmin = isCategoryAdmin(currentUser);
 
     if (!isAdmin && !currentUser?.userId) throw new ForbiddenException('Hiányzó felhasználói kontextus.');
 
@@ -91,7 +98,7 @@ async findAllGlobal(currentUser: any, filters?: { storeId?: string; search?: str
     // Ha van enforcedStoreId, alkalmazzuk
     if (enforcedStoreId) {
        if (!isAdmin) {
-         baseWhere.store = { owner: { id: enforcedStoreId } } as any; 
+         baseWhere.store = { owner: { id: enforcedStoreId } };
        } else {
          // Ha az admin hívja egy adott bolt ID-jával a szűrőből
          baseWhere.store = { id: enforcedStoreId };
@@ -130,7 +137,7 @@ async findAllGlobal(currentUser: any, filters?: { storeId?: string; search?: str
   }
 
 // --- ÚJ: BIZTONSÁGOS KATEGÓRIA TÖRLÉS ---
-  async remove(id: string, user: any) {
+  async remove(id: string, user: CategoryActor | undefined) {
     const category = await this.categoryRepository.findOne({
       where: { id },
       relations: ['store', 'store.owner', 'products'],
@@ -141,11 +148,9 @@ async findAllGlobal(currentUser: any, filters?: { storeId?: string; search?: str
     }
 
     // Biztonságos admin ellenőrzés
-    const rawRoles = user?.role || user?.roles;
-    const userRoles = Array.isArray(rawRoles) ? rawRoles : [rawRoles];
-    const isAdmin = userRoles.some(r => typeof r === 'string' && r.toUpperCase() === 'ADMIN');
+    const isAdmin = isCategoryAdmin(user);
 
-    const isOwner = category.store?.owner?.id === user?.userId;
+    const isOwner = user?.userId && category.store?.owner?.id === user.userId;
 
     // 1. Jogosultság ellenőrzése: Csak akkor tiltjuk, ha SEM nem admin, SEM nem a tulajdonos
     if (!isAdmin && !isOwner) {
@@ -163,7 +168,7 @@ async findAllGlobal(currentUser: any, filters?: { storeId?: string; search?: str
     return { message: 'Kategória sikeresen törölve' };
   }
 
-  async update(id: string, updateCategoryDto: UpdateCategoryDto, user: any) {
+  async update(id: string, updateCategoryDto: UpdateCategoryDto, user: CategoryActor) {
     const category = await this.findOne(id);
     
     // Lekérjük a boltot a tulajdonos ellenőrzéséhez, ha a findOne nem hozta volna be
@@ -173,11 +178,9 @@ async findAllGlobal(currentUser: any, filters?: { storeId?: string; search?: str
     });
 
     // Biztonságos admin ellenőrzés itt is
-    const rawRoles = user?.role || user?.roles;
-    const userRoles = Array.isArray(rawRoles) ? rawRoles : [rawRoles];
-    const isAdmin = userRoles.some(r => typeof r === 'string' && r.toUpperCase() === 'ADMIN');
+    const isAdmin = isCategoryAdmin(user);
 
-    const isOwner = categoryWithStore?.store?.owner?.id === user?.userId;
+    const isOwner = user?.userId && categoryWithStore?.store?.owner?.id === user.userId;
 
     // 1. Jogosultság ellenőrzése
     if (!isAdmin && !isOwner) {

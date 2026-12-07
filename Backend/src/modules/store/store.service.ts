@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, ConflictException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, ILike, FindOptionsWhere, Brackets, QueryFailedError } from 'typeorm';
+import { Repository, FindOptionsWhere, Brackets, QueryFailedError } from 'typeorm';
 import { Store } from './entities/store.entity';
 import { StoreConfig } from './entities/store-config';
 import { CreateStoreDto } from './dto/create-store.dto';
@@ -9,6 +9,16 @@ import { Role } from '../user/enum/role.enum';
 import { SystemSettingsService } from '../system-settings/system-settings.service';
 import { Product } from '../product/entities/product.entity';
 
+
+export type StoreRequestActor = { userId: string; role?: unknown; roles?: unknown };
+
+type CatalogCardRow = Pick<Product, 'id' | 'name' | 'createdAt'> & {
+  price: string;
+  compareAtPrice: string | null;
+  imageUrl: string | null;
+  categoryId: string | null;
+  categoryName?: string | null;
+};
 
 @Injectable()
 export class StoreService {
@@ -24,7 +34,7 @@ export class StoreService {
     
   }
 
-  private isAdmin(user: any): boolean {
+  private isAdmin(user: StoreRequestActor): boolean {
     return String(user?.role).toLowerCase() === String(Role.ADMIN).toLowerCase();
   }
 
@@ -51,8 +61,8 @@ export class StoreService {
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .replace(/\s+/g, '-')
-      .replace(/[^\w\-]+/g, '')
-      .replace(/\-\-+/g, '-')
+      .replace(/[^\w-]+/g, '')
+      .replace(/--+/g, '-')
       .replace(/^-+/, '')
       .replace(/-+$/, '');
     if (!slug) throw new BadRequestException('Az áruház URL azonosítója nem lehet üres.');
@@ -134,10 +144,10 @@ export class StoreService {
       query.leftJoin('product.category', 'category', '(category."storeId" = product."storeId" OR category."storeId" IS NULL)')
         .addSelect('category.name', 'categoryName');
     }
-    return query.getRawMany();
+    return query.getRawMany<CatalogCardRow>();
   }
 
-  async create(createStoreDto: CreateStoreDto, user: any) {
+  async create(createStoreDto: CreateStoreDto, user: StoreRequestActor) {
     // --- GLOBÁLIS BEÁLLÍTÁS ELLENŐRZÉSE ---
     const settings = await this.systemSettingsService.getSettings();
     const rawRoles = user?.role || user?.roles;
@@ -165,7 +175,7 @@ export class StoreService {
     const newStore = this.storeRepository.create({
       ...createStoreDto,
       slug,
-      owner: { id: user.userId } as any,
+      owner: { id: user.userId },
     });
 
     const defaultConfig = new StoreConfig();
@@ -179,7 +189,7 @@ export class StoreService {
     return this.saveStore(newStore);
   }
 
-  async updateConfig(storeId: string, configData: any, user: any) {
+  async updateConfig(storeId: string, configData: Record<string, unknown>, user: StoreRequestActor) {
     const store = await this.storeRepository.findOne({
       where: { id: storeId },
       relations: ['owner', 'config'],
@@ -201,7 +211,7 @@ export class StoreService {
     return await this.storeRepository.save(store);
   }
 
-async findAll(currentUser: any, filters?: { storeId?: string; ownerId?: string; search?: string }) {
+async findAll(currentUser: StoreRequestActor, filters?: { storeId?: string; ownerId?: string; search?: string }) {
     const qb = this.storeRepository.createQueryBuilder('store')
       .leftJoinAndSelect('store.owner', 'owner')
       .leftJoinAndSelect('store.config', 'config');
@@ -234,7 +244,7 @@ async findAll(currentUser: any, filters?: { storeId?: string; ownerId?: string; 
     return await qb.getMany();
   }
 
-  async findOne(id: string, currentUser?: any) {
+  async findOne(id: string, currentUser?: StoreRequestActor) {
     const qb = this.storeRepository.createQueryBuilder('store')
       .leftJoinAndSelect('store.owner', 'owner')
       .leftJoinAndSelect('store.config', 'config')
@@ -270,7 +280,7 @@ async findAll(currentUser: any, filters?: { storeId?: string; ownerId?: string; 
 
 
 
- async update(id: string, updateStoreDto: any, user: any) {
+ async update(id: string, updateStoreDto: UpdateStoreDto, user: StoreRequestActor) {
     // Elég lekérni a boltot (a Guard már ellenőrizte, hogy a usernek van joga a módosításhoz)
     const store = await this.findOne(id, user);
 
@@ -293,7 +303,7 @@ async findAll(currentUser: any, filters?: { storeId?: string; ownerId?: string; 
       store.description = updateStoreDto.description;
     }
 
-    if (updateStoreDto.slug !== undefined && updateStoreDto.slug.trim() !== '') {
+    if (typeof updateStoreDto.slug === 'string' && updateStoreDto.slug.trim() !== '') {
       const newSlug = this.generateSlug(updateStoreDto.slug);
       if (newSlug !== store.slug) {
         const existing = await this.storeRepository.findOne({ where: { slug: newSlug } });
@@ -309,7 +319,7 @@ async findAll(currentUser: any, filters?: { storeId?: string; ownerId?: string; 
     return this.saveStore(store);
   }
 
-  async remove(id: string, user: any) {
+  async remove(id: string, user: StoreRequestActor) {
     const store = await this.findOne(id, user);
     if (store.owner?.id !== user.userId && !this.isAdmin(user)) {
       throw new ForbiddenException('Nincs jogosultságod a bolt törléséhez!');

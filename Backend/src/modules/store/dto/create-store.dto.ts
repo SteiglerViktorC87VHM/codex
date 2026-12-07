@@ -13,7 +13,7 @@ export class CreateStoreDto {
 
   @IsObject({ message: 'A konfigurációnak érvényes JSON objektumnak kell lennie!' })
   @IsOptional()
-  config?: Record<string, any>; 
+  config?: Record<string, unknown>;
 
 @IsOptional()
 @IsString()

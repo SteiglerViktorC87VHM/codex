@@ -306,6 +306,23 @@ describe('Store and authentication HTTP contracts', () => {
     expect(own.body.map((row: Store) => row.id)).toEqual([store.id]);
   });
 
+  it('preserves the published slug when a store update omits it with null', async () => {
+    const http = request(app.getHttpServer());
+    const stores = dataSource.getRepository(Store);
+    const name = `Nullable slug ${randomUUID()}`;
+    const fixture = await stores.save({ name, slug: randomUUID(), owner });
+    const updatedName = `${name} renamed`;
+    try {
+      await http.patch(`/store/${fixture.id}`).auth(token, { type: 'bearer' })
+        .send({ name: updatedName, slug: null }).expect(200);
+      await http.get(`/store/by-slug/${fixture.slug}`).expect(200).expect(({ body }) => {
+        expect(body).toMatchObject({ id: fixture.id, name: updatedName, slug: fixture.slug });
+      });
+    } finally {
+      await stores.delete(fixture.id);
+    }
+  });
+
   it('restricts direct category creation to the authenticated tenant', async () => {
     const create = (storeId: string) => request(app.getHttpServer()).post('/categories')
       .auth(token, { type: 'bearer' }).send({ storeId, name: 'Owner-created category' });
