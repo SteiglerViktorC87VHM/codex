@@ -54,13 +54,13 @@ export class SystemSettingsService {
       changes.allow_new_stores = data.allow_new_stores;
     }
     if (typeof data.cart_reservation_minutes === 'number') {
-      if (data.cart_reservation_minutes < 1 || data.cart_reservation_minutes > 1440) {
+      if (!Number.isFinite(data.cart_reservation_minutes) || data.cart_reservation_minutes < 1 || data.cart_reservation_minutes > 1440) {
         throw new BadRequestException('A kosárfoglalási idő 1 és 1440 perc között lehet!');
       }
       changes.cart_reservation_minutes = Math.floor(data.cart_reservation_minutes);
     }
     if (typeof data.marketing_cooldown_days === 'number') {
-      if (data.marketing_cooldown_days < 0 || data.marketing_cooldown_days > 365) {
+      if (!Number.isFinite(data.marketing_cooldown_days) || data.marketing_cooldown_days < 0 || data.marketing_cooldown_days > 365) {
         throw new BadRequestException('A marketing cooldown 0 és 365 nap között lehet!');
       }
       changes.marketing_cooldown_days = Math.floor(data.marketing_cooldown_days);
@@ -74,10 +74,11 @@ export class SystemSettingsService {
   }
 
   async clearCache(): Promise<{ success: boolean; message: string }> {
-    if (typeof (this.cacheManager as any).clear === 'function') {
-      await (this.cacheManager as any).clear();
-    } else if (typeof (this.cacheManager as any).reset === 'function') {
-      await (this.cacheManager as any).reset();
+    const cache: Cache & { reset?: () => Promise<void> } = this.cacheManager;
+    if (typeof cache.clear === 'function') {
+      await cache.clear();
+    } else if (typeof cache.reset === 'function') {
+      await cache.reset();
     }
 
     await this.catalogCache?.invalidateAll();

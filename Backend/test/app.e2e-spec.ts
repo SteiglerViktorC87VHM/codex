@@ -236,6 +236,28 @@ describe('Store and authentication HTTP contracts', () => {
     }
   });
 
+  it('merges disjoint platform settings writes and rejects out-of-range values without a partial update', async () => {
+    const http = request(app.getHttpServer());
+    const settings = dataSource.getRepository(SystemSetting);
+    const users = dataSource.getRepository(User);
+    const admin = await users.save({ email: `${randomUUID()}@example.test`, password: 'unused', role: Role.ADMIN });
+    const adminToken = signFixtureSession(app.get(JwtService), admin);
+    const bearer = { type: 'bearer' as const };
+    const previous = await settings.findOneByOrFail({ id: 1 });
+    const changes = { cart_reservation_minutes: 31, marketing_cooldown_days: 9 };
+    try {
+      await Promise.all(Object.entries(changes).map(([field, value]) =>
+        http.patch('/system-settings').auth(adminToken, bearer).send({ [field]: value }).expect(200),
+      ));
+      await http.patch('/system-settings').auth(adminToken, bearer)
+        .send({ maintenance_message: 'must not persist', marketing_cooldown_days: 366 }).expect(400);
+      expect(await settings.findOneByOrFail({ id: 1 })).toEqual({ ...previous, ...changes });
+    } finally {
+      await settings.update({ id: 1 }, previous);
+      await users.delete(admin.id);
+    }
+  });
+
   it('projects only the selected product from the requested public store', async () => {
     const categories = dataSource.getRepository(Category);
     const products = dataSource.getRepository(Product);
