@@ -4,7 +4,7 @@ Alkalmazásforrás: `874bb05677aa8890dcc6cb29c4e1a990bceb1152`. A checkpoint új
 
 ## AUD-162 – Helyi terhelési profil és előmérés
 
-Node.js 24.22.3 és két NestJS-példány a lefordított backendből. PostgreSQL 15.18 és megosztott Redis 7.4.8 a helyi konténerekben. A munkakörnyezet cgroup-korlátja 4 CPU és 32 GiB. A PostgreSQL külön korlátja 1,5 CPU és 1 GiB, a Redisé 0,5 CPU és 256 MiB. A példányonkénti PostgreSQL-pool felső határa 10. A kapcsolatok loopbacken futottak, hosztolt hálózati késleltetés nélkül. Módonként frissen migrált PostgreSQL-adatbázis, üres Redis DB0 és egyező szintetikus adateloszlás. A rekordazonosítók példányonként generálódnak.
+Node.js 24.22.3 és két NestJS-példány a lefordított backendből. PostgreSQL 15.20 és megosztott Redis 7.4.12 a helyi konténerekben. A munkakörnyezet cgroup-korlátja 4 CPU és 32 GiB. A PostgreSQL külön korlátja 1,5 CPU és 1 GiB, a Redisé 0,5 CPU és 256 MiB. A példányonkénti PostgreSQL-pool felső határa 10. A kapcsolatok loopbacken futottak, hosztolt hálózati késleltetés nélkül. Módonként frissen migrált PostgreSQL-adatbázis, üres Redis DB0 és egyező szintetikus adateloszlás. A rekordazonosítók példányonként generálódnak.
 
 | Bolt | Termék | Builder-blokk | Korábbi rendelés | Ütemezett tenantarány |
 | --- | ---: | ---: | ---: | ---: |
@@ -25,6 +25,21 @@ Az előmérés alapján az összevetés egyenletes szakasza 25 klienssel fut. A 
 ## AUD-163 – Tartós mérés és cache-ajánlás
 
 Előkészítve. A produkciós alapértékek változatlanok. A hosztolt staging méréshez külön, szintetikus PostgreSQL- és Redis-környezet, azonos régió, legalább két példány, teszt szolgáltatói adapterek, és rögzített CPU-, kapcsolat- és késleltetési profil szükséges. A helyi méréstől külön kell naplózni a költséget, Redis-parancsok és adatforgalom számát, valamint a példányszám és az írási arány hatását.
+
+## AUD-164 – Kiesés, helyreállás és kétpéldányos konzisztencia
+
+A kiesési kísérlet külön PostgreSQL- és Redis-konténert használt. A két alkalmazáspéldány öt párhuzamos üzleti olvasást és egy külön liveness-kéréssorozatot kapott. Az üzleti minta a rendszerbeállítások PostgreSQL-olvasása. A kiesés a vegyes terheléstől külön futott. Az újraindítási idő a konténer indításának kezdetétől mindkét példány készenlétéig tart.
+
+| Hiba | Mért üzleti hiba és helyreállás |
+| --- | --- |
+| PostgreSQL proxy-válasz felfüggesztése | 24 readiness kérés 503, legfeljebb 1 214 ms. Két üzleti 500. Felengedés után 12–14 ms a következő readiness sikeréig. |
+| PostgreSQL TCP-kapcsolatok eldobása | Readiness 503 11–20 ms alatt. A minta három üzleti olvasása sikeres volt. A proxy megnyitását követő readiness 34–38 ms. |
+| Redis szüneteltetése | Readiness 503 1 005 ms, login 503 1 023 ms alatt. A 218 üzleti olvasás sikeres. A következő readiness 3–7 ms. |
+| Egy backend újraindítása | A másik példány liveness-sorozata hibamentes. 42 üzleti kapcsolatmeghiúsulás az újrainduló példánynál. A példány 1 068 ms alatt állt készenlétbe. |
+| PostgreSQL-konténer leállítása | 35 üzleti 500 a leállítás alatt és további 5 az átmenetben. A visszaindítástól 385 ms a két readinessig. Az utána mért üzleti válasz 8–9 ms. |
+| Redis-konténer leállítása | 34 sikeres üzleti olvasás. Az új belépés fail-closed, 503 8 ms alatt. A visszaindítástól 307 ms a két readinessig, az utána mért üzleti válasz 2–3 ms. |
+
+Az utolsó szakasz 45 üzleti olvasása sikerült, a 125 liveness-próba mind sikerült. A rövid TCP- és konténermérésekből a valós forgalomú write-heavy helyreállítás nem általánosítható. A kétpéldányos katalóguspróba ellenőrizte az egyetlen hideg feltöltést, a tenantelkülönítést, a rollbacket, a megőrzött régi Redis-kulcsokat, az írással átfedő feltöltést, a friss árat és készletet, a védett ürítést és a tokenvisszavonást. A 160 különböző kulcsos LRU mikromérés 102 elemet, 8 364 918 payloadbájtot és 8 490 768 bájt GC utáni heap-növekményt adott. A cache leállítása után 96 288 bájt maradt az induló heap fölött. A 128 elem / 8 MiB limitet a minta betartotta. [Kiesési és LRU-minták](Backend/test/performance/evidence/phase27)
 
 ## Reprodukció
 

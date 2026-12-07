@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { fork } = require('node:child_process');
+const { execFileSync, fork } = require('node:child_process');
 const { once } = require('node:events');
 const { createServer, connect } = require('node:net');
 const { setTimeout: delay } = require('node:timers/promises');
@@ -12,6 +12,17 @@ for (const key of ['DATABASE_HOST', 'REDIS_HOST', 'SMTP_HOST']) {
 }
 for (const key of ['DATABASE_URL', 'REDIS_URL', 'DATABASE_MIGRATION_URL']) assert.equal(process.env[key], undefined);
 assert.equal(process.env.STRIPE_SECRET_KEY, 'sk_test_local_placeholder');
+
+const physical = process.env.PERF_DOCKER_OUTAGES === 'yes';
+const containers = { postgres:'codex-p27-outage-pg', redis:'codex-p27-outage-redis' };
+function docker(...args) {
+  return execFileSync('docker', args, { timeout:20_000, encoding:'utf8' }).trim();
+}
+if (physical) {
+  assert.equal(process.env.DATABASE_NAME,'codex_phase15p27physicalperf');
+  assert.equal(docker('port',containers.postgres,'5432'),`127.0.0.1:${process.env.DATABASE_PORT}`);
+  assert.equal(docker('port',containers.redis,'6379'),`127.0.0.1:${process.env.REDIS_PORT}`);
+}
 
 async function run() {
   let mode = 'normal';
@@ -37,6 +48,7 @@ async function run() {
       else server.resume();
     }
   };
+  const probePath = '/system-settings';
   const redis = createClient({ socket: { host: process.env.REDIS_HOST, port: Number(process.env.REDIS_PORT), reconnectStrategy: false } });
   redis.on('error', () => {});
   const children = new Set();
@@ -80,15 +92,32 @@ async function run() {
 
     // Keep an ordinary request stream active across each dependency fault.
     let sampling = true;
-    const liveStatuses=[];
-    const traffic=(async () => {
+    let phase = 'baseline';
+    const liveStatuses = [];
+    const trafficByPhase = {};
+    const traffic = Array.from({length:6}, (_,client) => (async () => {
       while (sampling) {
-        const sample=await hit(1,'/health/live').catch(() => ({status:0}));
-        liveStatuses.push(sample.status);
-        await delay(40);
+        const atStart = phase;
+        const path = client === 0 ? '/health/live' : probePath;
+        const replica = client === 0 ? 1 : client % 2;
+        const started = performance.now();
+        const sample = await hit(replica,path).catch(error => ({
+          status:0,ms:Math.round(performance.now()-started),
+          timeout:['TimeoutError','AbortError'].includes(error.name),
+        }));
+        if (client === 0) liveStatuses.push(sample.status);
+        else (trafficByPhase[atStart] ??= []).push({ replica,status:sample.status,ms:sample.ms,timeout:sample.timeout });
+        await delay(50);
       }
-    })();
+    })());
+    const login = index => hit(index,'/auth/login',{method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({email:'dependency-only@example.test',password:'unused'}),
+    });
+    let containerResults;
     try {
+      await delay(300);
+      phase = 'postgres-stall';
       switchProxy('stall');
       const stalled = await Promise.all(Array.from({length:24},(_,i) => hit(i%2,'/health/ready')));
       assert.ok(stalled.every(result => result.status===503 && result.body.checks.postgres==='down'));
@@ -97,20 +126,21 @@ async function run() {
       switchProxy('normal');
       const afterStall = await Promise.all([waitReady(0),waitReady(1)]);
 
+      phase = 'postgres-disconnect';
       switchProxy('drop');
       const dropped = await Promise.all([hit(0,'/health/ready'),hit(1,'/health/ready')]);
       assert.ok(dropped.every(result => result.status===503 && result.body.checks.postgres==='down'));
       switchProxy('normal');
       const afterDrop = await Promise.all([waitReady(0),waitReady(1)]);
 
+      phase = 'redis-pause';
       await redis.sendCommand(['CLIENT','PAUSE','2400','ALL']);
       let limiter;
       let paused;
       try {
         [paused, limiter] = await Promise.all([
           hit(0,'/health/ready'),
-          hit(1,'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({email:'dependency-only@example.test',password:'unused'})}),
+          login(1),
         ]);
         assert.equal(paused.status,503);
         assert.equal(paused.body.checks.redis,'down');
@@ -118,14 +148,48 @@ async function run() {
       } finally { await redis.sendCommand(['CLIENT','UNPAUSE']); }
       const afterRedis = await Promise.all([waitReady(0),waitReady(1)]);
 
+      phase = 'replica-restart';
       await stop(first.child);
       assert.equal((await hit(1,'/health/ready')).status,200);
       const restarted = await launch(0);
+      if (physical) {
+        // The script's inspection client has no role during the actual Redis restart.
+        await redis.quit();
+        containerResults = {};
+        for (const [service,name] of Object.entries(containers)) {
+          phase = `${service}-stopped`;
+          docker('stop','--timeout','3',name);
+          let unavailable;
+          let refused;
+          try {
+            unavailable = await Promise.all([0,1].map(replica => hit(replica,'/health/ready')));
+            assert.ok(unavailable.every(sample => sample.status === 503 && sample.body.checks[service] === 'down'));
+            if (service === 'redis') {
+              refused = await login(1);
+              assert.equal(refused.status,503);
+            }
+            await delay(350);
+          } finally {
+            phase = `${service}-recovery`;
+            const started = performance.now();
+            docker('start',name);
+            const ready = await Promise.all([waitReady(0),waitReady(1)]);
+            containerResults[service] = { restartAndReadyMs: Math.round(performance.now()-started),
+              unavailableMs:unavailable?.map(result => result.ms), authClosedMs:refused?.ms, ready,
+              after:await Promise.all([0,1].map(replica => hit(replica,probePath).then(({status,ms}) => ({status,ms})))) };
+            assert.ok(containerResults[service].after.every(result => result.status===200));
+          }
+        }
+      }
+      phase = 'recovered';
+      await delay(500);
       assert.ok(liveStatuses.every(status=>status===200));
+      assert.ok(trafficByPhase.recovered.every(sample=>sample.status===200));
       console.log(JSON.stringify({ postgresStallReadyMs: Math.max(...stalled.map(r=>r.ms)), repeatedStallMs:repeated.ms,
         afterStall,postgresDropReadyMs:dropped.map(r=>r.ms),afterDrop,redisReadyMs:paused.ms,
-        redisLoginMs:limiter.ms,afterRedis,restartMs:restarted.readyMs,successfulLivenessRequests:liveStatuses.length }));
-    } finally { sampling=false; await traffic; }
+        redisLoginMs:limiter.ms,afterRedis,restartMs:restarted.readyMs,successfulLivenessRequests:liveStatuses.length,
+        containerResults,trafficByPhase }));
+    } finally { sampling=false; await Promise.all(traffic); }
   } finally {
     await Promise.all([...children].map(stop));
     for (const {client,server} of connections) { client.destroy(); server.destroy(); }
