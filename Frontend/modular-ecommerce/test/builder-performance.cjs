@@ -19,9 +19,11 @@ async function run() {
     assert.equal(login.status(), 201);
     const token = (await login.json()).access_token;
     const headers = { Authorization: 'Bearer ' + token };
-    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
+    const page = await context.newPage();
     const interactionProbe = process.env.SMOKE_BUILDER_INTERACTIONS === 'yes';
     const renderProbe = process.env.SMOKE_BUILDER_RENDER_PROFILE === 'yes';
+    const continuous = process.env.SMOKE_BUILDER_CONTINUOUS === 'yes';
     await page.route('**/*', route => local.includes(new URL(route.request().url()).hostname) ? route.continue() : route.abort());
     await page.addInitScript(({ token, interactionProbe, renderProbe }) => {
       localStorage.setItem('token', token);
@@ -96,7 +98,7 @@ async function run() {
         for (const entry of list.getEntries()) window.profileLcp = entry.startTime;
       }).observe({ type: 'largest-contentful-paint', buffered: true });
     }, { token, interactionProbe, renderProbe });
-    const navigationProbe = process.env.SMOKE_BUILDER_NAVIGATION === 'yes';
+    const navigationProbe = continuous || process.env.SMOKE_BUILDER_NAVIGATION === 'yes';
     const pendingRequests = new Set();
     if (navigationProbe) {
       page.on('request', request => pendingRequests.add(request));
@@ -122,7 +124,19 @@ async function run() {
         };
       });
     }
+    const storefront = continuous ? await context.newPage() : page;
+    if (continuous) {
+      await storefront.route('**/*', route => local.includes(new URL(route.request().url()).hostname)
+        ? route.continue() : route.abort());
+      await storefront.addInitScript(() => {
+        window.profileLcp = 0;
+        new PerformanceObserver(list => {
+          for (const entry of list.getEntries()) window.profileLcp = entry.startTime;
+        }).observe({ type: 'largest-contentful-paint', buffered: true });
+      });
+    }
     const cdp = await page.context().newCDPSession(page);
+    const storefrontCdp = continuous ? await page.context().newCDPSession(storefront) : cdp;
     await cdp.send('Performance.enable');
     const cpuRate = Number(process.env.SMOKE_BUILDER_CPU_RATE ?? 1);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpuRate });
@@ -238,13 +252,14 @@ async function run() {
       assert.equal(await resized.evaluate(el => el.style.width), width);
       return { dropMs, resizeMs: performance.now() - resizeStarted, width, offset };
     };
-    const measureMemory = async () => {
-      await cdp.send('HeapProfiler.collectGarbage');
-      const heap = await cdp.send('Runtime.getHeapUsage');
-      const dom = await cdp.send('Memory.getDOMCounters');
-      const detached = navigationProbe ? await cdp.send('DOM.getDetachedDomNodes').catch(() => undefined) : undefined;
+    const measureMemory = async (target = page, session = cdp) => {
+      await session.send('HeapProfiler.collectGarbage');
+      const heap = await session.send('Runtime.getHeapUsage');
+      const dom = await session.send('Memory.getDOMCounters');
+      const detached = navigationProbe ? await session.send('DOM.getDetachedDomNodes').catch(() => undefined) : undefined;
+      const storage = continuous ? await target.evaluate(() => navigator.storage.estimate()) : undefined;
       return { heapMiB: +(heap.usedSize / 1_048_576).toFixed(1), nodes: dom.nodes, listeners: dom.jsEventListeners,
-        detachedRoots: detached?.detachedNodes.length };
+        detachedRoots: detached?.detachedNodes.length, indexedDBBytes: storage?.usageDetails?.indexedDB };
     };
 
     const rounds = Number(process.env.SMOKE_BUILDER_ROUNDS ?? 6);
@@ -281,9 +296,19 @@ async function run() {
       }});
       assert.equal(seeded.status(), 200);
       const samples = [];
+      const started = performance.now();
+      let documentId;
       for (let round = 0; round < rounds; round++) {
+        if (continuous) await page.bringToFront();
         const start = performance.now();
-        await page.goto(new URL(`/stores/${shop.id}/builder`, webUrl).href);
+        if (continuous && round > 0) {
+          await page.getByRole('link', { name: 'Store Builder' }).first().click();
+          await page.waitForURL(/\/builder$/);
+          assert.equal(await page.evaluate(() => window.builderTimers.id), documentId);
+        } else {
+          await page.goto(new URL(`/stores/${shop.id}/builder`, webUrl).href);
+          if (continuous) documentId = await page.evaluate(() => window.builderTimers.id);
+        }
         const canvas = page.getByRole('region', { name: 'Szerkesztővászon' });
         await canvas.getByText(`Block ${size - 1}`, { exact: true }).waitFor();
         const loaded = performance.now();
@@ -299,6 +324,12 @@ async function run() {
         const selectionProfile = renderProbe ? await measureInteraction(selection) : await selection();
         const selected = performance.now();
         const editProfile = renderProbe ? await measureInteraction(edit) : await edit();
+        if (continuous) {
+          await page.getByRole('button', { name: 'Visszavonás', exact: true }).click();
+          await canvas.getByText(round === 0 ? 'Block 0' : `Edited ${round - 1}`, { exact: true }).waitFor();
+          await page.getByRole('button', { name: 'Újraalkalmazás', exact: true }).click();
+          await canvas.getByText(`Edited ${round}`, { exact: true }).waitFor();
+        }
         const edited = performance.now();
         let draft;
         if (process.env.SMOKE_EXPECT_DRAFT === 'yes') {
@@ -394,18 +425,18 @@ async function run() {
             .reduce((sum, r) => sum + r.transferSize, 0),
         }));
         const builder = beforeNavigation ?? await measureMemory();
-        await page.goto(new URL(`/shop/${shop.slug}`, webUrl).href);
-        await page.getByText(`Edited ${round}`, { exact: true }).waitFor();
-        await page.waitForTimeout(100);
-        const lcp = await page.evaluate(() => window.profileLcp);
+        await storefront.goto(new URL(`/shop/${shop.slug}`, webUrl).href);
+        await storefront.getByText(`Edited ${round}`, { exact: true }).waitFor();
+        await storefront.waitForTimeout(100);
+        const lcp = await storefront.evaluate(() => window.profileLcp);
         samples.push({
           loadMs: Math.round(loaded - start), selectEditMs: Math.round(edited - loaded),
           saveMs: Math.round(saved - saveStarted), saveBytes: result.request().postDataBuffer().length,
-          builder, storefront: await measureMemory(), storefrontLcpMs: Math.round(lcp), ...transferred, lifecycle,
+          builder, storefront: await measureMemory(storefront, storefrontCdp), storefrontLcpMs: Math.round(lcp), ...transferred, lifecycle,
           draft, interactions, profile: renderProbe ? { selection: selectionProfile, edit: editProfile, drag: dragProfile, geometry } : undefined,
         });
       }
-      console.log(JSON.stringify({ size, samples }));
+      console.log(JSON.stringify({ size, continuous, seconds: (performance.now()-started)/1000, samples }));
     }
   } finally { await browser.close(); await api.dispose(); }
 }

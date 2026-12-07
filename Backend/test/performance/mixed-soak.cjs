@@ -204,6 +204,23 @@ async function run() {
   }
 
   const pgStatements = process.env.PERF_PG_STATEMENTS === 'yes';
+  async function redisExpiry(stage) {
+    const ttls = [];
+    let leases = 0;
+    for await (const keys of redis.scanIterator({ MATCH:'catalog:v2:*', COUNT:128 })) {
+      for (const key of keys) {
+        if (key.endsWith(':lease')) leases++;
+        ttls.push(redis.pTTL(key));
+      }
+      if (ttls.length >= 512) break;
+    }
+    const observed = await Promise.all(ttls);
+    const live = observed.filter(ttl => ttl >= 0);
+    report('expiry', { stage, sampled:observed.length, leases, vanished:observed.filter(ttl => ttl === -2).length,
+      persistent:observed.filter(ttl => ttl === -1).length,
+      minMs:live.length ? Math.min(...live) : null, maxMs:live.length ? Math.max(...live) : null });
+  }
+
   async function metrics(command, stage) {
     const node = await Promise.all(replicas.map(child => {
       const current = probe(child);
@@ -226,7 +243,7 @@ async function run() {
     const sql = pgStatements ? (await db.query(`SELECT coalesce(sum(calls),0)::float calls,
       coalesce(sum(total_exec_time),0)::float execution_ms,
       coalesce(max(max_exec_time),0)::float longest_ms
-      FROM pg_stat_statements WHERE dbid=(SELECT oid FROM pg_database WHERE datname=current_database())`)).rows[0] : null;
+      FROM pg_stat_statements(false) WHERE dbid=(SELECT oid FROM pg_database WHERE datname=current_database())`)).rows[0] : null;
     if (node.some(item => item.cache.entries > 128 || item.cache.bytes > 8388608)) failure = Error('LRU resource limit');
     report('sample', { command, stage, node, pg, pgdb, sql, revisions, redisBytes: get('used_memory'),
       redisCommands: get('total_commands_processed'), redisInput: get('total_net_input_bytes'),
@@ -248,6 +265,7 @@ async function run() {
     for (const size of fixture) tenants.push(await seed(db, size));
     report('profile', { commit: execFileSync('git',['rev-parse','HEAD'],{ encoding:'utf8' }).trim(),
       fixture, weights, tenantWeights: [50,30,20], clientsSteady, steady,
+      harnessBlob: execFileSync('git',['hash-object',__filename],{ encoding:'utf8' }).trim(),
       node: process.version, postgres: db.serverVersion ?? (await db.query('SHOW server_version')).rows[0].server_version,
       redis: /^redis_version:([^\r\n]+)/m.exec(await redis.info('server'))?.[1] });
     for (const port of [basePort, basePort + 1]) {
@@ -318,7 +336,7 @@ async function run() {
         assert.equal(rows.length, t.blocks);
         assert.equal(rows[0].config.content.text, t.slug);
       },
-      analytics: (p,t) => http(p,`/analytics/store/${t.shop}`, { token:t.owner }),
+      analytics: (p,t) => http(p,`/analytics/store/${t.shop}?calendar=iso`, { token:t.owner }),
       inbox: (p,t) => http(p,'/notifications/my-notifications/page?limit=20', { token:t.buyer }),
       marketing: (p,t) => http(p,`/notifications/store/${t.shop}/marketing-status`, { token:t.owner }),
       order: (p,t) => http(p,`/order/store/${t.shop}?page=1&limit=20`, { token:t.owner }),
@@ -422,11 +440,12 @@ async function run() {
         ])), tenantOperations,
         rps:totalHttp.histogram.count*1000/ms, opsPerSecond:elapsed.histogram.count*1000/ms, failures:[...failures] });
       if (failure) throw failure;
+      await redisExpiry(label);
     }
     await metrics('finish');
     if (pgStatements) {
       const statements = (await db.query(`SELECT queryid::text, calls::float, mean_exec_time AS mean_ms,
-        max_exec_time AS max_ms, total_exec_time AS total_ms FROM pg_stat_statements
+        max_exec_time AS max_ms, total_exec_time AS total_ms FROM pg_stat_statements(false)
         WHERE dbid=(SELECT oid FROM pg_database WHERE datname=current_database())
         ORDER BY total_exec_time DESC LIMIT 10`)).rows;
       report('sql', { statements });

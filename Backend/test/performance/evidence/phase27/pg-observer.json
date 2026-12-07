@@ -1,0 +1,7 @@
+{
+  "postgres": "15.20",
+  "source": "874bb05677aa8890dcc6cb29c4e1a990bceb1152",
+  "scope": "One sequential EXPLAIN (ANALYZE, BUFFERS, TIMING OFF) pair on the same live synthetic preflight database",
+  "before": { "statementSource": "pg_stat_statements", "executionMs": 47.482, "tempBlocksRead": 418, "tempBlocksWritten": 418, "rows": 225 },
+  "after": { "statementSource": "pg_stat_statements(false)", "executionMs": 3.145, "tempBlocksRead": 0, "tempBlocksWritten": 0, "rows": 226 }
+}

@@ -41,6 +41,26 @@ A kiesési kísérlet külön PostgreSQL- és Redis-konténert használt. A két
 
 Az utolsó szakasz 45 üzleti olvasása sikerült, a 125 liveness-próba mind sikerült. A rövid TCP- és konténermérésekből a valós forgalomú write-heavy helyreállítás nem általánosítható. A kétpéldányos katalóguspróba ellenőrizte az egyetlen hideg feltöltést, a tenantelkülönítést, a rollbacket, a megőrzött régi Redis-kulcsokat, az írással átfedő feltöltést, a friss árat és készletet, a védett ürítést és a tokenvisszavonást. A 160 különböző kulcsos LRU mikromérés 102 elemet, 8 364 918 payloadbájtot és 8 490 768 bájt GC utáni heap-növekményt adott. A cache leállítása után 96 288 bájt maradt az induló heap fölött. A 128 elem / 8 MiB limitet a minta betartotta. [Kiesési és LRU-minták](Backend/test/performance/evidence/phase27)
 
+## AUD-165 – Builder életciklusa a production builden
+
+Chromium 156.0.8078.79, 1× CPU, 1440 × 1000 képpont. Boltméretenként hat szerkesztési, helyi vázlatmentési és publikálási ciklus. A ciklusok között a Builder és a termékkezelő közötti navigáció azonos dokumentumban maradt. A publikus megjelenést külön lapon ellenőrizte a próba. Minden körben szerkesztés, undo/redo, beágyazott mozgatás és méretezés, oldalak közötti váltás, továbbá egy blokk hozzáadása történt. A próba ellenőrizte a mentett geometriát és az áruházban megjelenő szöveget.
+
+| Blokk induláskor | Szakasz, s | Szerkesztett blokk renderje | Húzási React-commit | Képkocka p95, ms | GC utáni heap a termékkezelőn, első → utolsó, MiB | DOM-elemek az elhagyás után | Eseményfigyelők az elhagyás után |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 50 | 18,99 | 1 | 0 | 16,7 | 5,5 → 6,4 | 132 → 140 | 358 → 358 |
+| 200 | 20,09 | 1 | 0 | 16,8 | 5,6 → 6,6 | 132 → 138 | 357 → 357 |
+| 500 | 22,36 | 1 | 0 | 16,7 | 5,8 → 6,7 | 132 → 142 | 357 → 357 |
+
+Mind a 18 ciklusban nulla megmaradt mentési visszajelző időzítő. A navigáció utáni azonnali mintában 1–2 folyamatban lévő kérés volt. A kijelölés, szerkesztés és húzás megfigyelt ablakában nulla hosszú főszál-feladat volt. Az IndexedDB böngésző által becsült foglalása a Builderben 72, 80 és 92 KiB volt, méretenként változatlanul. A CDP leválasztott DOM-gyökereket is látott. A mintában egyszerre nőtt a mentett blokkállomány és a kliensnavigációs előzmény, ezért a rövid sorozatból tartós memóriaszivárgás nem állapítható meg. A külön Builder-vázlatpróba ellenőrizte az offline módot, a két fül konfliktusát és az IndexedDB lejáratát. Többórás böngészős munkamenet, elkülönített képfeltöltési és adminisztrátori/vásárlói navigációs memóriaidősor nyitott. [Chromium nyers minták](Frontend/modular-ecommerce/test/evidence/frontend-performance-phase-27.jsonl)
+
+## AUD-166 – A PostgreSQL-mintavétel költsége
+
+Az első tartós előpróba alatt az ideiglenes fájlok írásait a monitorozó `pg_stat_statements` nézet generálta. A mintavevő a számlálók mellé feldolgozta az összes statement szövegét, beleértve a sok paraméteres Builder INSERT-eket. Az azonos adatbázison futó két `EXPLAIN (ANALYZE, BUFFERS, TIMING OFF)` minta 47,482 → 3,145 ms futásidőt és 418 → 0 ideiglenesen kiírt blokkot mutatott a `pg_stat_statements(false)` lekérdezéssel. A javítás a mérőeszközben készült. A végleges összevetés tiszta adatbázisokról indult újra, az ISO-naptáras analitikával és külön TTL-mintákkal. [SQL mérés](Backend/test/performance/evidence/phase27/pg-observer.json)
+
+## Helyi regresszió
+
+72 backend csomag 1 734 tesztje, 51 PostgreSQL–Redis E2E-teszt és 27 frontend teszt sikerült. A HTTP-próba 138 regisztrált végpontot érintett. Mindkét build és TypeScript-ellenőrzés, két egymás utáni migráció, a sémaegyezés, a Builder-vázlatpróba és a Chromium akadálymentességi próba sikerült. A production függőségi audit a backendnél öt alacsony találatot jelzett, a frontendnél nullát. Új alkalmazásmigráció nincs.
+
 ## Reprodukció
 
 Futtasd a PostgreSQL 15 konténert `shared_preload_libraries=pg_stat_statements` beállítással és a Redis 7 konténert külön, csak loopback portokra kötve. Használj minden módhoz saját üres, frissen migrált `codex_phase27<mod>perf` adatbázist, benne `CREATE EXTENSION pg_stat_statements` kiterjesztéssel. Redisből módonként új, üres tesztpéldányt vagy saját üres DB0-t használj. A mérés 4055 és 4056 portot foglal. A szokásos helyi `DATABASE_*`, `REDIS_*` és `SMTP_HOST=127.0.0.1` változók mellé szintetikus JWT-konfiguráció kell. A harness `NODE_ENV=test` mellett használható helyi TLS nélküli függőségekkel.
