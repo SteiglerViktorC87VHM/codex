@@ -4,7 +4,7 @@ import {
   MarketplaceChannelAdapter,
 } from './marketplace-channel.interface';
 
-function escapeXml(value: unknown): string {
+function escapeXml(value: string | null | undefined): string {
   if (value === null || value === undefined) return '';
   return String(value)
     .replace(/&/g, '&amp;')
