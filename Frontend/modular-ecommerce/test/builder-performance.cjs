@@ -1,5 +1,7 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
+const { writeFile } = require('node:fs/promises');
+const { join } = require('node:path');
 const { chromium, request } = require(process.env.PLAYWRIGHT_PACKAGE || 'playwright');
 
 assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes');
@@ -24,6 +26,13 @@ async function run() {
     const interactionProbe = process.env.SMOKE_BUILDER_INTERACTIONS === 'yes';
     const renderProbe = process.env.SMOKE_BUILDER_RENDER_PROFILE === 'yes';
     const continuous = process.env.SMOKE_BUILDER_CONTINUOUS === 'yes';
+    const fixedSize = process.env.SMOKE_BUILDER_FIXED_SIZE === 'yes';
+    const uploadProbe = process.env.SMOKE_BUILDER_IMAGE_UPLOAD === 'yes';
+    const fixturePng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/x1sAAAAASUVORK5CYII=', 'base64');
+    const snapshotDir = process.env.SMOKE_BUILDER_HEAP_SNAPSHOT_DIR;
+    const skipDetached = process.env.SMOKE_BUILDER_SKIP_DETACHED === 'yes';
+    assert.ok(!fixedSize || (continuous && interactionProbe), 'Fixed size needs the continuous interaction probe');
+    assert.ok(!snapshotDir || fixedSize, 'Heap snapshots require the fixed-size run');
     await page.route('**/*', route => local.includes(new URL(route.request().url()).hostname) ? route.continue() : route.abort());
     await page.addInitScript(({ token, interactionProbe, renderProbe }) => {
       localStorage.setItem('token', token);
@@ -256,15 +265,38 @@ async function run() {
       await session.send('HeapProfiler.collectGarbage');
       const heap = await session.send('Runtime.getHeapUsage');
       const dom = await session.send('Memory.getDOMCounters');
-      const detached = navigationProbe ? await session.send('DOM.getDetachedDomNodes').catch(() => undefined) : undefined;
+      let detached;
+      if (navigationProbe && !skipDetached) {
+        // Dispose the DOM agent after each query so it releases the inspected nodes.
+        const inspection = await target.context().newCDPSession(target);
+        try {
+          detached = await inspection.send('DOM.getDetachedDomNodes').catch(() => undefined);
+        } finally {
+          await inspection.detach();
+        }
+      }
       const storage = continuous ? await target.evaluate(() => navigator.storage.estimate()) : undefined;
       return { heapMiB: +(heap.usedSize / 1_048_576).toFixed(1), nodes: dom.nodes, listeners: dom.jsEventListeners,
         detachedRoots: detached?.detachedNodes.length, indexedDBBytes: storage?.usageDetails?.indexedDB };
     };
 
+    async function saveSnapshot(size, label) {
+      const chunks = [];
+      const collect = ({ chunk }) => chunks.push(chunk);
+      cdp.on('HeapProfiler.addHeapSnapshotChunk', collect);
+      try {
+        await cdp.send('HeapProfiler.takeHeapSnapshot', { exposeInternals: true });
+        await writeFile(join(snapshotDir, `builder-${size}-${label}.heapsnapshot`), chunks.join(''), { flag: 'wx' });
+      } finally {
+        cdp.off('HeapProfiler.addHeapSnapshotChunk', collect);
+      }
+    }
+
     const rounds = Number(process.env.SMOKE_BUILDER_ROUNDS ?? 6);
     assert.ok(Number.isInteger(rounds) && rounds >= 1 && rounds <= 30);
-    for (const size of [50, 200, 500]) {
+    const sizes = process.env.SMOKE_BUILDER_SIZE ? [Number(process.env.SMOKE_BUILDER_SIZE)] : [50, 200, 500];
+    assert.ok(sizes.every(size => [50, 200, 500].includes(size)));
+    for (const size of sizes) {
       const createdShop = await api.post('/store', { headers, data: { name: `Builder benchmark ${randomUUID()}` } });
       assert.equal(createdShop.status(), 201);
       const shop = await createdShop.json();
@@ -283,13 +315,14 @@ async function run() {
           components: [{ type: 'TEXT', config: { content: { text: 'Second page marker' }, styles: {} } }],
         });
       }
-      const blocks = Array.from({ length: size }, (_, n) => ({
-        type: n === 1 ? 'EMPTY_BOX' : 'TEXT',
-        config: n === 1 ? {
-          content: {}, styles: { width: 170, height: 80 },
-          children: [{ id: randomUUID(), type: 'TEXT', content: { text: 'Nested' }, styles: {} }],
-        } : { content: { text: `Block ${n}` }, styles: {} },
-      }));
+      const blocks = Array.from({length:size}, (_, n) => {
+        if (n === 1) return { type:'EMPTY_BOX',config:{
+          content:{},styles:{width:170,height:80},
+          children:[{id:randomUUID(),type:'TEXT',content:{text:'Nested'},styles:{}}],
+        } };
+        if (uploadProbe && n === 2) return { type:'IMAGE',config:{content:{caption:'Synthetic upload'},styles:{}} };
+        return { type:'TEXT',config:{content:{text:`Block ${n}`},styles:{}} };
+      });
       const builderEndpoint = `/component/store/${shop.id}/builder`;
       const seeded = await api.put(builderEndpoint, { headers, data: {
         config: {}, pages: [{ id: record.id, title: record.title, slug: record.slug, components: blocks }, ...fixturePages],
@@ -312,6 +345,29 @@ async function run() {
         const canvas = page.getByRole('region', { name: 'Szerkesztővászon' });
         await canvas.getByText(`Block ${size - 1}`, { exact: true }).waitFor();
         const loaded = performance.now();
+        let imageUpload;
+        let uploadedUrl;
+        if (uploadProbe) {
+          const imageBlock = canvas.locator('[data-block-type=IMAGE]');
+          await imageBlock.press('Enter');
+          const buffer = Buffer.concat([fixturePng,Buffer.alloc(24*1024, round)]);
+          uploadedUrl = 'data:image/png;base64,'+buffer.toString('base64');
+          const uploadStarted = performance.now();
+          // Use the browser's File and input events without retaining the file input in DevTools.
+          await page.evaluate(base64 => {
+            const input = document.getElementById('builder-image-file');
+            if (!(input instanceof HTMLInputElement)) throw new Error('Missing Builder file input');
+            const bytes = Uint8Array.from(atob(base64), character => character.charCodeAt(0));
+            const transfer = new DataTransfer();
+            transfer.items.add(new File([bytes],'fixture.png',{type:'image/png'}));
+            input.files = transfer.files;
+            input.dispatchEvent(new Event('input',{bubbles:true}));
+            input.dispatchEvent(new Event('change',{bubbles:true}));
+          },buffer.toString('base64'));
+          await page.waitForFunction(url => document.querySelector('[data-block-type=IMAGE] img')?.getAttribute('src') === url,
+            uploadedUrl);
+          imageUpload = { bytes:buffer.length,ms:performance.now()-uploadStarted };
+        }
         const input = page.getByLabel('SZÖVEG TARTALMA');
         const selection = async () => {
           await canvas.getByText(round === 0 ? 'Block 0' : `Edited ${round - 1}`, { exact: true }).click();
@@ -372,6 +428,11 @@ async function run() {
           await textBlocks.nth(previousCount).waitFor();
           const dropMs = Math.round(performance.now() - dropStarted);
           await transfer.dispose();
+          if (fixedSize) {
+            await page.getByRole('button', { name: 'Visszavonás', exact: true }).click();
+            await textBlocks.nth(previousCount).waitFor({ state: 'detached' });
+            assert.equal(await textBlocks.count(), previousCount);
+          }
           const switchStarted = performance.now();
           await page.getByRole('button', { name: 'Második próbaoldal' }).click();
           await canvas.getByText('Second page marker', { exact: true }).waitFor();
@@ -419,6 +480,13 @@ async function run() {
           const retained = saveTimers.filter(handle => left.active.includes(handle)).length;
           if (process.env.SMOKE_EXPECT_TIMER_CLEANUP === 'yes') assert.equal(retained, 0);
           lifecycle = { retainedSaveTimers: retained, pendingRequests: pendingRequests.size, afterNavigation: await measureMemory() };
+          if (fixedSize) {
+            await page.waitForLoadState('networkidle');
+            lifecycle.afterIdle = await measureMemory();
+            lifecycle.pendingRequestsAfterIdle = pendingRequests.size;
+            if (snapshotDir && round === 0) await saveSnapshot(size, 'first');
+            if (snapshotDir && round === rounds - 1) await saveSnapshot(size, 'last');
+          }
         }
         const transferred = await page.evaluate(() => ({
           jsBytes: performance.getEntriesByType('resource').filter(r => /\/_next\/static\/.*\.js(?:\?|$)/.test(r.name))
@@ -427,16 +495,22 @@ async function run() {
         const builder = beforeNavigation ?? await measureMemory();
         await storefront.goto(new URL(`/shop/${shop.slug}`, webUrl).href);
         await storefront.getByText(`Edited ${round}`, { exact: true }).waitFor();
+        if (uploadProbe) {
+          const image = storefront.getByRole('img', { name:'Synthetic upload' });
+          await image.waitFor();
+          assert.equal(await image.getAttribute('src'), uploadedUrl);
+          assert.equal(await image.evaluate(element => element.decode().then(() => element.naturalWidth)), 1);
+        }
         await storefront.waitForTimeout(100);
         const lcp = await storefront.evaluate(() => window.profileLcp);
         samples.push({
           loadMs: Math.round(loaded - start), selectEditMs: Math.round(edited - loaded),
           saveMs: Math.round(saved - saveStarted), saveBytes: result.request().postDataBuffer().length,
           builder, storefront: await measureMemory(storefront, storefrontCdp), storefrontLcpMs: Math.round(lcp), ...transferred, lifecycle,
-          draft, interactions, profile: renderProbe ? { selection: selectionProfile, edit: editProfile, drag: dragProfile, geometry } : undefined,
+          draft, interactions, imageUpload, profile: renderProbe ? { selection: selectionProfile, edit: editProfile, drag: dragProfile, geometry } : undefined,
         });
       }
-      console.log(JSON.stringify({ size, continuous, seconds: (performance.now()-started)/1000, samples }));
+      console.log(JSON.stringify({ size, continuous, fixedSize, seconds: (performance.now()-started)/1000, samples }));
     }
   } finally { await browser.close(); await api.dispose(); }
 }
