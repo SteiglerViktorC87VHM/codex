@@ -1,7 +1,7 @@
 export interface InvoiceConfig {
   apiKey: string;
   blockId?: string | number; // Pl. Billingónál kell, Számlázz.hu-nál máshogy van
-  [key: string]: any;        // Bármilyen jövőbeli plugin-specifikus extra adat
+  [key: string]: unknown;        // Bármilyen jövőbeli plugin-specifikus extra adat
 }
 
 export interface InvoiceResult {
@@ -22,7 +22,7 @@ export interface IInvoiceProvider {
   /**
    * Minden számlázó adapternek ezt az egy metódust kell kötelezően implementálnia.
    */
-  generateInvoice(order: any, customer: any, config: InvoiceConfig): Promise<InvoiceResult>;
+  generateInvoice(order: unknown, customer: unknown, config: InvoiceConfig): Promise<InvoiceResult>;
 }
 export class InvoiceAttemptError extends Error {
   constructor(public readonly disposition: 'SAFE_TO_RETRY' | 'RECONCILIATION_REQUIRED') {
@@ -49,4 +49,10 @@ export function canDispatchInvoice(order: {
   }
   return ['cash', 'cod'].includes(order.paymentMethod) && order.status === 'DELIVERED' &&
     ['cash', 'bankcard'].includes(order.invoicePaymentMethod ?? '');
+}
+
+export function invoiceRecord(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : undefined;
 }

@@ -1,4 +1,4 @@
-import { InvoiceAttemptError } from './invoice.interface';
+import { InvoiceAttemptError, invoiceRecord } from './invoice.interface';
 
 interface GrossInvoiceItem {
   name: string;
@@ -21,19 +21,22 @@ function cents(value: unknown): bigint {
 }
 
 /** Pure, deterministic allocation. No product/coupon reads, no per-unit expansion. */
-export function buildInvoiceItems(order: any): GrossInvoiceItem[] {
-  if (!Array.isArray(order?.items) || !order.items.length) throw invalid();
+export function buildInvoiceItems(input: unknown): GrossInvoiceItem[] {
+  const order = invoiceRecord(input);
+  const itemsInput: unknown[] = Array.isArray(order?.items) ? order.items : [];
+  if (!order || !itemsInput.length) throw invalid();
   const discount = order.discountAmount === undefined ? 0n : cents(order.discountAmount);
   const total = cents(order.total);
   if (total <= 0n || (discount > 0n && (typeof order.couponCode !== 'string' || !order.couponCode.trim()))) throw invalid();
-  const rows: { name: string; qty: bigint; unit: bigint; eligible: bigint; weight: bigint; allocated: bigint; remainder: bigint }[] = order.items.map((item: any) => {
+  const rows: { name: string; qty: bigint; unit: bigint; eligible: bigint; weight: bigint; allocated: bigint; remainder: bigint }[] = itemsInput.map(inputItem => {
+    const item = invoiceRecord(inputItem);
     if (typeof item?.product_name !== 'string' || !item.product_name.trim() ||
-        !Number.isSafeInteger(item.quantity) || item.quantity <= 0 || item.quantity > 2147483647) throw invalid();
+        typeof item.quantity !== 'number' || !Number.isSafeInteger(item.quantity) || item.quantity <= 0 || item.quantity > 2147483647) throw invalid();
     const qty = BigInt(item.quantity), unit = cents(item.unit_price);
     const count = discount > 0n ? item.invoiceEligibleUnits : 0;
-    if (!Number.isSafeInteger(count) || count < 0 || count > item.quantity) throw invalid();
+    if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0 || count > item.quantity) throw invalid();
     const eligible = BigInt(count);
-    return { name: item.product_name as string, qty, unit, eligible, weight: unit * eligible, allocated: 0n, remainder: 0n };
+    return { name: item.product_name, qty, unit, eligible, weight: unit * eligible, allocated: 0n, remainder: 0n };
   });
   const subtotal = rows.reduce((sum: bigint, row: typeof rows[number]) => sum + row.unit * row.qty, 0n);
   const base = rows.reduce((sum: bigint, row: typeof rows[number]) => sum + row.weight, 0n);

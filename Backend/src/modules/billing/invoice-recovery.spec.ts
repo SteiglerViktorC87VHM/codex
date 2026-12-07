@@ -72,6 +72,17 @@ describe('Billingo failure boundary and invoice data (mock fetch)',()=>{
   it('IR-21 invalid partner result cannot issue invoice',async()=>{fetchMock.mockReset().mockResolvedValueOnce(response({})).mockResolvedValueOnce(response({id:42,invoice_number:'TEST-1'}));await expect(run()).rejects.toMatchObject({disposition:'SAFE_TO_RETRY'});expect(fetchMock).toHaveBeenCalledTimes(1);});
   it('IR-22 document timeout is ambiguous, no retry',async()=>{fetchMock.mockReset().mockResolvedValueOnce(response({id:11})).mockRejectedValueOnce(new Error('timeout'));await expect(run()).rejects.toMatchObject({disposition:'RECONCILIATION_REQUIRED'});expect(fetchMock).toHaveBeenCalledTimes(2);});
   it('IR-23 non-success document response is conservatively ambiguous',async()=>{fetchMock.mockReset().mockResolvedValueOnce(response({id:11})).mockResolvedValueOnce(response({secret:'synthetic'},false));await expect(run()).rejects.toMatchObject({disposition:'RECONCILIATION_REQUIRED'});expect(fetchMock).toHaveBeenCalledTimes(2);});
+  it('keeps the confirmed document reference when the optional download field is malformed', async () => {
+    fetchMock.mockReset()
+      .mockResolvedValueOnce(response({ id: 11 }))
+      .mockResolvedValueOnce(response({ id: 42, invoice_number: 'TEST-1', download_url: { url: 'bad-shape' } }));
+    await expect(run()).resolves.toEqual({
+      invoiceNumber: 'TEST-1',
+      providerDocumentId: '42',
+      downloadUrl: undefined,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
   it('IR-24 missing invoice number in successful response is ambiguous',async()=>{fetchMock.mockReset().mockResolvedValueOnce(response({id:11})).mockResolvedValueOnce(response({id:42}));await expect(run()).rejects.toMatchObject({disposition:'RECONCILIATION_REQUIRED'});});
   it('IR-25 bounded fetch calls disable redirects',async()=>{await run();for(const call of fetchMock.mock.calls)expect(call[1]).toEqual(expect.objectContaining({redirect:'error',signal:expect.any(AbortSignal)}));});
 });

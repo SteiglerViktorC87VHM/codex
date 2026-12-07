@@ -1,4 +1,4 @@
-import { IInvoiceProvider, InvoiceConfig, InvoiceResult, InvoiceAttemptError, InvoiceLookupExpectation } from '../invoice.interface';
+import { IInvoiceProvider, InvoiceConfig, InvoiceResult, InvoiceAttemptError, InvoiceLookupExpectation, invoiceRecord } from '../invoice.interface';
 
 import { invoiceDocumentId } from '../invoice-attempt-binding';
 import { buildInvoiceItems } from '../invoice-pricing';
@@ -23,25 +23,27 @@ export class BillingoProvider implements IInvoiceProvider {
       });
       if (response.status === 404) return null;
       if (!response.ok) throw new Error();
-      const data = await response.json();
+      const data = invoiceRecord(await response.json());
       if (!data || data.id !== Number(documentId) || data.type !== 'invoice' || data.cancelled !== false ||
           data.block_id !== Number(config.blockId) || data.currency !== 'HUF' || cents(data.gross_total) !== total ||
-          data.settings?.order_number !== expected.orderId || data.payment_method !== expected.paymentMethod ||
+          invoiceRecord(data.settings)?.order_number !== expected.orderId || data.payment_method !== expected.paymentMethod ||
           typeof data.invoice_number !== 'string' || !data.invoice_number.trim() || data.invoice_number.length > 255) return null;
       // Do not trust a URL supplied by the remote document or request; only restore the reference.
       return { invoiceNumber: data.invoice_number, providerDocumentId: documentId };
     } catch { throw new Error('A számlázó dokumentuma nem ellenőrizhető.'); }
   }
 
-  async generateInvoice(order: any, customer: any, config: InvoiceConfig): Promise<InvoiceResult> {
+  async generateInvoice(orderInput: unknown, customerInput: unknown, config: InvoiceConfig): Promise<InvoiceResult> {
     // Minden helyi validáció még a számlakiállító POST előtt történik.
     const safeError = () => new InvoiceAttemptError('SAFE_TO_RETRY');
-    const nonempty = (value: unknown) => typeof value === 'string' && value.trim().length > 0;
+    const order = invoiceRecord(orderInput);
+    const customer = invoiceRecord(customerInput);
+    const nonempty = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
     const blockId = Number(config?.blockId);
-    if (!nonempty(order?.id) || !nonempty(config?.apiKey) || !Number.isSafeInteger(blockId) || blockId <= 0 ||
+    if (!order || !customer || !nonempty(order.id) || !nonempty(config?.apiKey) || !Number.isSafeInteger(blockId) || blockId <= 0 ||
         !nonempty(customer?.name) || !nonempty(customer?.email) || !nonempty(customer?.city) || !nonempty(customer?.address) ||
         typeof customer?.postCode !== 'string' || !/^\d{4}$/.test(customer.postCode) ||
-        !['cash','bankcard','wire_transfer','online_bankcard'].includes(order?.paymentMethod) ||
+        (typeof order.paymentMethod !== 'string' || !['cash','bankcard','wire_transfer','online_bankcard'].includes(order.paymentMethod)) ||
         !Array.isArray(order?.items) || !order.items.length) throw safeError();
     // A mentett kuponhatókör alapján osztjuk fel a kedvezményt; a
     // számlasorok bruttó összege centpontosan egyezik a mentett végösszeggel.
@@ -55,8 +57,8 @@ export class BillingoProvider implements IInvoiceProvider {
           city: customer.city, address: customer.address }, emails: [customer.email] }),
       });
       if (!response.ok) throw safeError();
-      const data = await response.json();
-      if (!Number.isSafeInteger(data?.id) || data.id <= 0) throw safeError();
+      const data = invoiceRecord(await response.json());
+      if (typeof data?.id !== 'number' || !Number.isSafeInteger(data.id) || data.id <= 0) throw safeError();
       partnerId = data.id;
     } catch { throw safeError(); } // Partnerhívás nem állít ki számlát.
 
@@ -71,9 +73,9 @@ export class BillingoProvider implements IInvoiceProvider {
           settings: { order_number: order.id }, items }),
       });
       if (!response.ok) throw new Error();
-      const data = await response.json();
-      if (!Number.isSafeInteger(data?.id) || data.id <= 0 || typeof data.invoice_number !== 'string' || !data.invoice_number.trim()) throw new Error();
-      return { invoiceNumber: data.invoice_number, providerDocumentId: String(data.id), downloadUrl: data.download_url || undefined };
+      const data = invoiceRecord(await response.json());
+      if (typeof data?.id !== 'number' || !Number.isSafeInteger(data.id) || data.id <= 0 || typeof data.invoice_number !== 'string' || !data.invoice_number.trim()) throw new Error();
+      return { invoiceNumber: data.invoice_number, providerDocumentId: String(data.id), downloadUrl: typeof data.download_url === 'string' && data.download_url ? data.download_url : undefined };
     } catch { throw new InvoiceAttemptError('RECONCILIATION_REQUIRED'); }
   }
 }
