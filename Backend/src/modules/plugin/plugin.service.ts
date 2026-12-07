@@ -17,6 +17,8 @@ import { NotificationService } from '../notification/notification.service';
 
 export type PluginActor = { userId?: unknown; role?: unknown };
 
+const pluginActorRoles: readonly string[] = Object.values(Role);
+
 function hasDatabaseCode(error: unknown, code: string): boolean {
   if (typeof error !== 'object' || error === null) return false;
   if ('code' in error && error.code === code) return true;
@@ -40,7 +42,8 @@ export class PluginService {
 
   private isAdmin(user: PluginActor | undefined): boolean {
     return (
-      typeof user?.role === 'string' && user.role.toLowerCase() === Role.ADMIN
+      typeof user?.role === 'string' &&
+      user.role.toLowerCase() === String(Role.ADMIN)
     );
   }
 
@@ -53,7 +56,7 @@ export class PluginService {
       throw new ForbiddenException('Érvénytelen felhasználói jogosultság.');
     }
     const role = user.role.toLowerCase();
-    if (!Object.values(Role).some((known) => known === role)) {
+    if (!pluginActorRoles.includes(role)) {
       throw new ForbiddenException('Érvénytelen felhasználói jogosultság.');
     }
   }
