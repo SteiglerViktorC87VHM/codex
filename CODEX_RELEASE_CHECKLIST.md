@@ -91,3 +91,7 @@ A Chromium, Firefox és WebKit kritikus csomagjai sikeresek. A végleges commito
 ## 26. fázis
 
 A kritikus elfogadás kiegészült az élő jogosultsági és rendelési próbákkal, a nyolc Builder-blokk megőrzési ellenőrzésével, a delegált marketinggel és a részfunkciók külön leltárával. A nyitott kombinációk és a projektgazdai átvételi feladatok a fázisjelentésben szerepelnek. [Kritikus elfogadás](CODEX_CRITICAL_ACCEPTANCE_CLOSURE.md) · [Tesztmátrix](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv)
+
+## 27. fázis
+
+A 27. fázis helyi eredményei az AUD-162–166 pontokban követhetők. A kiadási környezetben továbbra is szükséges az egyező szintetikus terhelés, a szolgáltatói tesztkörnyezet és a hálózati késleltetés mérése. A két produkciós katalóguscache-kapcsoló alapértéke kikapcsolt. [Tartós terhelési és stabilitási audit](CODEX_FINAL_LOAD_AND_STABILITY_AUDIT.md)

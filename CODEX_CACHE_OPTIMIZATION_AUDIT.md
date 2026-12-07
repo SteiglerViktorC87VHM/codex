@@ -94,3 +94,7 @@ A storefront célzott, uncached kártyavégpontja megtartja a 14. fázis egyterm
 ## 18. fázis
 
 A kétpéldányos invalidálási, tenant- és régi kulcsos kiesési regresszió külön futott Redis és Redis+LRU módban. A termékrács 101 kártyán is megőrizte a célzott kéréseket. [Tesztlefedettségi audit](CODEX_TEST_COVERAGE_AUDIT.md)
+
+## 27. fázis
+
+Az A/B/C helyi összevetés legalább két alkalmazáspéldánnyal, azonos szintetikus profillal fut. A Redis és a helyi LRU mért határai, a kísérleti eredmények és a hosztolt ellenőrzés feltételei a 27. fázis jelentésében találhatók. [Tartós terhelési és stabilitási audit](CODEX_FINAL_LOAD_AND_STABILITY_AUDIT.md)

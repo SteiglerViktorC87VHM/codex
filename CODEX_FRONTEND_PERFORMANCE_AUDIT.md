@@ -111,3 +111,7 @@ Az AUD-107 a Builder célzott termékkártyáit és az AUD-109 az ismételt húz
 ## 22. fázis
 
 A [22. fázis](CODEX_FULL_BROWSER_ACCEPTANCE_AUDIT.md) a célzott storefront-termékkéréseket és a böngészős funkcionális határokat ellenőrizte.
+
+## 27. fázis
+
+A Builder azonos dokumentumban végzett ciklusain 50, 200 és 500 blokk mellett egy szerkesztett blokk renderelődött, húzás közben nulla React-commit volt. A navigáció utáni memória, a megmaradt elemek és a Firefox/WebKit regresszió külön követhető. [Tartós terhelési és stabilitási audit](CODEX_FINAL_LOAD_AND_STABILITY_AUDIT.md)

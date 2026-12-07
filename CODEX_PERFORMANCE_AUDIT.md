@@ -121,3 +121,7 @@ A 17. fázis a Builder- és storefront-jelölteket 50, 200 és 500 blokkon és 5
 ## 21. fázis
 
 Az AUD-112–114 a többéves PostgreSQL-aggregátumot, a listaoptimalizálásokat és a trigram próba olvasási, írási és tárolási adatait dokumentálja. [Aktuális audit](CODEX_FINAL_TARGETED_FIXES.md)
+
+## 27. fázis
+
+Az aktuális kétpéldányos profil 50, 500 és 15 000 termékes bolttal fut. A nyers HTTP-eloszlás, a zárminták, a PostgreSQL- és Redis-idősor, valamint a mintavevő SQL mért költsége külön fázisjelentésben szerepel. [Tartós terhelési és stabilitási audit](CODEX_FINAL_LOAD_AND_STABILITY_AUDIT.md)

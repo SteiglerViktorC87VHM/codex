@@ -105,3 +105,7 @@ A backend alapkészlet a TypeScript-forrást és teszteket vizsgálja. Az ESLint
 ## 21. fázis
 
 A további CI-hiba gyökérokát és a 20. fázis óta ellenőrzött változtatásokat az AUD-111–116 követi. [Aktuális audit](CODEX_FINAL_TARGETED_FIXES.md)
+
+## 27. fázis
+
+A korábbi AUD-109 vegyes terhelését a 27. fázis a jelenlegi alkalmazásforráson, három boltmérettel és külön erőforrás-idősorral folytatja. A hosztolt kapacitásmérés továbbra is nyitott. [Tartós terhelési és stabilitási audit](CODEX_FINAL_LOAD_AND_STABILITY_AUDIT.md)

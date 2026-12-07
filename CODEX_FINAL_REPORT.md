@@ -124,3 +124,7 @@ A motoronkénti eredmények, a PostgreSQL-alapú rendelésállapot-mátrix és a
 ## 26. fázis
 
 A kritikus elfogadás kiegészült az élő jogosultsági és rendelési próbákkal, a nyolc Builder-blokk megőrzési ellenőrzésével, a delegált marketinggel és a részfunkciók külön leltárával. A nyitott kombinációk és a projektgazdai átvételi feladatok a fázisjelentésben szerepelnek. [Kritikus elfogadás](CODEX_CRITICAL_ACCEPTANCE_CLOSURE.md) · [Tesztmátrix](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv)
+
+## 27. fázis
+
+A három szintetikus boltméreten futó terhelés, a kétpéldányos helyreállítás és a Builder Chromium-idősora a 27. fázis jelentésében szerepel. A helyi backend- és frontend-regresszió sikeres. A hosztolt kapacitás és memóriastabilitás külön igazolást igényel. [Tartós terhelési és stabilitási audit](CODEX_FINAL_LOAD_AND_STABILITY_AUDIT.md)

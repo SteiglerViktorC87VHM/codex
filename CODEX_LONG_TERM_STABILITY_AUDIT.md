@@ -92,3 +92,7 @@ A kétpéldányos Redis- és Redis+LRU-próba, valamint a PostgreSQL-proxy lass�
 ## 20. fázis
 
 A 1804 másodperces stabil szakasz, a külön Redis és LRU összehasonlítás, a GC utáni memória és az adatbázis-invariánsok az AUD-109-ben követhetők. A production alapbeállítás változatlan. [Aktuális mérés](CODEX_REMAINING_IMPROVEMENTS_AUDIT.md#aud-109--böngészős-és-tartós-teljesítmény)
+
+## 27. fázis
+
+A kétpéldányos vegyes terhelés és az öt párhuzamos üzleti olvasással kísért helyi PostgreSQL- és Redis-leállítás aktuális eredményeit a 27. fázis tartalmazza. [Tartós terhelési és stabilitási audit](CODEX_FINAL_LOAD_AND_STABILITY_AUDIT.md)

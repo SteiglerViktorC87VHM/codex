@@ -417,3 +417,7 @@ A motoronkénti eredmények, a PostgreSQL-alapú rendelésállapot-mátrix és a
 ## 26. fázis
 
 A kritikus elfogadás kiegészült az élő jogosultsági és rendelési próbákkal, a nyolc Builder-blokk megőrzési ellenőrzésével, a delegált marketinggel és a részfunkciók külön leltárával. A nyitott kombinációk és a projektgazdai átvételi feladatok a fázisjelentésben szerepelnek. [Kritikus elfogadás](CODEX_CRITICAL_ACCEPTANCE_CLOSURE.md) · [Tesztmátrix](CODEX_FUNCTIONAL_ACCEPTANCE_MATRIX.csv)
+
+## 27. fázis
+
+Az AUD-162–166 a három cache-beállítás helyi terhelését, az izolált szolgáltatáskiesést, a Builder életciklusát és a PostgreSQL-mintavevő mért költségét követi. A hosztolt eredmény és a produkciós gyorsítótárazás átállítása nyitott. [Tartós terhelési és stabilitási audit](CODEX_FINAL_LOAD_AND_STABILITY_AUDIT.md)
