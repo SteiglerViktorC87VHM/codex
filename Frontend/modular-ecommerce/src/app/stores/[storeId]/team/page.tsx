@@ -4,8 +4,6 @@ import { useState, use, useEffect } from 'react';
 import RolesTab from './roles-tab';
 import MembersTab from './members-tab';
 import ForbiddenAccess from '../../../../components/ForbiddenAccess';
-// Ne felejtsd el a pontos import utat a ForbiddenAccess-hez, ahogy a múltkor megbeszéltük!
-import { fetchWithAuth } from '../../../../lib/api';
 
 export default function TeamManagementPage({ params }: { params: Promise<{ storeId: string }> | { storeId: string } }) {
   const resolvedParams = params instanceof Promise ? use(params) : params;

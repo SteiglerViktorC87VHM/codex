@@ -7,7 +7,6 @@ import {
   IsUUID,
   Min,
   IsArray,
-  IsBoolean,
   IsObject,
   MaxLength,
   Matches,

@@ -1,5 +1,4 @@
 import CustomerHeader from '@/src/components/CustomerHeader';
-import Link from 'next/link';
 
 export default function CustomerLayout({ children }: { children: React.ReactNode }) {
   return (

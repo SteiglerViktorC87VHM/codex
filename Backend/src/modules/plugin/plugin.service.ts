@@ -9,6 +9,16 @@ import { isUUID } from 'class-validator';
 import { Role } from '../user/enum/role.enum'; 
 import { NotificationService } from '../notification/notification.service';
 
+export type PluginActor = { userId?: unknown; role?: unknown };
+
+function hasDatabaseCode(error: unknown, code: string): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  if ('code' in error && error.code === code) return true;
+  if (!('driverError' in error)) return false;
+  const driver = error.driverError;
+  return typeof driver === 'object' && driver !== null && 'code' in driver && driver.code === code;
+}
+
 @Injectable()
 export class PluginService {
   constructor(
@@ -17,18 +27,22 @@ export class PluginService {
     private readonly notificationService: NotificationService
   ) {}
 
-  private isAdmin(user: any): boolean {
+  private isAdmin(user: PluginActor | undefined): boolean {
     return typeof user?.role === 'string' && user.role.toLowerCase() === Role.ADMIN;
   }
 
-  private requireActor(user: any): void {
+  private requireActor(user: PluginActor | undefined): void {
     if (typeof user?.userId !== 'string' || !user.userId.trim() ||
-      typeof user.role !== 'string' || !Object.values(Role).includes(user.role.toLowerCase() as Role)) {
+      typeof user.role !== 'string') {
+      throw new ForbiddenException('Érvénytelen felhasználói jogosultság.');
+    }
+    const role = user.role.toLowerCase();
+    if (!Object.values(Role).some(known => known === role)) {
       throw new ForbiddenException('Érvénytelen felhasználói jogosultság.');
     }
   }
 
-  private requireAdmin(user: any): void {
+  private requireAdmin(user: PluginActor | undefined): void {
     this.requireActor(user);
     if (!this.isAdmin(user)) throw new ForbiddenException('Adminisztrátori jogosultság szükséges.');
   }
@@ -67,22 +81,22 @@ export class PluginService {
 
   private async savePlugin(plugin: Plugin, repo = this.pluginRepository): Promise<Plugin> {
     try { return await repo.save(plugin); }
-    catch (error: any) {
-      if (error?.code === '23505' || error?.driverError?.code === '23505') {
+    catch (error) {
+      if (hasDatabaseCode(error, '23505')) {
         throw new ConflictException('A plugin neve vagy azonosítója már foglalt.');
       }
       throw error;
     }
   }
 
-  async create(createDto: CreatePluginDto, user?: any) {
+  async create(createDto: CreatePluginDto, user?: PluginActor) {
     this.requireAdmin(user);
     const newPlugin = this.pluginRepository.create({ ...this.metadata(createDto, true), is_active: true, is_archived: false });
     return this.savePlugin(newPlugin);
   }
 
   // 1. PIACTÉR VÉGPONT: Mindenkinek (még az adminnak is a boltjában) csak az aktívakat adja!
-  async findAllActive(user?: any) {
+  async findAllActive(user?: PluginActor) {
     this.requireActor(user);
     return await this.pluginRepository.find({
       where: {
@@ -94,7 +108,7 @@ export class PluginService {
   }
 
   // 2. ADMIN KATALÓGUS VÉGPONT
-  async findAllForAdmin(search?: string, isArchived: boolean = false, user?: any) {
+  async findAllForAdmin(search?: string, isArchived: boolean = false, user?: PluginActor) {
     this.requireAdmin(user);
     if (typeof isArchived !== 'boolean' || (search !== undefined && (typeof search !== 'string' || search.length > 200))) {
       throw new BadRequestException('Érvénytelen katalógusszűrő.');
@@ -134,7 +148,7 @@ export class PluginService {
   }
 
   // 3. Egy konkrét plugin keresése UUID alapján
-  async findOne(id: string, user?: any) {
+  async findOne(id: string, user?: PluginActor) {
     this.requireActor(user);
     this.requireId(id);
     const where = this.isAdmin(user) ? { id } : { id, is_active: true, is_archived: false };
@@ -153,7 +167,7 @@ export class PluginService {
     return plugin;
   }
 
-  async update(id: string, updateDto: UpdatePluginDto, user?: any) {
+  async update(id: string, updateDto: UpdatePluginDto, user?: PluginActor) {
     this.requireAdmin(user);
     this.requireId(id);
     const metadata = this.metadata(updateDto, false);
@@ -171,7 +185,7 @@ export class PluginService {
     });
   }
 
-  async remove(id: string, user?: any) {
+  async remove(id: string, user?: PluginActor) {
     this.requireAdmin(user);
     this.requireId(id);
     try {
@@ -183,8 +197,8 @@ export class PluginService {
         }
         return manager.getRepository(Plugin).remove(plugin);
       });
-    } catch (error: any) {
-      if (error?.code === '23503' || error?.driverError?.code === '23503') {
+    } catch (error) {
+      if (hasDatabaseCode(error, '23503')) {
         throw new ConflictException('A pluginhoz kapcsolódó adatok tartoznak.');
       }
       throw error;
@@ -195,13 +209,13 @@ export class PluginService {
     const rows = await manager.createQueryBuilder()
       .select('installed.store_id', 'storeId').from('InstalledPlugin', 'installed')
       .where('installed.plugin_id = :id', { id })
-      .andWhere('installed.enabled = :enabled', { enabled: true }).getRawMany();
+      .andWhere('installed.enabled = :enabled', { enabled: true }).getRawMany<{ storeId: string }>();
     await manager.createQueryBuilder().update('InstalledPlugin').set({ enabled: false })
       .where('plugin_id = :id', { id }).andWhere('enabled = :enabled', { enabled: true }).execute();
     return [...new Set<string>(rows.map(row => row.storeId))];
   }
 
-  private async changeLifecycle(id: string, user: any, kind: 'active' | 'archive', value: boolean) {
+  private async changeLifecycle(id: string, user: PluginActor | undefined, kind: 'active' | 'archive', value: boolean) {
     this.requireAdmin(user);
     this.requireId(id);
     if (typeof value !== 'boolean') throw new BadRequestException('Érvénytelen pluginállapot.');
@@ -232,11 +246,11 @@ export class PluginService {
     return saved;
   }
 
-  async toggleActive(id: string, isActive: boolean, user?: any) {
+  async toggleActive(id: string, isActive: boolean, user?: PluginActor) {
     return this.changeLifecycle(id, user, 'active', isActive);
   }
 
-  async toggleArchive(id: string, isArchived: boolean, user?: any) {
+  async toggleArchive(id: string, isArchived: boolean, user?: PluginActor) {
     return this.changeLifecycle(id, user, 'archive', isArchived);
   }
 }

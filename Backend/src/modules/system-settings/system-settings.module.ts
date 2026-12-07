@@ -1,4 +1,4 @@
-import { Global, Module, BadRequestException } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { SystemSetting } from './entities/system-setting.entity';
 import { SystemSettingsController } from './system-settings.controller';

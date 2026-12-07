@@ -42,7 +42,8 @@ describe('Readiness dependency probes', () => {
   });
 
   it('shares one hung PostgreSQL probe across readiness deadlines and recovers after it releases', async () => {
-    const { promise: stalled, resolve: release } = Promise.withResolvers<void>();
+    let release!: () => void;
+    const stalled = new Promise<void>(resolve => { release = resolve; });
     database.query.mockReturnValueOnce(stalled);
     const first = readiness.check();
     const concurrent = readiness.check();
