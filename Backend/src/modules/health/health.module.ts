@@ -16,7 +16,7 @@ async function bounded(probe: Promise<boolean>): Promise<boolean> {
 }
 
 @Injectable()
-class Readiness implements OnModuleDestroy {
+export class Readiness implements OnModuleDestroy {
   private readonly redis = createClient(redisConnection()).on('error', () => undefined);
   private postgresProbe?: Promise<boolean>;
   private redisProbe?: Promise<boolean>;

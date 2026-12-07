@@ -11,8 +11,8 @@ import { NotificationService } from './notification.service';
 describe('Notification inbox isolation', () => {
   const user = 'fixture-buyer';
   const store = 'fixture-shop';
-  const repo = { findAndCount: jest.fn(), countBy: jest.fn(), delete: jest.fn() };
-  const recipients = { findAndCount: jest.fn() };
+  const repo = { findAndCount: jest.fn(), countBy: jest.fn(), delete: jest.fn(), create: jest.fn(), save: jest.fn() };
+  const recipients = { findAndCount: jest.fn(), findOne: jest.fn() };
   let inbox: NotificationService;
 
   beforeEach(async () => {
@@ -64,5 +64,27 @@ describe('Notification inbox isolation', () => {
     repo.delete.mockResolvedValue({ affected: 0 });
     await expect(inbox.removeForUser('someone-elses-notice', user)).rejects.toBeInstanceOf(NotFoundException);
     expect(repo.delete.mock.calls).toEqual([[{ id: 'someone-elses-notice', user_id: user }]]);
+  });
+
+  it('respects order updates opt-out without suppressing payment error notices', async () => {
+    recipients.findOne.mockResolvedValue({ preferences: { email_order_updates: false } });
+    const notice = { user_id: user, store_id: store, message: 'Payment failed' };
+    repo.create.mockReturnValue(notice);
+    repo.save.mockResolvedValue(notice);
+    await expect(inbox.sendToUser(user, 'Order dispatched', store, 'ORDER_STATUS')).resolves.toBeNull();
+    expect(repo.create).not.toHaveBeenCalled();
+    await expect(inbox.sendToUser(user, notice.message, store, 'PAYMENT_ERROR')).resolves.toEqual(notice);
+    expect(repo.create).toHaveBeenCalledWith(notice);
+    expect(recipients.findOne).toHaveBeenCalledTimes(1);
+  });
+
+  it('surfaces a failed delivery rather than returning a delivered notification', async () => {
+    const notice = { user_id: user, store_id: store, message: 'Order dispatched' };
+    recipients.findOne.mockResolvedValue({ preferences: null });
+    repo.create.mockReturnValue(notice);
+    repo.save.mockRejectedValue(new Error('Fixture database unavailable'));
+    await expect(inbox.sendToUser(user, notice.message, store, 'ORDER_STATUS'))
+      .rejects.toThrow('Fixture database unavailable');
+    expect(repo.save).toHaveBeenCalledTimes(1);
   });
 });
