@@ -12,8 +12,10 @@ describe('OrderController', () => {
       controllers: [OrderController],
       providers: [{ provide: OrderService, useValue: {} }],
     })
-      .overrideGuard(MaintenanceGuard).useValue({ canActivate: () => true })
-      .overrideGuard(StorePermissionGuard).useValue({ canActivate: () => true })
+      .overrideGuard(MaintenanceGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(StorePermissionGuard)
+      .useValue({ canActivate: () => true })
       .compile();
 
     controller = module.get<OrderController>(OrderController);

@@ -5,4 +5,4 @@ import { Role } from 'src/modules/user/enum/role.enum';
 export const ROLES_KEY = 'roles';
 
 // Ez maga a dekorátor, ami elfogad több szerepkört is (pl. Admin és Owner)
-export const Roles = (...roles: Role[]) => SetMetadata(ROLES_KEY, roles);   
+export const Roles = (...roles: Role[]) => SetMetadata(ROLES_KEY, roles);

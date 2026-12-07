@@ -1,4 +1,10 @@
-import { IsString, IsNotEmpty, IsUUID, MinLength, IsOptional } from 'class-validator';
+import {
+  IsString,
+  IsNotEmpty,
+  IsUUID,
+  MinLength,
+  IsOptional,
+} from 'class-validator';
 
 export class CreateCategoryDto {
   @IsString()

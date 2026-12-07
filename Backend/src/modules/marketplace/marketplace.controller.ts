@@ -17,8 +17,7 @@ export class MarketplaceController {
     @Param('channelKey') channelKey: string,
     @Res() res: Response,
   ) {
-    const frontendBaseUrl =
-      process.env.FRONTEND_URL ?? 'http://localhost:3001';
+    const frontendBaseUrl = process.env.FRONTEND_URL ?? 'http://localhost:3001';
 
     const { contentType, payload } =
       await this.marketplaceService.generateStoreFeed(

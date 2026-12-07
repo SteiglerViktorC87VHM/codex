@@ -5,9 +5,14 @@ interface ExpiredAuthCounts {
   passwordResetTokens: number;
 }
 
-export async function pruneExpiredAuth(source: DataSource, apply = false): Promise<ExpiredAuthCounts> {
+export async function pruneExpiredAuth(
+  source: DataSource,
+  apply = false,
+): Promise<ExpiredAuthCounts> {
   const cutoff = "CURRENT_TIMESTAMP - INTERVAL '1 hour'";
-  const rows: ExpiredAuthCounts[] = await source.query(apply ? `
+  const rows: ExpiredAuthCounts[] = await source.query(
+    apply
+      ? `
     WITH expired_revocations AS (
       SELECT token_hash FROM revoked_access_tokens
       WHERE expires_at <= ${cutoff}
@@ -27,10 +32,12 @@ export async function pruneExpiredAuth(source: DataSource, apply = false): Promi
     )
     SELECT (SELECT count(*)::int FROM deleted) AS "revokedTokens",
            (SELECT count(*)::int FROM cleared) AS "passwordResetTokens"
-  ` : `
+  `
+      : `
     SELECT (SELECT count(*)::int FROM revoked_access_tokens WHERE expires_at <= ${cutoff}) AS "revokedTokens",
            (SELECT count(*)::int FROM users WHERE "passwordResetHash" IS NOT NULL
               AND "passwordResetExpiresAt" <= ${cutoff}) AS "passwordResetTokens"
-  `);
+  `,
+  );
   return rows[0];
 }

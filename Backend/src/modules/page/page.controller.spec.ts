@@ -9,7 +9,10 @@ describe('PageController', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [PageController],
-      providers: [{ provide: PageService, useValue: {} }, { provide: CACHE_MANAGER, useValue: {} }],
+      providers: [
+        { provide: PageService, useValue: {} },
+        { provide: CACHE_MANAGER, useValue: {} },
+      ],
     }).compile();
 
     controller = module.get<PageController>(PageController);

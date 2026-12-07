@@ -13,7 +13,12 @@ import { AuditLogModule } from '../audit-log/audit-log.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([InstalledPlugin, Store, Plugin, StripeConnectAttempt]),
+    TypeOrmModule.forFeature([
+      InstalledPlugin,
+      Store,
+      Plugin,
+      StripeConnectAttempt,
+    ]),
     StoreModule,
     StoreAccessModule,
     NotificationModule,

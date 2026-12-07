@@ -1,9 +1,19 @@
-import { Entity, Index, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, CreateDateColumn } from 'typeorm';
+import {
+  Entity,
+  Index,
+  PrimaryGeneratedColumn,
+  Column,
+  ManyToOne,
+  JoinColumn,
+  CreateDateColumn,
+} from 'typeorm';
 import { Store } from '../../store/entities/store.entity';
 import { Plugin } from '../../plugin/entities/plugin.entity';
 
 @Entity('installed_plugins')
-@Index('UQ_installed_plugins_store_plugin', ['store_id', 'plugin_id'], { unique: true })
+@Index('UQ_installed_plugins_store_plugin', ['store_id', 'plugin_id'], {
+  unique: true,
+})
 export class InstalledPlugin {
   @PrimaryGeneratedColumn('uuid')
   id: string;

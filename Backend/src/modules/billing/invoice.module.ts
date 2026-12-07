@@ -13,9 +13,20 @@ import { AuditLogModule } from '../audit-log/audit-log.module';
 import { NotificationModule } from '../notification/notification.module';
 
 @Module({
-  imports: [InstalledPluginModule, NotificationModule, StoreAccessModule, AuditLogModule, TypeOrmModule.forFeature([Order])],
+  imports: [
+    InstalledPluginModule,
+    NotificationModule,
+    StoreAccessModule,
+    AuditLogModule,
+    TypeOrmModule.forFeature([Order]),
+  ],
   controllers: [InvoiceRecoveryController, ManualDeliveryController],
-  providers: [InvoiceService, InvoiceFactory, InvoiceRecoveryService, ManualDeliveryService],
-  exports: [InvoiceService], 
+  providers: [
+    InvoiceService,
+    InvoiceFactory,
+    InvoiceRecoveryService,
+    ManualDeliveryService,
+  ],
+  exports: [InvoiceService],
 })
 export class InvoiceModule {}

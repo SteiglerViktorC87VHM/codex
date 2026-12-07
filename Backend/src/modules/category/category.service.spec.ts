@@ -1,4 +1,3 @@
-
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import {
@@ -52,20 +51,17 @@ describe('CategoryService', () => {
   beforeEach(async () => {
     jest.resetAllMocks();
 
-    const module: TestingModule =
-      await Test.createTestingModule({
-        providers: [
-          CategoryService,
-          {
-            provide: getRepositoryToken(Category),
-            useValue: categoryRepo,
-          },
-        ],
-      }).compile();
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        CategoryService,
+        {
+          provide: getRepositoryToken(Category),
+          useValue: categoryRepo,
+        },
+      ],
+    }).compile();
 
-    service = module.get<CategoryService>(
-      CategoryService,
-    );
+    service = module.get<CategoryService>(CategoryService);
   });
 
   it('should generate a normalized slug when creating a category', async () => {
@@ -83,8 +79,7 @@ describe('CategoryService', () => {
       store: { id: 'store-1' },
     });
 
-    expect(categoryRepo.save)
-      .toHaveBeenCalledWith(category);
+    expect(categoryRepo.save).toHaveBeenCalledWith(category);
 
     expect(result.slug).toBe('ferfi-ruhazat');
   });
@@ -113,16 +108,16 @@ describe('CategoryService', () => {
 
     categoryRepo.find.mockResolvedValue(categories);
 
-    const result = await service.findAllByStore(
-      'store-1',
-    );
+    const result = await service.findAllByStore('store-1');
 
     expect(categoryRepo.find).toHaveBeenCalledWith({
       where: {
         store: { id: 'store-1' },
       },
       relations: ['store'],
-      select: { store: { id: true, name: true, slug: true, description: true } },
+      select: {
+        store: { id: true, name: true, slug: true, description: true },
+      },
     });
 
     expect(result).toEqual(categories);
@@ -131,19 +126,17 @@ describe('CategoryService', () => {
   it('should reject a nonexistent category', async () => {
     categoryRepo.findOne.mockResolvedValue(null);
 
-    await expect(
-      service.findOne('unknown-category'),
-    ).rejects.toThrow(NotFoundException);
+    await expect(service.findOne('unknown-category')).rejects.toThrow(
+      NotFoundException,
+    );
   });
 
   it('should reject deletion by a foreign store owner', async () => {
-    categoryRepo.findOne.mockResolvedValue(
-      createTestCategory(),
-    );
+    categoryRepo.findOne.mockResolvedValue(createTestCategory());
 
-    await expect(
-      service.remove('category-1', foreignUser),
-    ).rejects.toThrow(ForbiddenException);
+    await expect(service.remove('category-1', foreignUser)).rejects.toThrow(
+      ForbiddenException,
+    );
 
     expect(categoryRepo.remove).not.toHaveBeenCalled();
   });
@@ -154,9 +147,9 @@ describe('CategoryService', () => {
       products: [{ id: 'product-1' }],
     });
 
-    await expect(
-      service.remove('category-1', owner),
-    ).rejects.toThrow(ConflictException);
+    await expect(service.remove('category-1', owner)).rejects.toThrow(
+      ConflictException,
+    );
 
     expect(categoryRepo.remove).not.toHaveBeenCalled();
   });
@@ -167,13 +160,9 @@ describe('CategoryService', () => {
     categoryRepo.findOne.mockResolvedValue(category);
     categoryRepo.remove.mockResolvedValue(category);
 
-    const result = await service.remove(
-      'category-1',
-      owner,
-    );
+    const result = await service.remove('category-1', owner);
 
-    expect(categoryRepo.remove)
-      .toHaveBeenCalledWith(category);
+    expect(categoryRepo.remove).toHaveBeenCalledWith(category);
 
     expect(result).toEqual({
       message: 'Kategória sikeresen törölve',
@@ -181,16 +170,10 @@ describe('CategoryService', () => {
   });
 
   it('should reject modification by a foreign store owner', async () => {
-    categoryRepo.findOne.mockResolvedValue(
-      createTestCategory(),
-    );
+    categoryRepo.findOne.mockResolvedValue(createTestCategory());
 
     await expect(
-      service.update(
-        'category-1',
-        { name: 'Modified category' },
-        foreignUser,
-      ),
+      service.update('category-1', { name: 'Modified category' }, foreignUser),
     ).rejects.toThrow(ForbiddenException);
 
     expect(categoryRepo.save).not.toHaveBeenCalled();
@@ -208,11 +191,7 @@ describe('CategoryService', () => {
       });
 
     await expect(
-      service.update(
-        'category-1',
-        { name: 'Cipők' },
-        owner,
-      ),
+      service.update('category-1', { name: 'Cipők' }, owner),
     ).rejects.toThrow(ConflictException);
 
     expect(categoryRepo.save).not.toHaveBeenCalled();

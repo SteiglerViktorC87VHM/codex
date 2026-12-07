@@ -1,4 +1,10 @@
-import { Injectable, Logger, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  ForbiddenException,
+  BadRequestException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { StoreRole } from './entities/store-role.entity';
@@ -9,7 +15,12 @@ import { CreateStoreRoleDto } from './dto/create-role.dto';
 import { InviteMemberDto } from './dto/invite-member.dto';
 import { NotificationService } from '../notification/notification.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
-import { StoreAccessService, TEAM_PERMISSIONS, type StoreActor, type TeamPermission } from './store-access.service';
+import {
+  StoreAccessService,
+  TEAM_PERMISSIONS,
+  type StoreActor,
+  type TeamPermission,
+} from './store-access.service';
 
 type TeamActor = StoreActor & { sub?: string; id?: string };
 
@@ -35,12 +46,17 @@ export class StoreTeamService {
 
   // A csapatkezelés nem jogosít fel a saját jogokon túli jogok kiosztására.
   // A boltot a hívó metódus már betöltötte a tulajdonossal együtt.
-  private async getDelegationRole(store: Store, currentUser: TeamActor | undefined): Promise<StoreRole | null> {
-    const isAdmin = typeof currentUser?.role === 'string' &&
+  private async getDelegationRole(
+    store: Store,
+    currentUser: TeamActor | undefined,
+  ): Promise<StoreRole | null> {
+    const isAdmin =
+      typeof currentUser?.role === 'string' &&
       currentUser.role.toUpperCase() === 'ADMIN';
     if (isAdmin) return null;
     const actorId = currentUser?.userId;
-    if (!actorId) throw new ForbiddenException('A művelethez bejelentkezés szükséges!');
+    if (!actorId)
+      throw new ForbiddenException('A művelethez bejelentkezés szükséges!');
     if (store.owner?.id === actorId) return null;
 
     const member = await this.memberRepo.findOne({
@@ -53,11 +69,16 @@ export class StoreTeamService {
     return member.role;
   }
 
-  private assertDelegablePermissions(actorRole: StoreRole | null, requested: Partial<Pick<StoreRole, TeamPermission>>): void {
+  private assertDelegablePermissions(
+    actorRole: StoreRole | null,
+    requested: Partial<Pick<StoreRole, TeamPermission>>,
+  ): void {
     if (!actorRole) return; // Tulajdonos vagy platformadmin.
     for (const permission of TEAM_PERMISSIONS) {
       if (requested[permission] === true && actorRole[permission] !== true) {
-        throw new ForbiddenException(`Nem oszthatsz ki olyan jogosultságot, amellyel nem rendelkezel: ${permission}`);
+        throw new ForbiddenException(
+          `Nem oszthatsz ki olyan jogosultságot, amellyel nem rendelkezel: ${permission}`,
+        );
       }
     }
   }
@@ -73,8 +94,15 @@ export class StoreTeamService {
     });
   }
 
-  async createRole(storeId: string, dto: CreateStoreRoleDto, currentUser?: TeamActor) {
-    const store = await this.storeRepo.findOne({ where: { id: storeId }, relations: ['owner'] });
+  async createRole(
+    storeId: string,
+    dto: CreateStoreRoleDto,
+    currentUser?: TeamActor,
+  ) {
+    const store = await this.storeRepo.findOne({
+      where: { id: storeId },
+      relations: ['owner'],
+    });
     if (!store) throw new NotFoundException('A bolt nem található!');
     const actorRole = await this.getDelegationRole(store, currentUser);
     const permissions: Partial<Pick<StoreRole, TeamPermission>> = {};
@@ -105,7 +133,9 @@ export class StoreTeamService {
       metadata: {
         roleName: savedRole.name,
         description: savedRole.description ?? null,
-        permissions: Object.fromEntries(TEAM_PERMISSIONS.map(key => [key, Boolean(savedRole[key])])),
+        permissions: Object.fromEntries(
+          TEAM_PERMISSIONS.map((key) => [key, Boolean(savedRole[key])]),
+        ),
       },
     });
 
@@ -122,7 +152,9 @@ export class StoreTeamService {
       id: role.id,
       name: role.name,
       description: role.description ?? null,
-      permissions: Object.fromEntries(TEAM_PERMISSIONS.map(key => [key, Boolean(role[key])])),
+      permissions: Object.fromEntries(
+        TEAM_PERMISSIONS.map((key) => [key, Boolean(role[key])]),
+      ),
     };
 
     const removedRole = await this.roleRepo.remove(role);
@@ -148,10 +180,14 @@ export class StoreTeamService {
 
   async getMembers(storeId: string) {
     const members = await this.storeAccess.findMembers(storeId);
-    return members.map(member => this.withoutMemberPassword(member));
+    return members.map((member) => this.withoutMemberPassword(member));
   }
 
-  async inviteMember(storeId: string, dto: InviteMemberDto, currentUser?: TeamActor) {
+  async inviteMember(
+    storeId: string,
+    dto: InviteMemberDto,
+    currentUser?: TeamActor,
+  ) {
     const store = await this.storeRepo.findOne({
       where: { id: storeId },
       relations: ['owner'],
@@ -159,7 +195,9 @@ export class StoreTeamService {
     if (!store) throw new NotFoundException('A bolt nem található!');
     const actorRole = await this.getDelegationRole(store, currentUser);
 
-    const userToInvite = await this.userRepo.findOne({ where: { email: dto.email } });
+    const userToInvite = await this.userRepo.findOne({
+      where: { email: dto.email },
+    });
     if (!userToInvite) {
       throw new NotFoundException(
         'Ezzel az email címmel nem regisztráltak még fiókot a rendszerben!',
@@ -205,7 +243,8 @@ export class StoreTeamService {
       userToInvite.username || userToInvite.email || 'Új felhasználó';
 
     // Lekérjük a cselekmény végzőjének az ID-ját (ha van átadva currentUser)
-    const actorUserId = currentUser?.userId || currentUser?.sub || currentUser?.id;
+    const actorUserId =
+      currentUser?.userId || currentUser?.sub || currentUser?.id;
 
     try {
       await this.notificationService.sendToStores(
@@ -214,7 +253,9 @@ export class StoreTeamService {
         actorUserId,
       );
     } catch {
-      this.logger.warn('A csapattag mentése sikerült, a csapatértesítés küldése sikertelen.');
+      this.logger.warn(
+        'A csapattag mentése sikerült, a csapatértesítés küldése sikertelen.',
+      );
     }
 
     await this.auditLogService.record({
@@ -235,7 +276,11 @@ export class StoreTeamService {
     return this.withoutMemberPassword(savedMember);
   }
 
-  async removeMember(storeId: string, memberId: string, currentUser?: TeamActor) {
+  async removeMember(
+    storeId: string,
+    memberId: string,
+    currentUser?: TeamActor,
+  ) {
     const member = await this.memberRepo.findOne({
       where: { id: memberId, store: { id: storeId } },
       relations: ['user', 'role'],

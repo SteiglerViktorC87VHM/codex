@@ -1,4 +1,11 @@
-import { IsString, IsNotEmpty, IsUUID, IsBoolean, IsOptional, IsObject } from 'class-validator';
+import {
+  IsString,
+  IsNotEmpty,
+  IsUUID,
+  IsBoolean,
+  IsOptional,
+  IsObject,
+} from 'class-validator';
 
 export class CreatePageDto {
   @IsString()

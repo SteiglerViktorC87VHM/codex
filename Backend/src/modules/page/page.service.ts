@@ -1,4 +1,10 @@
-import { Injectable, Inject, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  Inject,
+  NotFoundException,
+  ForbiddenException,
+  BadRequestException,
+} from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import type { Cache } from 'cache-manager';
 import { CreatePageDto } from './dto/create-page.dto';
@@ -8,7 +14,10 @@ import { Page } from './entities/page.entity';
 import { Repository, ILike, FindOptionsWhere, EntityManager } from 'typeorm';
 import { StoreService } from '../store/store.service'; // Ezt be kell húznunk a tulajdonos ellenőrzéséhez!
 import { Store } from '../store/entities/store.entity';
-import { assertBuilderRevision, finishBuilderRevision } from '../component/builder-revision';
+import {
+  assertBuilderRevision,
+  finishBuilderRevision,
+} from '../component/builder-revision';
 
 @Injectable()
 export class PageService {
@@ -24,7 +33,10 @@ export class PageService {
   }
 
   private assertStoreOwner(store: any, user: any): void {
-    if (!this.isAdmin(user) && (!user?.userId || store?.owner?.id !== user.userId)) {
+    if (
+      !this.isAdmin(user) &&
+      (!user?.userId || store?.owner?.id !== user.userId)
+    ) {
       throw new ForbiddenException('Nincs jogosultságod ehhez a bolthoz!');
     }
   }
@@ -41,7 +53,10 @@ export class PageService {
   async findOne(id: string, includeOwnership = false) {
     // Ownership is loaded only for internal authorization, not public responses.
     const page = includeOwnership
-      ? await this.repository.findOne({ where: { id }, relations: ['store', 'store.owner'] })
+      ? await this.repository.findOne({
+          where: { id },
+          relations: ['store', 'store.owner'],
+        })
       : await this.repository.findOneBy({ id });
     if (!page) throw new NotFoundException('Az oldal nem található!');
     return page;
@@ -49,23 +64,45 @@ export class PageService {
 
   // --- VÉDETT: Oldal létrehozása ---
   private async editBuilderPage<T extends object>(
-    storeId: string, user: any, revision: string, write: (manager: EntityManager) => Promise<T>,
+    storeId: string,
+    user: any,
+    revision: string,
+    write: (manager: EntityManager) => Promise<T>,
   ) {
-    const result = await this.repository.manager.transaction(async manager => {
-      const store = await manager.findOne(Store, { where: { id: storeId }, lock: { mode: 'pessimistic_write' } });
-      if (!store) throw new NotFoundException('A bolt nem található!');
-      this.assertStoreOwner(await manager.findOne(Store, { where: { id: storeId }, relations: ['owner'] }), user);
-      await assertBuilderRevision(manager, storeId, revision);
-      const written = await write(manager);
-      return { ...written, revision: await finishBuilderRevision(manager, storeId, revision) };
-    });
+    const result = await this.repository.manager.transaction(
+      async (manager) => {
+        const store = await manager.findOne(Store, {
+          where: { id: storeId },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!store) throw new NotFoundException('A bolt nem található!');
+        this.assertStoreOwner(
+          await manager.findOne(Store, {
+            where: { id: storeId },
+            relations: ['owner'],
+          }),
+          user,
+        );
+        await assertBuilderRevision(manager, storeId, revision);
+        const written = await write(manager);
+        return {
+          ...written,
+          revision: await finishBuilderRevision(manager, storeId, revision),
+        };
+      },
+    );
     await this.cacheManager.del(`/page/store/${storeId}`);
     return result;
   }
 
   async create(createPageDto: CreatePageDto, user: any, revision?: string) {
     if (revision !== undefined) {
-      return this.editBuilderPage(createPageDto.storeId, user, revision, manager => manager.save(Page, createPageDto));
+      return this.editBuilderPage(
+        createPageDto.storeId,
+        user,
+        revision,
+        (manager) => manager.save(Page, createPageDto),
+      );
     }
     const store = await this.storeService.findOne(createPageDto.storeId);
     if (!store) throw new NotFoundException('A bolt nem található!');
@@ -80,22 +117,27 @@ export class PageService {
   }
 
   // --- VÉDETT: Globális listázás (Kizárólag Admin) ---
- async findAll(currentUser: any, filters?: { storeId?: string; search?: string }) {
+  async findAll(
+    currentUser: any,
+    filters?: { storeId?: string; search?: string },
+  ) {
     const baseWhere: FindOptionsWhere<Page> = {};
-    
+
     if (!this.isAdmin(currentUser)) {
-      if (!currentUser?.userId) throw new ForbiddenException('Hiányzó felhasználói kontextus!');
+      if (!currentUser?.userId)
+        throw new ForbiddenException('Hiányzó felhasználói kontextus!');
       baseWhere.store = { owner: { id: currentUser.userId } } as any;
     }
     if (filters?.storeId) baseWhere.storeId = filters.storeId;
 
-    let finalWhere: FindOptionsWhere<Page> | FindOptionsWhere<Page>[] = baseWhere;
+    let finalWhere: FindOptionsWhere<Page> | FindOptionsWhere<Page>[] =
+      baseWhere;
 
     // Szöveges keresés az oldal címére VAGY a slug-ra
     if (filters?.search) {
       finalWhere = [
         { ...baseWhere, title: ILike(`%${filters?.search}%`) },
-        { ...baseWhere, slug: ILike(`%${filters?.search}%`) }
+        { ...baseWhere, slug: ILike(`%${filters?.search}%`) },
       ];
     }
 
@@ -105,16 +147,15 @@ export class PageService {
     });
   }
 
-
   // --- VÉDETT: Oldal módosítása ---
   async update(id: string, updatePageDto: UpdatePageDto, user: any) {
     const page = await this.repository.findOne({
       where: { id },
       relations: ['store', 'store.owner'],
     });
-    
- if (!page) throw new NotFoundException('Az oldal nem található!');
-    
+
+    if (!page) throw new NotFoundException('Az oldal nem található!');
+
     this.assertStoreOwner(page.store, user);
 
     const targetStoreId = updatePageDto.storeId;
@@ -142,18 +183,27 @@ export class PageService {
       where: { id },
       relations: ['store', 'store.owner'],
     });
-    
+
     if (!page) throw new NotFoundException('Az oldal nem található!');
 
     // 2. Jogosultság ellenőrzés KÖZVETLENÜL a relációból
     this.assertStoreOwner(page.store, user);
 
     if (revision !== undefined) {
-      return this.editBuilderPage(page.storeId, user, revision, async manager => {
-        const deleted = await manager.delete(Page, { id, storeId: page.storeId });
-        if (deleted.affected !== 1) throw new NotFoundException('Az oldal nem található!');
-        return deleted;
-      });
+      return this.editBuilderPage(
+        page.storeId,
+        user,
+        revision,
+        async (manager) => {
+          const deleted = await manager.delete(Page, {
+            id,
+            storeId: page.storeId,
+          });
+          if (deleted.affected !== 1)
+            throw new NotFoundException('Az oldal nem található!');
+          return deleted;
+        },
+      );
     }
     const result = await this.repository.delete(id);
     await this.cacheManager.del(`/page/store/${page.storeId}`);

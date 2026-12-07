@@ -1,9 +1,17 @@
 import type { InvoiceBillingDetails } from '../../billing/invoice-billing-details';
-import { Column, PrimaryGeneratedColumn, CreateDateColumn, Index, ManyToOne, JoinColumn, OneToMany } from "typeorm";
-import { Entity } from "typeorm/decorator/entity/Entity";
-import { Store } from "src/modules/store/entities/store.entity";
-import { OrderItem } from "./order-item.entity";
-import { WebhookEvent } from "src/modules/webhook-event/entities/webhook-event.entity";
+import {
+  Column,
+  PrimaryGeneratedColumn,
+  CreateDateColumn,
+  Index,
+  ManyToOne,
+  JoinColumn,
+  OneToMany,
+} from 'typeorm';
+import { Entity } from 'typeorm/decorator/entity/Entity';
+import { Store } from 'src/modules/store/entities/store.entity';
+import { OrderItem } from './order-item.entity';
+import { WebhookEvent } from 'src/modules/webhook-event/entities/webhook-event.entity';
 
 @Entity('orders')
 @Index('IDX_orders_store_id', ['store_id'])
@@ -33,22 +41,31 @@ export class Order {
   paymentMethod!: string;
 
   // Tartós fizetésindítási határidő; lejárat után egyeztetés szükséges.
-  @Column({ name: 'payment_attempt_expires_at', type: 'timestamptz', nullable: true })
+  @Column({
+    name: 'payment_attempt_expires_at',
+    type: 'timestamptz',
+    nullable: true,
+  })
   paymentAttemptExpiresAt?: Date | null;
 
   // A külső fizetés tartós azonosítója, nem a kliens fizetési titka.
   @Index('UQ_orders_stripe_payment_intent_id', { unique: true })
-  @Column({ name: 'stripe_payment_intent_id', type: 'varchar', length: 255, nullable: true })
+  @Column({
+    name: 'stripe_payment_intent_id',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
   stripePaymentIntentId?: string | null;
 
   @Column({ type: 'varchar', nullable: true })
   phone!: string;
 
   @Column({ nullable: true })
-  tracking_code!: string; 
+  tracking_code!: string;
 
   @Column({ nullable: true })
-  tracker_id!: string; 
+  tracker_id!: string;
 
   @Column({
     type: 'enum',
@@ -60,22 +77,52 @@ export class Order {
   @Column({ type: 'decimal', precision: 10, scale: 2 })
   total!: number;
 
-
   // Null: régi/ismeretlen számlázási állapot, automatikusan nem indítható.
-  @Column({ name: 'invoice_attempt_state', type: 'varchar', length: 32, nullable: true })
-  invoiceAttemptState?: 'READY' | 'IN_FLIGHT' | 'RETRYABLE' | 'RECONCILIATION_REQUIRED' | 'ISSUED' | null;
+  @Column({
+    name: 'invoice_attempt_state',
+    type: 'varchar',
+    length: 32,
+    nullable: true,
+  })
+  invoiceAttemptState?:
+    | 'READY'
+    | 'IN_FLIGHT'
+    | 'RETRYABLE'
+    | 'RECONCILIATION_REQUIRED'
+    | 'ISSUED'
+    | null;
 
-  @Column({ name: 'invoice_payment_method', type: 'varchar', length: 24, nullable: true })
+  @Column({
+    name: 'invoice_payment_method',
+    type: 'varchar',
+    length: 24,
+    nullable: true,
+  })
   invoicePaymentMethod?: string | null;
 
-  @Column({ name: 'invoice_attempt_started_at', type: 'timestamptz', nullable: true })
+  @Column({
+    name: 'invoice_attempt_started_at',
+    type: 'timestamptz',
+    nullable: true,
+  })
   invoiceAttemptStartedAt?: Date | null;
 
   // Configuration fingerprint: never returned by ordinary order queries.
-  @Column({ name: 'invoice_attempt_binding', type: 'varchar', length: 64, nullable: true, select: false })
+  @Column({
+    name: 'invoice_attempt_binding',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+    select: false,
+  })
   invoiceAttemptBinding?: string | null;
 
-  @Column({ name: 'invoice_provider_document_id', type: 'varchar', length: 64, nullable: true })
+  @Column({
+    name: 'invoice_provider_document_id',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+  })
   invoiceProviderDocumentId?: string | null;
 
   @Column({ name: 'shipping_zip', type: 'varchar', length: 4, nullable: true })
@@ -99,7 +146,12 @@ export class Order {
   @Column({ name: 'coupon_id', type: 'uuid', nullable: true })
   couponId?: string | null;
 
-  @Column({ name: 'coupon_release_state', type: 'varchar', length: 16, nullable: true })
+  @Column({
+    name: 'coupon_release_state',
+    type: 'varchar',
+    length: 16,
+    nullable: true,
+  })
   couponReleaseState?: 'RELEASED' | 'UNAVAILABLE' | null;
 
   @Column({ type: 'decimal', precision: 10, scale: 2, default: 0 })

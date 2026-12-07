@@ -84,10 +84,9 @@ export class Product {
   @UpdateDateColumn()
   updatedAt!: Date;
 
-@Column('decimal', { precision: 3, scale: 2, default: 0 })
+  @Column('decimal', { precision: 3, scale: 2, default: 0 })
   averageRating!: number;
 
   @Column({ type: 'int', default: 0 })
   reviewCount!: number;
-
 }

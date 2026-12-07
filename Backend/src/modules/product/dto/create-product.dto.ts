@@ -78,6 +78,4 @@ export class CreateProductDto {
   @IsOptional()
   @IsObject()
   specifications?: Record<string, string>;
-
-  
 }

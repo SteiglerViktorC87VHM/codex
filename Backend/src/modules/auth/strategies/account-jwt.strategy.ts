@@ -14,7 +14,10 @@ const extractBearer = ExtractJwt.fromAuthHeaderAsBearerToken();
 
 @Injectable()
 export class AccountJwtStrategy extends PassportStrategy(Strategy) {
-  constructor(config: ConfigService, @InjectRepository(User) private readonly users: Repository<User>) {
+  constructor(
+    config: ConfigService,
+    @InjectRepository(User) private readonly users: Repository<User>,
+  ) {
     super({
       jwtFromRequest: extractBearer,
       ignoreExpiration: false,
@@ -24,28 +27,55 @@ export class AccountJwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  async validate(req: AccessTokenRequest, payload: { sub?: string; role?: string; pv?: number; exp?: number }) {
+  async validate(
+    req: AccessTokenRequest,
+    payload: { sub?: string; role?: string; pv?: number; exp?: number },
+  ) {
     const bearer = extractBearer(req);
-    if (!bearer || typeof payload?.sub !== 'string' || !isUUID(payload.sub) ||
-        typeof payload.exp !== 'number' || !Number.isSafeInteger(payload.exp) || payload.exp <= Date.now() / 1000) {
+    if (
+      !bearer ||
+      typeof payload?.sub !== 'string' ||
+      !isUUID(payload.sub) ||
+      typeof payload.exp !== 'number' ||
+      !Number.isSafeInteger(payload.exp) ||
+      payload.exp <= Date.now() / 1000
+    ) {
       return null;
     }
     // Hash the signed portion as well as the signature's bytes so alternate
     // Base64 encodings of the same signature share a revocation record.
     const [header, claims, signature] = bearer.split('.');
     const tokenHash = createHash('sha256')
-      .update(`${header}.${claims}.`).update(Buffer.from(signature, 'base64url')).digest('hex');
-    const account = await this.users.createQueryBuilder('account')
-      .select(['account.id', 'account.email', 'account.role', 'account.passwordVersion'])
+      .update(`${header}.${claims}.`)
+      .update(Buffer.from(signature, 'base64url'))
+      .digest('hex');
+    const account = await this.users
+      .createQueryBuilder('account')
+      .select([
+        'account.id',
+        'account.email',
+        'account.role',
+        'account.passwordVersion',
+      ])
       .where('account.id = :accountId', { accountId: payload.sub })
-      .andWhere(`NOT EXISTS (
+      .andWhere(
+        `NOT EXISTS (
         SELECT 1 FROM revoked_access_tokens WHERE token_hash = :tokenHash AND expires_at > CURRENT_TIMESTAMP
-      )`, { tokenHash })
+      )`,
+        { tokenHash },
+      )
       .getOne();
-    if (!account || account.role !== payload.role || account.passwordVersion !== (payload.pv ?? 0)) {
+    if (
+      !account ||
+      account.role !== payload.role ||
+      account.passwordVersion !== (payload.pv ?? 0)
+    ) {
       return null;
     }
-    req.accessTokenSession = { tokenHash, expiresAt: new Date(payload.exp * 1000) };
+    req.accessTokenSession = {
+      tokenHash,
+      expiresAt: new Date(payload.exp * 1000),
+    };
     return { userId: account.id, email: account.email, role: account.role };
   }
 }

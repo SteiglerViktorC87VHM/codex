@@ -1,4 +1,11 @@
-import { IsUUID, IsNumber, Min, IsPositive, IsString, IsNotEmpty } from 'class-validator';
+import {
+  IsUUID,
+  IsNumber,
+  Min,
+  IsPositive,
+  IsString,
+  IsNotEmpty,
+} from 'class-validator';
 
 export class CreateOrderItemDto {
   @IsUUID()
@@ -7,7 +14,7 @@ export class CreateOrderItemDto {
   // --- ÚJ MEZŐ: A terméknév a vásárlás pillanatában (Snapshot) ---
   @IsString()
   @IsNotEmpty()
-  product_name!: string; 
+  product_name!: string;
 
   @IsNumber()
   @Min(1)

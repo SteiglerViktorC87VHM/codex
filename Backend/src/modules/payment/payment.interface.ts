@@ -13,9 +13,9 @@ export interface PaymentIntentState {
 export interface IPaymentProvider {
   createPaymentIntent(
     orderId: string,
-    amount: number, 
-    currency?: string, 
-    config?: unknown
+    amount: number,
+    currency?: string,
+    config?: unknown,
   ): Promise<{ clientSecret: string; paymentIntentId: string }>;
 
   retrievePaymentIntent?(intentId: string): Promise<PaymentIntentState>;

@@ -32,21 +32,20 @@ describe('AuthService', () => {
   beforeEach(async () => {
     jest.resetAllMocks();
 
-    const module: TestingModule =
-      await Test.createTestingModule({
-        providers: [
-          AuthService,
-          { provide: getRepositoryToken(RevokedAccessToken), useValue: {} },
-          {
-            provide: UserService,
-            useValue: userServiceMock,
-          },
-          {
-            provide: JwtService,
-            useValue: jwtServiceMock,
-          },
-        ],
-      }).compile();
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        AuthService,
+        { provide: getRepositoryToken(RevokedAccessToken), useValue: {} },
+        {
+          provide: UserService,
+          useValue: userServiceMock,
+        },
+        {
+          provide: JwtService,
+          useValue: jwtServiceMock,
+        },
+      ],
+    }).compile();
 
     service = module.get<AuthService>(AuthService);
   });
@@ -54,10 +53,7 @@ describe('AuthService', () => {
   it('should authenticate a user with valid credentials', async () => {
     userServiceMock.findOneByEmail.mockResolvedValue(testUser);
 
-    const result = await service.validateUser(
-      testUser.email,
-      testPassword,
-    );
+    const result = await service.validateUser(testUser.email, testPassword);
 
     expect(result).toEqual({
       id: testUser.id,
@@ -66,8 +62,7 @@ describe('AuthService', () => {
       role: testUser.role,
     });
 
-    expect(userServiceMock.findOneByEmail)
-      .toHaveBeenCalledWith(testUser.email);
+    expect(userServiceMock.findOneByEmail).toHaveBeenCalledWith(testUser.email);
   });
 
   it('should reject an incorrect password', async () => {
@@ -93,34 +88,23 @@ describe('AuthService', () => {
   });
 
   it('should reject an empty email', async () => {
-    const result = await service.validateUser(
-      '',
-      testPassword,
-    );
+    const result = await service.validateUser('', testPassword);
 
     expect(result).toBeNull();
-    expect(userServiceMock.findOneByEmail)
-      .not.toHaveBeenCalled();
+    expect(userServiceMock.findOneByEmail).not.toHaveBeenCalled();
   });
 
   it('should reject an empty password', async () => {
-    const result = await service.validateUser(
-      testUser.email,
-      '',
-    );
+    const result = await service.validateUser(testUser.email, '');
 
     expect(result).toBeNull();
-    expect(userServiceMock.findOneByEmail)
-      .not.toHaveBeenCalled();
+    expect(userServiceMock.findOneByEmail).not.toHaveBeenCalled();
   });
 
   it('should not expose the password after authentication', async () => {
     userServiceMock.findOneByEmail.mockResolvedValue(testUser);
 
-    const result = await service.validateUser(
-      testUser.email,
-      testPassword,
-    );
+    const result = await service.validateUser(testUser.email, testPassword);
 
     expect(result).not.toBeNull();
     expect(result).not.toHaveProperty('password');

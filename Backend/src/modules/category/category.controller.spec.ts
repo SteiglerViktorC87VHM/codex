@@ -10,7 +10,10 @@ describe('CategoryController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [CategoryController],
       providers: [{ provide: CategoryService, useValue: {} }],
-    }).overrideGuard(StorePermissionGuard).useValue({ canActivate: () => true }).compile();
+    })
+      .overrideGuard(StorePermissionGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     controller = module.get<CategoryController>(CategoryController);
   });

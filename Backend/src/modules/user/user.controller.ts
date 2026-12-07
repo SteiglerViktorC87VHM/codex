@@ -1,5 +1,17 @@
 import { listPage } from '../../config/list-page';
-import { Controller, Get, Post, Body, Patch, Param, Delete, ParseUUIDPipe, UseGuards, Request, Query } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  ParseUUIDPipe,
+  UseGuards,
+  Request,
+  Query,
+} from '@nestjs/common';
 import { UserService } from './user.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -17,30 +29,32 @@ export class UserController {
   @Post()
   create(@Body() createUserDto: CreateUserDto) {
     return this.userService.create(createUserDto);
-
   }
 
-
-@ApiBearerAuth()
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Get('purchased-stores')
   getPurchasedStores(@Request() req) {
-    
     return this.userService.getPurchasedStores(req.user.userId);
   }
-
 
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Patch('change-password')
-  async changePassword(@Request() req, @Body() body: { currentPassword: string; newPassword: string }) {
-    return this.userService.changePassword(req.user.userId, body.currentPassword, body.newPassword);
+  async changePassword(
+    @Request() req,
+    @Body() body: { currentPassword: string; newPassword: string },
+  ) {
+    return this.userService.changePassword(
+      req.user.userId,
+      body.currentPassword,
+      body.newPassword,
+    );
   }
 
-
-@ApiBearerAuth()
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.ADMIN, Role.STORE_OWNER) 
+  @Roles(Role.ADMIN, Role.STORE_OWNER)
   @Get()
   findAll(
     @Request() req,
@@ -49,10 +63,13 @@ export class UserController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
-    
-    return this.userService.findAll(req.user, { storeId, search }, listPage(page, limit));
+    return this.userService.findAll(
+      req.user,
+      { storeId, search },
+      listPage(page, limit),
+    );
   }
-  
+
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Get(':id')
@@ -63,12 +80,15 @@ export class UserController {
   // ============================================================================
   // ADMIN VÉGPONTOK (Csak Admin férhet hozzá, bármit szerkeszthet)
   // ============================================================================
-  
+
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @Patch(':id/admin-update')
-  adminUpdate(@Param('id', ParseUUIDPipe) id: string, @Body() body: { username?: string; role?: Role }) {
+  adminUpdate(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: { username?: string; role?: Role },
+  ) {
     return this.userService.updateByAdmin(id, body.username, body.role);
   }
 
@@ -84,18 +104,21 @@ export class UserController {
   // USER VÉGPONTOK (Saját profil frissítése és törlése)
   // ============================================================================
 
-@ApiBearerAuth()
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Patch('preferences')
   updatePreferences(@Request() req, @Body('preferences') preferences: any) {
     return this.userService.updatePreferences(req.user.userId, preferences);
   }
 
-
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Patch(':id')
-  update(@Param('id', ParseUUIDPipe) id: string, @Body() updateUserDto: UpdateUserDto, @Request() req) {
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() updateUserDto: UpdateUserDto,
+    @Request() req,
+  ) {
     return this.userService.update(id, updateUserDto, req.user);
   }
 

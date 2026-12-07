@@ -44,8 +44,13 @@ export class NotificationController {
     @Query('page') page: unknown,
     @Query('limit') limit: unknown,
   ) {
-    if (kind !== 'STORE' && kind !== 'USER') throw new BadRequestException('Érvénytelen címzett típus.');
-    return this.notificationService.listRecipientOptions(kind, search, listPage(page ?? '1', limit)!);
+    if (kind !== 'STORE' && kind !== 'USER')
+      throw new BadRequestException('Érvénytelen címzett típus.');
+    return this.notificationService.listRecipientOptions(
+      kind,
+      search,
+      listPage(page ?? '1', limit)!,
+    );
   }
 
   @Get('my-notifications')
@@ -72,19 +77,37 @@ export class NotificationController {
     return this.notificationPage(req.user.userId, offset, limit, storeId);
   }
 
-  private notificationPage(userId: string, offset?: string, limit?: string, storeId?: string) {
+  private notificationPage(
+    userId: string,
+    offset?: string,
+    limit?: string,
+    storeId?: string,
+  ) {
     const start = Number(offset ?? '0');
     const count = Number(limit ?? '30');
-    if ((offset !== undefined && (typeof offset !== 'string' || !/^(0|[1-9][0-9]{0,9})$/.test(offset))) ||
-        (limit !== undefined && (typeof limit !== 'string' || !/^[1-9][0-9]{0,2}$/.test(limit))) ||
-        start > 2_147_483_647 || count > 100) {
+    if (
+      (offset !== undefined &&
+        (typeof offset !== 'string' ||
+          !/^(0|[1-9][0-9]{0,9})$/.test(offset))) ||
+      (limit !== undefined &&
+        (typeof limit !== 'string' || !/^[1-9][0-9]{0,2}$/.test(limit))) ||
+      start > 2_147_483_647 ||
+      count > 100
+    ) {
       throw new BadRequestException('Érvénytelen lapozási paraméter.');
     }
-    return this.notificationService.findPageByUser(userId, start, count, storeId);
+    return this.notificationService.findPageByUser(
+      userId,
+      start,
+      count,
+      storeId,
+    );
   }
 
   @Patch('read-all')
-  async markMyNotificationsAsRead(@Request() req: { user: { userId: string } }) {
+  async markMyNotificationsAsRead(
+    @Request() req: { user: { userId: string } },
+  ) {
     return this.notificationService.markAllAsRead(req.user.userId);
   }
 
@@ -98,17 +121,26 @@ export class NotificationController {
   // =========================================================
 
   @Get('store/:storeId')
-  async getStoreNotifications(@Param('storeId') storeId: string, @Request() req: { user: { userId: string } }) {
+  async getStoreNotifications(
+    @Param('storeId') storeId: string,
+    @Request() req: { user: { userId: string } },
+  ) {
     return this.notificationService.findAllByUser(req.user.userId, storeId);
   }
 
   @Patch('store/:storeId/read-all')
-  async markAllAsReadForStore(@Param('storeId') storeId: string, @Request() req: { user: { userId: string } }) {
+  async markAllAsReadForStore(
+    @Param('storeId') storeId: string,
+    @Request() req: { user: { userId: string } },
+  ) {
     return this.notificationService.markAllAsRead(req.user.userId, storeId);
   }
 
   @Delete('store/:storeId/delete-all')
-  async deleteAllForStore(@Param('storeId') storeId: string, @Request() req: { user: { userId: string } }) {
+  async deleteAllForStore(
+    @Param('storeId') storeId: string,
+    @Request() req: { user: { userId: string } },
+  ) {
     return this.notificationService.removeAllByUser(req.user.userId, storeId);
   }
 
@@ -117,7 +149,10 @@ export class NotificationController {
   // =========================================================
 
   @Delete(':id')
-  async deleteNotification(@Param('id') id: string, @Request() req: { user: { userId: string } }) {
+  async deleteNotification(
+    @Param('id') id: string,
+    @Request() req: { user: { userId: string } },
+  ) {
     await this.notificationService.removeForUser(id, req.user.userId);
     return { success: true };
   }
@@ -125,7 +160,9 @@ export class NotificationController {
   @UseGuards(RolesGuard)
   @Roles(Role.ADMIN)
   @Post('send')
-  async sendAdminNotification(@Body() body: { store_ids: string[]; message: string }) {
+  async sendAdminNotification(
+    @Body() body: { store_ids: string[]; message: string },
+  ) {
     return this.notificationService.sendToStores(body.store_ids, body.message);
   }
 
@@ -135,7 +172,11 @@ export class NotificationController {
   async sendUserNotification(
     @Body() body: { user_id: string; message: string; store_id?: string },
   ) {
-    return this.notificationService.sendToUser(body.user_id, body.message, body.store_id);
+    return this.notificationService.sendToUser(
+      body.user_id,
+      body.message,
+      body.store_id,
+    );
   }
 
   @UseGuards(RolesGuard)
@@ -153,7 +194,11 @@ export class NotificationController {
   async sendUsersNotification(
     @Body() body: { user_ids: string[]; message: string; store_id?: string },
   ) {
-    return this.notificationService.sendToUsers(body.user_ids, body.message, body.store_id);
+    return this.notificationService.sendToUsers(
+      body.user_ids,
+      body.message,
+      body.store_id,
+    );
   }
 
   // =========================================================
@@ -163,7 +208,9 @@ export class NotificationController {
   @UseGuards(StorePermissionGuard)
   @RequireStorePermission('canManageCustomers')
   @Get('store/:storeId/marketing-status')
-  async getStoreMarketingStatus(@Param('storeId', ParseUUIDPipe) storeId: string) {
+  async getStoreMarketingStatus(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+  ) {
     return this.notificationService.getStoreMarketingStatus(storeId);
   }
 
@@ -179,8 +226,14 @@ export class NotificationController {
       throw new BadRequestException('Az üzenet nem lehet üres!');
     }
     if (body.message.length > 200) {
-      throw new BadRequestException('Az üzenet túl hosszú! Maximum 200 karakter engedélyezett.');
+      throw new BadRequestException(
+        'Az üzenet túl hosszú! Maximum 200 karakter engedélyezett.',
+      );
     }
-    return this.notificationService.sendStoreMarketing(storeId, body.message.trim(), req.user);
+    return this.notificationService.sendStoreMarketing(
+      storeId,
+      body.message.trim(),
+      req.user,
+    );
   }
 }

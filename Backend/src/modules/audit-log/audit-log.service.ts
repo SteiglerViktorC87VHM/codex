@@ -4,12 +4,21 @@ import { Repository, In } from 'typeorm';
 import { AuditLog } from './entities/audit-log.entity';
 import { User } from '../user/entities/user.entity';
 import { Store } from '../store/entities/store.entity';
-import { StoreAccessService, type StoreActor } from '../store-team/store-access.service';
+import {
+  StoreAccessService,
+  type StoreActor,
+} from '../store-team/store-access.service';
 import { auditMetadata } from './audit-metadata';
 import { Role } from '../user/enum/role.enum';
 
 export interface RecordAuditLogInput {
-  user?: { userId?: string; sub?: string; id?: string; role?: unknown; roles?: unknown } | null;
+  user?: {
+    userId?: string;
+    sub?: string;
+    id?: string;
+    role?: unknown;
+    roles?: unknown;
+  } | null;
   storeId?: string | null;
   action: string;
   entityType: string;
@@ -31,7 +40,9 @@ export class AuditLogService {
   ) {}
 
   private isAdmin(user: StoreActor | undefined): boolean {
-    return typeof user?.role === 'string' && user.role.toLowerCase() === 'admin';
+    return (
+      typeof user?.role === 'string' && user.role.toLowerCase() === 'admin'
+    );
   }
 
   async record(input: RecordAuditLogInput): Promise<void> {
@@ -39,8 +50,11 @@ export class AuditLogService {
       const actorUserId =
         input.user?.userId || input.user?.sub || input.user?.id || null;
       const rawRoles = input.user?.role || input.user?.roles;
-      const primaryRole: unknown = Array.isArray(rawRoles) ? rawRoles[0] : rawRoles;
-      const actorRole = typeof primaryRole === 'string' && primaryRole ? primaryRole : null;
+      const primaryRole: unknown = Array.isArray(rawRoles)
+        ? rawRoles[0]
+        : rawRoles;
+      const actorRole =
+        typeof primaryRole === 'string' && primaryRole ? primaryRole : null;
 
       const entry = this.auditLogRepository.create({
         actorUserId,
@@ -70,9 +84,18 @@ export class AuditLogService {
     },
   ) {
     if (!this.isAdmin(user)) {
-      if (!user?.userId || typeof user.role !== 'string' ||
-          await this.storeAccess.validateStoreAccess(storeId, user, 'canViewAuditLogs') !== true) {
-        throw new ForbiddenException('Nincs jogosultságod a bolt tevékenységnaplójának megtekintéséhez.');
+      if (
+        !user?.userId ||
+        typeof user.role !== 'string' ||
+        (await this.storeAccess.validateStoreAccess(
+          storeId,
+          user,
+          'canViewAuditLogs',
+        )) !== true
+      ) {
+        throw new ForbiddenException(
+          'Nincs jogosultságod a bolt tevékenységnaplójának megtekintéséhez.',
+        );
       }
     }
 
@@ -80,7 +103,11 @@ export class AuditLogService {
       .createQueryBuilder('log')
       .where('log.storeId = :storeId', { storeId })
       .orderBy('log.createdAt', 'DESC')
-      .take(filters?.limit && filters.limit > 0 ? Math.min(filters.limit, 500) : 150);
+      .take(
+        filters?.limit && filters.limit > 0
+          ? Math.min(filters.limit, 500)
+          : 150,
+      );
 
     if (filters?.actorUserId) {
       qb.andWhere('log.actorUserId = :actorUserId', {
@@ -162,7 +189,9 @@ export class AuditLogService {
           actor?.username ||
           actor?.email ||
           log.metadata?.actorEmail ||
-          (log.actorUserId ? `User (${log.actorUserId.slice(0, 8)})` : 'Rendszer / Ismeretlen'),
+          (log.actorUserId
+            ? `User (${log.actorUserId.slice(0, 8)})`
+            : 'Rendszer / Ismeretlen'),
         actorEmail: actor?.email || log.metadata?.actorEmail || null,
       };
     });
@@ -185,7 +214,11 @@ export class AuditLogService {
       .createQueryBuilder('log')
       .where('log.storeId IS NOT NULL')
       .orderBy('log.createdAt', 'DESC')
-      .take(filters?.limit && filters.limit > 0 ? Math.min(filters.limit, 500) : 250);
+      .take(
+        filters?.limit && filters.limit > 0
+          ? Math.min(filters.limit, 500)
+          : 250,
+      );
 
     if (filters?.storeId) {
       qb.andWhere('log.storeId = :storeId', { storeId: filters.storeId });
@@ -207,16 +240,26 @@ export class AuditLogService {
     const logs = await qb.getMany();
 
     const includeStores = filters?.includeStores !== false;
-    const storeIds = [...new Set(logs.flatMap(log => log.storeId ? [log.storeId] : []))];
-    const allStores = includeStores || storeIds.length > 0
-      ? await this.storeRepository.find({
-          select: { id: true, name: true },
-          ...(includeStores ? { order: { name: 'ASC' } } : { where: { id: In(storeIds) } }),
-        }) : [];
+    const storeIds = [
+      ...new Set(logs.flatMap((log) => (log.storeId ? [log.storeId] : []))),
+    ];
+    const allStores =
+      includeStores || storeIds.length > 0
+        ? await this.storeRepository.find({
+            select: { id: true, name: true },
+            ...(includeStores
+              ? { order: { name: 'ASC' } }
+              : { where: { id: In(storeIds) } }),
+          })
+        : [];
     const storeMap = new Map(allStores.map((s) => [s.id, s]));
 
     const actorIds = Array.from(
-      new Set(logs.map((l) => l.actorUserId).filter((id): id is string => Boolean(id))),
+      new Set(
+        logs
+          .map((l) => l.actorUserId)
+          .filter((id): id is string => Boolean(id)),
+      ),
     );
 
     const users =
@@ -249,14 +292,18 @@ export class AuditLogService {
           actor?.username ||
           actor?.email ||
           log.metadata?.actorEmail ||
-          (log.actorUserId ? `User (${log.actorUserId.slice(0, 8)})` : 'Rendszer / Ismeretlen'),
+          (log.actorUserId
+            ? `User (${log.actorUserId.slice(0, 8)})`
+            : 'Rendszer / Ismeretlen'),
         actorEmail: actor?.email || log.metadata?.actorEmail || null,
       };
     });
 
     return {
       logs: enrichedLogs,
-      stores: includeStores ? allStores.map((s) => ({ id: s.id, name: s.name })) : [],
+      stores: includeStores
+        ? allStores.map((s) => ({ id: s.id, name: s.name }))
+        : [],
       actors,
     };
   }

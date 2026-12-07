@@ -21,7 +21,10 @@ describe('optional local catalog cache', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.replaceProperty(process, 'env', { ...process.env, CATALOG_LOCAL_CACHE_ENABLED: 'true' });
+    jest.replaceProperty(process, 'env', {
+      ...process.env,
+      CATALOG_LOCAL_CACHE_ENABLED: 'true',
+    });
     query.mockResolvedValue([stamp]);
     mockRedis.get.mockResolvedValue('["cached"]');
     cache = new CatalogCache({ query } as unknown as DataSource);
@@ -55,13 +58,16 @@ describe('optional local catalog cache', () => {
     expect(markHit).not.toHaveBeenCalled();
   });
 
-  it.each(['invalid JSON', '{"not":"an array"}'])('uses the database for a malformed payload %s', async value => {
-    mockRedis.get.mockResolvedValue(value);
-    expect(await cache.read(scope, load, markHit)).toEqual(['database']);
-    expect(markHit).not.toHaveBeenCalled();
-    mockRedis.get.mockResolvedValue('["recovered"]');
-    expect(await cache.read(scope, load, markHit)).toEqual(['recovered']);
-  });
+  it.each(['invalid JSON', '{"not":"an array"}'])(
+    'uses the database for a malformed payload %s',
+    async (value) => {
+      mockRedis.get.mockResolvedValue(value);
+      expect(await cache.read(scope, load, markHit)).toEqual(['database']);
+      expect(markHit).not.toHaveBeenCalled();
+      mockRedis.get.mockResolvedValue('["recovered"]');
+      expect(await cache.read(scope, load, markHit)).toEqual(['recovered']);
+    },
+  );
 
   it('returns fresh reads during a Redis deadline and retries after the backoff', async () => {
     jest.useFakeTimers({ now: 10_000 });
@@ -79,7 +85,9 @@ describe('optional local catalog cache', () => {
       expect(await cache.read(scope, load, markHit)).toEqual(['recovered']);
       expect(query).toHaveBeenCalledTimes(2);
       expect(markHit).toHaveBeenCalledTimes(1);
-    } finally { jest.useRealTimers(); }
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('expires entries without renewing them on hits', async () => {
@@ -106,8 +114,13 @@ describe('optional local catalog cache', () => {
 
   it('reports aggregate metrics without including resource identities or values', async () => {
     jest.useFakeTimers();
-    jest.replaceProperty(process, 'env', { ...process.env, CATALOG_CACHE_METRICS: 'true' });
-    const log = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    jest.replaceProperty(process, 'env', {
+      ...process.env,
+      CATALOG_CACHE_METRICS: 'true',
+    });
+    const log = jest
+      .spyOn(Logger.prototype, 'log')
+      .mockImplementation(() => undefined);
     const monitored = new CatalogCache({ query } as unknown as DataSource);
     try {
       await monitored.read(scope, load, markHit);

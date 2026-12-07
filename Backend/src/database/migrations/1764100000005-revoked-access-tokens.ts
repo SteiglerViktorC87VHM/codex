@@ -7,7 +7,8 @@ export const revokedAccessTokenQueries = [
 
 export class RevokedAccessTokens1764100000005 implements MigrationInterface {
   async up(queryRunner: QueryRunner): Promise<void> {
-    for (const query of revokedAccessTokenQueries) await queryRunner.query(query);
+    for (const query of revokedAccessTokenQueries)
+      await queryRunner.query(query);
   }
 
   async down(queryRunner: QueryRunner): Promise<void> {

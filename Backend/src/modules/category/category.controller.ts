@@ -1,6 +1,18 @@
 import { StorePermissionGuard } from '../auth/guards/store-permission.guard';
 import { RequireStorePermission } from '../auth/decorators/require-store-permission.decorator';
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Request, ParseUUIDPipe, Query } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  UseGuards,
+  Request,
+  ParseUUIDPipe,
+  Query,
+} from '@nestjs/common';
 import { CategoryService, type CategoryActor } from './category.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
@@ -32,7 +44,7 @@ export class CategoryController {
   findAllGlobal(
     @Request() req: { user: CategoryActor },
     @Query('storeId') storeId?: string,
-    @Query('search') search?: string
+    @Query('search') search?: string,
   ) {
     return this.categoryService.findAllGlobal(req.user, { storeId, search });
   }
@@ -51,9 +63,9 @@ export class CategoryController {
   @Roles(Role.STORE_OWNER, Role.ADMIN)
   @Patch(':id')
   update(
-    @Param('id', ParseUUIDPipe) id: string, 
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() updateCategoryDto: UpdateCategoryDto,
-    @Request() req: { user: CategoryActor }
+    @Request() req: { user: CategoryActor },
   ) {
     return this.categoryService.update(id, updateCategoryDto, req.user);
   }
@@ -63,8 +75,8 @@ export class CategoryController {
   @Roles(Role.STORE_OWNER, Role.ADMIN)
   @Delete(':id')
   remove(
-    @Param('id', ParseUUIDPipe) id: string, 
-    @Request() req: { user: CategoryActor }
+    @Param('id', ParseUUIDPipe) id: string,
+    @Request() req: { user: CategoryActor },
   ) {
     return this.categoryService.remove(id, req.user);
   }

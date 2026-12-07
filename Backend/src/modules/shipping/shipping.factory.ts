@@ -8,7 +8,9 @@ export class ShippingFactory {
         return new EasyPostProvider();
       // Később jöhet ide pl.: case 'FOXPOST': return new FoxpostProvider();
       default:
-        throw new Error(`Kritikus hiba: Ismeretlen szállítási mód kérése (${method})`);
+        throw new Error(
+          `Kritikus hiba: Ismeretlen szállítási mód kérése (${method})`,
+        );
     }
   }
 }

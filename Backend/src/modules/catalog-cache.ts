@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
-import { Global, Injectable, Logger, Module, OnModuleDestroy } from '@nestjs/common';
+import {
+  Global,
+  Injectable,
+  Logger,
+  Module,
+  OnModuleDestroy,
+} from '@nestjs/common';
 import { createClient } from '@keyv/redis';
 import { DataSource } from 'typeorm';
 import { redisConnection } from '../config/runtime-config';
@@ -26,38 +32,66 @@ type Ticket = { value: string } | { key: string; lease: string; owner: string };
 type LocalEntry = { value: string; bytes: number; expiresAt: number };
 
 function catalogCounters() {
-  return { localHits: 0, redisHits: 0, misses: 0, fallbacks: 0, fills: 0, fillMs: 0 };
+  return {
+    localHits: 0,
+    redisHits: 0,
+    misses: 0,
+    fallbacks: 0,
+    fills: 0,
+    fillMs: 0,
+  };
 }
 
 @Injectable()
 export class CatalogCache implements OnModuleDestroy {
-  private readonly client = createClient(redisConnection()).on('error', () => undefined);
+  private readonly client = createClient(redisConnection()).on(
+    'error',
+    () => undefined,
+  );
   private connecting?: Promise<unknown>;
   private retryAfter = 0;
   private stopped = false;
-  private readonly localEnabled = process.env.CATALOG_LOCAL_CACHE_ENABLED === 'true';
+  private readonly localEnabled =
+    process.env.CATALOG_LOCAL_CACHE_ENABLED === 'true';
   private readonly localEntries = new Map<string, LocalEntry>();
   private localBytes = 0;
-  private readonly diagnostics = process.env.CATALOG_CACHE_METRICS === 'true'
-    ? { page: catalogCounters(), component: catalogCounters(), redisErrors: 0, manualInvalidations: 0 }
-    : undefined;
+  private readonly diagnostics =
+    process.env.CATALOG_CACHE_METRICS === 'true'
+      ? {
+          page: catalogCounters(),
+          component: catalogCounters(),
+          redisErrors: 0,
+          manualInvalidations: 0,
+        }
+      : undefined;
   private readonly diagnosticsTimer = this.diagnostics
     ? setInterval(() => {
-      new Logger(CatalogCache.name).log(JSON.stringify({
-        ...this.diagnostics, localEntries: this.localEntries.size, localPayloadBytes: this.localBytes,
-      }));
-    }, 60_000).unref()
+        new Logger(CatalogCache.name).log(
+          JSON.stringify({
+            ...this.diagnostics,
+            localEntries: this.localEntries.size,
+            localPayloadBytes: this.localBytes,
+          }),
+        );
+      }, 60_000).unref()
     : undefined;
 
   constructor(private readonly database: DataSource) {}
 
   async invalidateAll(): Promise<void> {
-    await this.database.query("UPDATE public.catalog_cache_revisions SET revision = gen_random_uuid() WHERE scope = 'epoch'");
+    await this.database.query(
+      "UPDATE public.catalog_cache_revisions SET revision = gen_random_uuid() WHERE scope = 'epoch'",
+    );
     if (this.diagnostics) this.diagnostics.manualInvalidations++;
   }
 
-  async read(scope: string, load: () => Promise<unknown>, markHit: () => void): Promise<unknown> {
-    const metrics = this.diagnostics?.[scope.startsWith('/page/') ? 'page' : 'component'];
+  async read(
+    scope: string,
+    load: () => Promise<unknown>,
+    markHit: () => void,
+  ): Promise<unknown> {
+    const metrics =
+      this.diagnostics?.[scope.startsWith('/page/') ? 'page' : 'component'];
     const fallback = () => {
       if (metrics) metrics.fallbacks++;
       return load();
@@ -86,7 +120,7 @@ export class CatalogCache implements OnModuleDestroy {
       markHit();
       return JSON.parse(local);
     }
-    const ticket = await this.redis(signal => this.acquire(key, signal));
+    const ticket = await this.redis((signal) => this.acquire(key, signal));
     if (!ticket) return fallback();
     if ('value' in ticket) {
       try {
@@ -110,10 +144,12 @@ export class CatalogCache implements OnModuleDestroy {
       if (Array.isArray(value)) {
         const encoded = JSON.stringify(value);
         if (Buffer.byteLength(encoded) <= maxValueBytes) {
-          const published = await this.redis(() => this.client.eval(publishAndRelease, {
-            keys: [ticket.lease, ticket.key],
-            arguments: [ticket.owner, encoded],
-          }));
+          const published = await this.redis(() =>
+            this.client.eval(publishAndRelease, {
+              keys: [ticket.lease, ticket.key],
+              arguments: [ticket.owner, encoded],
+            }),
+          );
           if (published === 1) {
             if (metrics) {
               metrics.fills++;
@@ -150,10 +186,18 @@ export class CatalogCache implements OnModuleDestroy {
     if (bytes > maxValueBytes) return;
     const previous = this.localEntries.get(key);
     if (previous) this.forget(key, previous);
-    this.localEntries.set(key, { value, bytes, expiresAt: Date.now() + localTtlMs });
+    this.localEntries.set(key, {
+      value,
+      bytes,
+      expiresAt: Date.now() + localTtlMs,
+    });
     this.localBytes += bytes;
     for (const [oldKey, entry] of this.localEntries) {
-      if (this.localBytes <= localMaxBytes && this.localEntries.size <= localMaxEntries) break;
+      if (
+        this.localBytes <= localMaxBytes &&
+        this.localEntries.size <= localMaxEntries
+      )
+        break;
       this.forget(oldKey, entry);
     }
   }
@@ -163,7 +207,10 @@ export class CatalogCache implements OnModuleDestroy {
     this.localBytes -= entry.bytes;
   }
 
-  private async acquire(key: string, signal: AbortSignal): Promise<Ticket | undefined> {
+  private async acquire(
+    key: string,
+    signal: AbortSignal,
+  ): Promise<Ticket | undefined> {
     const lease = key + ':lease';
     const owner = randomUUID();
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -174,7 +221,10 @@ export class CatalogCache implements OnModuleDestroy {
         // Another loader may have published between GET and SET NX.
         const settled = await this.client.get(key);
         if (settled === null) return { key, lease, owner };
-        await this.client.eval(releaseLease, { keys: [lease], arguments: [owner] });
+        await this.client.eval(releaseLease, {
+          keys: [lease],
+          arguments: [owner],
+        });
         return { value: settled };
       }
       if (attempt < 4) await delay(20, undefined, { signal });
@@ -183,25 +233,40 @@ export class CatalogCache implements OnModuleDestroy {
   }
 
   private release(ticket: Exclude<Ticket, { value: string }>) {
-    return this.redis(() => this.client.eval(releaseLease, { keys: [ticket.lease], arguments: [ticket.owner] }));
+    return this.redis(() =>
+      this.client.eval(releaseLease, {
+        keys: [ticket.lease],
+        arguments: [ticket.owner],
+      }),
+    );
   }
 
-  private async redis<T>(operation: (signal: AbortSignal) => Promise<T>): Promise<T | undefined> {
+  private async redis<T>(
+    operation: (signal: AbortSignal) => Promise<T>,
+  ): Promise<T | undefined> {
     if (this.stopped || Date.now() < this.retryAfter) return undefined;
     const abort = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const command = async () => {
         if (!this.client.isReady) {
-          this.connecting ??= this.client.connect().finally(() => { this.connecting = undefined; });
+          this.connecting ??= this.client.connect().finally(() => {
+            this.connecting = undefined;
+          });
           await this.connecting;
         }
         abort.signal.throwIfAborted();
         return operation(abort.signal);
       };
-      return await Promise.race([command(), new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error('Catalog Redis deadline')), redisDeadlineMs);
-      })]);
+      return await Promise.race([
+        command(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () => reject(new Error('Catalog Redis deadline')),
+            redisDeadlineMs,
+          );
+        }),
+      ]);
     } catch {
       if (this.diagnostics) this.diagnostics.redisErrors++;
       abort.abort();

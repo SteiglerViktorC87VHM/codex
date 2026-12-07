@@ -55,7 +55,10 @@ export class CouponController {
   @UseGuards(JwtAuthGuard)
   @Header('Cache-Control', 'no-store')
   @Get('store/:storeId')
-  findAllByStore(@Param('storeId', ParseUUIDPipe) storeId: string, @Request() req: { user?: StoreActor }) {
+  findAllByStore(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Request() req: { user?: StoreActor },
+  ) {
     return this.couponService.findAllByStore(storeId, req.user);
   }
 
@@ -101,8 +104,10 @@ export class CouponController {
   @Roles(Role.ADMIN)
   @Header('Cache-Control', 'no-store')
   @Get('admin/all')
-  findAllForAdmin(@Request() req: { user?: StoreActor }, @Query('storeId') storeId?: string) {
+  findAllForAdmin(
+    @Request() req: { user?: StoreActor },
+    @Query('storeId') storeId?: string,
+  ) {
     return this.couponService.findAllForAdmin(storeId, req.user);
   }
-
 }

@@ -9,7 +9,11 @@ import { StoreAccessModule } from '../store-team/store-access.module';
 import { Product } from '../product/entities/product.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Coupon, Product]), StoreModule, StoreAccessModule],
+  imports: [
+    TypeOrmModule.forFeature([Coupon, Product]),
+    StoreModule,
+    StoreAccessModule,
+  ],
   controllers: [CouponController],
   providers: [CouponService],
   exports: [CouponService],

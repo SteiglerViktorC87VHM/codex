@@ -5,7 +5,9 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { LoginAuditLog } from './entities/login-audit-log.entity';
 
-type LoginAuditRequest = Partial<Pick<Request, 'ip' | 'headers'>> & { socket?: Pick<Request['socket'], 'remoteAddress'> };
+type LoginAuditRequest = Partial<Pick<Request, 'ip' | 'headers'>> & {
+  socket?: Pick<Request['socket'], 'remoteAddress'>;
+};
 
 export interface GeoLocationInfo {
   country: string | null;
@@ -73,13 +75,26 @@ export class LoginAuditService {
         return { country: null, region: null, city: null };
       }
       const data: unknown = await res.json();
-      if (typeof data !== 'object' || data === null || ('success' in data && data.success === false)) {
+      if (
+        typeof data !== 'object' ||
+        data === null ||
+        ('success' in data && data.success === false)
+      ) {
         return { country: null, region: null, city: null };
       }
       return {
-        country: 'country' in data && typeof data.country === 'string' ? data.country || null : null,
-        region: 'region' in data && typeof data.region === 'string' ? data.region || null : null,
-        city: 'city' in data && typeof data.city === 'string' ? data.city || null : null,
+        country:
+          'country' in data && typeof data.country === 'string'
+            ? data.country || null
+            : null,
+        region:
+          'region' in data && typeof data.region === 'string'
+            ? data.region || null
+            : null,
+        city:
+          'city' in data && typeof data.city === 'string'
+            ? data.city || null
+            : null,
       };
     } catch {
       return { country: null, region: null, city: null };
@@ -142,11 +157,15 @@ export class LoginAuditService {
       const entry = this.loginAuditRepo.create({
         userId: params.user?.id ?? null,
         attemptedEmail:
-          params.user?.email || params.attemptedEmail?.trim().toLowerCase() || null,
+          params.user?.email ||
+          params.attemptedEmail?.trim().toLowerCase() ||
+          null,
         username: params.user?.username ?? null,
         role: params.user?.role ?? null,
         success: params.success,
-        failureReason: params.success ? null : (params.failureReason ?? 'INVALID_CREDENTIALS'),
+        failureReason: params.success
+          ? null
+          : (params.failureReason ?? 'INVALID_CREDENTIALS'),
         ipAddress,
         country: geo.country,
         region: geo.region,
@@ -171,7 +190,11 @@ export class LoginAuditService {
     const qb = this.loginAuditRepo
       .createQueryBuilder('log')
       .orderBy('log.createdAt', 'DESC')
-      .take(filters?.limit && filters.limit > 0 ? Math.min(filters.limit, 500) : 200);
+      .take(
+        filters?.limit && filters.limit > 0
+          ? Math.min(filters.limit, 500)
+          : 200,
+      );
 
     if (filters?.success === 'true' || filters?.success === 'false') {
       qb.andWhere('log.success = :success', {
@@ -186,7 +209,7 @@ export class LoginAuditService {
     }
 
     if (filters?.city?.trim()) {
-      qb.andWhere('LOWER(COALESCE(log.city, \'\')) LIKE :city', {
+      qb.andWhere("LOWER(COALESCE(log.city, '')) LIKE :city", {
         city: `%${filters.city.trim().toLowerCase()}%`,
       });
     }

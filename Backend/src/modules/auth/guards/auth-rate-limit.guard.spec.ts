@@ -28,13 +28,17 @@ describe('AuthRateLimitGuard', () => {
     redis.eval.mockResolvedValueOnce(30).mockResolvedValueOnce(31);
     const guard = new AuthRateLimitGuard();
     await expect(guard.canActivate(context)).resolves.toBe(true);
-    await expect(guard.canActivate(context)).rejects.toMatchObject({ status: 429 });
+    await expect(guard.canActivate(context)).rejects.toMatchObject({
+      status: 429,
+    });
     expect(setHeader).toHaveBeenCalledWith('Retry-After', 60);
   });
 
   it('returns service unavailable if the shared limiter cannot be reached', async () => {
     redis.eval.mockRejectedValueOnce(new Error('Synthetic Redis failure'));
-    await expect(new AuthRateLimitGuard().canActivate(context)).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(
+      new AuthRateLimitGuard().canActivate(context),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
     expect(redis.destroy).toHaveBeenCalledTimes(1);
   });
 
@@ -43,7 +47,9 @@ describe('AuthRateLimitGuard', () => {
     redis.isReady = false;
     redis.connect.mockReturnValueOnce(new Promise(() => {}));
     try {
-      const result = expect(new AuthRateLimitGuard().canActivate(context)).rejects.toBeInstanceOf(ServiceUnavailableException);
+      const result = expect(
+        new AuthRateLimitGuard().canActivate(context),
+      ).rejects.toBeInstanceOf(ServiceUnavailableException);
       await jest.advanceTimersByTimeAsync(1000);
       await result;
       expect(redis.destroy).toHaveBeenCalledTimes(1);
@@ -53,5 +59,4 @@ describe('AuthRateLimitGuard', () => {
       jest.useRealTimers();
     }
   });
-
 });

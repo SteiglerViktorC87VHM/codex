@@ -24,8 +24,13 @@ describe('Store membership scope', () => {
 
   it('returns a missing store before looking up delegations', async () => {
     stores.findOne.mockResolvedValue(null);
-    await expect(access.validateStoreAccess('deleted', { userId: 'owner' }, 'canManageProducts'))
-      .rejects.toBeInstanceOf(NotFoundException);
+    await expect(
+      access.validateStoreAccess(
+        'deleted',
+        { userId: 'owner' },
+        'canManageProducts',
+      ),
+    ).rejects.toBeInstanceOf(NotFoundException);
     expect(members.findOne).not.toHaveBeenCalled();
   });
 
@@ -36,9 +41,15 @@ describe('Store membership scope', () => {
       .mockResolvedValueOnce({ role: null })
       .mockResolvedValueOnce(null);
     const actor = { userId: 'delegate', role: 'user' };
-    await expect(access.validateStoreAccess('shop-a', actor, 'canManageProducts')).resolves.toBe(true);
-    await expect(access.validateStoreAccess('shop-a', actor, 'canManageProducts')).rejects.toBeInstanceOf(ForbiddenException);
-    await expect(access.validateStoreAccess('shop-b', actor, 'canManageProducts')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(
+      access.validateStoreAccess('shop-a', actor, 'canManageProducts'),
+    ).resolves.toBe(true);
+    await expect(
+      access.validateStoreAccess('shop-a', actor, 'canManageProducts'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(
+      access.validateStoreAccess('shop-b', actor, 'canManageProducts'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
     expect(members.findOne).toHaveBeenLastCalledWith({
       where: { store: { id: 'shop-b' }, user: { id: 'delegate' } },
       relations: ['role'],

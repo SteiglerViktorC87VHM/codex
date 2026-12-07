@@ -11,7 +11,9 @@ describe('InstalledPluginController', () => {
       providers: [{ provide: InstalledPluginService, useValue: {} }],
     }).compile();
 
-    controller = module.get<InstalledPluginController>(InstalledPluginController);
+    controller = module.get<InstalledPluginController>(
+      InstalledPluginController,
+    );
   });
 
   it('should be defined', () => {

@@ -1,9 +1,17 @@
-import { Controller, Get, Patch, Post, Body, UseGuards, Header } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Patch,
+  Post,
+  Body,
+  UseGuards,
+  Header,
+} from '@nestjs/common';
 import { SystemSettingsService } from './system-settings.service';
 import { Role } from '../user/enum/role.enum';
- import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
- import { RolesGuard } from '../auth/guards/roles.guard';
- import { Roles } from '../auth/decorators/roles.decorator';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
 
 @Controller('system-settings')
 export class SystemSettingsController {
@@ -15,9 +23,7 @@ export class SystemSettingsController {
     return await this.systemSettingsService.getSettings();
   }
 
-
-
-@Patch()
+  @Patch()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   async updateSettings(
@@ -32,7 +38,6 @@ export class SystemSettingsController {
   ) {
     return await this.systemSettingsService.updateSettings(body);
   }
-
 
   @Post('cache/clear')
   @UseGuards(JwtAuthGuard, RolesGuard)

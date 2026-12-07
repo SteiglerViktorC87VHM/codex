@@ -16,11 +16,16 @@ describe('Store analytics boundaries', () => {
   const existsBy = jest.fn();
   const countBy = jest.fn();
   const query = {
-    where: jest.fn().mockReturnThis(), andWhere: jest.fn().mockReturnThis(),
-    select: jest.fn().mockReturnThis(), addSelect: jest.fn().mockReturnThis(),
-    groupBy: jest.fn().mockReturnThis(), orderBy: jest.fn().mockReturnThis(),
-    innerJoin: jest.fn().mockReturnThis(), leftJoin: jest.fn().mockReturnThis(),
-    getRawOne: jest.fn(), getRawMany: jest.fn(),
+    where: jest.fn().mockReturnThis(),
+    andWhere: jest.fn().mockReturnThis(),
+    select: jest.fn().mockReturnThis(),
+    addSelect: jest.fn().mockReturnThis(),
+    groupBy: jest.fn().mockReturnThis(),
+    orderBy: jest.fn().mockReturnThis(),
+    innerJoin: jest.fn().mockReturnThis(),
+    leftJoin: jest.fn().mockReturnThis(),
+    getRawOne: jest.fn(),
+    getRawMany: jest.fn(),
   };
   const createQueryBuilder = jest.fn().mockReturnValue(query);
   let analytics: AnalyticsService;
@@ -30,13 +35,23 @@ describe('Store analytics boundaries', () => {
     authorize.mockResolvedValue(true);
     existsBy.mockResolvedValue(true);
     countBy.mockResolvedValue(0);
-    query.getRawOne.mockResolvedValue({ count: '0', active: '0', revenue: '0' });
+    query.getRawOne.mockResolvedValue({
+      count: '0',
+      active: '0',
+      revenue: '0',
+    });
     query.getRawMany.mockResolvedValue([]);
     const module = await Test.createTestingModule({
       providers: [
         AnalyticsService,
-        { provide: StoreAccessService, useValue: { validateStoreAccess: authorize } },
-        { provide: getRepositoryToken(Order), useValue: { createQueryBuilder } },
+        {
+          provide: StoreAccessService,
+          useValue: { validateStoreAccess: authorize },
+        },
+        {
+          provide: getRepositoryToken(Order),
+          useValue: { createQueryBuilder },
+        },
         { provide: getRepositoryToken(Product), useValue: { countBy } },
         { provide: getRepositoryToken(Store), useValue: { existsBy } },
         { provide: getRepositoryToken(User), useValue: {} },
@@ -48,7 +63,9 @@ describe('Store analytics boundaries', () => {
 
   it('rejects unauthorized users before reading tenant data', async () => {
     authorize.mockResolvedValueOnce(false);
-    await expect(analytics.getStoreAnalytics(storeId, actor)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(
+      analytics.getStoreAnalytics(storeId, actor),
+    ).rejects.toBeInstanceOf(ForbiddenException);
     expect(existsBy).not.toHaveBeenCalled();
     expect(createQueryBuilder).not.toHaveBeenCalled();
   });
@@ -57,11 +74,23 @@ describe('Store analytics boundaries', () => {
     const result = await analytics.getStoreAnalytics(storeId, actor);
     expect(result.salesData).toEqual([{ date: 'Nincs adat', sales: 0 }]);
     expect(result.categoryData).toEqual([{ name: 'Nincs eladás', count: 0 }]);
-    expect(result.stats.map(stat => stat.value)).toEqual(['0 Ft', '0 db', '0 db', '0 db']);
-    expect(authorize).toHaveBeenCalledWith(storeId, actor, 'canManageAnalytics');
+    expect(result.stats.map((stat) => stat.value)).toEqual([
+      '0 Ft',
+      '0 db',
+      '0 db',
+      '0 db',
+    ]);
+    expect(authorize).toHaveBeenCalledWith(
+      storeId,
+      actor,
+      'canManageAnalytics',
+    );
     expect(countBy).toHaveBeenCalledWith({ storeId });
     expect(query.where.mock.calls).toEqual(
-      Array.from({ length: 3 }, () => ['orders.store_id = :storeId', { storeId }]),
+      Array.from({ length: 3 }, () => [
+        'orders.store_id = :storeId',
+        { storeId },
+      ]),
     );
     expect(query.andWhere.mock.calls).toEqual([
       ['orders.status <> :cancelled', { cancelled: 'CANCELLED' }],
@@ -71,37 +100,71 @@ describe('Store analytics boundaries', () => {
 
   it('does not read aggregates for a shop that disappeared after authorization', async () => {
     existsBy.mockResolvedValueOnce(false);
-    await expect(analytics.getStoreAnalytics(storeId, actor)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(
+      analytics.getStoreAnalytics(storeId, actor),
+    ).rejects.toBeInstanceOf(NotFoundException);
     expect(createQueryBuilder).not.toHaveBeenCalled();
     expect(countBy).not.toHaveBeenCalled();
   });
 
   it('keeps platform registration and shop counts cumulative over a shared calendar', async () => {
     const growthQuery = (rows: { date: string; count: string }[]) => ({
-      select: jest.fn().mockReturnThis(), addSelect: jest.fn().mockReturnThis(),
-      groupBy: jest.fn().mockReturnThis(), getRawMany: jest.fn().mockResolvedValue(rows),
+      select: jest.fn().mockReturnThis(),
+      addSelect: jest.fn().mockReturnThis(),
+      groupBy: jest.fn().mockReturnThis(),
+      getRawMany: jest.fn().mockResolvedValue(rows),
     });
-    const shops = growthQuery([{ date: '2025-01-03', count: '1' }, { date: '2024-01-03', count: '2' }]);
-    const users = growthQuery([{ date: '2024-01-03', count: '3' }, { date: '2025-02-01', count: '1' }]);
+    const shops = growthQuery([
+      { date: '2025-01-03', count: '1' },
+      { date: '2024-01-03', count: '2' },
+    ]);
+    const users = growthQuery([
+      { date: '2024-01-03', count: '3' },
+      { date: '2025-02-01', count: '1' },
+    ]);
     const moduleRef = await Test.createTestingModule({
       providers: [
         AnalyticsService,
-        { provide: StoreAccessService, useValue: { validateStoreAccess: authorize } },
-        { provide: getRepositoryToken(Order), useValue: { createQueryBuilder } },
+        {
+          provide: StoreAccessService,
+          useValue: { validateStoreAccess: authorize },
+        },
+        {
+          provide: getRepositoryToken(Order),
+          useValue: { createQueryBuilder },
+        },
         { provide: getRepositoryToken(Product), useValue: {} },
-        { provide: getRepositoryToken(Store), useValue: { createQueryBuilder: () => shops } },
-        { provide: getRepositoryToken(User), useValue: { createQueryBuilder: () => users } },
-        { provide: getRepositoryToken(WebhookEvent), useValue: { count: async () => 2 } },
+        {
+          provide: getRepositoryToken(Store),
+          useValue: { createQueryBuilder: () => shops },
+        },
+        {
+          provide: getRepositoryToken(User),
+          useValue: { createQueryBuilder: () => users },
+        },
+        {
+          provide: getRepositoryToken(WebhookEvent),
+          useValue: { count: async () => 2 },
+        },
       ],
     }).compile();
     try {
-      const result = await moduleRef.get(AnalyticsService).getPlatformAnalytics(true);
+      const result = await moduleRef
+        .get(AnalyticsService)
+        .getPlatformAnalytics(true);
       expect(result.platformGrowth).toEqual([
         { date: '2024-01-03', stores: 2, users: 3 },
         { date: '2025-01-03', stores: 3, users: 3 },
         { date: '2025-02-01', stores: 3, users: 4 },
       ]);
-      expect(result.globalStats.map(({ value }) => value)).toEqual(['3 db', '4 fő', '0 Ft', '2']);
-    } finally { await moduleRef.close(); }
+      expect(result.globalStats.map(({ value }) => value)).toEqual([
+        '3 db',
+        '4 fő',
+        '0 Ft',
+        '2',
+      ]);
+    } finally {
+      await moduleRef.close();
+    }
   });
 });

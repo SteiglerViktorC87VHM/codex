@@ -1,5 +1,17 @@
 import type { StoreActor } from '../store-team/store-access.service';
-import { Controller, Get, Post, Body, Patch, Param, Delete, ParseUUIDPipe, UseGuards, Request, Header } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  ParseUUIDPipe,
+  UseGuards,
+  Request,
+  Header,
+} from '@nestjs/common';
 import { InstalledPluginService } from './installed-plugin.service';
 import { CreateInstalledPluginDto } from './dto/create-installed-plugin.dto';
 import { UpdateInstalledPluginDto } from './dto/update-installed-plugin.dto';
@@ -14,13 +26,18 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 @Controller('installed-plugins')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class InstalledPluginController {
-  constructor(private readonly installedPluginService: InstalledPluginService) {}
+  constructor(
+    private readonly installedPluginService: InstalledPluginService,
+  ) {}
 
   // A validált store_id az irányadó, nem egy külön query/body storeId.
   // A service ellenőrzi a canManagePlugins jogot a tényleges bolthoz.
   @Post()
   @Header('Cache-Control', 'no-store')
-  create(@Body() createDto: CreateInstalledPluginDto, @Request() req: { user: StoreActor & { email?: string } }) {
+  create(
+    @Body() createDto: CreateInstalledPluginDto,
+    @Request() req: { user: StoreActor & { email?: string } },
+  ) {
     return this.installedPluginService.create(createDto, req.user);
   }
 
@@ -33,28 +50,43 @@ export class InstalledPluginController {
 
   @Get('store/:storeId')
   @Header('Cache-Control', 'no-store')
-  findAllByStore(@Param('storeId', new ParseUUIDPipe()) storeId: string, @Request() req: { user: StoreActor & { email?: string } }) {
-    return this.installedPluginService.findAllByStoreForActor(storeId, req.user);
+  findAllByStore(
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Request() req: { user: StoreActor & { email?: string } },
+  ) {
+    return this.installedPluginService.findAllByStoreForActor(
+      storeId,
+      req.user,
+    );
   }
 
   // A telepítés saját store_id mezője alapján történik a jogosultságvizsgálat.
   // A régi frontend ?storeId= paramétere elfogadható, de nem hiteles kontextus.
   @Get(':id')
   @Header('Cache-Control', 'no-store')
-  findOne(@Param('id', new ParseUUIDPipe()) id: string, @Request() req: { user: StoreActor & { email?: string } }) {
+  findOne(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Request() req: { user: StoreActor & { email?: string } },
+  ) {
     return this.installedPluginService.findOne(id, req.user);
   }
 
   @Patch(':id')
   @Header('Cache-Control', 'no-store')
-  update(@Param('id', new ParseUUIDPipe()) id: string,
-         @Body() updateDto: UpdateInstalledPluginDto, @Request() req: { user: StoreActor & { email?: string } }) {
+  update(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() updateDto: UpdateInstalledPluginDto,
+    @Request() req: { user: StoreActor & { email?: string } },
+  ) {
     return this.installedPluginService.update(id, updateDto, req.user);
   }
 
   @Delete(':id')
   @Header('Cache-Control', 'no-store')
-  remove(@Param('id', new ParseUUIDPipe()) id: string, @Request() req: { user: StoreActor & { email?: string } }) {
+  remove(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Request() req: { user: StoreActor & { email?: string } },
+  ) {
     return this.installedPluginService.remove(id, req.user);
   }
 }

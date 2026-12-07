@@ -1,4 +1,21 @@
-import { IsString, IsNumber, IsArray, IsOptional, IsUUID, ValidateNested, IsEnum, IsNotEmpty, IsEmail, IsBoolean, MaxLength, Matches, IsInt, Min, Max, ValidateIf } from 'class-validator';
+import {
+  IsString,
+  IsNumber,
+  IsArray,
+  IsOptional,
+  IsUUID,
+  ValidateNested,
+  IsEnum,
+  IsNotEmpty,
+  IsEmail,
+  IsBoolean,
+  MaxLength,
+  Matches,
+  IsInt,
+  Min,
+  Max,
+  ValidateIf,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 import { CreateOrderItemDto } from './create-order-item.dto';
 

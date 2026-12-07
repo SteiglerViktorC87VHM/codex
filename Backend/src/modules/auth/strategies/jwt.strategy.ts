@@ -17,16 +17,15 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
   // Ez a metódus fut le, amikor a Passport megpróbálja felnyitni a tokent
   async validate(payload: any) {
-
     if (!payload) {
       return null;
     }
 
     // Amit itt visszaadunk, az lesz a req.user!
-    return { 
-      userId: payload.sub, 
-      email: payload.email, 
-      role: payload.role 
+    return {
+      userId: payload.sub,
+      email: payload.email,
+      role: payload.role,
     };
   }
 }

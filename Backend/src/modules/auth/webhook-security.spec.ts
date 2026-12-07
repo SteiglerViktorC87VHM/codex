@@ -44,7 +44,11 @@ describe('HTTP webhook signature verification (mock persistence)', () => {
       ...(timestamp === undefined ? {} : { timestamp }),
     });
 
-  const postWebhook = (provider: string, body = payload, signature?: string) => {
+  const postWebhook = (
+    provider: string,
+    body = payload,
+    signature?: string,
+  ) => {
     const req = request(app.getHttpServer())
       .post(`/webhook-events/payment/${provider}`)
       .set('Content-Type', 'application/json');
@@ -70,7 +74,9 @@ describe('HTTP webhook signature verification (mock persistence)', () => {
     }).compile();
 
     app = module.createNestApplication({ rawBody: true });
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+    app.useGlobalPipes(
+      new ValidationPipe({ whitelist: true, transform: true }),
+    );
     await app.init();
   });
 
@@ -80,9 +86,12 @@ describe('HTTP webhook signature verification (mock persistence)', () => {
   });
 
   afterAll(async () => {
-    try { if (app) await app.close(); } finally {
+    try {
+      if (app) await app.close();
+    } finally {
       errorLog?.mockRestore();
-      if (previousSecret === undefined) delete process.env.STRIPE_WEBHOOK_SECRET;
+      if (previousSecret === undefined)
+        delete process.env.STRIPE_WEBHOOK_SECRET;
       else process.env.STRIPE_WEBHOOK_SECRET = previousSecret;
     }
   });
@@ -91,7 +100,8 @@ describe('HTTP webhook signature verification (mock persistence)', () => {
     await postWebhook('stripe', payload, sign()).expect(201);
     expect(webhookService.processPaymentWebhook).toHaveBeenCalledTimes(1);
     expect(webhookService.processPaymentWebhook).toHaveBeenCalledWith(
-      'stripe', expect.objectContaining(event),
+      'stripe',
+      expect.objectContaining(event),
     );
   });
 
@@ -101,7 +111,11 @@ describe('HTTP webhook signature verification (mock persistence)', () => {
   });
 
   it('HTTP-WHK-03: rejects a signature made with another key', async () => {
-    await postWebhook('stripe', payload, sign('whsec_different_test_key')).expect(401);
+    await postWebhook(
+      'stripe',
+      payload,
+      sign('whsec_different_test_key'),
+    ).expect(401);
     expect(webhookService.processPaymentWebhook).not.toHaveBeenCalled();
   });
 
@@ -113,7 +127,9 @@ describe('HTTP webhook signature verification (mock persistence)', () => {
 
   it('HTTP-WHK-05: rejects an expired signature timestamp', async () => {
     const oldTimestamp = Math.floor(Date.now() / 1000) - 600;
-    await postWebhook('stripe', payload, sign(testSecret, oldTimestamp)).expect(401);
+    await postWebhook('stripe', payload, sign(testSecret, oldTimestamp)).expect(
+      401,
+    );
     expect(webhookService.processPaymentWebhook).not.toHaveBeenCalled();
   });
 

@@ -35,7 +35,7 @@ export class AuthController {
     private readonly loginAuditService: LoginAuditService,
   ) {}
 
-@Post('login')
+  @Post('login')
   @Header('Cache-Control', 'no-store')
   @UseGuards(AuthRateLimitGuard)
   @ApiBody({
@@ -50,8 +50,14 @@ export class AuthController {
   })
   async login(@Body() body: unknown, @Req() req: Request) {
     const input = typeof body === 'object' && body !== null ? body : {};
-    const email = 'email' in input && typeof input.email === 'string' ? input.email.trim() : '';
-    const password = 'password' in input && typeof input.password === 'string' ? input.password : '';
+    const email =
+      'email' in input && typeof input.email === 'string'
+        ? input.email.trim()
+        : '';
+    const password =
+      'password' in input && typeof input.password === 'string'
+        ? input.password
+        : '';
 
     const user = await this.authService.validateUser(email, password);
 

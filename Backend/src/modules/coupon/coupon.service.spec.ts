@@ -1,4 +1,3 @@
-
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { BadRequestException } from '@nestjs/common';
@@ -58,28 +57,27 @@ describe('CouponService', () => {
   beforeEach(async () => {
     jest.resetAllMocks();
 
-    const module: TestingModule =
-      await Test.createTestingModule({
-        providers: [
-          CouponService,
-          {
-            provide: getRepositoryToken(Coupon),
-            useValue: couponRepo,
-          },
-          {
-            provide: getRepositoryToken(Product),
-            useValue: productRepo,
-          },
-          {
-            provide: StoreService,
-            useValue: {},
-          },
-          {
-            provide: StoreAccessService,
-            useValue: {},
-          },
-        ],
-      }).compile();
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        CouponService,
+        {
+          provide: getRepositoryToken(Coupon),
+          useValue: couponRepo,
+        },
+        {
+          provide: getRepositoryToken(Product),
+          useValue: productRepo,
+        },
+        {
+          provide: StoreService,
+          useValue: {},
+        },
+        {
+          provide: StoreAccessService,
+          useValue: {},
+        },
+      ],
+    }).compile();
 
     service = module.get<CouponService>(CouponService);
 
@@ -98,9 +96,7 @@ describe('CouponService', () => {
   });
 
   it('UT-CPN-01: should normalize the coupon code and calculate percentage discount', async () => {
-    const result = await service.evaluateCoupon(
-      storeId, '  test10  ', 10000,
-    );
+    const result = await service.evaluateCoupon(storeId, '  test10  ', 10000);
 
     expect(couponRepo.findOne).toHaveBeenCalledWith({
       where: {
@@ -121,9 +117,7 @@ describe('CouponService', () => {
       }),
     );
 
-    const result = await service.evaluateCoupon(
-      storeId, 'TEST10', 10000,
-    );
+    const result = await service.evaluateCoupon(storeId, 'TEST10', 10000);
 
     expect(result.discountAmount).toBe(1500);
     expect(result.finalTotal).toBe(8500);
@@ -137,9 +131,7 @@ describe('CouponService', () => {
       }),
     );
 
-    const result = await service.evaluateCoupon(
-      storeId, 'TEST10', 10000,
-    );
+    const result = await service.evaluateCoupon(storeId, 'TEST10', 10000);
 
     expect(result.discountAmount).toBe(10000);
     expect(result.finalTotal).toBe(0);
@@ -153,18 +145,14 @@ describe('CouponService', () => {
       }),
     );
 
-    const result = await service.evaluateCoupon(
-      storeId, 'TEST10', 10000,
-    );
+    const result = await service.evaluateCoupon(storeId, 'TEST10', 10000);
 
     expect(result.discountAmount).toBe(2000);
     expect(result.finalTotal).toBe(8000);
   });
 
   it('UT-CPN-05: should round the discount to whole forints', async () => {
-    const result = await service.evaluateCoupon(
-      storeId, 'TEST10', 999,
-    );
+    const result = await service.evaluateCoupon(storeId, 'TEST10', 999);
 
     expect(result.discountAmount).toBe(100);
     expect(result.finalTotal).toBe(899);
@@ -177,9 +165,7 @@ describe('CouponService', () => {
       }),
     );
 
-    const result = await service.evaluateCoupon(
-      storeId, 'TEST10', 10000,
-    );
+    const result = await service.evaluateCoupon(storeId, 'TEST10', 10000);
 
     expect(result.finalTotal).toBe(9000);
   });
@@ -193,7 +179,10 @@ describe('CouponService', () => {
     );
 
     const result = await service.evaluateCoupon(
-      storeId, 'TEST10', 10000, items,
+      storeId,
+      'TEST10',
+      10000,
+      items,
     );
 
     expect(result.eligibleSubtotal).toBe(4000);
@@ -211,7 +200,10 @@ describe('CouponService', () => {
     );
 
     const result = await service.evaluateCoupon(
-      storeId, 'TEST10', 10000, items,
+      storeId,
+      'TEST10',
+      10000,
+      items,
     );
 
     expect(result.eligibleSubtotal).toBe(6000);
@@ -229,7 +221,10 @@ describe('CouponService', () => {
     );
 
     const result = await service.evaluateCoupon(
-      storeId, 'TEST10', 10000, items,
+      storeId,
+      'TEST10',
+      10000,
+      items,
     );
 
     expect(result.eligibleUnitsCount).toBe(2);
@@ -246,9 +241,7 @@ describe('CouponService', () => {
     );
 
     await expect(
-      service.evaluateCoupon(
-        storeId, 'TEST10', 10000, items,
-      ),
+      service.evaluateCoupon(storeId, 'TEST10', 10000, items),
     ).rejects.toThrow(BadRequestException);
   });
 
@@ -261,9 +254,7 @@ describe('CouponService', () => {
     );
 
     await expect(
-      service.evaluateCoupon(
-        storeId, 'TEST10', 10000, items,
-      ),
+      service.evaluateCoupon(storeId, 'TEST10', 10000, items),
     ).rejects.toThrow(BadRequestException);
   });
 
@@ -271,9 +262,7 @@ describe('CouponService', () => {
     couponRepo.findOne.mockResolvedValue(null);
 
     await expect(
-      service.evaluateCoupon(
-        storeId, 'UNKNOWN', 10000,
-      ),
+      service.evaluateCoupon(storeId, 'UNKNOWN', 10000),
     ).rejects.toThrow(BadRequestException);
   });
 
@@ -285,9 +274,7 @@ describe('CouponService', () => {
     );
 
     await expect(
-      service.evaluateCoupon(
-        storeId, 'TEST10', 10000,
-      ),
+      service.evaluateCoupon(storeId, 'TEST10', 10000),
     ).rejects.toThrow(BadRequestException);
   });
 
@@ -299,9 +286,7 @@ describe('CouponService', () => {
     );
 
     await expect(
-      service.evaluateCoupon(
-        storeId, 'TEST10', 10000,
-      ),
+      service.evaluateCoupon(storeId, 'TEST10', 10000),
     ).rejects.toThrow(BadRequestException);
   });
 
@@ -314,9 +299,7 @@ describe('CouponService', () => {
     );
 
     await expect(
-      service.evaluateCoupon(
-        storeId, 'TEST10', 10000,
-      ),
+      service.evaluateCoupon(storeId, 'TEST10', 10000),
     ).rejects.toThrow(BadRequestException);
   });
 
@@ -328,9 +311,7 @@ describe('CouponService', () => {
     );
 
     await expect(
-      service.evaluateCoupon(
-        storeId, 'TEST10', 9999,
-      ),
+      service.evaluateCoupon(storeId, 'TEST10', 9999),
     ).rejects.toThrow(BadRequestException);
   });
 
@@ -346,9 +327,7 @@ describe('CouponService', () => {
     const manager = {
       queryRunner: { isTransactionActive: true },
       getRepository: jest.fn((entity) =>
-        entity === Coupon
-          ? transactionCouponRepo
-          : transactionProductRepo,
+        entity === Coupon ? transactionCouponRepo : transactionProductRepo,
       ),
       increment: jest.fn().mockResolvedValue({
         affected: 1,
@@ -377,7 +356,7 @@ describe('CouponService', () => {
 
     expect(result).toEqual({
       couponId: 'coupon-1',
-      eligibleUnitsByItem: items.map(item => item.quantity),
+      eligibleUnitsByItem: items.map((item) => item.quantity),
       couponCode: 'TEST10',
       discountAmount: 1000,
       finalTotal: 9000,

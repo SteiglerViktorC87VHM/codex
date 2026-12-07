@@ -102,14 +102,20 @@ export class CatalogCacheRevisions1764100000004 implements MigrationInterface {
 
   async down(queryRunner: QueryRunner): Promise<void> {
     for (const table of ['products', 'pages', 'components', 'category']) {
-      await queryRunner.query(`DROP TRIGGER catalog_truncate_revisions ON public.${table}`);
+      await queryRunner.query(
+        `DROP TRIGGER catalog_truncate_revisions ON public.${table}`,
+      );
     }
     for (const table of ['products', 'pages', 'components']) {
       for (const operation of ['insert', 'update', 'delete']) {
-        await queryRunner.query(`DROP TRIGGER catalog_revisions_${operation} ON public.${table}`);
+        await queryRunner.query(
+          `DROP TRIGGER catalog_revisions_${operation} ON public.${table}`,
+        );
       }
     }
-    await queryRunner.query('DROP TRIGGER catalog_category_revisions ON public.category');
+    await queryRunner.query(
+      'DROP TRIGGER catalog_category_revisions ON public.category',
+    );
     await queryRunner.query('DROP TABLE public.catalog_cache_pending');
     await queryRunner.query('DROP FUNCTION public.catalog_flush_revisions()');
     await queryRunner.query('DROP FUNCTION public.catalog_advance_epoch()');

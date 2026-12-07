@@ -14,10 +14,14 @@ export class AuthService {
   constructor(
     private userService: UserService,
     private jwtService: JwtService,
-    @InjectRepository(RevokedAccessToken) private readonly revokedTokens: Repository<RevokedAccessToken>,
+    @InjectRepository(RevokedAccessToken)
+    private readonly revokedTokens: Repository<RevokedAccessToken>,
   ) {}
 
-  async validateUser(email: string, pass: string): Promise<Omit<User, 'password'> | null> {
+  async validateUser(
+    email: string,
+    pass: string,
+  ): Promise<Omit<User, 'password'> | null> {
     if (!email || !pass) return null;
     const user = await this.userService.findOneByEmail(email);
     if (user && (await bcrypt.compare(pass, user.password))) {
@@ -28,7 +32,8 @@ export class AuthService {
   }
 
   async logout(session: AccessTokenSession) {
-    await this.revokedTokens.query(`
+    await this.revokedTokens.query(
+      `
       WITH expired AS (
         DELETE FROM revoked_access_tokens
         WHERE token_hash IN (
@@ -39,10 +44,15 @@ export class AuthService {
       )
       INSERT INTO revoked_access_tokens (token_hash, expires_at)
       VALUES ($1, $2) ON CONFLICT (token_hash) DO NOTHING
-    `, [session.tokenHash, session.expiresAt]);
+    `,
+      [session.tokenHash, session.expiresAt],
+    );
   }
 
-  async login(user: Pick<User, 'id' | 'email' | 'role'> & Partial<Pick<User, 'username' | 'passwordVersion'>>) {
+  async login(
+    user: Pick<User, 'id' | 'email' | 'role'> &
+      Partial<Pick<User, 'username' | 'passwordVersion'>>,
+  ) {
     const payload = {
       email: user.email,
       sub: user.id,

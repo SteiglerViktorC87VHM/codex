@@ -14,7 +14,11 @@ export class MailService {
     });
   }
 
-  async sendOrderConfirmation(email: string, customerName: string, order: Order) {
+  async sendOrderConfirmation(
+    email: string,
+    customerName: string,
+    order: Order,
+  ) {
     try {
       await this.mailerService.sendMail({
         to: email,
@@ -24,8 +28,10 @@ export class MailService {
           customerName,
           trackingNumber: order.id,
           totalPrice: order.total,
-          items: order.items.map(item => ({
-            name: item.product_name, quantity: item.quantity, price: item.unit_price,
+          items: order.items.map((item) => ({
+            name: item.product_name,
+            quantity: item.quantity,
+            price: item.unit_price,
           })),
         },
       });

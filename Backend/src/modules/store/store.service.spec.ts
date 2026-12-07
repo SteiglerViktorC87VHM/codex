@@ -17,10 +17,11 @@ describe('StoreService', () => {
     jest.resetAllMocks();
     settings.getSettings.mockResolvedValue({ allow_new_stores: true });
     stores.findOne.mockResolvedValue(null);
-    stores.create.mockImplementation(data => ({ ...data }));
-    stores.save.mockImplementation(async store => store);
+    stores.create.mockImplementation((data) => ({ ...data }));
+    stores.save.mockImplementation(async (store) => store);
     const module: TestingModule = await Test.createTestingModule({
-      providers: [StoreService,
+      providers: [
+        StoreService,
         { provide: SystemSettingsService, useValue: settings },
         { provide: getRepositoryToken(Store), useValue: stores },
         { provide: getRepositoryToken(StoreConfig), useValue: {} },
@@ -36,24 +37,47 @@ describe('StoreService', () => {
 
   it('enforces the store creation switch while allowing the existing platform admin exception', async () => {
     settings.getSettings.mockResolvedValue({ allow_new_stores: false });
-    await expect(service.create({ name: 'Árvíz Bolt' }, owner)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(
+      service.create({ name: 'Árvíz Bolt' }, owner),
+    ).rejects.toBeInstanceOf(ForbiddenException);
     expect(stores.save).not.toHaveBeenCalled();
-    await expect(service.create({ name: 'Árvíz Bolt' }, { userId: 'admin', roles: ['ADMIN'] })).resolves.toMatchObject({
-      slug: 'arviz-bolt', owner: { id: 'admin' }, config: { bannerText: 'Üdvözöljük a Árvíz Bolt boltban!' },
+    await expect(
+      service.create(
+        { name: 'Árvíz Bolt' },
+        { userId: 'admin', roles: ['ADMIN'] },
+      ),
+    ).resolves.toMatchObject({
+      slug: 'arviz-bolt',
+      owner: { id: 'admin' },
+      config: { bannerText: 'Üdvözöljük a Árvíz Bolt boltban!' },
     });
   });
 
   it.each(['UQ_790b2968701a6ff5ff383237765', 'UQ_a205ca5a37fa5e10005f003aaf3'])(
     'reports a PostgreSQL uniqueness collision as a conflict (%s)',
-    async constraint => {
-      stores.save.mockRejectedValue(new QueryFailedError('INSERT', [], Object.assign(new Error(), { code: '23505', constraint })));
-      await expect(service.create({ name: 'Existing name', slug: 'new-url' }, owner)).rejects.toBeInstanceOf(ConflictException);
+    async (constraint) => {
+      stores.save.mockRejectedValue(
+        new QueryFailedError(
+          'INSERT',
+          [],
+          Object.assign(new Error(), { code: '23505', constraint }),
+        ),
+      );
+      await expect(
+        service.create({ name: 'Existing name', slug: 'new-url' }, owner),
+      ).rejects.toBeInstanceOf(ConflictException);
     },
   );
 
   it('preserves unrelated database failures for the normal error handler', async () => {
-    const failure = new QueryFailedError('INSERT', [], Object.assign(new Error(), { code: '23503' }));
+    const failure = new QueryFailedError(
+      'INSERT',
+      [],
+      Object.assign(new Error(), { code: '23503' }),
+    );
     stores.save.mockRejectedValue(failure);
-    await expect(service.create({ name: 'Fixture store' }, owner)).rejects.toBe(failure);
+    await expect(service.create({ name: 'Fixture store' }, owner)).rejects.toBe(
+      failure,
+    );
   });
 });

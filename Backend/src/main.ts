@@ -11,7 +11,8 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
 async function bootstrap() {
   pluginConfigKeyring();
-  const { port, trustedProxyHops, frontendOrigin } = validateRuntimeEnvironment();
+  const { port, trustedProxyHops, frontendOrigin } =
+    validateRuntimeEnvironment();
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     rawBody: true, // Stripe verifies the original webhook body.
   });
@@ -25,11 +26,16 @@ async function bootstrap() {
     const start = performance.now();
     response.setHeader('X-Request-ID', requestId);
     response.once('finish', () => {
-      if (response.statusCode < 500 && process.env.REQUEST_LOG !== 'true') return;
-      requestLogger.log(JSON.stringify({
-        requestId, method: request.method, status: response.statusCode,
-        durationMs: Math.round(performance.now() - start),
-      }));
+      if (response.statusCode < 500 && process.env.REQUEST_LOG !== 'true')
+        return;
+      requestLogger.log(
+        JSON.stringify({
+          requestId,
+          method: request.method,
+          status: response.statusCode,
+          durationMs: Math.round(performance.now() - start),
+        }),
+      );
     });
     if (process.env.NODE_ENV === 'production') {
       response.setHeader('Strict-Transport-Security', 'max-age=31536000');
@@ -47,8 +53,10 @@ async function bootstrap() {
     exposedHeaders: ['X-Request-ID'],
   });
 
-  const swaggerEnabled = process.env.SWAGGER_ENABLED === 'true' ||
-    (process.env.NODE_ENV !== 'production' && process.env.SWAGGER_ENABLED !== 'false');
+  const swaggerEnabled =
+    process.env.SWAGGER_ENABLED === 'true' ||
+    (process.env.NODE_ENV !== 'production' &&
+      process.env.SWAGGER_ENABLED !== 'false');
   if (swaggerEnabled) {
     const config = new DocumentBuilder()
       .setTitle('Modular E-commerce API')
@@ -59,11 +67,12 @@ async function bootstrap() {
     SwaggerModule.setup('api/docs', app, document);
   }
 
-  app.useGlobalPipes(new ValidationPipe({
-    whitelist: true,
-    transform: true,
-  }));
-
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      transform: true,
+    }),
+  );
 
   // Builder settings and components can contain embedded media.
   const isJson = (req: IncomingMessage) =>
@@ -71,19 +80,29 @@ async function bootstrap() {
   const isBuilderWrite = (req: IncomingMessage) => {
     const path = (req.url ?? '').split('?', 1)[0].replace(/\/$/, '');
     return (
-      (req.method === 'PATCH' && /^\/(store|page|component)\/[^/]+$/.test(path)) ||
+      (req.method === 'PATCH' &&
+        /^\/(store|page|component)\/[^/]+$/.test(path)) ||
       (req.method === 'POST' && /^\/(page|component)$/.test(path)) ||
-      (req.method === 'PUT' && /^\/component\/(?:page\/[^/]+\/sync|store\/[^/]+\/builder)$/.test(path))
+      (req.method === 'PUT' &&
+        /^\/component\/(?:page\/[^/]+\/sync|store\/[^/]+\/builder)$/.test(path))
     );
   };
-  app.useBodyParser('json', { limit: '50mb', type: req => isJson(req) && isBuilderWrite(req) });
-  app.useBodyParser('json', { limit: '1mb', type: req => isJson(req) && !isBuilderWrite(req) });
+  app.useBodyParser('json', {
+    limit: '50mb',
+    type: (req) => isJson(req) && isBuilderWrite(req),
+  });
+  app.useBodyParser('json', {
+    limit: '1mb',
+    type: (req) => isJson(req) && !isBuilderWrite(req),
+  });
   app.useBodyParser('urlencoded', { extended: true, limit: '100kb' });
 
   await app.listen(port, '0.0.0.0');
   new Logger('Bootstrap').log('API is listening.');
 }
 void bootstrap().catch((error: unknown) => {
-  new Logger('Bootstrap').error(error instanceof Error ? error.message : 'Application startup failed.');
+  new Logger('Bootstrap').error(
+    error instanceof Error ? error.message : 'Application startup failed.',
+  );
   process.exitCode = 1;
 });

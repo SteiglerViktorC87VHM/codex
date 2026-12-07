@@ -1,4 +1,3 @@
-
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
@@ -77,43 +76,41 @@ describe('ComponentService', () => {
   beforeEach(async () => {
     jest.resetAllMocks();
 
-    const module: TestingModule =
-      await Test.createTestingModule({
-        providers: [
-          ComponentService,
-          {
-            provide: getRepositoryToken(Component),
-            useValue: componentRepo,
-          },
-          {
-            provide: PageService,
-            useValue: pageServiceMock,
-          },
-          {
-            provide: CACHE_MANAGER,
-            useValue: cacheMock,
-          },
-        ],
-      }).compile();
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        ComponentService,
+        {
+          provide: getRepositoryToken(Component),
+          useValue: componentRepo,
+        },
+        {
+          provide: PageService,
+          useValue: pageServiceMock,
+        },
+        {
+          provide: CACHE_MANAGER,
+          useValue: cacheMock,
+        },
+      ],
+    }).compile();
 
-    service = module.get<ComponentService>(
-      ComponentService,
-    );
+    service = module.get<ComponentService>(ComponentService);
 
     pageServiceMock.findOne.mockResolvedValue(testPage);
-    transaction.mockImplementation(async work => work({
-      findOne: jest.fn((_entity, options) => options.relations
-        ? pageServiceMock.findOne(options.where.id, true) : Promise.resolve(testPage)),
-      getRepository: () => componentRepo,
-    }));
-
-    componentRepo.create.mockImplementation(
-      (data) => data,
+    transaction.mockImplementation(async (work) =>
+      work({
+        findOne: jest.fn((_entity, options) =>
+          options.relations
+            ? pageServiceMock.findOne(options.where.id, true)
+            : Promise.resolve(testPage),
+        ),
+        getRepository: () => componentRepo,
+      }),
     );
 
-    componentRepo.save.mockImplementation(
-      async (data) => data,
-    );
+    componentRepo.create.mockImplementation((data) => data);
+
+    componentRepo.save.mockImplementation(async (data) => data);
 
     componentRepo.delete.mockResolvedValue({
       affected: 1,
@@ -123,9 +120,7 @@ describe('ComponentService', () => {
   });
 
   it('UT-BLD-01: should retrieve components in display order', async () => {
-    componentRepo.find.mockResolvedValue([
-      testComponent,
-    ]);
+    componentRepo.find.mockResolvedValue([testComponent]);
 
     const result = await service.findAllByPage(pageId);
 
@@ -140,20 +135,25 @@ describe('ComponentService', () => {
   it('UT-BLD-02: should reject a nonexistent component', async () => {
     componentRepo.findOneBy.mockResolvedValue(null);
 
-    await expect(
-      service.findOne('unknown-component'),
-    ).rejects.toThrow(NotFoundException);
+    await expect(service.findOne('unknown-component')).rejects.toThrow(
+      NotFoundException,
+    );
   });
 
   it.each([
     { type: 'TEXT', order: '0' },
     { type: 'EMPTY_BOX', config: { children: [null] } },
     { type: 'EMPTY_BOX', config: { children: [{ id: 'child', type: ' ' }] } },
-  ])('rejects invalid bulk input before a transaction or cache invalidation', async component => {
-    await expect(service.syncByPage(pageId, [component], owner)).rejects.toBeInstanceOf(BadRequestException);
-    expect(transaction).not.toHaveBeenCalled();
-    expect(cacheMock.del).not.toHaveBeenCalled();
-  });
+  ])(
+    'rejects invalid bulk input before a transaction or cache invalidation',
+    async (component) => {
+      await expect(
+        service.syncByPage(pageId, [component], owner),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(transaction).not.toHaveBeenCalled();
+      expect(cacheMock.del).not.toHaveBeenCalled();
+    },
+  );
 
   it('UT-BLD-03: should synchronize components and preserve their configuration', async () => {
     const input = [
@@ -182,35 +182,23 @@ describe('ComponentService', () => {
       pageId,
     }));
 
-    const result = await service.syncByPage(
-      pageId,
-      input,
-      owner,
-    );
+    const result = await service.syncByPage(pageId, input, owner);
 
-    expect(componentRepo.delete)
-      .toHaveBeenCalledWith({ pageId });
+    expect(componentRepo.delete).toHaveBeenCalledWith({ pageId });
 
-    expect(componentRepo.create)
-      .toHaveBeenCalledWith(expected);
+    expect(componentRepo.create).toHaveBeenCalledWith(expected);
 
-    expect(componentRepo.save)
-      .toHaveBeenCalledWith(expected);
+    expect(componentRepo.save).toHaveBeenCalledWith(expected);
 
-    expect(cacheMock.del)
-      .toHaveBeenCalledWith(cacheKey);
+    expect(cacheMock.del).toHaveBeenCalledWith(cacheKey);
 
     expect(result).toEqual(expected);
 
-    expect(
-      componentRepo.delete.mock.invocationCallOrder[0],
-    ).toBeLessThan(
+    expect(componentRepo.delete.mock.invocationCallOrder[0]).toBeLessThan(
       componentRepo.save.mock.invocationCallOrder[0],
     );
 
-    expect(
-      componentRepo.save.mock.invocationCallOrder[0],
-    ).toBeLessThan(
+    expect(componentRepo.save.mock.invocationCallOrder[0]).toBeLessThan(
       cacheMock.del.mock.invocationCallOrder[0],
     );
   });
@@ -228,11 +216,7 @@ describe('ComponentService', () => {
       },
     ];
 
-    const result = await service.syncByPage(
-      pageId,
-      input,
-      owner,
-    );
+    const result = await service.syncByPage(pageId, input, owner);
 
     expect(result).toEqual([
       {
@@ -261,112 +245,71 @@ describe('ComponentService', () => {
   });
 
   it('UT-BLD-05: should support clearing all page components', async () => {
-    const result = await service.syncByPage(
-      pageId,
-      [],
-      owner,
-    );
+    const result = await service.syncByPage(pageId, [], owner);
 
-    expect(componentRepo.delete)
-      .toHaveBeenCalledWith({ pageId });
+    expect(componentRepo.delete).toHaveBeenCalledWith({ pageId });
 
-    expect(componentRepo.save)
-      .toHaveBeenCalledWith([]);
+    expect(componentRepo.save).toHaveBeenCalledWith([]);
 
-    expect(cacheMock.del)
-      .toHaveBeenCalledWith(cacheKey);
+    expect(cacheMock.del).toHaveBeenCalledWith(cacheKey);
 
     expect(result).toEqual([]);
   });
 
   it('UT-BLD-06: should reject synchronization by a foreign store owner', async () => {
     await expect(
-      service.syncByPage(
-        pageId,
-        [testComponent],
-        foreignUser,
-      ),
+      service.syncByPage(pageId, [testComponent], foreignUser),
     ).rejects.toThrow(ForbiddenException);
 
-    expect(componentRepo.delete)
-      .not.toHaveBeenCalled();
+    expect(componentRepo.delete).not.toHaveBeenCalled();
 
-    expect(componentRepo.create)
-      .not.toHaveBeenCalled();
+    expect(componentRepo.create).not.toHaveBeenCalled();
 
-    expect(componentRepo.save)
-      .not.toHaveBeenCalled();
+    expect(componentRepo.save).not.toHaveBeenCalled();
 
-    expect(cacheMock.del)
-      .not.toHaveBeenCalled();
+    expect(cacheMock.del).not.toHaveBeenCalled();
   });
 
   it('UT-BLD-07: should reject synchronization of a nonexistent page', async () => {
-    pageServiceMock.findOne.mockRejectedValue(
-      new NotFoundException(),
-    );
+    pageServiceMock.findOne.mockRejectedValue(new NotFoundException());
 
     await expect(
-      service.syncByPage(
-        'unknown-page',
-        [testComponent],
-        owner,
-      ),
+      service.syncByPage('unknown-page', [testComponent], owner),
     ).rejects.toThrow(NotFoundException);
 
-    expect(componentRepo.delete)
-      .not.toHaveBeenCalled();
+    expect(componentRepo.delete).not.toHaveBeenCalled();
 
-    expect(componentRepo.save)
-      .not.toHaveBeenCalled();
+    expect(componentRepo.save).not.toHaveBeenCalled();
 
-    expect(cacheMock.del)
-      .not.toHaveBeenCalled();
+    expect(cacheMock.del).not.toHaveBeenCalled();
   });
 
   it.each([
     ['UT-BLD-08', 'admin'],
     ['UT-BLD-09', 'ADMIN'],
-  ])(
-    '%s: should allow synchronization with admin role %s',
-    async (_, role) => {
-      const result = await service.syncByPage(
-        pageId,
-        [],
-        {
-          userId: 'admin-1',
-          role,
-        },
-      );
+  ])('%s: should allow synchronization with admin role %s', async (_, role) => {
+    const result = await service.syncByPage(pageId, [], {
+      userId: 'admin-1',
+      role,
+    });
 
-      expect(result).toEqual([]);
+    expect(result).toEqual([]);
 
-      expect(componentRepo.delete)
-        .toHaveBeenCalledWith({ pageId });
+    expect(componentRepo.delete).toHaveBeenCalledWith({ pageId });
 
-      expect(cacheMock.del)
-        .toHaveBeenCalledWith(cacheKey);
-    },
-  );
+    expect(cacheMock.del).toHaveBeenCalledWith(cacheKey);
+  });
 
   it('UT-BLD-10: should propagate persistence errors without invalidating the cache', async () => {
-    componentRepo.save.mockRejectedValue(
-      new Error('Database write failed'),
-    );
+    componentRepo.save.mockRejectedValue(new Error('Database write failed'));
 
     await expect(
-      service.syncByPage(
-        pageId,
-        [testComponent],
-        owner,
-      ),
+      service.syncByPage(pageId, [testComponent], owner),
     ).rejects.toThrow('Database write failed');
 
-    expect(componentRepo.delete)
-      .toHaveBeenCalledWith({ pageId });
+    expect(componentRepo.delete).toHaveBeenCalledWith({ pageId });
 
-    expect(cacheMock.del)
-      .not.toHaveBeenCalled();
+    expect(cacheMock.del).not.toHaveBeenCalled();
   });
 
   it('UT-BLD-11: should update a component and invalidate its page cache', async () => {
@@ -391,14 +334,11 @@ describe('ComponentService', () => {
       owner,
     );
 
-    expect(componentRepo.update)
-      .toHaveBeenCalledWith(
-        testComponent.id,
-        { config: updatedConfig },
-      );
+    expect(componentRepo.update).toHaveBeenCalledWith(testComponent.id, {
+      config: updatedConfig,
+    });
 
-    expect(cacheMock.del)
-      .toHaveBeenCalledWith(cacheKey);
+    expect(cacheMock.del).toHaveBeenCalledWith(cacheKey);
 
     expect(result).toEqual(updatedComponent);
   });
@@ -416,16 +356,11 @@ describe('ComponentService', () => {
       role: Role.ADMIN,
     };
 
-    const result = await service.create(
-      dto,
-      administrator,
-    );
+    const result = await service.create(dto, administrator);
 
-    expect(componentRepo.save)
-      .toHaveBeenCalledWith(dto);
+    expect(componentRepo.save).toHaveBeenCalledWith(dto);
 
-    expect(cacheMock.del)
-      .toHaveBeenCalledWith(cacheKey);
+    expect(cacheMock.del).toHaveBeenCalledWith(cacheKey);
 
     expect(result).toEqual(dto);
   });
@@ -435,9 +370,7 @@ describe('ComponentService', () => {
   // ==========================================
 
   it('UT-BLD-13: should allow an administrator to update a component', async () => {
-    componentRepo.findOneBy.mockResolvedValue(
-      testComponent,
-    );
+    componentRepo.findOneBy.mockResolvedValue(testComponent);
 
     const dto = {
       config: {
@@ -447,43 +380,27 @@ describe('ComponentService', () => {
       },
     };
 
-    await service.update(
-      testComponent.id,
-      dto,
-      {
-        userId: 'admin-1',
-        role: Role.ADMIN,
-      },
-    );
+    await service.update(testComponent.id, dto, {
+      userId: 'admin-1',
+      role: Role.ADMIN,
+    });
 
-    expect(componentRepo.update)
-      .toHaveBeenCalledWith(
-        testComponent.id,
-        dto,
-      );
+    expect(componentRepo.update).toHaveBeenCalledWith(testComponent.id, dto);
 
-    expect(cacheMock.del)
-      .toHaveBeenCalledWith(cacheKey);
+    expect(cacheMock.del).toHaveBeenCalledWith(cacheKey);
   });
 
   it('UT-BLD-14: should allow an administrator to remove a component', async () => {
-    componentRepo.findOneBy.mockResolvedValue(
-      testComponent,
-    );
+    componentRepo.findOneBy.mockResolvedValue(testComponent);
 
-    const result = await service.remove(
-      testComponent.id,
-      {
-        userId: 'admin-1',
-        role: Role.ADMIN,
-      },
-    );
+    const result = await service.remove(testComponent.id, {
+      userId: 'admin-1',
+      role: Role.ADMIN,
+    });
 
-    expect(componentRepo.delete)
-      .toHaveBeenCalledWith(testComponent.id);
+    expect(componentRepo.delete).toHaveBeenCalledWith(testComponent.id);
 
-    expect(cacheMock.del)
-      .toHaveBeenCalledWith(cacheKey);
+    expect(cacheMock.del).toHaveBeenCalledWith(cacheKey);
 
     expect(result).toEqual({
       affected: 1,
@@ -491,41 +408,26 @@ describe('ComponentService', () => {
   });
 
   it('UT-BLD-15: should reject modification by a foreign store owner', async () => {
-    componentRepo.findOneBy.mockResolvedValue(
-      testComponent,
-    );
+    componentRepo.findOneBy.mockResolvedValue(testComponent);
 
     await expect(
-      service.update(
-        testComponent.id,
-        { config: {} },
-        foreignUser,
-      ),
+      service.update(testComponent.id, { config: {} }, foreignUser),
     ).rejects.toThrow(ForbiddenException);
 
-    expect(componentRepo.update)
-      .not.toHaveBeenCalled();
+    expect(componentRepo.update).not.toHaveBeenCalled();
 
-    expect(cacheMock.del)
-      .not.toHaveBeenCalled();
+    expect(cacheMock.del).not.toHaveBeenCalled();
   });
 
   it('UT-BLD-16: should reject deletion by a foreign store owner', async () => {
-    componentRepo.findOneBy.mockResolvedValue(
-      testComponent,
+    componentRepo.findOneBy.mockResolvedValue(testComponent);
+
+    await expect(service.remove(testComponent.id, foreignUser)).rejects.toThrow(
+      ForbiddenException,
     );
 
-    await expect(
-      service.remove(
-        testComponent.id,
-        foreignUser,
-      ),
-    ).rejects.toThrow(ForbiddenException);
+    expect(componentRepo.delete).not.toHaveBeenCalled();
 
-    expect(componentRepo.delete)
-      .not.toHaveBeenCalled();
-
-    expect(cacheMock.del)
-      .not.toHaveBeenCalled();
+    expect(cacheMock.del).not.toHaveBeenCalled();
   });
 });

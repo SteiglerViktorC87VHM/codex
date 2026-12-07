@@ -16,7 +16,10 @@ export async function withMigrationLock<T>(
         'SELECT pg_try_advisory_xact_lock($1) AS locked',
         [migrationLockKey],
       );
-      if (!rows[0]?.locked) throw new Error('Another migration process is active. Retry after it finishes.');
+      if (!rows[0]?.locked)
+        throw new Error(
+          'Another migration process is active. Retry after it finishes.',
+        );
       const executor = new MigrationExecutor(source, runner);
       executor.transaction = 'all';
       const result = await execute(executor, runner);

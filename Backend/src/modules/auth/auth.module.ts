@@ -20,13 +20,18 @@ import { LoginAuditService } from './login-audit.service';
     UserModule, // <--- Ettől fog működni a UserService a konstruktorban!
     PassportModule,
     TypeOrmModule.forFeature([LoginAuditLog, RevokedAccessToken, User]),
-JwtModule.registerAsync({
-  imports: [ConfigModule],
-  inject: [ConfigService],
-  useFactory: createJwtOptions,
-}),
+    JwtModule.registerAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: createJwtOptions,
+    }),
   ],
-  providers: [AuthService, AccountJwtStrategy, LoginAuditService, PasswordResetService],
+  providers: [
+    AuthService,
+    AccountJwtStrategy,
+    LoginAuditService,
+    PasswordResetService,
+  ],
   controllers: [AuthController, PasswordResetController],
 })
 export class AuthModule {}

@@ -7,11 +7,9 @@ import { StoreConfig } from './entities/store-config';
 import { StoreAccessModule } from '../store-team/store-access.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Store, StoreConfig]),
-  StoreAccessModule,
-], 
+  imports: [TypeOrmModule.forFeature([Store, StoreConfig]), StoreAccessModule],
   controllers: [StoreController],
   providers: [StoreService],
   exports: [StoreService],
 })
-export class StoreModule {} 
+export class StoreModule {}

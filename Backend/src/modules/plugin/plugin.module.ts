@@ -8,14 +8,15 @@ import { NotificationModule } from '../notification/notification.module';
 
 @Module({
   // 1. Regisztráljuk a Plugin táblát a TypeORM számára ebben a modulban
-  imports: [TypeOrmModule.forFeature([Plugin, InstalledPlugin]),
+  imports: [
+    TypeOrmModule.forFeature([Plugin, InstalledPlugin]),
 
-    NotificationModule
-],
+    NotificationModule,
+  ],
   controllers: [PluginController],
   providers: [PluginService],
-  
-  // 2. Exportáljuk a szervizt, hogy más modulok (pl. Webhook) 
+
+  // 2. Exportáljuk a szervizt, hogy más modulok (pl. Webhook)
   // is ellenőrizni tudják a pluginokat rajta keresztül
   exports: [PluginService],
 })

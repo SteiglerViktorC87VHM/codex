@@ -1,7 +1,14 @@
 import type { CreateProductDto } from './dto/create-product.dto';
 import type { UpdateProductDto } from './dto/update-product.dto';
 import { ListPage, paginated } from '../../config/list-page';
-import { Injectable, NotFoundException, BadRequestException, ForbiddenException, ConflictException, Inject } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+  ConflictException,
+  Inject,
+} from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import type { Cache } from 'cache-manager';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -14,17 +21,33 @@ import { NotificationService } from '../notification/notification.service';
 import { SystemSettingsService } from '../system-settings/system-settings.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 
-export type ProductActor = { userId?: string; storeId?: string; role?: string | string[]; roles?: string | string[] };
-type ProductQuery = { storeId?: string; search?: string; minPrice?: string | number; maxPrice?: string | number };
+export type ProductActor = {
+  userId?: string;
+  storeId?: string;
+  role?: string | string[];
+  roles?: string | string[];
+};
+type ProductQuery = {
+  storeId?: string;
+  search?: string;
+  minPrice?: string | number;
+  maxPrice?: string | number;
+};
 type ProductValues<T> = Omit<T, 'compareAtPrice' | 'weight'> & {
   compareAtPrice?: number | null | '';
   weight?: number | null | '';
 };
-type ProductPatch = ProductValues<UpdateProductDto> & { storeId?: unknown; store_id?: unknown; store?: unknown };
+type ProductPatch = ProductValues<UpdateProductDto> & {
+  storeId?: unknown;
+  store_id?: unknown;
+  store?: unknown;
+};
 
 function isProductAdmin(actor?: ProductActor): boolean {
   const role = actor?.role || actor?.roles;
-  return (Array.isArray(role) ? role : [role]).some(value => typeof value === 'string' && value.toUpperCase() === 'ADMIN');
+  return (Array.isArray(role) ? role : [role]).some(
+    (value) => typeof value === 'string' && value.toUpperCase() === 'ADMIN',
+  );
 }
 
 @Injectable()
@@ -75,7 +98,10 @@ export class ProductService {
     ]);
 
     for (const key of keys) {
-      if (JSON.stringify(beforeSnapshot[key]) !== JSON.stringify(afterSnapshot[key])) {
+      if (
+        JSON.stringify(beforeSnapshot[key]) !==
+        JSON.stringify(afterSnapshot[key])
+      ) {
         diff[key] = {
           before: beforeSnapshot[key],
           after: afterSnapshot[key],
@@ -95,7 +121,9 @@ export class ProductService {
     deferLowStock?: (send: () => Promise<void>) => void,
   ) {
     if (!Number.isSafeInteger(quantity) || quantity <= 0) {
-      throw new BadRequestException('A mennyiség csak pozitív egész szám lehet!');
+      throw new BadRequestException(
+        'A mennyiség csak pozitív egész szám lehet!',
+      );
     }
 
     // A készletet érintő műveletek ugyanazon terméksor zárolásával
@@ -111,11 +139,14 @@ export class ProductService {
       .delete()
       .from(ProductReservation)
       // Csak a zárolt termék lejárt, nem függő kártyás foglalásait takarítjuk.
-      .where(`expires_at <= NOW() AND NOT EXISTS (
+      .where(
+        `expires_at <= NOW() AND NOT EXISTS (
         SELECT 1 FROM orders o
         WHERE o.id::text = product_reservations.session_id
           AND o."paymentMethod" = 'card' AND o.status = 'PENDING'
-      ) AND product_id = :productId`, { productId })
+      ) AND product_id = :productId`,
+        { productId },
+      )
       .execute();
 
     const activeReservations = await manager
@@ -125,8 +156,12 @@ export class ProductService {
       .getRawOne();
 
     const totalReserved = Number(activeReservations?.totalReserved ?? 0);
-    if (!Number.isSafeInteger(totalReserved) || totalReserved < 0 ||
-        !Number.isSafeInteger(product.stock) || product.stock < 0) {
+    if (
+      !Number.isSafeInteger(totalReserved) ||
+      totalReserved < 0 ||
+      !Number.isSafeInteger(product.stock) ||
+      product.stock < 0
+    ) {
       throw new BadRequestException('Érvénytelen készletadat!');
     }
     const availableStock = product.stock - totalReserved;
@@ -152,13 +187,16 @@ export class ProductService {
         const send = async () => {
           try {
             await this.notificationService.sendStoreAlert(
-            [storeId],
-            msg,
-            undefined,
-            'LOW_STOCK',
-          );
+              [storeId],
+              msg,
+              undefined,
+              'LOW_STOCK',
+            );
           } catch (notifyErr) {
-            console.error('❌ Hiba a készlethiány értesítés küldésekor:', notifyErr);
+            console.error(
+              '❌ Hiba a készlethiány értesítés küldésekor:',
+              notifyErr,
+            );
           }
         };
         if (deferLowStock) deferLowStock(send);
@@ -169,7 +207,9 @@ export class ProductService {
       const reservationMinutes = settings.cart_reservation_minutes || 15;
 
       const expirationDate = new Date();
-      expirationDate.setMinutes(expirationDate.getMinutes() + reservationMinutes);
+      expirationDate.setMinutes(
+        expirationDate.getMinutes() + reservationMinutes,
+      );
 
       const reservation = manager.create(ProductReservation, {
         product,
@@ -183,7 +223,11 @@ export class ProductService {
     return product;
   }
 
-  async create(storeId: string, createProductDto: ProductValues<CreateProductDto>, user: ProductActor | undefined) {
+  async create(
+    storeId: string,
+    createProductDto: ProductValues<CreateProductDto>,
+    user: ProductActor | undefined,
+  ) {
     this.assertValidStock(createProductDto.stock);
     const store = await this.storeService.findOne(storeId);
     if (!store) throw new NotFoundException('A bolt nem található!');
@@ -202,7 +246,8 @@ export class ProductService {
       ? createProductDto.images.map((url: string) => url.trim()).filter(Boolean)
       : [];
 
-    const mainImage = createProductDto.imageUrl?.trim() || cleanImages[0] || null;
+    const mainImage =
+      createProductDto.imageUrl?.trim() || cleanImages[0] || null;
 
     const product = this.productRepository.create({
       ...createProductDto,
@@ -256,36 +301,52 @@ export class ProductService {
   }
 
   async findManagedProductPage(storeId: string, page: ListPage) {
-    return paginated(await this.productRepository.findAndCount({
-      where: { storeId },
-      relations: ['category'],
-      order: { createdAt: 'DESC', id: 'DESC' },
-      skip: page.offset,
-      take: page.limit,
-    }), page);
+    return paginated(
+      await this.productRepository.findAndCount({
+        where: { storeId },
+        relations: ['category'],
+        order: { createdAt: 'DESC', id: 'DESC' },
+        skip: page.offset,
+        take: page.limit,
+      }),
+      page,
+    );
   }
 
   async findProductOptions(storeId: string, page: ListPage, search?: string) {
-    if (search !== undefined && (typeof search !== 'string' || search.length > 120)) {
+    if (
+      search !== undefined &&
+      (typeof search !== 'string' || search.length > 120)
+    ) {
       throw new BadRequestException('Érvénytelen termékkeresés.');
     }
     const term = search?.trim().replace(/[\\%_]/g, '\\$&');
-    return paginated(await this.productRepository.findAndCount({
-      select: { id: true, name: true },
-      where: { storeId, ...(term && { name: ILike(`%${term}%`) }) },
-      order: { name: 'ASC', id: 'ASC' },
-      skip: page.offset,
-      take: page.limit,
-    }), page);
+    return paginated(
+      await this.productRepository.findAndCount({
+        select: { id: true, name: true },
+        where: { storeId, ...(term && { name: ILike(`%${term}%`) }) },
+        order: { name: 'ASC', id: 'ASC' },
+        skip: page.offset,
+        take: page.limit,
+      }),
+      page,
+    );
   }
 
   async findManagedProduct(storeId: string, id: string) {
-    const product = await this.productRepository.findOne({ where: { storeId, id }, relations: ['category'] });
+    const product = await this.productRepository.findOne({
+      where: { storeId, id },
+      relations: ['category'],
+    });
     if (!product) throw new NotFoundException('Termék nem található');
     return product;
   }
 
-  async findAll(currentUser: ProductActor | undefined, query: ProductQuery, page?: ListPage) {
+  async findAll(
+    currentUser: ProductActor | undefined,
+    query: ProductQuery,
+    page?: ListPage,
+  ) {
     const { storeId, search, minPrice, maxPrice } = query;
 
     // Biztonságos admin ellenőrzés (kezeli a stringet, tömböt, kis/nagybetűt)
@@ -310,13 +371,21 @@ export class ProductService {
       }
     }
 
-    if (search) qb.andWhere('product.name ILIKE :search', { search: `%${search}%` });
+    if (search)
+      qb.andWhere('product.name ILIKE :search', { search: `%${search}%` });
     if (minPrice) qb.andWhere('product.price >= :minPrice', { minPrice });
     if (maxPrice) qb.andWhere('product.price <= :maxPrice', { maxPrice });
 
     if (page) {
-      return paginated(await qb.orderBy('product.createdAt', 'DESC').addOrderBy('product.id', 'DESC')
-        .skip(page.offset).take(page.limit).getManyAndCount(), page);
+      return paginated(
+        await qb
+          .orderBy('product.createdAt', 'DESC')
+          .addOrderBy('product.id', 'DESC')
+          .skip(page.offset)
+          .take(page.limit)
+          .getManyAndCount(),
+        page,
+      );
     }
     return await qb.getMany();
   }
@@ -325,35 +394,62 @@ export class ProductService {
     const product = await this.productRepository.findOne({
       where: { id },
       relations: { category: true, store: true },
-      select: { store: { id: true, name: true, slug: true, description: true } },
+      select: {
+        store: { id: true, name: true, slug: true, description: true },
+      },
     });
     if (!product) throw new NotFoundException('Termék nem található');
     return product;
   }
 
-  private assertProductStoreAccess(product: Product, user: ProductActor | undefined, authorizedStoreId?: string): void {
+  private assertProductStoreAccess(
+    product: Product,
+    user: ProductActor | undefined,
+    authorizedStoreId?: string,
+  ): void {
     if (isProductAdmin(user)) return;
 
     // A ténylegesen betöltött termék boltját kell ellenőrizni,
     // nem elég, hogy a kérésben szereplő bolthoz van jogosultság.
-    if (!authorizedStoreId || (product.storeId ?? product.store?.id) !== authorizedStoreId) {
+    if (
+      !authorizedStoreId ||
+      (product.storeId ?? product.store?.id) !== authorizedStoreId
+    ) {
       throw new ForbiddenException('Nincs jogosultságod ehhez a termékhez!');
     }
   }
 
   private assertValidStock(value: unknown): asserts value is number {
     // PostgreSQL int4, not just the wider JavaScript safe integer range.
-    if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 2147483647) {
-      throw new BadRequestException('A készlet 0 és 2147483647 közötti egész szám lehet!');
+    if (
+      typeof value !== 'number' ||
+      !Number.isInteger(value) ||
+      value < 0 ||
+      value > 2147483647
+    ) {
+      throw new BadRequestException(
+        'A készlet 0 és 2147483647 közötti egész szám lehet!',
+      );
     }
   }
 
-  private async lockProduct(manager: EntityManager, id: string, user: ProductActor | undefined, authorizedStoreId?: string) {
+  private async lockProduct(
+    manager: EntityManager,
+    id: string,
+    user: ProductActor | undefined,
+    authorizedStoreId?: string,
+  ) {
     // First lock the actual product row; only then load relations (no joined FOR UPDATE).
-    const locked = await manager.findOne(Product, { where: { id }, lock: { mode: 'pessimistic_write' } });
+    const locked = await manager.findOne(Product, {
+      where: { id },
+      lock: { mode: 'pessimistic_write' },
+    });
     if (!locked) throw new NotFoundException('A termék nem található!');
     this.assertProductStoreAccess(locked, user, authorizedStoreId);
-    const product = await manager.findOne(Product, { where: { id }, relations: ['store', 'store.owner', 'category'] });
+    const product = await manager.findOne(Product, {
+      where: { id },
+      relations: ['store', 'store.owner', 'category'],
+    });
     if (!product) throw new NotFoundException('A termék nem található!');
     this.assertProductStoreAccess(product, user, authorizedStoreId);
     return product;
@@ -361,93 +457,137 @@ export class ProductService {
 
   private async protectedHolds(manager: EntityManager, id: string) {
     // Keep unresolved expired card holds just as validateStockAndHandle does.
-    const rows = await manager.query(`SELECT COALESCE(SUM(r.quantity), 0) AS reserved,
+    const rows = await manager.query(
+      `SELECT COALESCE(SUM(r.quantity), 0) AS reserved,
       COUNT(*) AS holds, COALESCE(MIN(r.quantity), 1) AS min_quantity
       FROM product_reservations r WHERE r.product_id = $1 AND
       (r.expires_at > NOW() OR EXISTS (SELECT 1 FROM orders o
-        WHERE o.id::text = r.session_id AND o."paymentMethod" = 'card' AND o.status = 'PENDING'))`, [id]);
+        WHERE o.id::text = r.session_id AND o."paymentMethod" = 'card' AND o.status = 'PENDING'))`,
+      [id],
+    );
     const row = rows?.[0];
-    const reserved = Number(row?.reserved), holds = Number(row?.holds), min = Number(row?.min_quantity);
-    if (!row || row.reserved == null || row.holds == null || row.min_quantity == null ||
-        !Number.isSafeInteger(reserved) || reserved < 0 || !Number.isSafeInteger(holds) || holds < 0 ||
-        !Number.isSafeInteger(min) || min <= 0) {
-      throw new ConflictException('Érvénytelen foglalási adatok, egyeztetés szükséges!');
+    const reserved = Number(row?.reserved),
+      holds = Number(row?.holds),
+      min = Number(row?.min_quantity);
+    if (
+      !row ||
+      row.reserved == null ||
+      row.holds == null ||
+      row.min_quantity == null ||
+      !Number.isSafeInteger(reserved) ||
+      reserved < 0 ||
+      !Number.isSafeInteger(holds) ||
+      holds < 0 ||
+      !Number.isSafeInteger(min) ||
+      min <= 0
+    ) {
+      throw new ConflictException(
+        'Érvénytelen foglalási adatok, egyeztetés szükséges!',
+      );
     }
     return { reserved, holds };
   }
 
-  async update(id: string, updateProductDto: ProductPatch, user: ProductActor | undefined, authorizedStoreId?: string) {
-    const { updatedProduct, changes, storeId } = await this.productRepository.manager.transaction(async manager => {
-      const product = await this.lockProduct(manager, id, user, authorizedStoreId);
-      const storeId = product.storeId ?? product.store.id;
-      if ((updateProductDto.storeId !== undefined && updateProductDto.storeId !== storeId) ||
-          (updateProductDto.store_id !== undefined && updateProductDto.store_id !== storeId) ||
-          updateProductDto.store !== undefined) {
-        throw new BadRequestException('A termék boltja nem módosítható!');
-      }
-      if (updateProductDto.stock !== undefined) {
-        this.assertValidStock(updateProductDto.stock);
-        this.assertValidStock(updateProductDto.expectedStock);
-        if (product.stock !== updateProductDto.expectedStock) {
-          throw new ConflictException('A készlet időközben megváltozott. Töltsd újra a terméket!');
+  async update(
+    id: string,
+    updateProductDto: ProductPatch,
+    user: ProductActor | undefined,
+    authorizedStoreId?: string,
+  ) {
+    const { updatedProduct, changes, storeId } =
+      await this.productRepository.manager.transaction(async (manager) => {
+        const product = await this.lockProduct(
+          manager,
+          id,
+          user,
+          authorizedStoreId,
+        );
+        const storeId = product.storeId ?? product.store.id;
+        if (
+          (updateProductDto.storeId !== undefined &&
+            updateProductDto.storeId !== storeId) ||
+          (updateProductDto.store_id !== undefined &&
+            updateProductDto.store_id !== storeId) ||
+          updateProductDto.store !== undefined
+        ) {
+          throw new BadRequestException('A termék boltja nem módosítható!');
         }
-        const { reserved } = await this.protectedHolds(manager, id);
-        if (updateProductDto.stock < reserved) {
-          throw new ConflictException('A készlet nem csökkenthető a foglalt mennyiség alá!');
+        if (updateProductDto.stock !== undefined) {
+          this.assertValidStock(updateProductDto.stock);
+          this.assertValidStock(updateProductDto.expectedStock);
+          if (product.stock !== updateProductDto.expectedStock) {
+            throw new ConflictException(
+              'A készlet időközben megváltozott. Töltsd újra a terméket!',
+            );
+          }
+          const { reserved } = await this.protectedHolds(manager, id);
+          if (updateProductDto.stock < reserved) {
+            throw new ConflictException(
+              'A készlet nem csökkenthető a foglalt mennyiség alá!',
+            );
+          }
         }
-      }
-      const beforeSnapshot = this.extractProductSnapshot(product);
-      if (updateProductDto.categoryName) {
-        const category = await this.categoryService.create({
-          name: updateProductDto.categoryName,
-          storeId,
-        });
-        product.category = category;
-        product.categoryId = category.id;
-      }
+        const beforeSnapshot = this.extractProductSnapshot(product);
+        if (updateProductDto.categoryName) {
+          const category = await this.categoryService.create({
+            name: updateProductDto.categoryName,
+            storeId,
+          });
+          product.category = category;
+          product.categoryId = category.id;
+        }
 
-      if (updateProductDto.name !== undefined) product.name = updateProductDto.name;
-      if (updateProductDto.price !== undefined) product.price = Number(updateProductDto.price);
-      if (updateProductDto.compareAtPrice !== undefined) {
-        product.compareAtPrice =
-          updateProductDto.compareAtPrice === '' || updateProductDto.compareAtPrice === null
-            ? null
-            : Number(updateProductDto.compareAtPrice);
-      }
-      if (updateProductDto.stock !== undefined) product.stock = updateProductDto.stock;
-      if (updateProductDto.shortDescription !== undefined) {
-        product.shortDescription = updateProductDto.shortDescription || null;
-      }
-      if (updateProductDto.description !== undefined) {
-        product.description = updateProductDto.description || null;
-      }
-      if (updateProductDto.imageUrl !== undefined) {
-        product.imageUrl = updateProductDto.imageUrl?.trim() || null;
-      }
-      if (Array.isArray(updateProductDto.images)) {
-        product.images = updateProductDto.images
-          .map((url: string) => url.trim())
-          .filter(Boolean);
-        if (!product.imageUrl && product.images.length > 0) {
-          product.imageUrl = product.images[0];
+        if (updateProductDto.name !== undefined)
+          product.name = updateProductDto.name;
+        if (updateProductDto.price !== undefined)
+          product.price = Number(updateProductDto.price);
+        if (updateProductDto.compareAtPrice !== undefined) {
+          product.compareAtPrice =
+            updateProductDto.compareAtPrice === '' ||
+            updateProductDto.compareAtPrice === null
+              ? null
+              : Number(updateProductDto.compareAtPrice);
         }
-      }
-      if (updateProductDto.sku !== undefined) product.sku = updateProductDto.sku || null;
-      if (updateProductDto.brand !== undefined) product.brand = updateProductDto.brand || null;
-      if (updateProductDto.weight !== undefined) {
-        product.weight =
-          updateProductDto.weight === '' || updateProductDto.weight === null
-            ? null
-            : Number(updateProductDto.weight);
-      }
-      if (updateProductDto.specifications !== undefined) {
-        product.specifications = updateProductDto.specifications || {};
-      }
+        if (updateProductDto.stock !== undefined)
+          product.stock = updateProductDto.stock;
+        if (updateProductDto.shortDescription !== undefined) {
+          product.shortDescription = updateProductDto.shortDescription || null;
+        }
+        if (updateProductDto.description !== undefined) {
+          product.description = updateProductDto.description || null;
+        }
+        if (updateProductDto.imageUrl !== undefined) {
+          product.imageUrl = updateProductDto.imageUrl?.trim() || null;
+        }
+        if (Array.isArray(updateProductDto.images)) {
+          product.images = updateProductDto.images
+            .map((url: string) => url.trim())
+            .filter(Boolean);
+          if (!product.imageUrl && product.images.length > 0) {
+            product.imageUrl = product.images[0];
+          }
+        }
+        if (updateProductDto.sku !== undefined)
+          product.sku = updateProductDto.sku || null;
+        if (updateProductDto.brand !== undefined)
+          product.brand = updateProductDto.brand || null;
+        if (updateProductDto.weight !== undefined) {
+          product.weight =
+            updateProductDto.weight === '' || updateProductDto.weight === null
+              ? null
+              : Number(updateProductDto.weight);
+        }
+        if (updateProductDto.specifications !== undefined) {
+          product.specifications = updateProductDto.specifications || {};
+        }
 
-      const updatedProduct = await manager.save(product);
-      const changes = this.buildDiff(beforeSnapshot, this.extractProductSnapshot(updatedProduct));
-      return { updatedProduct, changes, storeId };
-    });
+        const updatedProduct = await manager.save(product);
+        const changes = this.buildDiff(
+          beforeSnapshot,
+          this.extractProductSnapshot(updatedProduct),
+        );
+        return { updatedProduct, changes, storeId };
+      });
 
     await this.cacheManager.del(`/product/store/${storeId}`);
     await this.cacheManager.del(`/product/${id}`);
@@ -468,34 +608,63 @@ export class ProductService {
     return updatedProduct;
   }
 
-  async remove(id: string, user: ProductActor | undefined, authorizedStoreId?: string) {
-    const { storeId, categoryId, deletedSnapshot } = await this.productRepository.manager.transaction(async manager => {
-      const product = await this.lockProduct(manager, id, user, authorizedStoreId);
-      const { holds } = await this.protectedHolds(manager, id);
-      if (holds > 0) throw new ConflictException('A termékhez még készletfoglalás tartozik!');
-      // A pending card order may exist before its first payment/reservation.
-      const pending = await manager.query(`SELECT 1 FROM order_items i JOIN orders o ON o.id = i.order_id
-        WHERE i.product_id = $1 AND o."paymentMethod" = 'card' AND o.status = 'PENDING' LIMIT 1`, [id]);
-      if (pending.length) throw new ConflictException('A termékhez még függőben lévő kártyás rendelés tartozik!');
-      const storeId = product.storeId ?? product.store.id;
-      const categoryId = product.category?.id;
-      const deletedSnapshot = {
-        id: product.id, name: product.name, price: Number(product.price), stock: Number(product.stock),
-        categoryName: product.category?.name ?? null, sku: product.sku ?? null,
-      };
-      await manager.remove(product);
-      return { storeId, categoryId, deletedSnapshot };
-    });
+  async remove(
+    id: string,
+    user: ProductActor | undefined,
+    authorizedStoreId?: string,
+  ) {
+    const { storeId, categoryId, deletedSnapshot } =
+      await this.productRepository.manager.transaction(async (manager) => {
+        const product = await this.lockProduct(
+          manager,
+          id,
+          user,
+          authorizedStoreId,
+        );
+        const { holds } = await this.protectedHolds(manager, id);
+        if (holds > 0)
+          throw new ConflictException(
+            'A termékhez még készletfoglalás tartozik!',
+          );
+        // A pending card order may exist before its first payment/reservation.
+        const pending = await manager.query(
+          `SELECT 1 FROM order_items i JOIN orders o ON o.id = i.order_id
+        WHERE i.product_id = $1 AND o."paymentMethod" = 'card' AND o.status = 'PENDING' LIMIT 1`,
+          [id],
+        );
+        if (pending.length)
+          throw new ConflictException(
+            'A termékhez még függőben lévő kártyás rendelés tartozik!',
+          );
+        const storeId = product.storeId ?? product.store.id;
+        const categoryId = product.category?.id;
+        const deletedSnapshot = {
+          id: product.id,
+          name: product.name,
+          price: Number(product.price),
+          stock: Number(product.stock),
+          categoryName: product.category?.name ?? null,
+          sku: product.sku ?? null,
+        };
+        await manager.remove(product);
+        return { storeId, categoryId, deletedSnapshot };
+      });
 
     // Category cleanup remains best effort after the product deletion commits.
     // A concurrent new product or a member without category permission must not
     // turn a successful product deletion into an apparent failed deletion.
     if (categoryId) {
       try {
-        const remainingProductsCount = await this.productRepository.count({ where: { category: { id: categoryId } } });
-        if (remainingProductsCount === 0) await this.categoryService.remove(categoryId, user);
+        const remainingProductsCount = await this.productRepository.count({
+          where: { category: { id: categoryId } },
+        });
+        if (remainingProductsCount === 0)
+          await this.categoryService.remove(categoryId, user);
       } catch (err) {
-        console.error('A termék törölve, a kategória automatikus törlése nem sikerült:', err);
+        console.error(
+          'A termék törölve, a kategória automatikus törlése nem sikerült:',
+          err,
+        );
       }
     }
 
@@ -515,6 +684,8 @@ export class ProductService {
       },
     });
 
-    return { message: 'Termék (és ha üres lett, a kategóriája is) sikeresen törölve' };
+    return {
+      message: 'Termék (és ha üres lett, a kategóriája is) sikeresen törölve',
+    };
   }
 }

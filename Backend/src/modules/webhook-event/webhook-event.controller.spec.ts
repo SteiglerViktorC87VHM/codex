@@ -11,7 +11,8 @@ describe('WebhookEventController', () => {
       controllers: [WebhookEventController],
       providers: [{ provide: WebhookEventService, useValue: {} }],
     })
-      .overrideGuard(PaymentWebhookGuard).useValue({ canActivate: () => true })
+      .overrideGuard(PaymentWebhookGuard)
+      .useValue({ canActivate: () => true })
       .compile();
 
     controller = module.get<WebhookEventController>(WebhookEventController);

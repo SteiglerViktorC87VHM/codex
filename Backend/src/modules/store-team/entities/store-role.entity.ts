@@ -1,4 +1,11 @@
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, OneToMany, CreateDateColumn } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  ManyToOne,
+  OneToMany,
+  CreateDateColumn,
+} from 'typeorm';
 import { Store } from '../../store/entities/store.entity';
 import { StoreMember } from './store-member.entity';
 
@@ -18,7 +25,7 @@ export class StoreRole {
   store!: Store;
 
   // --- GRANULÁRIS JOGOSULTSÁGOK (Itt bármikor hozzáadhatsz újakat) ---
-  
+
   @Column({ default: false })
   canManageOrders!: boolean; // Rendelések, számlák, logisztika
 
@@ -40,12 +47,11 @@ export class StoreRole {
   @Column({ default: false })
   canManageStore!: boolean;
 
-@Column({ default: false })
-canManageCustomers!: boolean;
+  @Column({ default: false })
+  canManageCustomers!: boolean;
 
-@Column({ default: false })
-canManageReviews!: boolean;
-
+  @Column({ default: false })
+  canManageReviews!: boolean;
 
   @Column({ default: false })
   canViewAuditLogs!: boolean;

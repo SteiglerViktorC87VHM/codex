@@ -28,9 +28,10 @@ export class BuilderRevisions1764100000006 implements MigrationInterface {
       FOR EACH STATEMENT EXECUTE FUNCTION public.catalog_advance_epoch('epoch');
     `);
     for (const table of ['pages', 'components', 'store_configs']) {
-      const advance = table === 'components'
-        ? 'public.builder_component_revisions()'
-        : "public.catalog_advance_revisions('/builder/store/', 'storeId')";
+      const advance =
+        table === 'components'
+          ? 'public.builder_component_revisions()'
+          : "public.catalog_advance_revisions('/builder/store/', 'storeId')";
       for (const [operation, transitions] of [
         ['INSERT', 'NEW TABLE AS new_catalog'],
         ['UPDATE', 'OLD TABLE AS old_catalog NEW TABLE AS new_catalog'],
@@ -48,7 +49,9 @@ export class BuilderRevisions1764100000006 implements MigrationInterface {
   async down(queryRunner: QueryRunner): Promise<void> {
     for (const table of ['pages', 'components', 'store_configs']) {
       for (const operation of ['insert', 'update', 'delete']) {
-        await queryRunner.query(`DROP TRIGGER builder_revision_${operation} ON public.${table}`);
+        await queryRunner.query(
+          `DROP TRIGGER builder_revision_${operation} ON public.${table}`,
+        );
       }
     }
     await queryRunner.query(`

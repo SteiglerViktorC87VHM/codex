@@ -1,4 +1,11 @@
-import { CanActivate, ExecutionContext, Injectable, BadRequestException, UnauthorizedException, RawBodyRequest } from '@nestjs/common';
+import {
+  CanActivate,
+  ExecutionContext,
+  Injectable,
+  BadRequestException,
+  UnauthorizedException,
+  RawBodyRequest,
+} from '@nestjs/common';
 import { Request } from 'express';
 import Stripe from 'stripe';
 
@@ -7,8 +14,8 @@ export class PaymentWebhookGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     // 1. Kinyerjük a Requestet és az URL-ben lévő paramétert (pl. 'stripe')
     const req = context.switchToHttp().getRequest<RawBodyRequest<Request>>();
-    const provider = req.params.provider; 
-    
+    const provider = req.params.provider;
+
     if (!provider) {
       throw new BadRequestException('Hiányzó fizetési szolgáltató az URL-ben!');
     }
@@ -23,12 +30,16 @@ export class PaymentWebhookGuard implements CanActivate {
         case 'simplepay':
           return this.verifySimplepaySignature(req);
         default:
-          throw new BadRequestException(`Nincs biztonsági protokoll ehhez a szolgáltatóhoz: ${provider}`);
+          throw new BadRequestException(
+            `Nincs biztonsági protokoll ehhez a szolgáltatóhoz: ${provider}`,
+          );
       }
     } catch {
       // Signature errors may contain the request payload and signature header.
       console.warn('A fizetési webhook hitelesítése sikertelen.');
-      throw new UnauthorizedException(`Érvénytelen webhook aláírás! Hozzáférés megtagadva.`);
+      throw new UnauthorizedException(
+        `Érvénytelen webhook aláírás! Hozzáférés megtagadva.`,
+      );
     }
   }
 
@@ -37,7 +48,12 @@ export class PaymentWebhookGuard implements CanActivate {
     const signature = req.headers['stripe-signature'];
 
     const secret = process.env.STRIPE_WEBHOOK_SECRET;
-    if (typeof signature !== 'string' || !signature || !secret || !Buffer.isBuffer(req.rawBody)) {
+    if (
+      typeof signature !== 'string' ||
+      !signature ||
+      !secret ||
+      !Buffer.isBuffer(req.rawBody)
+    ) {
       throw new Error('Hiányzó Stripe aláírás a fejlécben!');
     }
 
@@ -45,24 +61,24 @@ export class PaymentWebhookGuard implements CanActivate {
     const event = Stripe.webhooks.constructEvent(
       req.rawBody,
       signature,
-      secret
+      secret,
     );
-      
+
     // Ha a hívás sikeres, kicseréljük a body-t az ellenőrzött adatra, amit a Service majd használ
-    req.body = event; 
+    req.body = event;
     return true;
   }
 
   // --- 2. PAYPAL BIZTONSÁGI ELLENŐRZÉS (Jövőbeli hely) ---
- private verifyPaypalSignature(req: RawBodyRequest<Request>): boolean {
-  throw new UnauthorizedException(
-    'A PayPal webhook hitelesítése még nem támogatott!',
-  );
-}
+  private verifyPaypalSignature(req: RawBodyRequest<Request>): boolean {
+    throw new UnauthorizedException(
+      'A PayPal webhook hitelesítése még nem támogatott!',
+    );
+  }
 
-private verifySimplepaySignature(req: RawBodyRequest<Request>): boolean {
-  throw new UnauthorizedException(
-    'A SimplePay webhook hitelesítése még nem támogatott!',
-  );
-}
+  private verifySimplepaySignature(req: RawBodyRequest<Request>): boolean {
+    throw new UnauthorizedException(
+      'A SimplePay webhook hitelesítése még nem támogatott!',
+    );
+  }
 }

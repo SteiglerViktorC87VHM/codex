@@ -2,21 +2,21 @@ import { IsString, IsObject, IsOptional, IsUUID } from 'class-validator';
 
 export class CreateWebhookEventDto {
   @IsUUID()
-  @IsOptional() 
+  @IsOptional()
   plugin_id?: string;
 
   @IsUUID()
-  @IsOptional() 
+  @IsOptional()
   order_id?: string;
 
   // --- SAJÁT ÉS FUTÁRSZOLGÁLATI MEZŐK ---
   @IsString()
   @IsOptional()
-  event_type?: string; 
+  event_type?: string;
 
   @IsObject()
   @IsOptional()
-  payload?: any; 
+  payload?: any;
 
   // --- STRIPE SPECIFIKUS MEZŐK ---
   @IsString()

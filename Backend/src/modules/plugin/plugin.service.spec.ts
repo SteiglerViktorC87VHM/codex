@@ -9,7 +9,8 @@ describe('PluginService', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [PluginService,
+      providers: [
+        PluginService,
         { provide: NotificationService, useValue: {} },
         { provide: getRepositoryToken(Plugin), useValue: {} },
       ],

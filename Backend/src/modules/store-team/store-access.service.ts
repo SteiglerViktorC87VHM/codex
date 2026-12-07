@@ -1,4 +1,9 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { EntityManager, Repository } from 'typeorm';
 import { Store } from '../store/entities/store.entity';
@@ -11,17 +16,25 @@ export interface StoreActor {
 
 // Explicit list: only real boolean permissions can be delegated.
 export const TEAM_PERMISSIONS = [
-  'canManageOrders', 'canManageProducts', 'canEditBuilder',
-  'canManageTeam', 'canManageAnalytics', 'canManagePlugins',
-  'canManageStore', 'canManageCustomers', 'canManageReviews', 'canViewAuditLogs',
+  'canManageOrders',
+  'canManageProducts',
+  'canEditBuilder',
+  'canManageTeam',
+  'canManageAnalytics',
+  'canManagePlugins',
+  'canManageStore',
+  'canManageCustomers',
+  'canManageReviews',
+  'canViewAuditLogs',
 ] as const;
-export type TeamPermission = typeof TEAM_PERMISSIONS[number];
+export type TeamPermission = (typeof TEAM_PERMISSIONS)[number];
 
 @Injectable()
 export class StoreAccessService {
   constructor(
     @InjectRepository(Store) private readonly storeRepo: Repository<Store>,
-    @InjectRepository(StoreMember) private readonly memberRepo: Repository<StoreMember>,
+    @InjectRepository(StoreMember)
+    private readonly memberRepo: Repository<StoreMember>,
   ) {}
 
   // --- UNIVERZÁLIS JOGOSULTSÁG ELLENŐRZŐ (Ezt hívja a StorePermissionGuard a kapuban!) ---
@@ -36,10 +49,13 @@ export class StoreAccessService {
       currentUser.role.toUpperCase() === 'ADMIN';
 
     if (isAdmin) return true;
-    if (!currentUser?.userId) throw new ForbiddenException('Nincs megfelelő felhasználói kontextus.');
+    if (!currentUser?.userId)
+      throw new ForbiddenException('Nincs megfelelő felhasználói kontextus.');
 
     const storeRepo = manager ? manager.getRepository(Store) : this.storeRepo;
-    const memberRepo = manager ? manager.getRepository(StoreMember) : this.memberRepo;
+    const memberRepo = manager
+      ? manager.getRepository(StoreMember)
+      : this.memberRepo;
     const store = await storeRepo.findOne({
       where: { id: storeId },
       relations: ['owner'],
@@ -69,26 +85,47 @@ export class StoreAccessService {
   }
 
   // Read-only, server-side gate for management pages. Never accepts arbitrary permission keys.
-  async assertManagementAccess(storeId: string, section: string, user: StoreActor | undefined): Promise<void> {
-    if (section !== 'builder' && section !== 'products' && section !== 'audit-logs') {
+  async assertManagementAccess(
+    storeId: string,
+    section: string,
+    user: StoreActor | undefined,
+  ): Promise<void> {
+    if (
+      section !== 'builder' &&
+      section !== 'products' &&
+      section !== 'audit-logs'
+    ) {
       throw new BadRequestException('Ismeretlen kezelőfelület.');
     }
-    if (typeof user?.userId !== 'string' || !user.userId || typeof user.role !== 'string') {
+    if (
+      typeof user?.userId !== 'string' ||
+      !user.userId ||
+      typeof user.role !== 'string'
+    ) {
       throw new ForbiddenException('Nincs megfelelő felhasználói kontextus.');
     }
     if (section === 'builder') {
       // Page/Component write endpoints currently allow only the actual owner or platform admin.
       // Do not grant a team member write access merely to make the editor visible.
-      const store = await this.storeRepo.findOne({ where: { id: storeId }, relations: ['owner'] });
+      const store = await this.storeRepo.findOne({
+        where: { id: storeId },
+        relations: ['owner'],
+      });
       if (!store) throw new NotFoundException('Bolt nem található');
       const role = user.role.toLowerCase();
-      if (role !== 'admin' && (role !== 'store_owner' || store.owner?.id !== user.userId)) {
-        throw new ForbiddenException('Nincs jogosultságod a boltépítő használatához.');
+      if (
+        role !== 'admin' &&
+        (role !== 'store_owner' || store.owner?.id !== user.userId)
+      ) {
+        throw new ForbiddenException(
+          'Nincs jogosultságod a boltépítő használatához.',
+        );
       }
       return;
     }
-    const permission = section === 'products' ? 'canManageProducts' : 'canViewAuditLogs';
-    if (await this.validateStoreAccess(storeId, user, permission) !== true) {
+    const permission =
+      section === 'products' ? 'canManageProducts' : 'canViewAuditLogs';
+    if ((await this.validateStoreAccess(storeId, user, permission)) !== true) {
       throw new ForbiddenException('Nincs megfelelő jogosultságod.');
     }
   }

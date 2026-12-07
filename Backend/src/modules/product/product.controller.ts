@@ -1,5 +1,18 @@
 import { listPage } from '../../config/list-page';
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Request, Query, Header, ParseUUIDPipe } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  UseGuards,
+  Request,
+  Query,
+  Header,
+  ParseUUIDPipe,
+} from '@nestjs/common';
 import { ProductService, type ProductActor } from './product.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
@@ -34,7 +47,8 @@ export class ProductController {
     @Query('limit') limit?: string,
   ) {
     const pagination = listPage(page, limit);
-    if (pagination) return this.productService.findManagedProductPage(storeId, pagination);
+    if (pagination)
+      return this.productService.findManagedProductPage(storeId, pagination);
     return this.productService.findAllByStore(storeId);
   }
 
@@ -47,7 +61,11 @@ export class ProductController {
     @Query('limit') limit?: string,
     @Query('search') search?: string,
   ) {
-    return this.productService.findProductOptions(storeId, listPage(page ?? '1', limit)!, search);
+    return this.productService.findProductOptions(
+      storeId,
+      listPage(page ?? '1', limit)!,
+      search,
+    );
   }
 
   @Get('store/:storeId/builder-options')
@@ -65,7 +83,10 @@ export class ProductController {
   @Get('manage/store/:storeId/:id')
   @RequireStorePermission('canManageProducts')
   @Header('Cache-Control', 'no-store')
-  getManagedStoreProduct(@Param('storeId', ParseUUIDPipe) storeId: string, @Param('id', ParseUUIDPipe) id: string) {
+  getManagedStoreProduct(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
     return this.productService.findManagedProduct(storeId, id);
   }
 
@@ -73,20 +94,33 @@ export class ProductController {
   @RequireStorePermission('canManageProducts') // <-- ÚJ JOG! (És levettük a régi tulajdonos ellenőrzőt)
   async create(
     @Param('storeId', ParseUUIDPipe) storeId: string,
-    @Body() createProductDto: CreateProductDto, 
-    @Request() req: { user?: ProductActor; authorizedStoreId?: string }
+    @Body() createProductDto: CreateProductDto,
+    @Request() req: { user?: ProductActor; authorizedStoreId?: string },
   ) {
-    return await this.productService.create(storeId, createProductDto, req.user);
+    return await this.productService.create(
+      storeId,
+      createProductDto,
+      req.user,
+    );
   }
 
   @Get()
   @Roles(Role.ADMIN, Role.STORE_OWNER) // Ez a platform szintű globális lista, itt marad a régi!
   async findAll(
     @Request() req: { user?: ProductActor },
-    @Query() query: { storeId?: string; search?: string; minPrice?: number; maxPrice?: number; page?: string; limit?: string }
+    @Query()
+    query: {
+      storeId?: string;
+      search?: string;
+      minPrice?: number;
+      maxPrice?: number;
+      page?: string;
+      limit?: string;
+    },
   ) {
     const pagination = listPage(query.page, query.limit);
-    if (pagination) return this.productService.findAll(req.user, query, pagination);
+    if (pagination)
+      return this.productService.findAll(req.user, query, pagination);
     return this.productService.findAll(req.user, query);
   }
 
@@ -101,14 +135,26 @@ export class ProductController {
   async update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateProductDto: UpdateProductDto,
-    @Request() req: { user?: ProductActor; authorizedStoreId?: string }
+    @Request() req: { user?: ProductActor; authorizedStoreId?: string },
   ) {
-    return await this.productService.update(id, updateProductDto, req.user, req.authorizedStoreId);
+    return await this.productService.update(
+      id,
+      updateProductDto,
+      req.user,
+      req.authorizedStoreId,
+    );
   }
 
   @Delete(':id')
   @RequireStorePermission('canManageProducts') // <-- ÚJ JOG! (Frontendről küldeni kell a storeId-t a Query-ben, pl: ?storeId=...)
-  async remove(@Param('id', ParseUUIDPipe) id: string, @Request() req: { user?: ProductActor; authorizedStoreId?: string }) {
-    return await this.productService.remove(id, req.user, req.authorizedStoreId);
+  async remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Request() req: { user?: ProductActor; authorizedStoreId?: string },
+  ) {
+    return await this.productService.remove(
+      id,
+      req.user,
+      req.authorizedStoreId,
+    );
   }
 }

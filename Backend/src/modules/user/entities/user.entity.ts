@@ -1,5 +1,12 @@
 import { Store } from 'src/modules/store/entities/store.entity';
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, Index, OneToMany } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  CreateDateColumn,
+  Index,
+  OneToMany,
+} from 'typeorm';
 import { Role } from '../enum/role.enum';
 import { StoreMember } from '../../store-team/entities/store-member.entity';
 
@@ -56,11 +63,9 @@ export class User {
   @CreateDateColumn()
   createdAt!: Date;
 
-
   @OneToMany(() => StoreMember, (member) => member.user)
   storeMembers!: StoreMember[];
 
   @OneToMany(() => Store, (store) => store.owner)
   stores!: Store[];
-
 }

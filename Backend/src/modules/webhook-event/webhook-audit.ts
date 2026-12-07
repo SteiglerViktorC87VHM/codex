@@ -51,7 +51,8 @@ export function webhookAuditPayload(payload: unknown) {
 }
 
 export function webhookAuditView(event: WebhookEvent) {
-  const { id, order_id, plugin_id, event_type, created_at, order, plugin } = event;
+  const { id, order_id, plugin_id, event_type, created_at, order, plugin } =
+    event;
   return {
     id,
     order_id,

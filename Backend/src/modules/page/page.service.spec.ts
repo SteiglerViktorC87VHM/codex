@@ -10,7 +10,8 @@ describe('PageService', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [PageService,
+      providers: [
+        PageService,
         { provide: StoreService, useValue: {} },
         { provide: getRepositoryToken(Page), useValue: {} },
         { provide: CACHE_MANAGER, useValue: {} },

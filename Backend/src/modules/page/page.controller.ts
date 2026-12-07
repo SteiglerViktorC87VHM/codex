@@ -1,4 +1,18 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseInterceptors, UseGuards, Request, Query, ParseUUIDPipe, Headers } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  UseInterceptors,
+  UseGuards,
+  Request,
+  Query,
+  ParseUUIDPipe,
+  Headers,
+} from '@nestjs/common';
 import { parseBuilderRevision } from '../component/builder-revision';
 import { CatalogCacheInterceptor } from '../catalog-cache.interceptor';
 import { PageService } from './page.service';
@@ -34,9 +48,18 @@ export class PageController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.STORE_OWNER, Role.ADMIN)
   @Post()
-  create(@Body() createPageDto: CreatePageDto, @Request() req, @Headers('x-builder-revision') revision?: string) {
-    return revision === undefined ? this.pageService.create(createPageDto, req.user)
-      : this.pageService.create(createPageDto, req.user, parseBuilderRevision(revision));
+  create(
+    @Body() createPageDto: CreatePageDto,
+    @Request() req,
+    @Headers('x-builder-revision') revision?: string,
+  ) {
+    return revision === undefined
+      ? this.pageService.create(createPageDto, req.user)
+      : this.pageService.create(
+          createPageDto,
+          req.user,
+          parseBuilderRevision(revision),
+        );
   }
 
   @ApiBearerAuth()
@@ -46,7 +69,7 @@ export class PageController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updatePageDto: UpdatePageDto,
-    @Request() req
+    @Request() req,
   ) {
     return this.pageService.update(id, updatePageDto, req.user); // Átadjuk a usert
   }
@@ -55,21 +78,26 @@ export class PageController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.STORE_OWNER, Role.ADMIN)
   @Delete(':id')
-  remove(@Param('id', ParseUUIDPipe) id: string, @Request() req, @Headers('x-builder-revision') revision?: string) {
-    return revision === undefined ? this.pageService.remove(id, req.user)
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Request() req,
+    @Headers('x-builder-revision') revision?: string,
+  ) {
+    return revision === undefined
+      ? this.pageService.remove(id, req.user)
       : this.pageService.remove(id, req.user, parseBuilderRevision(revision));
   }
 
   // --- GLOBÁLIS VÉGPONT (Kizárólag Szuperadmin) ---
 
-@ApiBearerAuth()
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN, Role.STORE_OWNER) // Beengedjük a tulajdonosokat is
   @Get()
   findAll(
     @Request() req,
     @Query('storeId', new ParseUUIDPipe({ optional: true })) storeId?: string,
-    @Query('search') search?: string
+    @Query('search') search?: string,
   ) {
     // Átadjuk a currentUser-t és a szűrőket a Service-nek
     return this.pageService.findAll(req.user, { storeId, search });

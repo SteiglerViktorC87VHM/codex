@@ -8,7 +8,12 @@ async function main() {
   }
   await source.initialize();
   try {
-    console.log(JSON.stringify({ mode: args.length ? 'apply' : 'dry-run', ...await rekeyPluginConfigs(source, args.length > 0) }));
+    console.log(
+      JSON.stringify({
+        mode: args.length ? 'apply' : 'dry-run',
+        ...(await rekeyPluginConfigs(source, args.length > 0)),
+      }),
+    );
   } finally {
     await source.destroy();
   }
@@ -16,6 +21,8 @@ async function main() {
 
 void main().catch(() => {
   // Driver errors can contain write parameters. Never print them here.
-  console.error('Plugin configuration migration failed. Verify the database, input data, keyring and migration access.');
+  console.error(
+    'Plugin configuration migration failed. Verify the database, input data, keyring and migration access.',
+  );
   process.exitCode = 1;
 });

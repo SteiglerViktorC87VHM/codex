@@ -1,6 +1,21 @@
 import type { StoreActor } from '../store-team/store-access.service';
 import { SaveBuilderDto } from './dto/save-builder.dto';
-import { Controller, Get, Post, Put, Body, Patch, Param, Delete, UseInterceptors, UseGuards, Request, ParseUUIDPipe, Header, Headers } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Put,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  UseInterceptors,
+  UseGuards,
+  Request,
+  ParseUUIDPipe,
+  Header,
+  Headers,
+} from '@nestjs/common';
 import { parseBuilderRevision } from './builder-revision';
 import { CatalogCacheInterceptor } from '../catalog-cache.interceptor';
 import { ComponentService } from './component.service';
@@ -38,7 +53,7 @@ export class ComponentController {
   syncByPage(
     @Param('pageId', ParseUUIDPipe) pageId: string,
     @Body() components: unknown,
-    @Request() req: { user?: StoreActor }
+    @Request() req: { user?: StoreActor },
   ) {
     return this.componentService.syncByPage(pageId, components, req.user);
   }
@@ -48,7 +63,10 @@ export class ComponentController {
   @Roles(Role.STORE_OWNER, Role.ADMIN)
   @Get('store/:storeId/builder-revision')
   @Header('Cache-Control', 'no-store')
-  getBuilderRevision(@Param('storeId', ParseUUIDPipe) storeId: string, @Request() req: { user?: StoreActor }) {
+  getBuilderRevision(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Request() req: { user?: StoreActor },
+  ) {
     return this.componentService.getBuilderRevision(storeId, req.user);
   }
 
@@ -64,7 +82,12 @@ export class ComponentController {
   ) {
     return revision === undefined
       ? this.componentService.saveBuilder(storeId, payload, req.user)
-      : this.componentService.saveBuilder(storeId, payload, req.user, parseBuilderRevision(revision));
+      : this.componentService.saveBuilder(
+          storeId,
+          payload,
+          req.user,
+          parseBuilderRevision(revision),
+        );
   }
 
   // --- VÉDETT: Új komponens létrehozása ---
@@ -72,7 +95,10 @@ export class ComponentController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.STORE_OWNER, Role.ADMIN)
   @Post()
-  create(@Body() createComponentDto: CreateComponentDto, @Request() req: { user?: StoreActor }) {
+  create(
+    @Body() createComponentDto: CreateComponentDto,
+    @Request() req: { user?: StoreActor },
+  ) {
     return this.componentService.create(createComponentDto, req.user);
   }
 
@@ -84,7 +110,7 @@ export class ComponentController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateComponentDto: UpdateComponentDto,
-    @Request() req: { user?: StoreActor }
+    @Request() req: { user?: StoreActor },
   ) {
     return this.componentService.update(id, updateComponentDto, req.user);
   }
@@ -94,7 +120,10 @@ export class ComponentController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.STORE_OWNER, Role.ADMIN)
   @Delete(':id')
-  remove(@Param('id', ParseUUIDPipe) id: string, @Request() req: { user?: StoreActor }) {
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Request() req: { user?: StoreActor },
+  ) {
     return this.componentService.remove(id, req.user);
   }
 

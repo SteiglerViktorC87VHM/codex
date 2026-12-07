@@ -1,4 +1,18 @@
-import { Controller, Get, Post, Body, Request, UseGuards, Patch, Param, Delete, ParseUUIDPipe, Query, Header, HttpCode } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Request,
+  UseGuards,
+  Patch,
+  Param,
+  Delete,
+  ParseUUIDPipe,
+  Query,
+  Header,
+  HttpCode,
+} from '@nestjs/common';
 import { StoreService, type StoreRequestActor } from './store.service';
 import { CreateStoreDto } from './dto/create-store.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -29,9 +43,14 @@ export class StoreController {
   findOne(
     @Param('id', ParseUUIDPipe) id: string,
     @Query('includeProducts') includeProducts?: string,
-    @Query('productId', new ParseUUIDPipe({ optional: true })) productId?: string,
+    @Query('productId', new ParseUUIDPipe({ optional: true }))
+    productId?: string,
   ) {
-    return this.storeService.findPublic({ id }, includeProducts !== 'false', productId);
+    return this.storeService.findPublic(
+      { id },
+      includeProducts !== 'false',
+      productId,
+    );
   }
 
   // PUBLIKUS VÉGPONT: Bárki lekérheti a boltot a link alapján
@@ -40,9 +59,14 @@ export class StoreController {
   findOneBySlug(
     @Param('slug') slug: string,
     @Query('includeProducts') includeProducts?: string,
-    @Query('productId', new ParseUUIDPipe({ optional: true })) productId?: string,
+    @Query('productId', new ParseUUIDPipe({ optional: true }))
+    productId?: string,
   ) {
-    return this.storeService.findPublic({ slug }, includeProducts !== 'false', productId);
+    return this.storeService.findPublic(
+      { slug },
+      includeProducts !== 'false',
+      productId,
+    );
   }
 
   @Post(':id/catalog-cards')
@@ -53,14 +77,21 @@ export class StoreController {
     @Body() { ids }: CatalogCardsDto,
     @Query('includeCategory') includeCategory?: string,
   ) {
-    return this.storeService.findCatalogCards(id, ids, includeCategory === 'true');
+    return this.storeService.findCatalogCards(
+      id,
+      ids,
+      includeCategory === 'true',
+    );
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Post()
-  @Roles(Role.STORE_OWNER, Role.ADMIN) 
-  create(@Body() createStoreDto: CreateStoreDto, @Request() req: { user: StoreRequestActor }) {
-    return this.storeService.create(createStoreDto, req.user); 
+  @Roles(Role.STORE_OWNER, Role.ADMIN)
+  create(
+    @Body() createStoreDto: CreateStoreDto,
+    @Request() req: { user: StoreRequestActor },
+  ) {
+    return this.storeService.create(createStoreDto, req.user);
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -68,22 +99,21 @@ export class StoreController {
   @Roles(Role.ADMIN, Role.STORE_OWNER)
   findAll(
     @Request() req: { user: StoreRequestActor },
-    @Query('storeId') storeId?: string, 
+    @Query('storeId') storeId?: string,
     @Query('ownerId') ownerId?: string,
-    @Query('search') search?: string
+    @Query('search') search?: string,
   ) {
     // Átadjuk a Service-nek
     return this.storeService.findAll(req.user, { storeId, ownerId, search });
   }
-  
 
   @UseGuards(JwtAuthGuard, RolesGuard, StorePermissionGuard)
   @Patch(':storeId') // <--- :id lecserélve :storeId-ra
   @RequireStorePermission('canManageStore')
   async update(
     @Param('storeId', ParseUUIDPipe) storeId: string, // <--- id lecserélve storeId-ra
-    @Body() updateStoreDto: UpdateStoreDto, 
-    @Request() req: { user: StoreRequestActor }
+    @Body() updateStoreDto: UpdateStoreDto,
+    @Request() req: { user: StoreRequestActor },
   ) {
     return await this.storeService.update(storeId, updateStoreDto, req.user);
   }
@@ -91,7 +121,10 @@ export class StoreController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Delete(':id')
   @Roles(Role.STORE_OWNER, Role.ADMIN)
-  async remove(@Param('id', ParseUUIDPipe) id: string, @Request() req: { user: StoreRequestActor }) {
+  async remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Request() req: { user: StoreRequestActor },
+  ) {
     return await this.storeService.remove(id, req.user);
   }
 }

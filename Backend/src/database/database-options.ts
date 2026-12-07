@@ -23,38 +23,65 @@ export const databaseMigrations = [
   ProductOptionsIndex1764100000007,
 ];
 
-export function databaseOptions(get: (key: string) => string | undefined, migration = false): DataSourceOptions {
+export function databaseOptions(
+  get: (key: string) => string | undefined,
+  migration = false,
+): DataSourceOptions {
   const production = get('NODE_ENV') === 'production';
-  const rawUrl = (migration ? get('DATABASE_MIGRATION_URL') : undefined) || get('DATABASE_URL');
-  const url = rawUrl ? environmentUrl(rawUrl, 'DATABASE_URL', ['postgres:', 'postgresql:']) : undefined;
-  const mode = get('DATABASE_SSL_MODE') ?? url?.searchParams.get('sslmode') ?? (production ? 'verify-full' : 'disable');
-  if (!['disable', 'require', 'verify-ca', 'verify-full'].includes(mode) || (production && mode === 'disable')) {
+  const rawUrl =
+    (migration ? get('DATABASE_MIGRATION_URL') : undefined) ||
+    get('DATABASE_URL');
+  const url = rawUrl
+    ? environmentUrl(rawUrl, 'DATABASE_URL', ['postgres:', 'postgresql:'])
+    : undefined;
+  const mode =
+    get('DATABASE_SSL_MODE') ??
+    url?.searchParams.get('sslmode') ??
+    (production ? 'verify-full' : 'disable');
+  if (
+    !['disable', 'require', 'verify-ca', 'verify-full'].includes(mode) ||
+    (production && mode === 'disable')
+  ) {
     throw new Error('DATABASE_SSL_MODE must enable verified TLS in production');
   }
   const ca = get('DATABASE_SSL_CA');
   if (url) {
     if (url.port) positivePort(url.port, 'DATABASE_URL port', 5432);
-    if (!url.pathname || url.pathname === '/' || url.hash) throw new Error('DATABASE_URL must name the database');
+    if (!url.pathname || url.pathname === '/' || url.hash)
+      throw new Error('DATABASE_URL must name the database');
     // pg-connection-string can replace the supplied SSL object when these are in the URL.
-    for (const parameter of ['sslmode', 'ssl', 'sslcert', 'sslkey', 'sslrootcert']) url.searchParams.delete(parameter);
+    for (const parameter of [
+      'sslmode',
+      'ssl',
+      'sslcert',
+      'sslkey',
+      'sslrootcert',
+    ])
+      url.searchParams.delete(parameter);
   }
   const required = (name: string) => {
     const value = get(name);
-    if (!value) throw new Error(`${name} is required when DATABASE_URL is absent`);
+    if (!value)
+      throw new Error(`${name} is required when DATABASE_URL is absent`);
     return value;
   };
   return {
     type: 'postgres',
     installExtensions: false,
-    ...(url ? { url: url.href } : {
-      host: required('DATABASE_HOST'),
-      port: positivePort(get('DATABASE_PORT'), 'DATABASE_PORT', 5432),
-      username: required('DATABASE_USER'),
-      password: required('DATABASE_PASS'),
-      database: required('DATABASE_NAME'),
-    }),
+    ...(url
+      ? { url: url.href }
+      : {
+          host: required('DATABASE_HOST'),
+          port: positivePort(get('DATABASE_PORT'), 'DATABASE_PORT', 5432),
+          username: required('DATABASE_USER'),
+          password: required('DATABASE_PASS'),
+          database: required('DATABASE_NAME'),
+        }),
     migrations: databaseMigrations,
-    ssl: mode === 'disable' ? false : { rejectUnauthorized: true, ...(ca ? { ca } : {}) },
+    ssl:
+      mode === 'disable'
+        ? false
+        : { rejectUnauthorized: true, ...(ca ? { ca } : {}) },
     connectTimeoutMS: 5000,
   };
 }

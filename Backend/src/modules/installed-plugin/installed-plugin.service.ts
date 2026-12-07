@@ -1,26 +1,53 @@
-import { Injectable, NotFoundException, BadRequestException, ForbiddenException, ConflictException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+  ConflictException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
 import { isUUID } from 'class-validator';
 import { InstalledPlugin } from './entities/installed-plugin.entity';
 import { Plugin } from '../plugin/entities/plugin.entity';
 import { Store } from '../store/entities/store.entity';
-import { validatePluginConfig, validatePluginEnabled } from '../plugin/plugin-json-validation';
+import {
+  validatePluginConfig,
+  validatePluginEnabled,
+} from '../plugin/plugin-json-validation';
 import { CreateInstalledPluginDto } from './dto/create-installed-plugin.dto';
 import { UpdateInstalledPluginDto } from './dto/update-installed-plugin.dto';
 import { StoreService } from '../store/store.service';
 import { StoreAccessService } from '../store-team/store-access.service';
 import type { StoreActor } from '../store-team/store-access.service';
-import { pluginConfigObject, readPluginConfig, writePluginConfig } from './plugin-config-encryption';
+import {
+  pluginConfigObject,
+  readPluginConfig,
+  writePluginConfig,
+} from './plugin-config-encryption';
 import { NotificationService } from '../notification/notification.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 
 type PluginActor = StoreActor & { username?: string; email?: string };
 
 const credentialKeys = new Set([
-  'apikey', 'secretkey', 'accesstoken', 'refreshtoken', 'clientsecret',
-  'password', 'privatekey', 'webhooksecret', 'token', 'secret',
-  'apitoken', 'bearertoken', 'clienttoken', 'clientkey', 'accesskey', 'authorization', 'xapikey',
+  'apikey',
+  'secretkey',
+  'accesstoken',
+  'refreshtoken',
+  'clientsecret',
+  'password',
+  'privatekey',
+  'webhooksecret',
+  'token',
+  'secret',
+  'apitoken',
+  'bearertoken',
+  'clienttoken',
+  'clientkey',
+  'accesskey',
+  'authorization',
+  'xapikey',
 ]);
 
 function isCredentialKey(key: string): boolean {
@@ -51,9 +78,15 @@ export class InstalledPluginService {
     private readonly storeAccess: StoreAccessService,
   ) {}
 
-  private requireActor(user: PluginActor): asserts user is PluginActor & { userId: string; role: string } {
-    if (typeof user?.userId !== 'string' || !user.userId.trim() ||
-        typeof user.role !== 'string' || !user.role.trim()) {
+  private requireActor(
+    user: PluginActor,
+  ): asserts user is PluginActor & { userId: string; role: string } {
+    if (
+      typeof user?.userId !== 'string' ||
+      !user.userId.trim() ||
+      typeof user.role !== 'string' ||
+      !user.role.trim()
+    ) {
       throw new ForbiddenException('Érvényes bejelentkezés szükséges!');
     }
   }
@@ -64,28 +97,64 @@ export class InstalledPluginService {
     }
   }
 
-  private async ensureStoreAccess(storeId: string, user: PluginActor, manager?: EntityManager): Promise<void> {
+  private async ensureStoreAccess(
+    storeId: string,
+    user: PluginActor,
+    manager?: EntityManager,
+  ): Promise<void> {
     this.requireActor(user);
     this.requireUuid(storeId);
-    if ((manager ? await this.storeAccess.validateStoreAccess(storeId, user, 'canManagePlugins', manager) : await this.storeAccess.validateStoreAccess(storeId, user, 'canManagePlugins')) !== true) {
+    if (
+      (manager
+        ? await this.storeAccess.validateStoreAccess(
+            storeId,
+            user,
+            'canManagePlugins',
+            manager,
+          )
+        : await this.storeAccess.validateStoreAccess(
+            storeId,
+            user,
+            'canManagePlugins',
+          )) !== true
+    ) {
       throw new ForbiddenException('Nincs plugin kezelési jogosultságod!');
     }
   }
 
-  private configVisibility(config: Record<string, unknown>, manifest: unknown, identifier?: string) {
+  private configVisibility(
+    config: Record<string, unknown>,
+    manifest: unknown,
+    identifier?: string,
+  ) {
     // Keep containers that hold credentials together when an unrelated field is edited.
-    const credentials = new Set(Object.entries(config)
-      .filter(([key, value]) => isCredentialKey(key) || containsCredential(value))
-      .map(([key]) => key));
-    const fields: unknown[] | undefined = pluginConfigObject(manifest) && manifest.authType === 'API_KEY' && Array.isArray(manifest.fields)
-      ? manifest.fields : undefined;
+    const credentials = new Set(
+      Object.entries(config)
+        .filter(
+          ([key, value]) => isCredentialKey(key) || containsCredential(value),
+        )
+        .map(([key]) => key),
+    );
+    const fields: unknown[] | undefined =
+      pluginConfigObject(manifest) &&
+      manifest.authType === 'API_KEY' &&
+      Array.isArray(manifest.fields)
+        ? manifest.fields
+        : undefined;
     const allowed = new Set<string>();
     for (const field of fields ?? []) {
-      if (!pluginConfigObject(field) || typeof field.name !== 'string') continue;
+      if (!pluginConfigObject(field) || typeof field.name !== 'string')
+        continue;
       if (field.type === 'password') credentials.add(field.name);
-      else if (['text', 'number', 'email', 'url', 'tel'].some(type => type === field.type)) allowed.add(field.name);
+      else if (
+        ['text', 'number', 'email', 'url', 'tel'].some(
+          (type) => type === field.type,
+        )
+      )
+        allowed.add(field.name);
     }
-    const builtIn = identifier === 'billingo-invoice' || identifier === 'stripe-payment';
+    const builtIn =
+      identifier === 'billingo-invoice' || identifier === 'stripe-payment';
     if (identifier === 'billingo-invoice') allowed.add('blockId');
     if (identifier === 'stripe-payment') allowed.add('destinationAccountId');
     const hidden = new Set(credentials);
@@ -97,28 +166,64 @@ export class InstalledPluginService {
     return { credentials, hidden };
   }
 
-  private managementView(install: InstalledPlugin, manifest: unknown = install.plugin?.ui_manifest, identifier = install.plugin?.identifier) {
+  private managementView(
+    install: InstalledPlugin,
+    manifest: unknown = install.plugin?.ui_manifest,
+    identifier = install.plugin?.identifier,
+  ) {
     const { store, plugin, config: _storedConfig, ...fields } = install;
     const value = readPluginConfig(install);
     const config = pluginConfigObject(value) ? value : {};
-    const { credentials, hidden } = this.configVisibility(config, manifest, identifier);
+    const { credentials, hidden } = this.configVisibility(
+      config,
+      manifest,
+      identifier,
+    );
     return {
       ...fields,
-      config: value == null ? value : Object.fromEntries(
-        Object.entries(config).filter(([key]) => !hidden.has(key)),
+      config:
+        value == null
+          ? value
+          : Object.fromEntries(
+              Object.entries(config).filter(([key]) => !hidden.has(key)),
+            ),
+      configuredSecrets: [...credentials].filter(
+        (key) => Object.hasOwn(config, key) && config[key],
       ),
-      configuredSecrets: [...credentials].filter(key => Object.hasOwn(config, key) && config[key]),
-      ...(store ? { store: {
-        id: store.id, name: store.name, slug: store.slug,
-        ...(store.owner ? { owner: { id: store.owner.id, username: store.owner.username } } : {}),
-      } } : {}),
-      ...(plugin ? { plugin: {
-        id: plugin.id, name: plugin.name, identifier: plugin.identifier,
-        version: plugin.version, sdk_version: plugin.sdk_version,
-        description: plugin.description, category: plugin.category,
-        ui_manifest: plugin.ui_manifest, is_active: plugin.is_active,
-        is_archived: plugin.is_archived, created_at: plugin.created_at,
-      } } : {}),
+      ...(store
+        ? {
+            store: {
+              id: store.id,
+              name: store.name,
+              slug: store.slug,
+              ...(store.owner
+                ? {
+                    owner: {
+                      id: store.owner.id,
+                      username: store.owner.username,
+                    },
+                  }
+                : {}),
+            },
+          }
+        : {}),
+      ...(plugin
+        ? {
+            plugin: {
+              id: plugin.id,
+              name: plugin.name,
+              identifier: plugin.identifier,
+              version: plugin.version,
+              sdk_version: plugin.sdk_version,
+              description: plugin.description,
+              category: plugin.category,
+              ui_manifest: plugin.ui_manifest,
+              is_active: plugin.is_active,
+              is_archived: plugin.is_archived,
+              created_at: plugin.created_at,
+            },
+          }
+        : {}),
     };
   }
 
@@ -132,7 +237,10 @@ export class InstalledPluginService {
       diff.enabled = { before: beforeState.enabled, after: afterState.enabled };
     }
 
-    if (JSON.stringify(beforeState.config ?? null) !== JSON.stringify(afterState.config ?? null)) {
+    if (
+      JSON.stringify(beforeState.config ?? null) !==
+      JSON.stringify(afterState.config ?? null)
+    ) {
       diff.config = {
         before: beforeState.config ?? null,
         after: afterState.config ?? null,
@@ -143,18 +251,37 @@ export class InstalledPluginService {
   }
 
   private hasDestination(config: unknown): boolean {
-    return config != null && typeof config === 'object' && 'destinationAccountId' in config;
+    return (
+      config != null &&
+      typeof config === 'object' &&
+      'destinationAccountId' in config
+    );
   }
 
-  private async lockStore(manager: EntityManager, storeId: string): Promise<Store> {
-    const store = await manager.findOne(Store, { where: { id: storeId }, lock: { mode: 'pessimistic_write' } });
+  private async lockStore(
+    manager: EntityManager,
+    storeId: string,
+  ): Promise<Store> {
+    const store = await manager.findOne(Store, {
+      where: { id: storeId },
+      lock: { mode: 'pessimistic_write' },
+    });
     if (!store) throw new NotFoundException('A bolt nem található!');
     return store;
   }
 
-  private async lockPlugin(manager: EntityManager, where: { id: string } | { identifier: string }): Promise<Plugin> {
-    const plugin = await manager.findOne(Plugin, { where, lock: { mode: 'pessimistic_write' } });
-    if (!plugin) throw new NotFoundException('A plugin nem található a globális katalógusban!');
+  private async lockPlugin(
+    manager: EntityManager,
+    where: { id: string } | { identifier: string },
+  ): Promise<Plugin> {
+    const plugin = await manager.findOne(Plugin, {
+      where,
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!plugin)
+      throw new NotFoundException(
+        'A plugin nem található a globális katalógusban!',
+      );
     return plugin;
   }
 
@@ -164,38 +291,77 @@ export class InstalledPluginService {
     }
   }
 
-  private async persist(repo: Repository<InstalledPlugin>, install: InstalledPlugin) {
-    try { return await repo.save(install); }
-    catch (error) {
-      const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
-      const driver = error && typeof error === 'object' && 'driverError' in error ? error.driverError : undefined;
-      if (code === '23505' || (driver && typeof driver === 'object' && 'code' in driver && driver.code === '23505')) {
-        throw new ConflictException('A plugin már telepítve van ebben a boltban.');
+  private async persist(
+    repo: Repository<InstalledPlugin>,
+    install: InstalledPlugin,
+  ) {
+    try {
+      return await repo.save(install);
+    } catch (error) {
+      const code =
+        error && typeof error === 'object' && 'code' in error
+          ? error.code
+          : undefined;
+      const driver =
+        error && typeof error === 'object' && 'driverError' in error
+          ? error.driverError
+          : undefined;
+      if (
+        code === '23505' ||
+        (driver &&
+          typeof driver === 'object' &&
+          'code' in driver &&
+          driver.code === '23505')
+      ) {
+        throw new ConflictException(
+          'A plugin már telepítve van ebben a boltban.',
+        );
       }
       throw error;
     }
   }
 
   private async bestEffort(action: () => Promise<unknown>): Promise<void> {
-    try { await action(); } catch { console.warn('A pluginművelet utólagos naplózása vagy értesítése sikertelen.'); }
+    try {
+      await action();
+    } catch {
+      console.warn(
+        'A pluginművelet utólagos naplózása vagy értesítése sikertelen.',
+      );
+    }
   }
 
-  async upsertSystemPlugin(storeId: string, pluginIdentifier: string, config: unknown) {
+  async upsertSystemPlugin(
+    storeId: string,
+    pluginIdentifier: string,
+    config: unknown,
+  ) {
     this.requireUuid(storeId);
     validatePluginConfig(config);
-    if (typeof pluginIdentifier !== 'string' || !pluginIdentifier.trim() || pluginIdentifier.length > 255 ||
-        pluginIdentifier === 'stripe-payment' || this.hasDestination(config)) {
-      throw new BadRequestException('Érvénytelen system-plugin vagy fenntartott fiókkötés.');
+    if (
+      typeof pluginIdentifier !== 'string' ||
+      !pluginIdentifier.trim() ||
+      pluginIdentifier.length > 255 ||
+      pluginIdentifier === 'stripe-payment' ||
+      this.hasDestination(config)
+    ) {
+      throw new BadRequestException(
+        'Érvénytelen system-plugin vagy fenntartott fiókkötés.',
+      );
     }
-    return this.installedRepo.manager.transaction(async manager => {
+    return this.installedRepo.manager.transaction(async (manager) => {
       await this.lockStore(manager, storeId);
-      const plugin = await this.lockPlugin(manager, { identifier: pluginIdentifier });
+      const plugin = await this.lockPlugin(manager, {
+        identifier: pluginIdentifier,
+      });
       this.requireAvailable(plugin);
       const repo = manager.getRepository(InstalledPlugin);
       const where = { store_id: storeId, plugin_id: plugin.id };
-      if (await repo.count({ where }) > 1) throw new ConflictException('Többszörös plugintelepítés.');
+      if ((await repo.count({ where })) > 1)
+        throw new ConflictException('Többszörös plugintelepítés.');
       let installed = await repo.findOne({ where });
-      if (!installed) installed = repo.create({ ...where, config, enabled: true });
+      if (!installed)
+        installed = repo.create({ ...where, config, enabled: true });
       installed.config = writePluginConfig(installed, config);
       installed.enabled = true;
       return this.runtimeView(await this.persist(repo, installed));
@@ -209,35 +375,75 @@ export class InstalledPluginService {
     await this.ensureStoreAccess(createDto.store_id, user);
     validatePluginEnabled(createDto.enabled);
     if (createDto.config !== undefined) validatePluginConfig(createDto.config);
-    if (this.hasDestination(createDto.config)) throw new BadRequestException('A destinationAccountId szerveroldali mező.');
-    const storeId = createDto.store_id, pluginId = createDto.plugin_id;
-    const { savedPlugin, plugin } = await this.installedRepo.manager.transaction(async manager => {
-      await this.lockStore(manager, storeId);
-      await this.ensureStoreAccess(storeId, user, manager);
-      const plugin = await this.lockPlugin(manager, { id: pluginId });
-      this.requireAvailable(plugin);
-      const repo = manager.getRepository(InstalledPlugin);
-      if (await repo.findOne({ where: { store_id: storeId, plugin_id: pluginId } })) {
-        throw new BadRequestException('Ez a plugin már telepítve van ebben a boltban!');
-      }
-      const installation = repo.create({
-        store_id: storeId, plugin_id: pluginId,
-        ...(createDto.config !== undefined ? { config: createDto.config } : {}),
-        ...(createDto.enabled !== undefined ? { enabled: createDto.enabled } : {}),
+    if (this.hasDestination(createDto.config))
+      throw new BadRequestException(
+        'A destinationAccountId szerveroldali mező.',
+      );
+    const storeId = createDto.store_id,
+      pluginId = createDto.plugin_id;
+    const { savedPlugin, plugin } =
+      await this.installedRepo.manager.transaction(async (manager) => {
+        await this.lockStore(manager, storeId);
+        await this.ensureStoreAccess(storeId, user, manager);
+        const plugin = await this.lockPlugin(manager, { id: pluginId });
+        this.requireAvailable(plugin);
+        const repo = manager.getRepository(InstalledPlugin);
+        if (
+          await repo.findOne({
+            where: { store_id: storeId, plugin_id: pluginId },
+          })
+        ) {
+          throw new BadRequestException(
+            'Ez a plugin már telepítve van ebben a boltban!',
+          );
+        }
+        const installation = repo.create({
+          store_id: storeId,
+          plugin_id: pluginId,
+          ...(createDto.config !== undefined
+            ? { config: createDto.config }
+            : {}),
+          ...(createDto.enabled !== undefined
+            ? { enabled: createDto.enabled }
+            : {}),
+        });
+        if (createDto.config !== undefined)
+          installation.config = writePluginConfig(
+            installation,
+            createDto.config,
+          );
+        const savedPlugin = await this.persist(repo, installation);
+        return { savedPlugin, plugin };
       });
-      if (createDto.config !== undefined) installation.config = writePluginConfig(installation, createDto.config);
-      const savedPlugin = await this.persist(repo, installation);
-      return { savedPlugin, plugin };
-    });
     const actionUser = user?.username || user?.email || 'Egy csapattag';
-    await this.bestEffort(() => this.notificationService.sendToStores([storeId],
-      `🔌 ${actionUser} sikeresen telepített egy új plugint a boltba.`, user?.userId));
-    await this.bestEffort(() => this.auditLogService.record({
-      user, storeId, action: 'PLUGIN_INSTALLED', entityType: 'INSTALLED_PLUGIN', entityId: savedPlugin.id,
-      metadata: { pluginId, pluginName: plugin.name, pluginIdentifier: plugin.identifier,
-        enabled: savedPlugin.enabled ?? true, config: savedPlugin.config ?? {} },
-    }));
-    return this.managementView(savedPlugin, plugin.ui_manifest, plugin.identifier);
+    await this.bestEffort(() =>
+      this.notificationService.sendToStores(
+        [storeId],
+        `🔌 ${actionUser} sikeresen telepített egy új plugint a boltba.`,
+        user?.userId,
+      ),
+    );
+    await this.bestEffort(() =>
+      this.auditLogService.record({
+        user,
+        storeId,
+        action: 'PLUGIN_INSTALLED',
+        entityType: 'INSTALLED_PLUGIN',
+        entityId: savedPlugin.id,
+        metadata: {
+          pluginId,
+          pluginName: plugin.name,
+          pluginIdentifier: plugin.identifier,
+          enabled: savedPlugin.enabled ?? true,
+          config: savedPlugin.config ?? {},
+        },
+      }),
+    );
+    return this.managementView(
+      savedPlugin,
+      plugin.ui_manifest,
+      plugin.identifier,
+    );
   }
 
   // 2. Összes telepítés (Globális Szuperadmin felületre)
@@ -249,25 +455,28 @@ export class InstalledPluginService {
     const installed = await this.installedRepo.find({
       relations: ['store', 'store.owner', 'plugin'],
     });
-    return installed.map(ip => this.managementView(ip));
+    return installed.map((ip) => this.managementView(ip));
   }
 
   // HTTP/management entry point. Runtime billing/payment callers never use it.
   async findAllByStoreForActor(storeId: string, user: PluginActor) {
     await this.ensureStoreAccess(storeId, user);
     const installed = await this.listStoreInstallations(storeId);
-    return installed.map(ip => this.managementView(ip));
+    return installed.map((ip) => this.managementView(ip));
   }
 
   // 3. Belső, megbízható runtime lekérdezés (fizetés/számlázás). HTTP végpont nem hívhatja közvetlenül.
   private runtimeView(installation: InstalledPlugin) {
     const value = readPluginConfig(installation);
-    return { ...installation, config: pluginConfigObject(value) ? value : null };
+    return {
+      ...installation,
+      config: pluginConfigObject(value) ? value : null,
+    };
   }
 
   async findAllByStore(storeId: string) {
     const installed = await this.listStoreInstallations(storeId);
-    return installed.map(ip => this.runtimeView(ip));
+    return installed.map((ip) => this.runtimeView(ip));
   }
 
   private async listStoreInstallations(storeId: string) {
@@ -277,7 +486,9 @@ export class InstalledPluginService {
       relations: ['plugin'],
     });
 
-    return installed.filter((ip) => ip.plugin && ip.plugin.is_active && !ip.plugin.is_archived);
+    return installed.filter(
+      (ip) => ip.plugin && ip.plugin.is_active && !ip.plugin.is_archived,
+    );
   }
 
   // 4. Egy konkrét telepítés adatai
@@ -305,14 +516,30 @@ export class InstalledPluginService {
 
   // Resolve the real tenant before locking. Re-read inside the transaction;
   // only the locked catalog and current installation may determine the write.
-  private async lockInstallation(manager: EntityManager, original: InstalledPlugin, user: PluginActor) {
+  private async lockInstallation(
+    manager: EntityManager,
+    original: InstalledPlugin,
+    user: PluginActor,
+  ) {
     const store = await this.lockStore(manager, original.store_id);
     await this.ensureStoreAccess(original.store_id, user, manager);
     const plugin = await this.lockPlugin(manager, { id: original.plugin_id });
     const repo = manager.getRepository(InstalledPlugin);
-    const where = { id: original.id, store_id: original.store_id, plugin_id: original.plugin_id };
-    const row = await repo.findOne({ where, relations: ['plugin', 'store', 'store.owner'] });
-    if (!row || row.id !== original.id || row.store_id !== original.store_id || row.plugin_id !== original.plugin_id) {
+    const where = {
+      id: original.id,
+      store_id: original.store_id,
+      plugin_id: original.plugin_id,
+    };
+    const row = await repo.findOne({
+      where,
+      relations: ['plugin', 'store', 'store.owner'],
+    });
+    if (
+      !row ||
+      row.id !== original.id ||
+      row.store_id !== original.store_id ||
+      row.plugin_id !== original.plugin_id
+    ) {
       throw new ConflictException('A plugintelepítés megváltozott.');
     }
     // The catalog lock serializes this write with Stripe's target() and global
@@ -320,93 +547,195 @@ export class InstalledPluginService {
     return { repo, install: { ...row, plugin }, store, where };
   }
 
-  async update(id: string, updateDto: UpdateInstalledPluginDto, user: PluginActor) {
+  async update(
+    id: string,
+    updateDto: UpdateInstalledPluginDto,
+    user: PluginActor,
+  ) {
     const original = await this.getAuthorizedInstallation(id, user);
-    if (!updateDto || typeof updateDto !== 'object' || Array.isArray(updateDto)) {
+    if (
+      !updateDto ||
+      typeof updateDto !== 'object' ||
+      Array.isArray(updateDto)
+    ) {
       throw new BadRequestException('Érvénytelen pluginadatok.');
     }
     validatePluginEnabled(updateDto.enabled);
     if (updateDto.config !== undefined) validatePluginConfig(updateDto.config);
-    if ((updateDto.store_id !== undefined && updateDto.store_id !== original.store_id) ||
-        (updateDto.plugin_id !== undefined && updateDto.plugin_id !== original.plugin_id)) {
-      throw new BadRequestException('A plugintelepítés boltja és pluginja nem módosítható!');
+    if (
+      (updateDto.store_id !== undefined &&
+        updateDto.store_id !== original.store_id) ||
+      (updateDto.plugin_id !== undefined &&
+        updateDto.plugin_id !== original.plugin_id)
+    ) {
+      throw new BadRequestException(
+        'A plugintelepítés boltja és pluginja nem módosítható!',
+      );
     }
-    if (this.hasDestination(updateDto.config)) throw new BadRequestException('A destinationAccountId szerveroldali mező.');
-    const { install, updated, changes } = await this.installedRepo.manager.transaction(async manager => {
-      const { repo, install, where } = await this.lockInstallation(manager, original, user);
-      if (updateDto.enabled === true) this.requireAvailable(install.plugin);
-      const stripe = install.plugin.identifier === 'stripe-payment';
-      if (stripe && updateDto.config !== undefined) {
-        throw new BadRequestException('A Stripe fiókkötés csak ellenőrzött csatlakoztatással módosítható.');
-      }
-      const previous = readPluginConfig(install);
-      const before = { enabled: Boolean(install.enabled), config: previous ?? null };
-      let updated: InstalledPlugin;
-      if (stripe) {
-        if (updateDto.enabled !== undefined) {
-          const result = await repo.update(where, { enabled: updateDto.enabled });
-          if (result.affected !== 1) throw new ConflictException('A Stripe telepítés megváltozott.');
+    if (this.hasDestination(updateDto.config))
+      throw new BadRequestException(
+        'A destinationAccountId szerveroldali mező.',
+      );
+    const { install, updated, changes } =
+      await this.installedRepo.manager.transaction(async (manager) => {
+        const { repo, install, where } = await this.lockInstallation(
+          manager,
+          original,
+          user,
+        );
+        if (updateDto.enabled === true) this.requireAvailable(install.plugin);
+        const stripe = install.plugin.identifier === 'stripe-payment';
+        if (stripe && updateDto.config !== undefined) {
+          throw new BadRequestException(
+            'A Stripe fiókkötés csak ellenőrzött csatlakoztatással módosítható.',
+          );
         }
-        const fresh = await repo.findOne({ where, relations: ['plugin', 'store', 'store.owner'] });
-        if (!fresh) throw new ConflictException('A Stripe telepítés megváltozott.');
-        updated = { ...fresh, plugin: install.plugin };
-      } else {
-        let config = install.config;
-        if (updateDto.config !== undefined) {
-          const previousConfig = pluginConfigObject(previous) ? previous : {};
-          const { hidden } = this.configVisibility(previousConfig, install.plugin.ui_manifest, install.plugin.identifier);
-          const retained = Object.fromEntries(Object.entries(previousConfig).filter(([key]) => hidden.has(key)));
-          const next = { ...retained, ...updateDto.config };
-          validatePluginConfig(next);
-          config = writePluginConfig(install, next);
+        const previous = readPluginConfig(install);
+        const before = {
+          enabled: Boolean(install.enabled),
+          config: previous ?? null,
+        };
+        let updated: InstalledPlugin;
+        if (stripe) {
+          if (updateDto.enabled !== undefined) {
+            const result = await repo.update(where, {
+              enabled: updateDto.enabled,
+            });
+            if (result.affected !== 1)
+              throw new ConflictException('A Stripe telepítés megváltozott.');
+          }
+          const fresh = await repo.findOne({
+            where,
+            relations: ['plugin', 'store', 'store.owner'],
+          });
+          if (!fresh)
+            throw new ConflictException('A Stripe telepítés megváltozott.');
+          updated = { ...fresh, plugin: install.plugin };
+        } else {
+          let config = install.config;
+          if (updateDto.config !== undefined) {
+            const previousConfig = pluginConfigObject(previous) ? previous : {};
+            const { hidden } = this.configVisibility(
+              previousConfig,
+              install.plugin.ui_manifest,
+              install.plugin.identifier,
+            );
+            const retained = Object.fromEntries(
+              Object.entries(previousConfig).filter(([key]) => hidden.has(key)),
+            );
+            const next = { ...retained, ...updateDto.config };
+            validatePluginConfig(next);
+            config = writePluginConfig(install, next);
+          }
+          updated = await this.persist(repo, {
+            ...install,
+            config,
+            ...(updateDto.enabled !== undefined
+              ? { enabled: updateDto.enabled }
+              : {}),
+          });
         }
-        updated = await this.persist(repo, { ...install, config,
-          ...(updateDto.enabled !== undefined ? { enabled: updateDto.enabled } : {}),
-        });
-      }
-      const after = { enabled: Boolean(updated.enabled), config: readPluginConfig(updated) ?? null };
-      return { install, updated, changes: this.buildPluginDiff(before, stripe ? { ...after, config: before.config } : after) };
-    });
+        const after = {
+          enabled: Boolean(updated.enabled),
+          config: readPluginConfig(updated) ?? null,
+        };
+        return {
+          install,
+          updated,
+          changes: this.buildPluginDiff(
+            before,
+            stripe ? { ...after, config: before.config } : after,
+          ),
+        };
+      });
     const actionUser = user?.username || user?.email || 'Egy csapattag';
-    if (updateDto.enabled !== undefined && updateDto.enabled !== install.enabled) {
+    if (
+      updateDto.enabled !== undefined &&
+      updateDto.enabled !== install.enabled
+    ) {
       const state = updateDto.enabled ? 'bekapcsolta' : 'kikapcsolta';
-      await this.bestEffort(() => this.notificationService.sendToStores([install.store_id],
-        `⚙️ ${actionUser} ${state} a(z) ${install.plugin.name} plugint.`));
+      await this.bestEffort(() =>
+        this.notificationService.sendToStores(
+          [install.store_id],
+          `⚙️ ${actionUser} ${state} a(z) ${install.plugin.name} plugint.`,
+        ),
+      );
     } else if (updateDto.config) {
-      await this.bestEffort(() => this.notificationService.sendToStores([install.store_id],
-        `⚙️ ${actionUser} módosította a(z) ${install.plugin.name} plugin beállításait.`));
+      await this.bestEffort(() =>
+        this.notificationService.sendToStores(
+          [install.store_id],
+          `⚙️ ${actionUser} módosította a(z) ${install.plugin.name} plugin beállításait.`,
+        ),
+      );
     }
-    await this.bestEffort(() => this.auditLogService.record({ user, storeId: install.store_id,
-      action: 'PLUGIN_UPDATED', entityType: 'INSTALLED_PLUGIN', entityId: install.id,
-      metadata: { pluginId: install.plugin_id, pluginName: install.plugin.name,
-        pluginIdentifier: install.plugin.identifier, changes: changes ?? {} },
-    }));
+    await this.bestEffort(() =>
+      this.auditLogService.record({
+        user,
+        storeId: install.store_id,
+        action: 'PLUGIN_UPDATED',
+        entityType: 'INSTALLED_PLUGIN',
+        entityId: install.id,
+        metadata: {
+          pluginId: install.plugin_id,
+          pluginName: install.plugin.name,
+          pluginIdentifier: install.plugin.identifier,
+          changes: changes ?? {},
+        },
+      }),
+    );
     return this.managementView(updated);
   }
 
   async remove(id: string, user: PluginActor) {
     const original = await this.getAuthorizedInstallation(id, user);
-    const install = await this.installedRepo.manager.transaction(async manager => {
-      const { repo, install, store } = await this.lockInstallation(manager, original, user);
-      const config = readPluginConfig(install);
-      if (install.plugin.identifier === 'stripe-payment' &&
-          ((pluginConfigObject(config) && config.destinationAccountId) || store.stripe_account_id)) {
-        throw new ConflictException('Csatlakoztatott Stripe fiók nem távolítható el. A plugint kikapcsolhatod.');
-      }
-      // Preserve the snapshot for the post-commit audit (TypeORM remove may clear id).
-      const snapshot = { ...install };
-      await repo.remove(install);
-      return snapshot;
-    });
+    const install = await this.installedRepo.manager.transaction(
+      async (manager) => {
+        const { repo, install, store } = await this.lockInstallation(
+          manager,
+          original,
+          user,
+        );
+        const config = readPluginConfig(install);
+        if (
+          install.plugin.identifier === 'stripe-payment' &&
+          ((pluginConfigObject(config) && config.destinationAccountId) ||
+            store.stripe_account_id)
+        ) {
+          throw new ConflictException(
+            'Csatlakoztatott Stripe fiók nem távolítható el. A plugint kikapcsolhatod.',
+          );
+        }
+        // Preserve the snapshot for the post-commit audit (TypeORM remove may clear id).
+        const snapshot = { ...install };
+        await repo.remove(install);
+        return snapshot;
+      },
+    );
     const actionUser = user?.username || user?.email || 'Egy csapattag';
-    await this.bestEffort(() => this.notificationService.sendToStores([install.store_id],
-      `🗑️ ${actionUser} eltávolította a(z) ${install.plugin.name} plugint a boltból.`));
-    await this.bestEffort(() => this.auditLogService.record({ user, storeId: install.store_id,
-      action: 'PLUGIN_UNINSTALLED', entityType: 'INSTALLED_PLUGIN', entityId: id,
-      metadata: { pluginId: install.plugin_id, pluginName: install.plugin.name,
-        pluginIdentifier: install.plugin.identifier,
-        removedSnapshot: { enabled: Boolean(install.enabled), config: install.config ?? null } },
-    }));
+    await this.bestEffort(() =>
+      this.notificationService.sendToStores(
+        [install.store_id],
+        `🗑️ ${actionUser} eltávolította a(z) ${install.plugin.name} plugint a boltból.`,
+      ),
+    );
+    await this.bestEffort(() =>
+      this.auditLogService.record({
+        user,
+        storeId: install.store_id,
+        action: 'PLUGIN_UNINSTALLED',
+        entityType: 'INSTALLED_PLUGIN',
+        entityId: id,
+        metadata: {
+          pluginId: install.plugin_id,
+          pluginName: install.plugin.name,
+          pluginIdentifier: install.plugin.identifier,
+          removedSnapshot: {
+            enabled: Boolean(install.enabled),
+            config: install.config ?? null,
+          },
+        },
+      }),
+    );
     return { message: 'Sikeres eltávolítás' };
   }
 }

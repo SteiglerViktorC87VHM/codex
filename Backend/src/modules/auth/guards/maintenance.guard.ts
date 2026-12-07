@@ -1,4 +1,9 @@
-import { Injectable, CanActivate, ExecutionContext, ServiceUnavailableException } from '@nestjs/common';
+import {
+  Injectable,
+  CanActivate,
+  ExecutionContext,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { SystemSettingsService } from '../../system-settings/system-settings.service';
 
 @Injectable()
@@ -14,7 +19,8 @@ export class MaintenanceGuard implements CanActivate {
 
     const request = context.switchToHttp().getRequest();
     const user = request.user;
-    const isAdmin = typeof user?.role === 'string' && user.role.toUpperCase() === 'ADMIN';
+    const isAdmin =
+      typeof user?.role === 'string' && user.role.toUpperCase() === 'ADMIN';
 
     if (isAdmin) {
       return true;

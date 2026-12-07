@@ -22,10 +22,7 @@ import { NotificationService } from '../notification/notification.service';
 import { CouponService } from '../coupon/coupon.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 
-import {
-  CreateOrderDto,
-  OrderStatus,
-} from './dto/create-order.dto';
+import { CreateOrderDto, OrderStatus } from './dto/create-order.dto';
 
 import { Role } from '../user/enum/role.enum';
 
@@ -135,9 +132,7 @@ describe('OrderService', () => {
     ],
   });
 
-  const createOrder = (
-    status = OrderStatus.PENDING,
-  ) => ({
+  const createOrder = (status = OrderStatus.PENDING) => ({
     id: orderId,
     store_id: storeId,
     user_id: customer.userId,
@@ -169,45 +164,32 @@ describe('OrderService', () => {
       return null;
     });
 
-    dataSourceMock.transaction.mockImplementation(
-      async (callback) => callback(manager),
+    dataSourceMock.transaction.mockImplementation(async (callback) =>
+      callback(manager),
     );
 
-    manager.create.mockImplementation(
-      (_entity, data) => ({
-        ...data,
-        id: orderId,
-      }),
+    manager.create.mockImplementation((_entity, data) => ({
+      ...data,
+      id: orderId,
+    }));
+
+    manager.save.mockImplementation(async (data) => data);
+
+    productMock.validateStockAndHandle.mockImplementation(async (id) =>
+      createProduct(id, id === 'product-1' ? 2000 : 3000),
     );
 
-    manager.save.mockImplementation(
-      async (data) => data,
-    );
+    mailMock.sendOrderConfirmation.mockResolvedValue(undefined);
 
-    productMock.validateStockAndHandle.mockImplementation(
-      async (id) => createProduct(
-        id,
-        id === 'product-1' ? 2000 : 3000,
-      ),
-    );
+    storeTeamMock.validateStoreAccess.mockResolvedValue(true);
 
-    mailMock.sendOrderConfirmation
-      .mockResolvedValue(undefined);
+    notificationMock.sendToUser.mockResolvedValue(undefined);
 
-    storeTeamMock.validateStoreAccess
-      .mockResolvedValue(true);
-
-    notificationMock.sendToUser
-      .mockResolvedValue(undefined);
-
-    notificationMock.sendStoreAlert
-      .mockResolvedValue(undefined);
+    notificationMock.sendStoreAlert.mockResolvedValue(undefined);
 
     auditMock.record.mockResolvedValue(undefined);
 
-    orderRepo.findOne.mockResolvedValue(
-      createOrder(),
-    );
+    orderRepo.findOne.mockResolvedValue(createOrder());
 
     orderRepo.update.mockResolvedValue({
       affected: 1,
@@ -217,60 +199,59 @@ describe('OrderService', () => {
       affected: 1,
     });
 
-    const module: TestingModule =
-      await Test.createTestingModule({
-        providers: [
-          OrderService,
-          {
-            provide: getRepositoryToken(Order),
-            useValue: orderRepo,
-          },
-          {
-            provide: getRepositoryToken(User),
-            useValue: {},
-          },
-          {
-            provide: getRepositoryToken(Product),
-            useValue: {},
-          },
-          {
-            provide: getRepositoryToken(ProductReservation),
-            useValue: {},
-          },
-          {
-            provide: MailService,
-            useValue: mailMock,
-          },
-          {
-            provide: InstalledPluginService,
-            useValue: {},
-          },
-          {
-            provide: DataSource,
-            useValue: dataSourceMock,
-          },
-          {
-            provide: ProductService,
-            useValue: productMock,
-          },
-          {
-            provide: StoreAccessService,
-            useValue: storeTeamMock,
-          },
-          {
-            provide: NotificationService,
-            useValue: notificationMock,
-          },
-          {
-            provide: CouponService,
-            useValue: couponMock,
-          },
-          {
-            provide: AuditLogService,
-            useValue: auditMock,
-          },
-        ],
-      }).compile();
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        OrderService,
+        {
+          provide: getRepositoryToken(Order),
+          useValue: orderRepo,
+        },
+        {
+          provide: getRepositoryToken(User),
+          useValue: {},
+        },
+        {
+          provide: getRepositoryToken(Product),
+          useValue: {},
+        },
+        {
+          provide: getRepositoryToken(ProductReservation),
+          useValue: {},
+        },
+        {
+          provide: MailService,
+          useValue: mailMock,
+        },
+        {
+          provide: InstalledPluginService,
+          useValue: {},
+        },
+        {
+          provide: DataSource,
+          useValue: dataSourceMock,
+        },
+        {
+          provide: ProductService,
+          useValue: productMock,
+        },
+        {
+          provide: StoreAccessService,
+          useValue: storeTeamMock,
+        },
+        {
+          provide: NotificationService,
+          useValue: notificationMock,
+        },
+        {
+          provide: CouponService,
+          useValue: couponMock,
+        },
+        {
+          provide: AuditLogService,
+          useValue: auditMock,
+        },
+      ],
+    }).compile();
 
     service = module.get<OrderService>(OrderService);
   });
@@ -283,28 +264,25 @@ describe('OrderService', () => {
 
     const result = await service.create(dto);
 
-    expect(dataSourceMock.transaction)
-      .toHaveBeenCalledTimes(1);
+    expect(dataSourceMock.transaction).toHaveBeenCalledTimes(1);
 
-    expect(productMock.validateStockAndHandle)
-      .toHaveBeenCalledWith(
-        'product-1',
-        2,
-        manager,
-        true,
-        undefined,
-        expect.any(Function),
-      );
+    expect(productMock.validateStockAndHandle).toHaveBeenCalledWith(
+      'product-1',
+      2,
+      manager,
+      true,
+      undefined,
+      expect.any(Function),
+    );
 
-    expect(productMock.validateStockAndHandle)
-      .toHaveBeenCalledWith(
-        'product-2',
-        1,
-        manager,
-        true,
-        undefined,
-        expect.any(Function),
-      );
+    expect(productMock.validateStockAndHandle).toHaveBeenCalledWith(
+      'product-2',
+      1,
+      manager,
+      true,
+      undefined,
+      expect.any(Function),
+    );
 
     expect(manager.create).toHaveBeenCalledWith(
       Order,
@@ -330,34 +308,31 @@ describe('OrderService', () => {
 
     const result = await service.create(dto);
 
-    expect(productMock.validateStockAndHandle)
-      .toHaveBeenCalledWith(
-        'product-1',
-        2,
-        manager,
-        false,
-      );
+    expect(productMock.validateStockAndHandle).toHaveBeenCalledWith(
+      'product-1',
+      2,
+      manager,
+      false,
+    );
 
-    expect(productMock.validateStockAndHandle)
-      .toHaveBeenCalledWith(
-        'product-2',
-        1,
-        manager,
-        false,
-      );
+    expect(productMock.validateStockAndHandle).toHaveBeenCalledWith(
+      'product-2',
+      1,
+      manager,
+      false,
+    );
 
     expect(result.total).toBe(7000);
   });
 
   it('UT-ORD-03: should apply a coupon using the same transaction manager', async () => {
-    couponMock.consumeCouponInTransaction
-      .mockResolvedValue({
-        couponId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-        couponCode: 'TEST10',
-        discountAmount: 700,
-        finalTotal: 6300,
-        eligibleUnitsByItem: [2, 1],
-      });
+    couponMock.consumeCouponInTransaction.mockResolvedValue({
+      couponId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      couponCode: 'TEST10',
+      discountAmount: 700,
+      finalTotal: 6300,
+      eligibleUnitsByItem: [2, 1],
+    });
 
     const dto = {
       ...createDto(),
@@ -366,27 +341,26 @@ describe('OrderService', () => {
 
     const result = await service.create(dto);
 
-    expect(couponMock.consumeCouponInTransaction)
-      .toHaveBeenCalledWith(
-        storeId,
-        'TEST10',
-        7000,
-        [
-          {
-            productId: 'product-1',
-            unitPrice: 2000,
-            quantity: 2,
-            categoryId: null,
-          },
-          {
-            productId: 'product-2',
-            unitPrice: 3000,
-            quantity: 1,
-            categoryId: null,
-          },
-        ],
-        manager,
-      );
+    expect(couponMock.consumeCouponInTransaction).toHaveBeenCalledWith(
+      storeId,
+      'TEST10',
+      7000,
+      [
+        {
+          productId: 'product-1',
+          unitPrice: 2000,
+          quantity: 2,
+          categoryId: null,
+        },
+        {
+          productId: 'product-2',
+          unitPrice: 3000,
+          quantity: 1,
+          categoryId: null,
+        },
+      ],
+      manager,
+    );
 
     expect(result.total).toBe(6300);
     expect(result.discountAmount).toBe(700);
@@ -394,45 +368,38 @@ describe('OrderService', () => {
   });
 
   it('UT-ORD-04: should stop order creation when stock validation fails', async () => {
-    productMock.validateStockAndHandle
-      .mockRejectedValue(
-        new BadRequestException('Insufficient stock'),
-      );
+    productMock.validateStockAndHandle.mockRejectedValue(
+      new BadRequestException('Insufficient stock'),
+    );
 
-    await expect(
-      service.create(createDto()),
-    ).rejects.toThrow(BadRequestException);
+    await expect(service.create(createDto())).rejects.toThrow(
+      BadRequestException,
+    );
 
     expect(manager.create).not.toHaveBeenCalled();
     expect(manager.save).not.toHaveBeenCalled();
 
-    expect(mailMock.sendOrderConfirmation)
-      .not.toHaveBeenCalled();
+    expect(mailMock.sendOrderConfirmation).not.toHaveBeenCalled();
 
-    expect(notificationMock.sendStoreAlert)
-      .not.toHaveBeenCalled();
+    expect(notificationMock.sendStoreAlert).not.toHaveBeenCalled();
   });
 
   it('UT-ORD-05: should stop order creation when coupon validation fails', async () => {
-    couponMock.consumeCouponInTransaction
-      .mockRejectedValue(
-        new BadRequestException('Invalid coupon'),
-      );
+    couponMock.consumeCouponInTransaction.mockRejectedValue(
+      new BadRequestException('Invalid coupon'),
+    );
 
     const dto = {
       ...createDto(),
       couponCode: 'INVALID',
     };
 
-    await expect(
-      service.create(dto),
-    ).rejects.toThrow(BadRequestException);
+    await expect(service.create(dto)).rejects.toThrow(BadRequestException);
 
     expect(manager.create).not.toHaveBeenCalled();
     expect(manager.save).not.toHaveBeenCalled();
 
-    expect(mailMock.sendOrderConfirmation)
-      .not.toHaveBeenCalled();
+    expect(mailMock.sendOrderConfirmation).not.toHaveBeenCalled();
   });
 
   it('UT-ORD-06: should allow a customer to access their own order', async () => {
@@ -440,40 +407,31 @@ describe('OrderService', () => {
 
     orderRepo.findOne.mockResolvedValue(order);
 
-    const result = await service.findOne(
-      orderId,
-      customer,
-    );
+    const result = await service.findOne(orderId, customer);
 
     expect(result).toEqual({ ...order, store: { id: order.store.id } });
 
-    expect(storeTeamMock.validateStoreAccess)
-      .not.toHaveBeenCalled();
+    expect(storeTeamMock.validateStoreAccess).not.toHaveBeenCalled();
   });
 
   it('UT-ORD-07: should reject unauthorized order access', async () => {
-    storeTeamMock.validateStoreAccess
-      .mockRejectedValue(
-        new ForbiddenException(),
-      );
+    storeTeamMock.validateStoreAccess.mockRejectedValue(
+      new ForbiddenException(),
+    );
 
-    await expect(
-      service.findOne(orderId, foreignUser),
-    ).rejects.toThrow(ForbiddenException);
+    await expect(service.findOne(orderId, foreignUser)).rejects.toThrow(
+      ForbiddenException,
+    );
   });
 
   it('UT-ORD-08: should check permissions against the actual store of the order', async () => {
-    const result = await service.findOne(
-      orderId,
-      owner,
-    );
+    const result = await service.findOne(orderId, owner);
 
-    expect(storeTeamMock.validateStoreAccess)
-      .toHaveBeenCalledWith(
-        storeId,
-        owner,
-        'canManageOrders',
-      );
+    expect(storeTeamMock.validateStoreAccess).toHaveBeenCalledWith(
+      storeId,
+      owner,
+      'canManageOrders',
+    );
 
     expect(result.id).toBe(orderId);
   });
@@ -481,39 +439,27 @@ describe('OrderService', () => {
   it('UT-ORD-09: should reject a nonexistent order', async () => {
     orderRepo.findOne.mockResolvedValue(null);
 
-    await expect(
-      service.findOne('unknown-order', customer),
-    ).rejects.toThrow(NotFoundException);
+    await expect(service.findOne('unknown-order', customer)).rejects.toThrow(
+      NotFoundException,
+    );
   });
 
   it('UT-ORD-10: should prevent a store owner from modifying a delivered order', async () => {
-    orderRepo.findOne.mockResolvedValue(
-      createOrder(OrderStatus.DELIVERED),
-    );
+    orderRepo.findOne.mockResolvedValue(createOrder(OrderStatus.DELIVERED));
 
     await expect(
-      service.update(
-        orderId,
-        { status: OrderStatus.PROCESSING },
-        owner,
-      ),
+      service.update(orderId, { status: OrderStatus.PROCESSING }, owner),
     ).rejects.toThrow(BadRequestException);
 
-    expect(orderRepo.update)
-      .not.toHaveBeenCalled();
+    expect(orderRepo.update).not.toHaveBeenCalled();
 
-    expect(auditMock.record)
-      .not.toHaveBeenCalled();
+    expect(auditMock.record).not.toHaveBeenCalled();
   });
 
   it('UT-ORD-11: should record status changes and notify the customer', async () => {
-    const before = createOrder(
-      OrderStatus.PENDING,
-    );
+    const before = createOrder(OrderStatus.PENDING);
 
-    const after = createOrder(
-      OrderStatus.PROCESSING,
-    );
+    const after = createOrder(OrderStatus.PROCESSING);
 
     orderRepo.findOne
       .mockResolvedValueOnce(before)
@@ -526,7 +472,12 @@ describe('OrderService', () => {
     );
 
     expect(orderRepo.update).toHaveBeenCalledWith(
-      {id:orderId,store_id:storeId,status:OrderStatus.PENDING,paymentMethod:'cash'},
+      {
+        id: orderId,
+        store_id: storeId,
+        status: OrderStatus.PENDING,
+        paymentMethod: 'cash',
+      },
       { status: OrderStatus.PROCESSING },
     );
 
@@ -550,39 +501,31 @@ describe('OrderService', () => {
       }),
     );
 
-    expect(notificationMock.sendToUser)
-      .toHaveBeenCalledWith(
-        customer.userId,
-        expect.stringContaining('Feldolgozás alatt'),
-        storeId,
-        'ORDER_STATUS',
-      );
+    expect(notificationMock.sendToUser).toHaveBeenCalledWith(
+      customer.userId,
+      expect.stringContaining('Feldolgozás alatt'),
+      storeId,
+      'ORDER_STATUS',
+    );
 
-    expect(result.status)
-      .toBe(OrderStatus.PROCESSING);
+    expect(result.status).toBe(OrderStatus.PROCESSING);
   });
 
   it('UT-ORD-12: should prevent deletion of a delivered order by a store owner', async () => {
-    orderRepo.findOne.mockResolvedValue(
-      createOrder(OrderStatus.DELIVERED),
+    orderRepo.findOne.mockResolvedValue(createOrder(OrderStatus.DELIVERED));
+
+    await expect(service.remove(orderId, owner)).rejects.toThrow(
+      BadRequestException,
     );
 
-    await expect(
-      service.remove(orderId, owner),
-    ).rejects.toThrow(BadRequestException);
+    expect(orderRepo.delete).not.toHaveBeenCalled();
 
-    expect(orderRepo.delete)
-      .not.toHaveBeenCalled();
-
-    expect(auditMock.record)
-      .not.toHaveBeenCalled();
+    expect(auditMock.record).not.toHaveBeenCalled();
   });
 
   it('UT-ORD-13: should allow an administrator to modify a delivered order', async () => {
     orderRepo.findOne
-      .mockResolvedValueOnce(
-        createOrder(OrderStatus.DELIVERED),
-      )
+      .mockResolvedValueOnce(createOrder(OrderStatus.DELIVERED))
       .mockResolvedValueOnce({
         ...createOrder(OrderStatus.DELIVERED),
         phone: '06309999999',
@@ -594,15 +537,11 @@ describe('OrderService', () => {
       admin,
     );
 
-    expect(orderRepo.update).toHaveBeenCalledWith(
-      orderId,
-      { phone: '06309999999' },
-    );
+    expect(orderRepo.update).toHaveBeenCalledWith(orderId, {
+      phone: '06309999999',
+    });
 
-    expect(result).toHaveProperty(
-      'phone',
-      '06309999999',
-    );
+    expect(result).toHaveProperty('phone', '06309999999');
   });
 
   it('UT-ORD-14: should use authoritative product prices instead of client-supplied prices', async () => {
@@ -615,8 +554,7 @@ describe('OrderService', () => {
 
     expect(result.total).toBe(7000);
 
-    expect(result.items[0].unit_price)
-      .toBe(2000);
+    expect(result.items[0].unit_price).toBe(2000);
   });
 
   it('UT-ORD-15: should reject products belonging to another store', async () => {
@@ -624,12 +562,11 @@ describe('OrderService', () => {
       createProduct('product-1', 2000, 'foreign-store'),
     );
 
-    await expect(
-      service.create(createDto()),
-    ).rejects.toThrow(BadRequestException);
+    await expect(service.create(createDto())).rejects.toThrow(
+      BadRequestException,
+    );
 
-    expect(productMock.validateStockAndHandle)
-      .not.toHaveBeenCalled();
+    expect(productMock.validateStockAndHandle).not.toHaveBeenCalled();
     expect(manager.create).not.toHaveBeenCalled();
     expect(manager.save).not.toHaveBeenCalled();
   });
@@ -637,8 +574,13 @@ describe('OrderService', () => {
   it('UT-ORD-16: should record successful order deletion in the audit log', async () => {
     await service.remove(orderId, owner);
 
-    expect(orderRepo.delete)
-      .toHaveBeenCalledWith({ id: orderId, store_id: storeId, status: OrderStatus.PENDING, invoiceAttemptState: IsNull(), invoiceNumber: IsNull() });
+    expect(orderRepo.delete).toHaveBeenCalledWith({
+      id: orderId,
+      store_id: storeId,
+      status: OrderStatus.PENDING,
+      invoiceAttemptState: IsNull(),
+      invoiceNumber: IsNull(),
+    });
 
     expect(auditMock.record).toHaveBeenCalledWith(
       expect.objectContaining({

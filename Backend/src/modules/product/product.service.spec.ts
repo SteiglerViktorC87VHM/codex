@@ -1,11 +1,7 @@
-
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
-import {
-  BadRequestException,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 
 import { ProductService } from './product.service';
@@ -76,64 +72,55 @@ describe('ProductService - stock management', () => {
       totalReserved: '3',
     });
 
-    manager.createQueryBuilder.mockImplementation(
-      (entity?: unknown) =>
-        entity === ProductReservation
-          ? reservationQuery
-          : cleanupQuery,
+    manager.createQueryBuilder.mockImplementation((entity?: unknown) =>
+      entity === ProductReservation ? reservationQuery : cleanupQuery,
     );
 
     manager.findOne.mockResolvedValue(createProduct());
 
-    manager.create.mockImplementation(
-      (_entity, data) => data,
-    );
+    manager.create.mockImplementation((_entity, data) => data);
 
-    manager.save.mockImplementation(
-      async (data) => data,
-    );
+    manager.save.mockImplementation(async (data) => data);
 
-    notificationMock.sendStoreAlert
-      .mockResolvedValue(undefined);
+    notificationMock.sendStoreAlert.mockResolvedValue(undefined);
 
     settingsMock.getSettings.mockResolvedValue({
       cart_reservation_minutes: 20,
     });
 
-    const module: TestingModule =
-      await Test.createTestingModule({
-        providers: [
-          ProductService,
-          {
-            provide: CACHE_MANAGER,
-            useValue: {},
-          },
-          {
-            provide: getRepositoryToken(Product),
-            useValue: {},
-          },
-          {
-            provide: StoreService,
-            useValue: {},
-          },
-          {
-            provide: CategoryService,
-            useValue: {},
-          },
-          {
-            provide: NotificationService,
-            useValue: notificationMock,
-          },
-          {
-            provide: SystemSettingsService,
-            useValue: settingsMock,
-          },
-          {
-            provide: AuditLogService,
-            useValue: {},
-          },
-        ],
-      }).compile();
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        ProductService,
+        {
+          provide: CACHE_MANAGER,
+          useValue: {},
+        },
+        {
+          provide: getRepositoryToken(Product),
+          useValue: {},
+        },
+        {
+          provide: StoreService,
+          useValue: {},
+        },
+        {
+          provide: CategoryService,
+          useValue: {},
+        },
+        {
+          provide: NotificationService,
+          useValue: notificationMock,
+        },
+        {
+          provide: SystemSettingsService,
+          useValue: settingsMock,
+        },
+        {
+          provide: AuditLogService,
+          useValue: {},
+        },
+      ],
+    }).compile();
 
     service = module.get<ProductService>(ProductService);
   });
@@ -158,18 +145,12 @@ describe('ProductService - stock management', () => {
 
     expect(manager.create).not.toHaveBeenCalled();
 
-    expect(notificationMock.sendStoreAlert)
-      .not.toHaveBeenCalled();
+    expect(notificationMock.sendStoreAlert).not.toHaveBeenCalled();
   });
 
   it('UT-STK-02: should reject a purchase exceeding available stock', async () => {
     await expect(
-      service.validateStockAndHandle(
-        productId,
-        8,
-        entityManager,
-        true,
-      ),
+      service.validateStockAndHandle(productId, 8, entityManager, true),
     ).rejects.toThrow(BadRequestException);
 
     expect(manager.save).not.toHaveBeenCalled();
@@ -180,46 +161,36 @@ describe('ProductService - stock management', () => {
     manager.findOne.mockResolvedValue(null);
 
     await expect(
-      service.validateStockAndHandle(
-        'unknown-product',
-        1,
-        entityManager,
-        true,
-      ),
+      service.validateStockAndHandle('unknown-product', 1, entityManager, true),
     ).rejects.toThrow(NotFoundException);
 
     expect(manager.save).not.toHaveBeenCalled();
   });
 
   it('UT-STK-04: should delete expired reservations before checking stock', async () => {
-    await service.validateStockAndHandle(
-      productId,
-      1,
-      entityManager,
-      false,
+    await service.validateStockAndHandle(productId, 1, entityManager, false);
+
+    expect(cleanupQuery.from).toHaveBeenCalledWith(ProductReservation);
+
+    expect(cleanupQuery.where).toHaveBeenCalledWith(
+      expect.stringContaining('expires_at <= NOW() AND NOT EXISTS'),
+      { productId },
+    );
+    expect(cleanupQuery.where).toHaveBeenCalledWith(
+      expect.stringContaining('AND product_id = :productId'),
+      { productId },
     );
 
-    expect(cleanupQuery.from)
-      .toHaveBeenCalledWith(ProductReservation);
+    expect(cleanupQuery.execute).toHaveBeenCalledTimes(1);
 
-    expect(cleanupQuery.where)
-      .toHaveBeenCalledWith(expect.stringContaining('expires_at <= NOW() AND NOT EXISTS'), { productId });
-    expect(cleanupQuery.where).toHaveBeenCalledWith(expect.stringContaining('AND product_id = :productId'), { productId });
-
-    expect(cleanupQuery.execute)
-      .toHaveBeenCalledTimes(1);
-
-    expect(
-      cleanupQuery.execute.mock.invocationCallOrder[0],
-    ).toBeLessThan(
+    expect(cleanupQuery.execute.mock.invocationCallOrder[0]).toBeLessThan(
       reservationQuery.getRawOne.mock.invocationCallOrder[0],
     );
 
-    expect(reservationQuery.where)
-      .toHaveBeenCalledWith(
-        'res.product_id = :productId',
-        { productId },
-      );
+    expect(reservationQuery.where).toHaveBeenCalledWith(
+      'res.product_id = :productId',
+      { productId },
+    );
   });
 
   it('UT-STK-05: should accept the exact available quantity and notify about low stock', async () => {
@@ -232,19 +203,16 @@ describe('ProductService - stock management', () => {
 
     expect(result.stock).toBe(3);
 
-    expect(notificationMock.sendStoreAlert)
-      .toHaveBeenCalledWith(
-        ['store-1'],
-        expect.stringContaining('3 db'),
-        undefined,
-        'LOW_STOCK',
-      );
+    expect(notificationMock.sendStoreAlert).toHaveBeenCalledWith(
+      ['store-1'],
+      expect.stringContaining('3 db'),
+      undefined,
+      'LOW_STOCK',
+    );
   });
 
   it('UT-STK-06: should reserve stock without decreasing physical stock for online payment', async () => {
-    jest.useFakeTimers().setSystemTime(
-      new Date('2026-11-25T10:00:00Z'),
-    );
+    jest.useFakeTimers().setSystemTime(new Date('2026-11-25T10:00:00Z'));
 
     const product = createProduct();
 
@@ -270,17 +238,14 @@ describe('ProductService - stock management', () => {
       expectedReservation,
     );
 
-    expect(manager.save)
-      .toHaveBeenCalledWith(expectedReservation);
+    expect(manager.save).toHaveBeenCalledWith(expectedReservation);
 
     expect(result.stock).toBe(10);
     expect(product.stock).toBe(10);
   });
 
   it('UT-STK-07: should use the default 15-minute reservation duration', async () => {
-    jest.useFakeTimers().setSystemTime(
-      new Date('2026-11-25T10:00:00Z'),
-    );
+    jest.useFakeTimers().setSystemTime(new Date('2026-11-25T10:00:00Z'));
 
     settingsMock.getSettings.mockResolvedValue({});
 
@@ -316,43 +281,26 @@ describe('ProductService - stock management', () => {
 
   it('UT-STK-09: should reject a negative purchase quantity', async () => {
     await expect(
-      service.validateStockAndHandle(
-        productId,
-        -2,
-        entityManager,
-        true,
-      ),
+      service.validateStockAndHandle(productId, -2, entityManager, true),
     ).rejects.toThrow(BadRequestException);
 
     expect(manager.save).not.toHaveBeenCalled();
     expect(manager.create).not.toHaveBeenCalled();
   });
   it.each([
-  ['UT-STK-10', 0],
-  ['UT-STK-11', 1.5],
-  ['UT-STK-12', NaN],
-  ['UT-STK-13', Infinity],
-])(
-  '%s: should reject invalid quantity %s',
-  async (_, quantity) => {
+    ['UT-STK-10', 0],
+    ['UT-STK-11', 1.5],
+    ['UT-STK-12', NaN],
+    ['UT-STK-13', Infinity],
+  ])('%s: should reject invalid quantity %s', async (_, quantity) => {
     await expect(
-      service.validateStockAndHandle(
-        productId,
-        quantity,
-        entityManager,
-        true,
-      ),
+      service.validateStockAndHandle(productId, quantity, entityManager, true),
     ).rejects.toThrow(BadRequestException);
 
-    expect(manager.createQueryBuilder)
-      .not.toHaveBeenCalled();
+    expect(manager.createQueryBuilder).not.toHaveBeenCalled();
 
-    expect(manager.save)
-      .not.toHaveBeenCalled();
+    expect(manager.save).not.toHaveBeenCalled();
 
-    expect(manager.create)
-      .not.toHaveBeenCalled();
-  },
-);
+    expect(manager.create).not.toHaveBeenCalled();
+  });
 });
-

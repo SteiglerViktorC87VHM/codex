@@ -1,6 +1,17 @@
-import { BadRequestException, Injectable, ConflictException, NotFoundException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  ConflictException,
+  NotFoundException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, FindOptionsWhere, Brackets, QueryFailedError } from 'typeorm';
+import {
+  Repository,
+  FindOptionsWhere,
+  Brackets,
+  QueryFailedError,
+} from 'typeorm';
 import { Store } from './entities/store.entity';
 import { StoreConfig } from './entities/store-config';
 import { CreateStoreDto } from './dto/create-store.dto';
@@ -9,8 +20,11 @@ import { Role } from '../user/enum/role.enum';
 import { SystemSettingsService } from '../system-settings/system-settings.service';
 import { Product } from '../product/entities/product.entity';
 
-
-export type StoreRequestActor = { userId: string; role?: unknown; roles?: unknown };
+export type StoreRequestActor = {
+  userId: string;
+  role?: unknown;
+  roles?: unknown;
+};
 
 type CatalogCardRow = Pick<Product, 'id' | 'name' | 'createdAt'> & {
   price: string;
@@ -22,20 +36,18 @@ type CatalogCardRow = Pick<Product, 'id' | 'name' | 'createdAt'> & {
 
 @Injectable()
 export class StoreService {
-  
-
   constructor(
     @InjectRepository(Store)
     private storeRepository: Repository<Store>,
     @InjectRepository(StoreConfig)
     private storeConfigRepository: Repository<StoreConfig>,
     private readonly systemSettingsService: SystemSettingsService,
-  ){
-    
-  }
+  ) {}
 
   private isAdmin(user: StoreRequestActor): boolean {
-    return String(user?.role).toLowerCase() === String(Role.ADMIN).toLowerCase();
+    return (
+      String(user?.role).toLowerCase() === String(Role.ADMIN).toLowerCase()
+    );
   }
 
   private async saveStore(store: Store) {
@@ -43,11 +55,20 @@ export class StoreService {
       return await this.storeRepository.save(store);
     } catch (error) {
       if (error instanceof QueryFailedError) {
-        const { code, constraint } = error.driverError as { code?: string; constraint?: string };
-        if (code === '23505' && constraint === 'UQ_790b2968701a6ff5ff383237765') {
+        const { code, constraint } = error.driverError as {
+          code?: string;
+          constraint?: string;
+        };
+        if (
+          code === '23505' &&
+          constraint === 'UQ_790b2968701a6ff5ff383237765'
+        ) {
           throw new ConflictException('Ez a bolt URL azonosító már foglalt!');
         }
-        if (code === '23505' && constraint === 'UQ_a205ca5a37fa5e10005f003aaf3') {
+        if (
+          code === '23505' &&
+          constraint === 'UQ_a205ca5a37fa5e10005f003aaf3'
+        ) {
           throw new ConflictException('Ez a bolt név már foglalt!');
         }
       }
@@ -58,32 +79,47 @@ export class StoreService {
   private generateSlug(text: string): string {
     const slug = text
       .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
       .replace(/\s+/g, '-')
       .replace(/[^\w-]+/g, '')
       .replace(/--+/g, '-')
       .replace(/^-+/, '')
       .replace(/-+$/, '');
-    if (!slug) throw new BadRequestException('Az áruház URL azonosítója nem lehet üres.');
+    if (!slug)
+      throw new BadRequestException(
+        'Az áruház URL azonosítója nem lehet üres.',
+      );
     return slug;
   }
 
-
-  async findPublic(where: FindOptionsWhere<Store>, includeProducts = true, productId?: string) {
-    const store = includeProducts && productId
-      ? await this.storeRepository.createQueryBuilder('store')
-        .leftJoinAndSelect('store.config', 'config')
-        .leftJoinAndSelect('store.products', 'product', 'product.id = :productId', { productId })
-        .where(where)
-        .getOne()
-      : await this.storeRepository.findOne({
-        where,
-        relations: { config: true, products: includeProducts },
-      });
+  async findPublic(
+    where: FindOptionsWhere<Store>,
+    includeProducts = true,
+    productId?: string,
+  ) {
+    const store =
+      includeProducts && productId
+        ? await this.storeRepository
+            .createQueryBuilder('store')
+            .leftJoinAndSelect('store.config', 'config')
+            .leftJoinAndSelect(
+              'store.products',
+              'product',
+              'product.id = :productId',
+              { productId },
+            )
+            .where(where)
+            .getOne()
+        : await this.storeRepository.findOne({
+            where,
+            relations: { config: true, products: includeProducts },
+          });
     if (!store) {
       throw new NotFoundException(
-        where.slug ? 'Ez a bolt nem létezik!' : 'Bolt nem található, vagy nincs hozzá jogosultságod!',
+        where.slug
+          ? 'Ez a bolt nem létezik!'
+          : 'Bolt nem található, vagy nincs hozzá jogosultságod!',
       );
     }
     const config = store.config;
@@ -93,55 +129,75 @@ export class StoreService {
       slug: store.slug,
       description: store.description,
       createdAt: store.createdAt,
-      config: config ? {
-        id: config.id,
-        primaryColor: config.primaryColor,
-        secondaryColor: config.secondaryColor,
-        backgroundColor: config.backgroundColor,
-        logoUrl: config.logoUrl,
-        bannerText: config.bannerText,
-        blocks: config.blocks,
-      } : null,
-      products: includeProducts ? store.products.map(product => ({
-        id: product.id,
-        name: product.name,
-        price: product.price,
-        compareAtPrice: product.compareAtPrice,
-        stock: product.stock,
-        shortDescription: product.shortDescription,
-        description: product.description,
-        imageUrl: product.imageUrl,
-        images: product.images,
-        sku: product.sku,
-        brand: product.brand,
-        weight: product.weight,
-        specifications: product.specifications,
-        storeId: product.storeId,
-        categoryId: product.categoryId,
-        createdAt: product.createdAt,
-        updatedAt: product.updatedAt,
-        averageRating: product.averageRating,
-        reviewCount: product.reviewCount,
-      })) : [],
+      config: config
+        ? {
+            id: config.id,
+            primaryColor: config.primaryColor,
+            secondaryColor: config.secondaryColor,
+            backgroundColor: config.backgroundColor,
+            logoUrl: config.logoUrl,
+            bannerText: config.bannerText,
+            blocks: config.blocks,
+          }
+        : null,
+      products: includeProducts
+        ? store.products.map((product) => ({
+            id: product.id,
+            name: product.name,
+            price: product.price,
+            compareAtPrice: product.compareAtPrice,
+            stock: product.stock,
+            shortDescription: product.shortDescription,
+            description: product.description,
+            imageUrl: product.imageUrl,
+            images: product.images,
+            sku: product.sku,
+            brand: product.brand,
+            weight: product.weight,
+            specifications: product.specifications,
+            storeId: product.storeId,
+            categoryId: product.categoryId,
+            createdAt: product.createdAt,
+            updatedAt: product.updatedAt,
+            averageRating: product.averageRating,
+            reviewCount: product.reviewCount,
+          }))
+        : [],
     };
   }
 
-  async findCatalogCards(storeId: string, ids: string[], includeCategory = false) {
+  async findCatalogCards(
+    storeId: string,
+    ids: string[],
+    includeCategory = false,
+  ) {
     if (!ids.length) return [];
-    const query = this.storeRepository.manager.getRepository(Product)
+    const query = this.storeRepository.manager
+      .getRepository(Product)
       .createQueryBuilder('product')
       .select('product.id', 'id')
       .addSelect('product.name', 'name')
       .addSelect('product.price', 'price')
       .addSelect('product.compareAtPrice', 'compareAtPrice')
-      .addSelect("COALESCE(NULLIF(product.imageUrl, ''), product.images->>0)", 'imageUrl')
+      .addSelect(
+        "COALESCE(NULLIF(product.imageUrl, ''), product.images->>0)",
+        'imageUrl',
+      )
       .addSelect('product.categoryId', 'categoryId')
-      .where('product.storeId = :storeId AND product.id IN (:...ids)', { storeId, ids: [...new Set(ids)] })
+      .where('product.storeId = :storeId AND product.id IN (:...ids)', {
+        storeId,
+        ids: [...new Set(ids)],
+      })
       .orderBy('product.createdAt', 'ASC')
       .addOrderBy('product.id', 'ASC')
       .addSelect('product.createdAt', 'createdAt');
     if (includeCategory) {
-      query.leftJoin('product.category', 'category', '(category."storeId" = product."storeId" OR category."storeId" IS NULL)')
+      query
+        .leftJoin(
+          'product.category',
+          'category',
+          '(category."storeId" = product."storeId" OR category."storeId" IS NULL)',
+        )
         .addSelect('category.name', 'categoryName');
     }
     return query.getRawMany<CatalogCardRow>();
@@ -167,9 +223,13 @@ export class StoreService {
       ? this.generateSlug(createStoreDto.slug)
       : this.generateSlug(createStoreDto.name || '');
 
-    const existingStore = await this.storeRepository.findOne({ where: { slug } });
+    const existingStore = await this.storeRepository.findOne({
+      where: { slug },
+    });
     if (existingStore) {
-      throw new ConflictException('Ez a bolt név vagy URL azonosító már foglalt!');
+      throw new ConflictException(
+        'Ez a bolt név vagy URL azonosító már foglalt!',
+      );
     }
 
     const newStore = this.storeRepository.create({
@@ -189,7 +249,11 @@ export class StoreService {
     return this.saveStore(newStore);
   }
 
-  async updateConfig(storeId: string, configData: Record<string, unknown>, user: StoreRequestActor) {
+  async updateConfig(
+    storeId: string,
+    configData: Record<string, unknown>,
+    user: StoreRequestActor,
+  ) {
     const store = await this.storeRepository.findOne({
       where: { id: storeId },
       relations: ['owner', 'config'],
@@ -202,8 +266,8 @@ export class StoreService {
 
     if (!store.config) {
       const newConfig = new StoreConfig();
-      Object.assign(newConfig, configData); 
-      store.config = newConfig; 
+      Object.assign(newConfig, configData);
+      store.config = newConfig;
     } else {
       Object.assign(store.config, configData);
     }
@@ -211,18 +275,27 @@ export class StoreService {
     return await this.storeRepository.save(store);
   }
 
-async findAll(currentUser: StoreRequestActor, filters?: { storeId?: string; ownerId?: string; search?: string }) {
-    const qb = this.storeRepository.createQueryBuilder('store')
+  async findAll(
+    currentUser: StoreRequestActor,
+    filters?: { storeId?: string; ownerId?: string; search?: string },
+  ) {
+    const qb = this.storeRepository
+      .createQueryBuilder('store')
       .leftJoinAndSelect('store.owner', 'owner')
       .leftJoinAndSelect('store.config', 'config');
 
     if (currentUser && !this.isAdmin(currentUser)) {
       qb.leftJoin('store.members', 'member')
         .leftJoin('member.user', 'memberUser')
-        .andWhere(new Brackets(scope => {
-          scope.where('owner.id = :userId', { userId: currentUser.userId })
-            .orWhere('memberUser.id = :userId', { userId: currentUser.userId });
-        }));
+        .andWhere(
+          new Brackets((scope) => {
+            scope
+              .where('owner.id = :userId', { userId: currentUser.userId })
+              .orWhere('memberUser.id = :userId', {
+                userId: currentUser.userId,
+              });
+          }),
+        );
     }
 
     if (filters?.ownerId) {
@@ -234,10 +307,17 @@ async findAll(currentUser: StoreRequestActor, filters?: { storeId?: string; owne
     }
 
     if (filters?.search) {
-      qb.andWhere(new Brackets(qb2 => {
-        qb2.where('store.name ILIKE :search', { search: `%${filters.search}%` })
-           .orWhere('store.slug ILIKE :search', { search: `%${filters.search}%` });
-      }));
+      qb.andWhere(
+        new Brackets((qb2) => {
+          qb2
+            .where('store.name ILIKE :search', {
+              search: `%${filters.search}%`,
+            })
+            .orWhere('store.slug ILIKE :search', {
+              search: `%${filters.search}%`,
+            });
+        }),
+      );
     }
 
     qb.orderBy('store.createdAt', 'DESC');
@@ -245,7 +325,8 @@ async findAll(currentUser: StoreRequestActor, filters?: { storeId?: string; owne
   }
 
   async findOne(id: string, currentUser?: StoreRequestActor) {
-    const qb = this.storeRepository.createQueryBuilder('store')
+    const qb = this.storeRepository
+      .createQueryBuilder('store')
       .leftJoinAndSelect('store.owner', 'owner')
       .leftJoinAndSelect('store.config', 'config')
       .leftJoinAndSelect('store.products', 'products')
@@ -254,19 +335,28 @@ async findAll(currentUser: StoreRequestActor, filters?: { storeId?: string; owne
     if (currentUser && !this.isAdmin(currentUser)) {
       qb.leftJoin('store.members', 'member')
         .leftJoin('member.user', 'memberUser')
-        .andWhere(new Brackets(qb2 => {
-          qb2.where('owner.id = :userId', { userId: currentUser.userId })
-             .orWhere('memberUser.id = :userId', { userId: currentUser.userId });
-        }));
+        .andWhere(
+          new Brackets((qb2) => {
+            qb2
+              .where('owner.id = :userId', { userId: currentUser.userId })
+              .orWhere('memberUser.id = :userId', {
+                userId: currentUser.userId,
+              });
+          }),
+        );
     }
 
     const store = await qb.getOne();
-    if (!store) throw new NotFoundException('Bolt nem található, vagy nincs hozzá jogosultságod!');
+    if (!store)
+      throw new NotFoundException(
+        'Bolt nem található, vagy nincs hozzá jogosultságod!',
+      );
     return store;
   }
 
   async findAllByUser(userId: string) {
-    const qb = this.storeRepository.createQueryBuilder('store')
+    const qb = this.storeRepository
+      .createQueryBuilder('store')
       .leftJoinAndSelect('store.owner', 'owner')
       .leftJoinAndSelect('store.config', 'config')
       .leftJoinAndSelect('store.products', 'products')
@@ -278,9 +368,11 @@ async findAll(currentUser: StoreRequestActor, filters?: { storeId?: string; owne
     return await qb.getMany();
   }
 
-
-
- async update(id: string, updateStoreDto: UpdateStoreDto, user: StoreRequestActor) {
+  async update(
+    id: string,
+    updateStoreDto: UpdateStoreDto,
+    user: StoreRequestActor,
+  ) {
     // Elég lekérni a boltot (a Guard már ellenőrizte, hogy a usernek van joga a módosításhoz)
     const store = await this.findOne(id, user);
 
@@ -303,10 +395,15 @@ async findAll(currentUser: StoreRequestActor, filters?: { storeId?: string; owne
       store.description = updateStoreDto.description;
     }
 
-    if (typeof updateStoreDto.slug === 'string' && updateStoreDto.slug.trim() !== '') {
+    if (
+      typeof updateStoreDto.slug === 'string' &&
+      updateStoreDto.slug.trim() !== ''
+    ) {
       const newSlug = this.generateSlug(updateStoreDto.slug);
       if (newSlug !== store.slug) {
-        const existing = await this.storeRepository.findOne({ where: { slug: newSlug } });
+        const existing = await this.storeRepository.findOne({
+          where: { slug: newSlug },
+        });
         if (existing && existing.id !== id) {
           throw new ConflictException('Ez a slug (URL azonosító) már foglalt!');
         }

@@ -1,10 +1,6 @@
-
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import {
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 
 import { StoreAccessService } from './store-access.service';
 import { StoreMember } from './entities/store-member.entity';
@@ -38,24 +34,21 @@ describe('StoreAccessService - access control', () => {
   beforeEach(async () => {
     jest.resetAllMocks();
 
-    const module: TestingModule =
-      await Test.createTestingModule({
-        providers: [
-          StoreAccessService,
-          {
-            provide: getRepositoryToken(StoreMember),
-            useValue: memberRepo,
-          },
-          {
-            provide: getRepositoryToken(Store),
-            useValue: storeRepo,
-          },
-        ],
-      }).compile();
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        StoreAccessService,
+        {
+          provide: getRepositoryToken(StoreMember),
+          useValue: memberRepo,
+        },
+        {
+          provide: getRepositoryToken(Store),
+          useValue: storeRepo,
+        },
+      ],
+    }).compile();
 
-    service = module.get<StoreAccessService>(
-      StoreAccessService,
-    );
+    service = module.get<StoreAccessService>(StoreAccessService);
 
     storeRepo.findOne.mockResolvedValue(testStore);
   });
@@ -103,11 +96,7 @@ describe('StoreAccessService - access control', () => {
     });
 
     await expect(
-      service.validateStoreAccess(
-        storeId,
-        memberUser,
-        'canManageProducts',
-      ),
+      service.validateStoreAccess(storeId, memberUser, 'canManageProducts'),
     ).resolves.toBe(true);
   });
 
@@ -119,11 +108,7 @@ describe('StoreAccessService - access control', () => {
     });
 
     await expect(
-      service.validateStoreAccess(
-        storeId,
-        memberUser,
-        'canManageProducts',
-      ),
+      service.validateStoreAccess(storeId, memberUser, 'canManageProducts'),
     ).rejects.toThrow(ForbiddenException);
   });
 
@@ -133,11 +118,7 @@ describe('StoreAccessService - access control', () => {
     });
 
     await expect(
-      service.validateStoreAccess(
-        storeId,
-        memberUser,
-        'canManageProducts',
-      ),
+      service.validateStoreAccess(storeId, memberUser, 'canManageProducts'),
     ).rejects.toThrow(ForbiddenException);
   });
 
@@ -145,11 +126,7 @@ describe('StoreAccessService - access control', () => {
     memberRepo.findOne.mockResolvedValue(null);
 
     await expect(
-      service.validateStoreAccess(
-        storeId,
-        memberUser,
-        'canManageProducts',
-      ),
+      service.validateStoreAccess(storeId, memberUser, 'canManageProducts'),
     ).rejects.toThrow(ForbiddenException);
   });
 
@@ -157,11 +134,7 @@ describe('StoreAccessService - access control', () => {
     memberRepo.findOne.mockResolvedValue(null);
 
     await expect(
-      service.validateStoreAccess(
-        storeId,
-        memberUser,
-        'canManageProducts',
-      ),
+      service.validateStoreAccess(storeId, memberUser, 'canManageProducts'),
     ).rejects.toThrow(ForbiddenException);
 
     expect(memberRepo.findOne).toHaveBeenCalledWith({

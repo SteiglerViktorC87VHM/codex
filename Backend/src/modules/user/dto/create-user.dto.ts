@@ -1,5 +1,12 @@
 // src/modules/user/dto/create-user.dto.ts
-import { IsEmail, IsString, MinLength, IsOptional, IsNotEmpty, IsEnum } from 'class-validator';
+import {
+  IsEmail,
+  IsString,
+  MinLength,
+  IsOptional,
+  IsNotEmpty,
+  IsEnum,
+} from 'class-validator';
 import { Role } from '../enum/role.enum';
 
 export class CreateUserDto {
@@ -8,7 +15,7 @@ export class CreateUserDto {
   email: string;
 
   @IsString()
-  @IsOptional() 
+  @IsOptional()
   username?: string;
 
   @IsString()
@@ -16,12 +23,13 @@ export class CreateUserDto {
   @MinLength(6, { message: 'A jelszónak legalább 6 karakternek kell lennie!' })
   password: string;
 
-  
-  @IsEnum(Role, { message: 'Érvénytelen jogosultság (csak USER, STORE_OWNER vagy ADMIN lehet)!' }) 
+  @IsEnum(Role, {
+    message:
+      'Érvénytelen jogosultság (csak USER, STORE_OWNER vagy ADMIN lehet)!',
+  })
   @IsOptional()
   role?: Role;
 
-  
   @IsString()
   @IsOptional()
   phone?: string;

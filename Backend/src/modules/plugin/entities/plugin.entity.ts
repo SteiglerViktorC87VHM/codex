@@ -1,4 +1,10 @@
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, OneToMany } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  CreateDateColumn,
+  OneToMany,
+} from 'typeorm';
 import { WebhookEvent } from '../../webhook-event/entities/webhook-event.entity';
 import { InstalledPlugin } from 'src/modules/installed-plugin/entities/installed-plugin.entity';
 
@@ -22,7 +28,6 @@ export class Plugin {
   @Column({ unique: true })
   identifier: string;
 
-  
   @Column({ default: true })
   is_active: boolean;
 
@@ -44,6 +49,4 @@ export class Plugin {
 
   @OneToMany(() => InstalledPlugin, (installedPlugin) => installedPlugin.plugin)
   installedPlugins: InstalledPlugin[];
-
-
 }

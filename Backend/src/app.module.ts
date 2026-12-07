@@ -6,9 +6,9 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { CacheModule } from '@nestjs/cache-manager';
 
-import { StoreModule } from './modules/store/store.module'; 
+import { StoreModule } from './modules/store/store.module';
 import { CategoryModule } from './modules/category/category.module';
-import { ProductModule } from './modules/product/product.module'; 
+import { ProductModule } from './modules/product/product.module';
 import { UserModule } from './modules/user/user.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { PageModule } from './modules/page/page.module';
@@ -27,7 +27,6 @@ import { CouponModule } from './modules/coupon/coupon.module';
 import { MarketplaceModule } from './modules/marketplace/marketplace.module';
 import { ReviewModule } from './modules/review/review.module';
 
-
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, envFilePath: '.env' }),
@@ -37,11 +36,13 @@ import { ReviewModule } from './modules/review/review.module';
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
-        ...databaseOptions(key => config.get<string>(key)),
+        ...databaseOptions((key) => config.get<string>(key)),
         autoLoadEntities: true,
         retryAttempts: 3,
         retryDelay: 1000,
-        synchronize: config.get('NODE_ENV') === 'development' && config.get('DATABASE_SYNCHRONIZE') === 'true',
+        synchronize:
+          config.get('NODE_ENV') === 'development' &&
+          config.get('DATABASE_SYNCHRONIZE') === 'true',
       }),
     }),
     HealthModule,
@@ -64,7 +65,6 @@ import { ReviewModule } from './modules/review/review.module';
     CouponModule,
     ReviewModule,
     MarketplaceModule,
-    
   ],
   controllers: [StripeController],
 })

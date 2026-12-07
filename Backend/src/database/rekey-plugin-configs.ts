@@ -1,17 +1,26 @@
 import { MoreThan, type DataSource } from 'typeorm';
 import { InstalledPlugin } from '../modules/installed-plugin/entities/installed-plugin.entity';
-import { pluginConfigKeyring, rekeyPluginConfig } from '../modules/installed-plugin/plugin-config-encryption';
+import {
+  pluginConfigKeyring,
+  rekeyPluginConfig,
+} from '../modules/installed-plugin/plugin-config-encryption';
 
 export async function rekeyPluginConfigs(source: DataSource, apply: boolean) {
   const keys = pluginConfigKeyring();
-  if (!keys) throw new Error('Configure the plugin keyring before running this command.');
+  if (!keys)
+    throw new Error(
+      'Configure the plugin keyring before running this command.',
+    );
 
   // A session lock excludes another migration/rotation. Row locks exclude
   // concurrent configuration updates from current application versions.
   const runner = source.createQueryRunner();
   try {
-    const lock: { locked: boolean }[] = await runner.query('SELECT pg_try_advisory_lock(1764100008) AS locked');
-    if (!lock[0]?.locked) throw new Error('Another plugin configuration migration is active.');
+    const lock: { locked: boolean }[] = await runner.query(
+      'SELECT pg_try_advisory_lock(1764100008) AS locked',
+    );
+    if (!lock[0]?.locked)
+      throw new Error('Another plugin configuration migration is active.');
     try {
       const counts = { scanned: 0, pending: 0 };
       let cursor: string | undefined;
@@ -20,7 +29,8 @@ export async function rekeyPluginConfigs(source: DataSource, apply: boolean) {
         try {
           const rows = await runner.manager.find(InstalledPlugin, {
             ...(cursor ? { where: { id: MoreThan(cursor) } } : {}),
-            order: { id: 'ASC' }, take: 100,
+            order: { id: 'ASC' },
+            take: 100,
             ...(apply ? { lock: { mode: 'pessimistic_write' } } : {}),
           });
           for (const row of rows) {

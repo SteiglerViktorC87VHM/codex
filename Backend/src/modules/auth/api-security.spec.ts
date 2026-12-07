@@ -31,7 +31,9 @@ import { SystemSettingsService } from '../system-settings/system-settings.servic
 const TEST_SECRET = 'isolated-test-key-not-for-production';
 
 // Use the production strategy with an isolated test configuration.
-const testConfig = { get: (key: string) => key === 'JWT_SECRET' ? TEST_SECRET : undefined } as unknown as ConfigService;
+const testConfig = {
+  get: (key: string) => (key === 'JWT_SECRET' ? TEST_SECRET : undefined),
+} as unknown as ConfigService;
 
 describe('HTTP security integration (mock persistence)', () => {
   let app: INestApplication;
@@ -57,12 +59,25 @@ describe('HTTP security integration (mock persistence)', () => {
   const memberRepo = { findOne: jest.fn() };
   const settingsMock = { getSettings: jest.fn() };
 
-  const token = (sub: string, role: Role) => jwt.sign({ sub, role, email: 'test@example.invalid' });
+  const token = (sub: string, role: Role) =>
+    jwt.sign({ sub, role, email: 'test@example.invalid' });
   const ownerToken = () => token(ownerId, Role.STORE_OWNER);
-  const createProduct = (bearer: string, target: string, body: object = product) =>
-    request(app.getHttpServer()).post(`/product/store/${target}`)
-      .set('Authorization', `Bearer ${bearer}`).send(body);
-  const paymentBody = { amount: 2000, orderId: 'order-1', storeId, cartItems: [], sessionId: 'session-1' };
+  const createProduct = (
+    bearer: string,
+    target: string,
+    body: object = product,
+  ) =>
+    request(app.getHttpServer())
+      .post(`/product/store/${target}`)
+      .set('Authorization', `Bearer ${bearer}`)
+      .send(body);
+  const paymentBody = {
+    amount: 2000,
+    orderId: 'order-1',
+    storeId,
+    cartItems: [],
+    sessionId: 'session-1',
+  };
 
   beforeAll(async () => {
     debugLog = jest.spyOn(console, 'log').mockImplementation(() => {});
@@ -74,7 +89,11 @@ describe('HTTP security integration (mock persistence)', () => {
       ],
       controllers: [ProductController, OrderController],
       providers: [
-        JwtStrategy, JwtAuthGuard, RolesGuard, StorePermissionGuard, MaintenanceGuard,
+        JwtStrategy,
+        JwtAuthGuard,
+        RolesGuard,
+        StorePermissionGuard,
+        MaintenanceGuard,
         { provide: ConfigService, useValue: testConfig },
         StoreAccessService,
         { provide: ProductService, useValue: productMock },
@@ -90,7 +109,9 @@ describe('HTTP security integration (mock persistence)', () => {
     }).compile();
     app = module.createNestApplication();
     // Match main.ts validation settings.
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+    app.useGlobalPipes(
+      new ValidationPipe({ whitelist: true, transform: true }),
+    );
     await app.init();
     jwt = module.get(JwtService);
   });
@@ -101,23 +122,39 @@ describe('HTTP security integration (mock persistence)', () => {
     // Two independent stores and memberships, simulated at repository boundary.
     storeRepo.findOne.mockImplementation(async ({ where }) => {
       if (where.id === storeId) return { id: storeId, owner: { id: ownerId } };
-      if (where.id === foreignStoreId) return { id: foreignStoreId, owner: { id: 'owner-2' } };
+      if (where.id === foreignStoreId)
+        return { id: foreignStoreId, owner: { id: 'owner-2' } };
       return null;
     });
     memberRepo.findOne.mockImplementation(async ({ where }) => {
       if (where.store.id !== storeId) return null;
-      if (where.user.id === memberId) return { role: { canManageProducts: true } };
-      if (where.user.id === deniedId) return { role: { canManageProducts: false } };
+      if (where.user.id === memberId)
+        return { role: { canManageProducts: true } };
+      if (where.user.id === deniedId)
+        return { role: { canManageProducts: false } };
       return null;
     });
-    productMock.create.mockImplementation(async (id, dto) => ({ id: 'product-1', storeId: id, ...dto }));
+    productMock.create.mockImplementation(async (id, dto) => ({
+      id: 'product-1',
+      storeId: id,
+      ...dto,
+    }));
     productMock.findAll.mockResolvedValue([]);
-    settingsMock.getSettings.mockResolvedValue({ maintenance_mode: false, maintenance_message: 'Karbantartas' });
-    orderMock.createPaymentIntent.mockResolvedValue({ clientSecret: 'mock-secret' });
+    settingsMock.getSettings.mockResolvedValue({
+      maintenance_mode: false,
+      maintenance_message: 'Karbantartas',
+    });
+    orderMock.createPaymentIntent.mockResolvedValue({
+      clientSecret: 'mock-secret',
+    });
   });
 
   afterAll(async () => {
-    try { if (app) await app.close(); } finally { debugLog?.mockRestore(); }
+    try {
+      if (app) await app.close();
+    } finally {
+      debugLog?.mockRestore();
+    }
   });
 
   it('HTTP-01: missing JWT returns 401', async () => {
@@ -125,34 +162,65 @@ describe('HTTP security integration (mock persistence)', () => {
     expect(productMock.findAll).not.toHaveBeenCalled();
   });
   it('HTTP-02: malformed JWT returns 401', async () => {
-    await request(app.getHttpServer()).get('/product').set('Authorization', 'Bearer invalid-token').expect(401);
+    await request(app.getHttpServer())
+      .get('/product')
+      .set('Authorization', 'Bearer invalid-token')
+      .expect(401);
     expect(productMock.findAll).not.toHaveBeenCalled();
   });
   it('HTTP-03: invalid signature returns 401', async () => {
-    const forged = jwt.sign({ sub: adminId, role: Role.ADMIN }, { secret: 'different-test-key' });
-    await request(app.getHttpServer()).get('/product').set('Authorization', `Bearer ${forged}`).expect(401);
+    const forged = jwt.sign(
+      { sub: adminId, role: Role.ADMIN },
+      { secret: 'different-test-key' },
+    );
+    await request(app.getHttpServer())
+      .get('/product')
+      .set('Authorization', `Bearer ${forged}`)
+      .expect(401);
     expect(productMock.findAll).not.toHaveBeenCalled();
   });
   it('HTTP-04: expired JWT returns 401', async () => {
-    const expired = jwt.sign({ sub: adminId, role: Role.ADMIN }, { expiresIn: -60 });
-    await request(app.getHttpServer()).get('/product').set('Authorization', `Bearer ${expired}`).expect(401);
+    const expired = jwt.sign(
+      { sub: adminId, role: Role.ADMIN },
+      { expiresIn: -60 },
+    );
+    await request(app.getHttpServer())
+      .get('/product')
+      .set('Authorization', `Bearer ${expired}`)
+      .expect(401);
     expect(productMock.findAll).not.toHaveBeenCalled();
   });
   it('HTTP-05: ordinary user cannot access privileged product list', async () => {
-    await request(app.getHttpServer()).get('/product').set('Authorization', `Bearer ${token(strangerId, Role.USER)}`).expect(403);
+    await request(app.getHttpServer())
+      .get('/product')
+      .set('Authorization', `Bearer ${token(strangerId, Role.USER)}`)
+      .expect(403);
     expect(productMock.findAll).not.toHaveBeenCalled();
   });
   it('HTTP-06: administrator can access privileged product list', async () => {
-    await request(app.getHttpServer()).get('/product').set('Authorization', `Bearer ${token(adminId, Role.ADMIN)}`).expect(200);
-    expect(productMock.findAll).toHaveBeenCalledWith(expect.objectContaining({ userId: adminId, role: Role.ADMIN }), expect.any(Object));
+    await request(app.getHttpServer())
+      .get('/product')
+      .set('Authorization', `Bearer ${token(adminId, Role.ADMIN)}`)
+      .expect(200);
+    expect(productMock.findAll).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: adminId, role: Role.ADMIN }),
+      expect.any(Object),
+    );
   });
   it('HTTP-07: owner can create a product in own store', async () => {
     await createProduct(ownerToken(), storeId).expect(201);
-    expect(productMock.create).toHaveBeenCalledWith(storeId, expect.objectContaining(product), expect.objectContaining({ userId: ownerId }));
+    expect(productMock.create).toHaveBeenCalledWith(
+      storeId,
+      expect.objectContaining(product),
+      expect.objectContaining({ userId: ownerId }),
+    );
   });
   it('HTTP-08: permitted team member can create a product', async () => {
     await createProduct(token(memberId, Role.USER), storeId).expect(201);
-    expect(memberRepo.findOne).toHaveBeenCalledWith({ where: { store: { id: storeId }, user: { id: memberId } }, relations: ['role'] });
+    expect(memberRepo.findOne).toHaveBeenCalledWith({
+      where: { store: { id: storeId }, user: { id: memberId } },
+      relations: ['role'],
+    });
     expect(productMock.create).toHaveBeenCalledTimes(1);
   });
   it('HTTP-09: owner cannot create a product in another store', async () => {
@@ -164,41 +232,68 @@ describe('HTTP security integration (mock persistence)', () => {
     expect(productMock.create).not.toHaveBeenCalled();
   });
   it('HTTP-11: nonexistent store returns 404', async () => {
-    await createProduct(ownerToken(), 'a11a0000-0000-4000-8000-000000000003').expect(404);
+    await createProduct(
+      ownerToken(),
+      'a11a0000-0000-4000-8000-000000000003',
+    ).expect(404);
     expect(productMock.create).not.toHaveBeenCalled();
   });
   it('HTTP-12: invalid price returns 400 before product service', async () => {
-    await createProduct(ownerToken(), storeId, { ...product, price: -1 }).expect(400);
+    await createProduct(ownerToken(), storeId, {
+      ...product,
+      price: -1,
+    }).expect(400);
     expect(productMock.create).not.toHaveBeenCalled();
   });
   it('HTTP-13: whitelist removes unexpected properties', async () => {
-    await createProduct(ownerToken(), storeId, { ...product, unexpected: 'not-allowed' }).expect(201);
+    await createProduct(ownerToken(), storeId, {
+      ...product,
+      unexpected: 'not-allowed',
+    }).expect(201);
     const dto = productMock.create.mock.calls[0][1];
     expect(dto).not.toHaveProperty('unexpected');
     expect(dto).toEqual(expect.objectContaining(product));
   });
   it('HTTP-14: missing store context for product patch returns 400', async () => {
-    await request(app.getHttpServer()).patch('/product/product-1').set('Authorization', `Bearer ${ownerToken()}`).send({ price: 3000 }).expect(400);
+    await request(app.getHttpServer())
+      .patch('/product/product-1')
+      .set('Authorization', `Bearer ${ownerToken()}`)
+      .send({ price: 3000 })
+      .expect(400);
     expect(productMock.update).not.toHaveBeenCalled();
   });
   it('HTTP-15: maintenance mode blocks public payment initialization', async () => {
-    settingsMock.getSettings.mockResolvedValue({ maintenance_mode: true, maintenance_message: 'Karbantartas' });
-    await request(app.getHttpServer()).post('/order/create-payment-intent').send(paymentBody).expect(503);
+    settingsMock.getSettings.mockResolvedValue({
+      maintenance_mode: true,
+      maintenance_message: 'Karbantartas',
+    });
+    await request(app.getHttpServer())
+      .post('/order/create-payment-intent')
+      .send(paymentBody)
+      .expect(503);
     expect(orderMock.createPaymentIntent).not.toHaveBeenCalled();
   });
   it('HTTP-16: payment request reaches mocked service outside maintenance', async () => {
-    await request(app.getHttpServer()).post('/order/create-payment-intent').send(paymentBody).expect(201).expect({ clientSecret: 'mock-secret' });
+    await request(app.getHttpServer())
+      .post('/order/create-payment-intent')
+      .send(paymentBody)
+      .expect(201)
+      .expect({ clientSecret: 'mock-secret' });
     expect(orderMock.createPaymentIntent).toHaveBeenCalledTimes(1);
   });
   it('HTTP-17: authentication does not log the token or decoded payload', async () => {
     const bearer = token(adminId, Role.ADMIN);
-    await request(app.getHttpServer()).get('/product').set('Authorization', `Bearer ${bearer}`).expect(200);
+    await request(app.getHttpServer())
+      .get('/product')
+      .set('Authorization', `Bearer ${bearer}`)
+      .expect(200);
     expect(debugLog).not.toHaveBeenCalled();
   });
 });
 
 describe('JWT configuration', () => {
-  const configWith = (value: unknown) => ({ get: () => value }) as unknown as ConfigService;
+  const configWith = (value: unknown) =>
+    ({ get: () => value }) as unknown as ConfigService;
 
   it('JWT-CFG-01: signing configuration rejects a missing secret', () => {
     expect(() => createJwtOptions(configWith(undefined))).toThrow('JWT_SECRET');

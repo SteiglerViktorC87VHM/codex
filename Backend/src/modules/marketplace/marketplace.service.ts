@@ -49,7 +49,9 @@ export class MarketplaceService {
   ): Promise<{ contentType: string; payload: string }> {
     const adapter = this.adapters.get(channelKey);
     if (!adapter) {
-      throw new NotFoundException(`Ismeretlen piactéri csatorna: ${channelKey}`);
+      throw new NotFoundException(
+        `Ismeretlen piactéri csatorna: ${channelKey}`,
+      );
     }
 
     const store = await this.storeRepo.findOne({
@@ -72,7 +74,9 @@ export class MarketplaceService {
     const items: FeedProductItem[] = products.map((p) => {
       const primaryImage =
         p.imageUrl ||
-        (Array.isArray(p.images) && p.images.length > 0 ? p.images[0] : undefined);
+        (Array.isArray(p.images) && p.images.length > 0
+          ? p.images[0]
+          : undefined);
 
       const desc =
         p.description ||
@@ -91,7 +95,8 @@ export class MarketplaceService {
         price: Number(p.price),
         currency: 'HUF',
         stock: Number(p.stock ?? 0),
-        category: p.category?.store?.id === store.id ? p.category.name : undefined,
+        category:
+          p.category?.store?.id === store.id ? p.category.name : undefined,
         manufacturer: p.brand ?? undefined,
         imageUrl: primaryImage,
         productUrl: `${frontendBaseUrl.replace(/\/+$/, '')}/shop/${encodeURIComponent(store.slug)}/product/${encodeURIComponent(p.id)}`,

@@ -7,7 +7,7 @@ import { ROLES_KEY } from '../decorators/roles.decorator';
 export class RolesGuard implements CanActivate {
   constructor(private reflector: Reflector) {}
 
- canActivate(context: ExecutionContext): boolean {
+  canActivate(context: ExecutionContext): boolean {
     // 1. Beolvassuk a @Roles() dekorátorból az elvárt szerepköröket
     const requiredRoles = this.reflector.getAllAndOverride<Role[]>(ROLES_KEY, [
       context.getHandler(),
@@ -21,16 +21,17 @@ export class RolesGuard implements CanActivate {
 
     // 2. Kiszerezzük a kérést (request), hogy hozzáférjünk a fejlécekhez és a userhez
     const request = context.switchToHttp().getRequest();
-    
+
     // 3. Kiszerezzük a felhasználót (amit a JwtAuthGuard már beletett korábban)
     const user = request.user;
-
 
     // 4. Ellenőrzés: ha nincs user, vagy nincs meg a kellő rangja, akkor Forbidden (403)
     if (!user) {
       return false;
     }
 
-    return requiredRoles.some((role) => String(user?.role).toLowerCase() === String(role).toLowerCase());
+    return requiredRoles.some(
+      (role) => String(user?.role).toLowerCase() === String(role).toLowerCase(),
+    );
   }
 }

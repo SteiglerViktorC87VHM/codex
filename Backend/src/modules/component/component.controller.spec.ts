@@ -9,7 +9,10 @@ describe('ComponentController', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [ComponentController],
-      providers: [{ provide: ComponentService, useValue: {} }, { provide: CACHE_MANAGER, useValue: {} }],
+      providers: [
+        { provide: ComponentService, useValue: {} },
+        { provide: CACHE_MANAGER, useValue: {} },
+      ],
     }).compile();
 
     controller = module.get<ComponentController>(ComponentController);

@@ -9,12 +9,14 @@ export class InvoiceFactory {
     switch (pluginIdentifier) {
       case 'billingo-invoice':
         return new BillingoProvider();
-        
+
       // case 'szamlazz-hu-invoice':
       //   return new SzamlazzHuProvider();
 
       default:
-        throw new BadRequestException(`Ismeretlen számlázó plugin: ${pluginIdentifier}`);
+        throw new BadRequestException(
+          `Ismeretlen számlázó plugin: ${pluginIdentifier}`,
+        );
     }
   }
 }

@@ -10,7 +10,11 @@ export function listPage(page: unknown, limit: unknown): ListPage | undefined {
   if (page === undefined && limit === undefined) return undefined;
   const parse = (value: unknown, fallback: number, max: number) => {
     if (value === undefined) return fallback;
-    if (typeof value !== 'string' || !/^[1-9][0-9]{0,9}$/.test(value) || Number(value) > max) {
+    if (
+      typeof value !== 'string' ||
+      !/^[1-9][0-9]{0,9}$/.test(value) ||
+      Number(value) > max
+    ) {
       throw new BadRequestException('Érvénytelen lapozási paraméter.');
     }
     return Number(value);
@@ -18,7 +22,8 @@ export function listPage(page: unknown, limit: unknown): ListPage | undefined {
   const number = parse(page, 1, 2_147_483_647);
   const count = parse(limit, 30, 100);
   const offset = (number - 1) * count;
-  if (offset > 2_147_483_647) throw new BadRequestException('Érvénytelen lapozási paraméter.');
+  if (offset > 2_147_483_647)
+    throw new BadRequestException('Érvénytelen lapozási paraméter.');
   return { page: number, limit: count, offset };
 }
 

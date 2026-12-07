@@ -7,7 +7,8 @@ export const notificationAndWebhookIndexes = [
 
 export class NotificationAndWebhookIndexes1764100000003 implements MigrationInterface {
   async up(queryRunner: QueryRunner): Promise<void> {
-    for (const query of notificationAndWebhookIndexes) await queryRunner.query(query);
+    for (const query of notificationAndWebhookIndexes)
+      await queryRunner.query(query);
   }
 
   async down(queryRunner: QueryRunner): Promise<void> {

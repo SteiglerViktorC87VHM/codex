@@ -1,6 +1,13 @@
 import { Type } from 'class-transformer';
 import {
-  IsArray, IsDefined, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, ValidateNested,
+  IsArray,
+  IsDefined,
+  IsNotEmpty,
+  IsObject,
+  IsOptional,
+  IsString,
+  IsUUID,
+  ValidateNested,
 } from 'class-validator';
 
 class BuilderConfigDto {

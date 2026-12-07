@@ -1,4 +1,12 @@
-import { IsInt, Min, Max, IsOptional, IsString, MaxLength, IsBoolean } from 'class-validator';
+import {
+  IsInt,
+  Min,
+  Max,
+  IsOptional,
+  IsString,
+  MaxLength,
+  IsBoolean,
+} from 'class-validator';
 
 export class CreateReviewDto {
   @IsInt()

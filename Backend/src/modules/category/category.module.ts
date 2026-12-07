@@ -6,7 +6,7 @@ import { CategoryController } from './category.controller';
 import { Category } from './entities/category.entity'; // Be kell importálni az Entity-t
 
 @Module({
-  // Itt mondjuk meg a NestJS-nek, hogy ebben a modulban 
+  // Itt mondjuk meg a NestJS-nek, hogy ebben a modulban
   // használni akarjuk a 'categories' táblát
   imports: [TypeOrmModule.forFeature([Category]), StoreAccessModule],
   controllers: [CategoryController],

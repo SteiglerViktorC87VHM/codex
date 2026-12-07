@@ -1,5 +1,11 @@
 // src/modules/component/dto/create-component.dto.ts
-import { IsString, IsNotEmpty, IsObject, IsNumber, IsUUID } from 'class-validator';
+import {
+  IsString,
+  IsNotEmpty,
+  IsObject,
+  IsNumber,
+  IsUUID,
+} from 'class-validator';
 
 export class CreateComponentDto {
   @IsString()

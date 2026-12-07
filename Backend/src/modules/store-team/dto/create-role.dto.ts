@@ -36,13 +36,13 @@ export class CreateStoreRoleDto {
   @IsOptional()
   canManageStore?: boolean;
 
-@IsOptional()
-@IsBoolean()
-canManageCustomers?: boolean;
+  @IsOptional()
+  @IsBoolean()
+  canManageCustomers?: boolean;
 
-@IsOptional()
-@IsBoolean()
-canManageReviews?: boolean;
+  @IsOptional()
+  @IsBoolean()
+  canManageReviews?: boolean;
 
   @IsOptional()
   @IsBoolean()

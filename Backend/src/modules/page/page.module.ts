@@ -6,8 +6,7 @@ import { Page } from './entities/page.entity';
 import { StoreModule } from '../store/store.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Page]),
-  StoreModule],
+  imports: [TypeOrmModule.forFeature([Page]), StoreModule],
   controllers: [PageController],
   providers: [PageService],
   exports: [PageService],

@@ -1,5 +1,13 @@
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, ManyToOne, JoinColumn, Index } from 'typeorm';
-import { Order } from 'src/modules/order/entities/order.entity'; 
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  CreateDateColumn,
+  ManyToOne,
+  JoinColumn,
+  Index,
+} from 'typeorm';
+import { Order } from 'src/modules/order/entities/order.entity';
 import { Plugin } from 'src/modules/plugin/entities/plugin.entity'; // Figyelj az elérési útra!
 
 @Entity('webhook_events')

@@ -13,6 +13,8 @@ export class PasswordReset1764100000001 implements MigrationInterface {
   }
 
   async down(): Promise<void> {
-    throw new Error('Reverting this migration could restore invalidated credentials.');
+    throw new Error(
+      'Reverting this migration could restore invalidated credentials.',
+    );
   }
 }

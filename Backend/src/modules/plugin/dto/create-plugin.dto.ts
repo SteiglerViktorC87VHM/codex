@@ -28,5 +28,4 @@ export class CreatePluginDto {
   @IsString()
   @IsNotEmpty()
   category: string;
-
 }

@@ -10,10 +10,26 @@ import { StorePermissionGuard } from '../auth/guards/store-permission.guard';
 describe('StoreController', () => {
   const id = '0170162a-56e0-4664-aedc-e752337b96df';
   const store = {
-    id, slug: 'local-shop', name: 'Local shop', stripe_account_id: 'internal-account',
-    owner: { id: 'owner', password: 'synthetic-hash', email: 'owner@example.test' },
-    config: { primaryColor: '#0044cc', store: { owner: { password: 'synthetic-hash' } } },
-    products: [{ id: 'product', name: 'Product', store: { stripe_account_id: 'internal-account' } }],
+    id,
+    slug: 'local-shop',
+    name: 'Local shop',
+    stripe_account_id: 'internal-account',
+    owner: {
+      id: 'owner',
+      password: 'synthetic-hash',
+      email: 'owner@example.test',
+    },
+    config: {
+      primaryColor: '#0044cc',
+      store: { owner: { password: 'synthetic-hash' } },
+    },
+    products: [
+      {
+        id: 'product',
+        name: 'Product',
+        store: { stripe_account_id: 'internal-account' },
+      },
+    ],
   };
   const findOne = jest.fn();
   let controller: StoreController;
@@ -28,20 +44,32 @@ describe('StoreController', () => {
         { provide: getRepositoryToken(StoreConfig), useValue: {} },
         { provide: SystemSettingsService, useValue: {} },
       ],
-    }).overrideGuard(StorePermissionGuard).useValue({ canActivate: () => true }).compile();
+    })
+      .overrideGuard(StorePermissionGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
     controller = module.get(StoreController);
   });
 
-  it.each(['id', 'slug'] as const)('projects only the public fields when looking up by %s', async key => {
-    const value = store[key];
-    const result = key === 'id' ? await controller.findOne(value) : await controller.findOneBySlug(value);
-    expect(findOne).toHaveBeenCalledWith({
-      where: { [key]: value }, relations: { config: true, products: true },
-    });
-    expect(JSON.parse(JSON.stringify(result))).toEqual({
-      id, slug: store.slug, name: store.name,
-      config: { primaryColor: '#0044cc' },
-      products: [{ id: 'product', name: 'Product' }],
-    });
-  });
+  it.each(['id', 'slug'] as const)(
+    'projects only the public fields when looking up by %s',
+    async (key) => {
+      const value = store[key];
+      const result =
+        key === 'id'
+          ? await controller.findOne(value)
+          : await controller.findOneBySlug(value);
+      expect(findOne).toHaveBeenCalledWith({
+        where: { [key]: value },
+        relations: { config: true, products: true },
+      });
+      expect(JSON.parse(JSON.stringify(result))).toEqual({
+        id,
+        slug: store.slug,
+        name: store.name,
+        config: { primaryColor: '#0044cc' },
+        products: [{ id: 'product', name: 'Product' }],
+      });
+    },
+  );
 });

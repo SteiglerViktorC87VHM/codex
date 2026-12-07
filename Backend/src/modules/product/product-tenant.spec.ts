@@ -30,29 +30,58 @@ import { AuditLogService } from '../audit-log/audit-log.service';
 describe('Product tenant isolation over HTTP (mock persistence)', () => {
   let app: INestApplication;
   let jwt: JwtService;
-  const storeA = 'a11a0000-0000-4000-8000-000000000001', storeB = 'a11a0000-0000-4000-8000-000000000002';
-  const ownerA = 'owner-a', ownerB = 'owner-b';
+  const storeA = 'a11a0000-0000-4000-8000-000000000001',
+    storeB = 'a11a0000-0000-4000-8000-000000000002';
+  const ownerA = 'owner-a',
+    ownerB = 'owner-b';
   const productA = 'a11a0000-0000-4000-8000-000000000003';
   const productB = 'a11a0000-0000-4000-8000-000000000004';
   const missingProduct = 'a11a0000-0000-4000-8000-000000000005';
-  const member = 'member-a', denied = 'denied-a', admin = 'admin';
-  const cfg = { get: (key: string) => key === 'JWT_SECRET' ? 'isolated-product-test-key-not-production' : undefined } as unknown as ConfigService;
+  const member = 'member-a',
+    denied = 'denied-a',
+    admin = 'admin';
+  const cfg = {
+    get: (key: string) =>
+      key === 'JWT_SECRET'
+        ? 'isolated-product-test-key-not-production'
+        : undefined,
+  } as unknown as ConfigService;
   const stores = { findOne: jest.fn() };
   const members = { findOne: jest.fn() };
-  const products = { findOne: jest.fn(), save: jest.fn(), remove: jest.fn(), count: jest.fn() };
+  const products = {
+    findOne: jest.fn(),
+    save: jest.fn(),
+    remove: jest.fn(),
+    count: jest.fn(),
+  };
   const txManager = {
-    findOne: jest.fn(), save: products.save, remove: products.remove, query: jest.fn(), transaction: jest.fn(),
+    findOne: jest.fn(),
+    save: products.save,
+    remove: products.remove,
+    query: jest.fn(),
+    transaction: jest.fn(),
   };
   Object.assign(products, { manager: txManager });
   const categories = { create: jest.fn(), remove: jest.fn() };
   const cache = { del: jest.fn() };
   const audit = { record: jest.fn() };
   const rows = new Map<string, any>();
-  const bearer = (id = ownerA, role = Role.STORE_OWNER) => `Bearer ${jwt.sign({ sub: id, role, email: 'test@example.invalid' })}`;
-  const patch = (id: string, store: string | undefined, auth = bearer(), body: object = { price: 3000 }) =>
-    request(app.getHttpServer()).patch(`/product/${id}${store ? `?storeId=${store}` : ''}`).set('Authorization', auth).send(body);
+  const bearer = (id = ownerA, role = Role.STORE_OWNER) =>
+    `Bearer ${jwt.sign({ sub: id, role, email: 'test@example.invalid' })}`;
+  const patch = (
+    id: string,
+    store: string | undefined,
+    auth = bearer(),
+    body: object = { price: 3000 },
+  ) =>
+    request(app.getHttpServer())
+      .patch(`/product/${id}${store ? `?storeId=${store}` : ''}`)
+      .set('Authorization', auth)
+      .send(body);
   const remove = (id: string, store: string | undefined, auth = bearer()) =>
-    request(app.getHttpServer()).delete(`/product/${id}${store ? `?storeId=${store}` : ''}`).set('Authorization', auth);
+    request(app.getHttpServer())
+      .delete(`/product/${id}${store ? `?storeId=${store}` : ''}`)
+      .set('Authorization', auth);
   const noMutation = () => {
     expect(products.save).not.toHaveBeenCalled();
     expect(products.remove).not.toHaveBeenCalled();
@@ -64,22 +93,36 @@ describe('Product tenant isolation over HTTP (mock persistence)', () => {
 
   beforeAll(async () => {
     const module = await Test.createTestingModule({
-      imports: [PassportModule, JwtModule.register(createJwtOptions(cfg)), CacheModule.register()],
+      imports: [
+        PassportModule,
+        JwtModule.register(createJwtOptions(cfg)),
+        CacheModule.register(),
+      ],
       controllers: [ProductController],
       providers: [
-        JwtStrategy, JwtAuthGuard, RolesGuard, StorePermissionGuard,
+        JwtStrategy,
+        JwtAuthGuard,
+        RolesGuard,
+        StorePermissionGuard,
         // Explicit construction avoids undefined design:paramtypes caused by
         // circular module imports. The service methods themselves remain real.
         {
           provide: StoreAccessService,
-          useFactory: () => new StoreAccessService(stores as any, members as any),
+          useFactory: () =>
+            new StoreAccessService(stores as any, members as any),
         },
         {
           provide: ProductService,
-          useFactory: () => new ProductService(
-            cache as any, products as any, {} as any, categories as any,
-            {} as any, {} as any, audit as any,
-          ),
+          useFactory: () =>
+            new ProductService(
+              cache as any,
+              products as any,
+              {} as any,
+              categories as any,
+              {} as any,
+              {} as any,
+              audit as any,
+            ),
         },
         { provide: ConfigService, useValue: cfg },
         { provide: CACHE_MANAGER, useValue: cache },
@@ -96,7 +139,9 @@ describe('Product tenant isolation over HTTP (mock persistence)', () => {
       ],
     }).compile();
     app = module.createNestApplication();
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+    app.useGlobalPipes(
+      new ValidationPipe({ whitelist: true, transform: true }),
+    );
     await app.init();
     jwt = module.get(JwtService);
   });
@@ -104,8 +149,26 @@ describe('Product tenant isolation over HTTP (mock persistence)', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     rows.clear();
-    rows.set(productA, { id: productA, name: 'Product A', price: 1000, stock: 10, storeId: storeA, store: { id: storeA, owner: { id: ownerA } }, category: { id: 'cat-a', name: 'Category A' }, images: [] });
-    rows.set(productB, { id: productB, name: 'Product B', price: 2000, stock: 10, storeId: storeB, store: { id: storeB, owner: { id: ownerB } }, category: { id: 'cat-b', name: 'Category B' }, images: [] });
+    rows.set(productA, {
+      id: productA,
+      name: 'Product A',
+      price: 1000,
+      stock: 10,
+      storeId: storeA,
+      store: { id: storeA, owner: { id: ownerA } },
+      category: { id: 'cat-a', name: 'Category A' },
+      images: [],
+    });
+    rows.set(productB, {
+      id: productB,
+      name: 'Product B',
+      price: 2000,
+      stock: 10,
+      storeId: storeB,
+      store: { id: storeB, owner: { id: ownerB } },
+      category: { id: 'cat-b', name: 'Category B' },
+      images: [],
+    });
     stores.findOne.mockImplementation(async ({ where }) => {
       if (where.id === storeA) return { id: storeA, owner: { id: ownerA } };
       if (where.id === storeB) return { id: storeB, owner: { id: ownerB } };
@@ -113,23 +176,38 @@ describe('Product tenant isolation over HTTP (mock persistence)', () => {
     });
     members.findOne.mockImplementation(async ({ where }) => {
       if (where.store.id !== storeA) return null;
-      if (where.user.id === member) return { role: { canManageProducts: true } };
-      if (where.user.id === denied) return { role: { canManageProducts: false } };
+      if (where.user.id === member)
+        return { role: { canManageProducts: true } };
+      if (where.user.id === denied)
+        return { role: { canManageProducts: false } };
       return null;
     });
-    products.findOne.mockImplementation(async ({ where }) => rows.get(where.id) ?? null);
-    txManager.transaction.mockImplementation(fn => fn(txManager));
-    txManager.findOne.mockImplementation((_entity, options) => products.findOne(options));
-    txManager.query.mockImplementation(async sql => sql.includes('SUM(') ? [{reserved:'0',holds:'0',min_quantity:'1'}] : []);
+    products.findOne.mockImplementation(
+      async ({ where }) => rows.get(where.id) ?? null,
+    );
+    txManager.transaction.mockImplementation((fn) => fn(txManager));
+    txManager.findOne.mockImplementation((_entity, options) =>
+      products.findOne(options),
+    );
+    txManager.query.mockImplementation(async (sql) =>
+      sql.includes('SUM(')
+        ? [{ reserved: '0', holds: '0', min_quantity: '1' }]
+        : [],
+    );
     products.save.mockImplementation(async (p) => p);
-    products.remove.mockImplementation(async (p) => { rows.delete(p.id); return p; });
+    products.remove.mockImplementation(async (p) => {
+      rows.delete(p.id);
+      return p;
+    });
     // Keep category cleanup out of this specific isolation test: another product remains.
     products.count.mockResolvedValue(1);
     cache.del.mockResolvedValue(undefined);
     audit.record.mockResolvedValue(undefined);
   });
 
-  afterAll(async () => { if (app) await app.close(); });
+  afterAll(async () => {
+    if (app) await app.close();
+  });
 
   it('TEN-01: owner cannot update a foreign product with an authorized storeId', async () => {
     await patch(productB, storeA).expect(403);
@@ -145,14 +223,26 @@ describe('Product tenant isolation over HTTP (mock persistence)', () => {
     await patch(productA, storeA).expect(200);
     expect(rows.get(productA).price).toBe(3000);
     expect(products.save).toHaveBeenCalledTimes(1);
-    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ storeId: storeA, action: 'PRODUCT_UPDATED', entityId: productA }));
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        storeId: storeA,
+        action: 'PRODUCT_UPDATED',
+        entityId: productA,
+      }),
+    );
     expect(cache.del).toHaveBeenCalledWith(`/product/store/${storeA}`);
   });
   it('TEN-04: owner can delete own product', async () => {
     await remove(productA, storeA).expect(200);
     expect(products.remove).toHaveBeenCalledTimes(1);
     expect(rows.has(productA)).toBe(false);
-    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ storeId: storeA, action: 'PRODUCT_DELETED', entityId: productA }));
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        storeId: storeA,
+        action: 'PRODUCT_DELETED',
+        entityId: productA,
+      }),
+    );
   });
   it('TEN-05: permitted member can update own store product', async () => {
     await patch(productA, storeA, bearer(member, Role.USER)).expect(200);
@@ -175,11 +265,17 @@ describe('Product tenant isolation over HTTP (mock persistence)', () => {
     expect(products.remove).toHaveBeenCalledTimes(1);
   });
   it('TEN-10: body-only storeId still works after ValidationPipe strips it', async () => {
-    await patch(productA, undefined, bearer(), { price: 3000, storeId: storeA }).expect(200);
+    await patch(productA, undefined, bearer(), {
+      price: 3000,
+      storeId: storeA,
+    }).expect(200);
     expect(products.save).toHaveBeenCalledTimes(1);
   });
   it('TEN-11: conflicting body and query cannot authorize a foreign product', async () => {
-    await patch(productB, storeB, bearer(), { price: 3000, storeId: storeA }).expect(403);
+    await patch(productB, storeB, bearer(), {
+      price: 3000,
+      storeId: storeA,
+    }).expect(403);
     noMutation();
   });
   it('rejects a malformed product ID before persistence', async () => {
