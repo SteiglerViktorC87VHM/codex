@@ -24,7 +24,7 @@ Az előmérés egyenletes szakasza 25 klienssel futott. A 10, 25, 50 és 100 kli
 
 ## AUD-163 – Tartós mérés és cache-ajánlás
 
-A hosszú A/B/C mérés külön konténerpárokon, módonként egy eltérő processzormagra kötve indult. A load generator, két backend, PostgreSQL és Redis a módnak kijelölt CPU 0/1/2 magot használta. Az ezt megelőző 25 klienses kalibrációban csak a load generator és a két backend volt magra kötve. A három 25 klienses HTTP p95 a kalibrációban 327/271/688 ms volt, ezért a tartós szakaszhoz 10 klienst választottam. A 25, 50 és 100 kliens eredményei külön rámpa- és csúcsszakaszhoz tartoznak. A produkciós alapértékek változatlanok. A hosztolt staging méréshez külön, szintetikus PostgreSQL- és Redis-környezet, azonos régió, legalább két példány, teszt szolgáltatói adapterek, és rögzített CPU-, kapcsolat- és késleltetési profil szükséges. A helyi méréstől külön kell naplózni a költséget, Redis-parancsok és adatforgalom számát, valamint a példányszám és az írási arány hatását.
+A hosszú A/B/C mérés külön konténerpárokon, módonként egy eltérő processzormagra kötve indult. A load generator, két backend, PostgreSQL és Redis a módnak kijelölt CPU 0/1/2 magot használta. Az ezt megelőző 25 klienses kalibrációban csak a load generator és a két backend volt magra kötve. A három 25 klienses HTTP p95 a kalibrációban 327/271/688 ms volt, ezért a tartós szakaszhoz 10 klienst választottam. A 25, 50 és 100 kliens eredményei külön rámpa- és csúcsszakaszhoz tartoznak. A három ellenőrzött rámpa adatain 10 kliensnél 198–214 ms, 25 kliensnél 395–440 ms, 50 kliensnél 752–1 235 ms közötti HTTP p95 adódott. A 30 perces szakasz futása folyamatban van. Az első minták a nyers idősorban szerepelnek. A produkciós alapértékek változatlanok. A hosztolt staging méréshez külön, szintetikus PostgreSQL- és Redis-környezet, azonos régió, legalább két példány, teszt szolgáltatói adapterek, és rögzített CPU-, kapcsolat- és késleltetési profil szükséges. A helyi méréstől külön kell naplózni a költséget, Redis-parancsok és adatforgalom számát, valamint a példányszám és az írási arány hatását.
 
 ## AUD-164 – Kiesés, helyreállás és kétpéldányos konzisztencia
 
@@ -57,13 +57,26 @@ Mind a 18 ciklusban nulla megmaradt mentési visszajelző időzítő. A navigác
 
 Az első tartós előpróba alatt az ideiglenes fájlok írásait a monitorozó `pg_stat_statements` nézet generálta. A mintavevő a számlálók mellé feldolgozta az összes statement szövegét, beleértve a sok paraméteres Builder INSERT-eket. Az azonos adatbázison futó két `EXPLAIN (ANALYZE, BUFFERS, TIMING OFF)` minta 47,482 → 3,145 ms futásidőt és 418 → 0 ideiglenesen kiírt blokkot mutatott a `pg_stat_statements(false)` lekérdezéssel. A javítás a mérőeszközben készült. A végleges összevetés tiszta adatbázisokról indult újra, az ISO-naptáras analitikával és külön TTL-mintákkal. [SQL mérés](Backend/test/performance/evidence/phase27/pg-observer.json)
 
+## AUD-167 – Katalógusírások aránya
+
+Két ellentétes futási sorrendben, egy backenddel és 25 klienssel futott a szűkített komponensprofil. Egy próba 300 műveletet tartalmazott, két 50 és 500 blokkos oldalon. Az írások a szintetikus komponensrevízió közvetlen SQL-frissítései voltak, amelyek az alkalmazás által használt adatbázistriggert is futtatták. Az alábbi p95 értékek a két próba HTTP-olvasási p95-ének átlaga. Mind a 24 mérésben nulla HTTP-hiba volt.
+
+| Írási arány | A p95, ms | B p95, ms | C p95, ms | B találat | C találat |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0% | 372,7 | 219,9 | 168,1 | 100,0% | 100,0% |
+| 10% | 281,4 | 279,1 | 243,6 | 39,3% | 52,2% |
+| 30% | 263,2 | 263,2 | 250,4 | 31,0% | 30,5% |
+| 60% | 98,1 | 162,4 | 143,3 | 25,8% | 30,0% |
+
+A Redis találati aránya már 10% komponensírásnál visszaesett. 30%-nál a B mód p95 előnye ebben a mintában eltűnt, 60%-nál mindkét cache-es mód p95-e magasabb volt. A rövid és változó eredmények alapján pontos átbillenési pont nem adható meg. A csak olvasó próba C módban közel 5,6 kB, B módban 35,3 MB Redis-forgalmat adott próbánként. A komponensprofil és a teljes kereskedelmi profil külön mérés. A 60%-os sor kevesebb HTTP-olvasást is jelent, ezért más írási arányhoz tartozó abszolút válaszidőkkel nem hasonlítható közvetlenül. [Írási arány nyers mintái](Backend/test/performance/evidence/phase27/write-sweep.jsonl)
+
 ## Helyi regresszió
 
 72 backend csomag 1 734 tesztje, 51 PostgreSQL–Redis E2E-teszt és 27 frontend teszt sikerült. A HTTP-próba 138 regisztrált végpontot érintett. Mindkét build és TypeScript-ellenőrzés, két egymás utáni migráció, a sémaegyezés, a Builder-vázlatpróba és a Chromium akadálymentességi próba sikerült. A production függőségi audit a backendnél öt alacsony találatot jelzett, a frontendnél nullát. Új alkalmazásmigráció nincs.
 
 ## Reprodukció
 
-Futtasd a PostgreSQL 15 konténert `shared_preload_libraries=pg_stat_statements` beállítással és a Redis 7 konténert külön, csak loopback portokra kötve. Használj minden módhoz saját üres, frissen migrált `codex_phase27<mod>perf` adatbázist, benne `CREATE EXTENSION pg_stat_statements` kiterjesztéssel. Redisből módonként új, üres tesztpéldányt vagy saját üres DB0-t használj. Az alapértelmezett két API-port 4055 és 4056. Párhuzamos ismétléshez adj módonként eltérő `PERF_BASE_PORT` értéket (4055, 4065, 4075), külön konténerpárokat és azonos méretű CPU-készleteket. Ellenőrizd a tényleges affinitást a folyamatok `/proc/<pid>/status` fájljában. A load generatort `taskset --cpu-list <mag>` előtt indítva a két gyermekfolyamat örökli az affinitást. A szokásos helyi `DATABASE_*`, `REDIS_*` és `SMTP_HOST=127.0.0.1` változók mellé szintetikus JWT-konfiguráció kell. A harness `NODE_ENV=test` mellett használható helyi TLS nélküli függőségekkel.
+Futtasd a PostgreSQL 15 konténert `shared_preload_libraries=pg_stat_statements` beállítással és a Redis 7 konténert külön, csak loopback portokra kötve. Használj minden módhoz saját üres, frissen migrált `codex_phase27<mod>perf` adatbázist, benne `CREATE EXTENSION pg_stat_statements` kiterjesztéssel. Redisből módonként új, üres tesztpéldányt vagy saját üres DB0-t használj. Az alapértelmezett két API-port 4055 és 4056. Párhuzamos ismétléshez adj módonként eltérő `PERF_BASE_PORT` értéket (4055, 4065, 4075), külön konténerpárokat és azonos méretű CPU-készleteket. Ellenőrizd a tényleges affinitást a folyamatok `/proc/<pid>/status` fájljában. A `taskset --cpu-list <mag> node ...` paranccsal indított terhelő két backend-gyermekfolyamata örökli az affinitást. A szokásos helyi `DATABASE_*`, `REDIS_*` és `SMTP_HOST=127.0.0.1` változók mellé szintetikus JWT-konfiguráció kell. A harness `NODE_ENV=test` mellett használható helyi TLS nélküli függőségekkel.
 
 ```sh
 cd Backend

@@ -59,7 +59,9 @@ async function run() {
   const base = 'http://localhost:3907';
   const products = process.env.PERF_PRODUCT_DETAILS === 'yes';
   const mixed = process.env.PERF_MIXED === 'yes';
-  const repeats = mixed || process.env.PERF_COMPARE_LOCAL === 'yes';
+  const sweep = process.env.PERF_WRITE_SWEEP === 'yes';
+  assert.ok(!sweep || (!mixed && !products), 'Select the write sweep separately');
+  const repeats = mixed || sweep || process.env.PERF_COMPARE_LOCAL === 'yes';
   await db.connect();
   await redis.connect();
   try {
@@ -105,19 +107,20 @@ async function run() {
           ok = body.length === target.size && body[0].config.content.text.startsWith(target.label);
         }
         const elapsed = performance.now() - start;
-        samples.push({ elapsed, ok: response.ok && ok, hit: response.headers.get('x-cache') === 'HIT', bytes });
+        samples.push({ elapsed, ok: response.ok && ok, hit: response.headers.get('x-cache') === 'HIT', bytes, size: target.size });
       } catch {
-        samples.push({ elapsed: performance.now() - start, ok: false, hit: false });
+        samples.push({ elapsed: performance.now() - start, ok: false, hit: false, size: target.size });
       }
     };
 
     const matrix = products ? [[0, 0, [10, 25]]]
-      : mixed ? [[0, 0, [25]]]
+      : mixed || sweep ? [[0, 0, [25]]]
       : repeats ? [[0, 0, [25, 100]], [4, 0, [25]], [1, 5, [25]]]
       : process.env.PERF_STEADY === 'yes'
       ? [[0, 0, [...Array(16).fill(25)]]]
       : [[0, 0, [10, 25, 50, 100]], [4, 0, [25]], [1, 5, [25]]];
     const trials = products ? ['legacy','filtered','filtered','legacy','filtered','legacy','legacy','filtered']
+      : sweep ? ['off','redis','local','local','redis','off']
       : repeats ? ['off','redis','local','local','redis','off','redis','off','local','local','off','redis']
       : ['off', 'redis'];
     for (const [pgDelay, redisDelay, levels] of matrix) {
@@ -152,7 +155,16 @@ async function run() {
             const warmups = [];
             for (let i = 0; i < 10; i++) await request(i, warmups, mode);
             assert.ok(warmups.every(measure => measure.ok));
-            for (const clients of levels) {
+            const levelsWithShares = levels.flatMap(clients => (sweep ? [0,10,30,60] : [null])
+              .map(share => ({ clients, share })));
+            for (const { clients, share } of levelsWithShares) {
+              const groupWarmups = sweep ? [] : warmups;
+              if (sweep) {
+                await db.query('UPDATE components SET config = config WHERE id = ANY($1::uuid[])',
+                  [targets.map(target => target.item)]);
+                for (let i = 0; i < 10; i++) await request(i, groupWarmups, mode);
+                assert.ok(groupWarmups.every(measure => measure.ok));
+              }
               const before = await metrics();
               const startRedis = await redisStats(redis);
               const measurements = [];
@@ -170,14 +182,18 @@ async function run() {
               const start = performance.now();
               try {
                 await Promise.all(Array.from({length:clients}, (_, i) => (async () => {
-                  for (let n = 0; n < 3; n++) {
-                    if (mixed && (i === 0 || (i === 1 && n === 0))) {
+                  for (let n = 0; n < (sweep ? 12 : 3); n++) {
+                    const seq = n*clients+i;
+                    const sweepWrite = sweep && seq*37%100 < share;
+                    if (sweepWrite || (mixed && (i === 0 || (i === 1 && n === 0)))) {
                       const writeStart = performance.now();
+                      const target = targets[sweep ? seq%targets.length : i];
+                      const revision = sweep ? trial*300+seq : trial*3+n;
                       await db.query(`UPDATE components SET config = jsonb_set(config, '{revision}', to_jsonb($2::int))
-                        WHERE id = $1`, [targets[i].item, trial * 3 + n]);
+                        WHERE id = $1`, [target.item, revision]);
                       writes.push(performance.now() - writeStart);
                     }
-                    await request(i + n, measurements, mode);
+                    if (!sweepWrite) await request(i + n, measurements, mode);
                   }
                 })()));
               } finally { clearInterval(timer); }
@@ -188,6 +204,12 @@ async function run() {
               const quantile = p => +times[Math.ceil(times.length*p)-1].toFixed(1);
               const cpuMs = (after.cpu.user + after.cpu.system - before.cpu.user - before.cpu.system) / 1000;
               const mib = bytes => +(bytes / 1_048_576).toFixed(1);
+              const bySize = sweep ? targets.map(({ size }) => {
+                const group = measurements.filter(item => item.size === size);
+                const values = group.map(item => item.elapsed).sort((a,b) => a-b);
+                return { size, requests: group.length, hits: group.filter(item => item.hit).length,
+                  errors: group.filter(item => !item.ok).length, p95: values[Math.ceil(values.length*.95)-1] };
+              }) : undefined;
               console.log(JSON.stringify({
                 enabled, mode, trial, pgDelay, redisDelay, clients, requests: times.length,
                 p50: quantile(.50), p95: quantile(.95), p99: quantile(.99), rps: +(times.length * 1000/duration).toFixed(1),
@@ -197,7 +219,8 @@ async function run() {
                 responseBytes: measurements.reduce((total, item) => total + (item.bytes ?? 0), 0),
                 redisCommands: endRedis.commands - startRedis.commands - 1,
                 redisTrafficBytes: endRedis.traffic - startRedis.traffic,
-                redisMemoryBytes: endRedis.memory, coldMs: +warmups[0].elapsed.toFixed(1),
+                redisMemoryBytes: endRedis.memory, coldMs: +groupWarmups[0].elapsed.toFixed(1),
+                ...(sweep ? { share, writes:writes.length, writeMaxMs:writes.length ? Math.max(...writes) : null, bySize } : {}),
                 ...(mixed ? { writes: writes.length, writeMaxMs: +Math.max(...writes).toFixed(1) } : {}),
               }));
             }
