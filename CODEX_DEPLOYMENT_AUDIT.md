@@ -70,3 +70,7 @@ A katalóguscache és a lokális réteg külön kapcsolóval engedélyezhető. A
 ## 15. fázis
 
 A readiness függő PostgreSQL-lekérdezésnél egy közös határidőt használ. A helyi TCP-proxy, Redis-pause és API-újraindítás mérési eredményei az AUD-084 pontban szerepelnek. [Tartós stabilitási audit](CODEX_LONG_TERM_STABILITY_AUDIT.md)
+
+## 29. fázis
+
+Az AUD-174–180 a záró típusbiztonsági javításokat, az aktuális lint- és lefedettségi mérést, a célzott regressziót és a projektgazdai kiadási előfeltételeket rögzíti. [Kiadási jelentés](CODEX_FINAL_RELEASE_PREPARATION.md)

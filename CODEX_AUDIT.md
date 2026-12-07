@@ -425,3 +425,7 @@ Az AUD-162–167 a három cache-beállítás helyi terhelését, az izolált szo
 ## 28. fázis
 
 Az AUD-168–173 a típusbiztonsági változásokat, az aktuális lint- és coverage-méréseket, a visszavont és eltávolított munkatárs írási próbáit, valamint a célzott cache-, Builder-, checkout- és katalógusregressziót követi. [Típusbiztonsági és lefedettségi audit](CODEX_FINAL_TYPE_SAFETY_AND_COVERAGE_AUDIT.md)
+
+## 29. fázis
+
+Az AUD-174–180 a záró típusbiztonsági javításokat, az aktuális lint- és lefedettségi mérést, a célzott regressziót és a projektgazdai kiadási előfeltételeket rögzíti. [Kiadási jelentés](CODEX_FINAL_RELEASE_PREPARATION.md)

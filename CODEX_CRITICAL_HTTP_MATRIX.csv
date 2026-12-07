@@ -28,3 +28,5 @@ admin,switching log tab with pending webhook fetch,abort,PASS,browser-functional
 products,superseded coupon picker search,slow and stale,PASS,browser-accessibility.cjs
 checkout,guest mutation without session,401,N/A,Guest COD checkout accepts unauthenticated customers
 builder,guest draft publication,public mutation,N/A,Builder requires a merchant or admin
+system-settings,invalid mixed update,400,PASS,AUD-175 PostgreSQL Redis E2E verified unchanged settings after rejection
+store,null optional slug on update,200,PASS,AUD-174 PostgreSQL Redis E2E verified unchanged published slug

@@ -143,3 +143,7 @@ A fennmaradó adósság elsősorban a legacy listák típusain, a nagyobb fronte
 - Helyi HTTP és séma `npm run db:migrate`, `npm run db:check-schema`, `E2E_ROUTE_REPORT=1 npm run test:e2e -- --runInBand`.
 - A kétpéldányos vegyes terhelés és az önálló cache-próba környezete, seedje és előfeltételei a 27. fázis mérési leírásában szerepelnek. [Reprodukció](CODEX_FINAL_LOAD_AND_STABILITY_AUDIT.md#reprodukció)
 - A késleltetési és kliensmátrix friss elkülönített fixture-rel futtatható. A backend könyvtárban a parancs `PERF_SYNTHETIC=yes node test/performance/catalog-load.cjs`. [Tesztkörnyezet](CODEX_ADVANCED_STABILITY_AUDIT.md)
+
+## 29. fázis
+
+Az AUD-174–180 a záró típusbiztonsági javításokat, az aktuális lint- és lefedettségi mérést, a célzott regressziót és a projektgazdai kiadási előfeltételeket rögzíti. [Kiadási jelentés](CODEX_FINAL_RELEASE_PREPARATION.md)

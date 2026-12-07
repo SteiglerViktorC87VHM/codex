@@ -95,3 +95,7 @@ A forrásváltozás GitHub Actions Verify futása az újrapróbálkozáson siker
 ## 28. fázis
 
 Az ismételt ESLint-mérésben az alkalmazáskód nem formázási jelzései a backendben 638-ról 266-ra, a frontendben 182-ről 180-ra csökkentek. A backend alkalmazáskód explicit `any` száma 143-ról 82-re csökkent. A külön mért tesztkód, a megmaradt React hook-jelzések és a legacy listák típusadóssága is szerepelnek az AUD-168–173 jelentésben. [Típusbiztonsági és lefedettségi audit](CODEX_FINAL_TYPE_SAFETY_AND_COVERAGE_AUDIT.md)
+
+## 29. fázis
+
+Az AUD-174–180 a záró típusbiztonsági javításokat, az aktuális lint- és lefedettségi mérést, a célzott regressziót és a projektgazdai kiadási előfeltételeket rögzíti. [Kiadási jelentés](CODEX_FINAL_RELEASE_PREPARATION.md)

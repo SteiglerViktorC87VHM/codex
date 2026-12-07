@@ -99,3 +99,18 @@ Az AUD-162–167 pontokban a három, egyenként 30 perces helyi vegyes futás, a
 ## 28. fázis
 
 A helyi unit és PostgreSQL–Redis regresszió, mindkét production build és TypeScript-ellenőrzés, valamint a friss és ismételt migráció és a sémaegyezés sikerült. Új migráció nincs. A backend production audit öt alacsony találata kompatibilis automatikus javításra vár. A frontend production audit tiszta. A tényleges hosztolt kapacitás, a szolgáltatói tesztfiókok és a nyitott delegálási kombinációk külön elfogadási pontok maradnak. [Mérések és fennmaradó pontok](CODEX_FINAL_TYPE_SAFETY_AND_COVERAGE_AUDIT.md)
+
+## 29. fázis – Hosztolt kiadási sorrend
+
+| Lépés | Beállítás és ellenőrzés |
+| --- | --- |
+| 1. Verzió és CI | Ugyanazt a SHA-t ellenőrizd a normál Verify, a teljes Chromium, a Firefox és a WebKit futásában. A kiadási jelölt külön staging környezetet használjon. |
+| 2. Neon | A backend `DATABASE_URL` értéke az adott Neon környezet runtime kapcsolata. A `DATABASE_MIGRATION_URL` közvetlen kapcsolat. Használj ellenőrzött TLS-t (`DATABASE_SSL_MODE=verify-full`) és `DATABASE_SYNCHRONIZE=false` beállítást. Mérd a csatlakozásokat minden backendpéldány és migrációs feladat mellett. A jelenlegi adapterben nincs környezeti poolméret-kapcsoló. A példányszámot a Neon-limit és a mért kapcsolathasználat alapján hagyd jóvá. |
+| 3. Upstash | `REDIS_URL` hitelesített `rediss://` URI-val, elkülönített adatbázissal. Ellenőrizd a readiness, belépés és helyreállás válaszát. Kövesd a kapcsolat- és kvótaterhelést. A production `CATALOG_CACHE_ENABLED` és `CATALOG_LOCAL_CACHE_ENABLED` alapból kikapcsolt. |
+| 4. Railway runtime | A gyökér `Backend`, a build a meglévő Dockerfile. `NODE_ENV=production`, szolgáltatói `PORT`, HTTPS `BACKEND_URL` és `FRONTEND_URL`. Mérd fel a tényleges proxyláncot a `TRUST_PROXY_HOPS` értékéhez. Ellenőrizd az engedélyezett és eltérő CORS origint. A health check `/health/ready`. |
+| 5. Titkok és szolgáltatók | Adj külön 32 karakternél hosszabb `JWT_SECRET` értéket. A `PLUGIN_CONFIG_ACTIVE_KEY` mutasson a titoktárban tárolt `PLUGIN_CONFIG_KEYS` egyik 32 bájtos kulcsára. Add meg a megfelelő `STRIPE_SECRET_KEY` és `STRIPE_WEBHOOK_SECRET` értékeket, valamint a `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_SECURE` beállításokat. SMTP-hitelesítésnél a `SMTP_USER` és `SMTP_PASS` párban szükséges. A Billingo API-kulcs és dokumentumtömb a megfelelő bolt titkosított pluginbeállítása. |
+| 6. Mentés és API | Készíts mentést, gyakorold a visszaállítást elkülönített klónra. Egyetlen migrációs feladattal futtasd a `db:migrate` és `db:check-schema` parancsot a jelölt image-ből. Readiness 200 és megfelelő naplók után ellenőrizd az API üzleti próbáit. |
+| 7. Vercel | A gyökér `Frontend/modular-ecommerce`, Next.js és Node 24. Build előtt add meg a staging `NEXT_PUBLIC_API_URL` és `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` értékét. Ellenőrizd a HTTPS-t, a CSP-t, a dinamikus útvonalakat és a Stripe-kéréseket. A buildváltozók cseréjéhez új build kell. |
+| 8. Visszaállás és kiadási döntés | Gyakorold az előző, adatbázissal kompatibilis API és Vercel build visszaállítását. Sérült adatállapotnál a próbával ellenőrzött mentésből állíts vissza elkülönítve. Csak projektgazdai szolgáltatói próba, kulcsrotáció és staging elfogadás után válts éles forgalmat. |
+
+A telepítési beállítások kódoldali ellenőrzésen alapulnak. A valódi Vercel, Railway, Neon és Upstash konfiguráció, valamint a szerződéses szolgáltatói próba a projektgazdai átvétel része. [Sorrendben végrehajtható elfogadás](MANUAL_ACCEPTANCE_TEST.md#a-kiadásjelölt-átvételi-sorrendje) · [Kiadási jelentés](CODEX_FINAL_RELEASE_PREPARATION.md)

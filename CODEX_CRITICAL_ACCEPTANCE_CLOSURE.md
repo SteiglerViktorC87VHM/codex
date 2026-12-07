@@ -76,3 +76,7 @@ A teljes szerepkörös írási és pénzügyi keresztmátrix, a rendelés-vissza
 - **H-REAL-DEVICE.** Fizikai Safari/iPhone eszközön ellenőrizd a kattintást, érintéses méretezést és checkoutot.
 
 A commitonkénti normál és teljes Chromium-, Firefox- és WebKit-futások a fejlesztési ág Verify oldalán követhetők. [GitHub Actions](https://github.com/SteiglerViktorC87VHM/codex/actions/workflows/verify.yml?query=branch%3Acodex%2Faudit-phase-3)
+
+## 29. fázis
+
+Az AUD-174–180 a záró típusbiztonsági javításokat, az aktuális lint- és lefedettségi mérést, a célzott regressziót és a projektgazdai kiadási előfeltételeket rögzíti. [Kiadási jelentés](CODEX_FINAL_RELEASE_PREPARATION.md)

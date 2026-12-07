@@ -4,7 +4,7 @@ A lépések elkülönített helyi adatokhoz valók. A pontosan ellenőrzött kö
 
 ## 1. Előfeltételek és letöltés
 
-Szükséges a Git, a Node.js 24, az npm, valamint a Docker és a Docker Compose v2. A repository `.nvmrc` fájlja rögzíti az ellenőrzött Node verziót. Windowson Docker Desktopot Linux konténerekkel indíts. A Docker daemon elérhetőségét a `docker info` paranccsal ellenőrizheted. Linuxon vagy macOS-en telepített nvm mellett a klónozás után az `nvm install && nvm use` felveszi a repository verzióját.
+Szükséges a Git, a `.nvmrc` szerinti Node.js 24.22.3 és a hozzá tartozó npm 11.19.1, valamint a Docker és a Docker Compose v2. Windowson Docker Desktopot Linux konténerekkel indíts. A Docker daemon elérhetőségét a `docker info` paranccsal ellenőrizheted. Linuxon vagy macOS-en telepített nvm mellett a klónozás után az `nvm install && nvm use` felveszi a repository verzióját.
 
 ```sh
 git clone --branch codex/audit-phase-3 --single-branch https://github.com/SteiglerViktorC87VHM/codex.git
@@ -14,7 +14,7 @@ npm --version
 docker compose version
 ```
 
-A fenti parancsok PowerShellben is használhatók.
+PowerShellben a verziót `npm.cmd --version` paranccsal ellenőrizd. Az alábbi Bash-blokkokban `npm` és `npx`, PowerShellben `npm.cmd` és `npx.cmd` használható a PowerShell szkriptházirend módosítása nélkül.
 
 ## 2. PostgreSQL, Redis és helyi levélfogadó
 
@@ -56,10 +56,30 @@ npm ci
 npm run build
 npm run db:migrate
 npm run db:check-schema
+npm run db:migrate
 npm run start:prod
 ```
 
-A fenti parancsok mindkét shellben működnek. A `start:prod` a lefordított backendet a helyi `.env` beállításaival futtatja. Forrásmódosítás közbeni automatikus újraindításhoz használható az `npm run start:dev`.
+Az üres adatbázison nyolc migráció alkalmazása, majd a sémaegyezés és az ismételt futásnál nulla új migráció a várt eredmény. A PostgreSQL-szerepnek létre kell tudnia hozni az `uuid-ossp` bővítményt, vagy egy adatbázis-adminisztrátor készítse elő. A `start:prod` a lefordított backendet a helyi `.env` beállításaival futtatja. Forrásmódosítás közbeni automatikus újraindításhoz használható az `npm run start:dev`.
+
+A pluginkonfiguráció titkosításához használj egyedi kulcsazonosítót és 32 véletlen bájtot. Bash és PowerShell alatt egyaránt fut:
+
+```sh
+node -e "console.log(JSON.stringify({local:require('node:crypto').randomBytes(32).toString('base64url')}))"
+```
+
+Írd a helyi `.env` fájlba a `PLUGIN_CONFIG_ACTIVE_KEY=local` beállítást és a generált JSON-t a `PLUGIN_CONFIG_KEYS` értékeként. A fájl maradjon a helyi gépen. Meglévő titkosított konfigurációk megnyitásához és mentésből visszaállításához őrizd meg a hozzájuk tartozó kulcsokat. [Rotáció](Backend/README.md#a-plugintelepítési-konfiguráció-titkosítása)
+
+PowerShell backendparancsok a konfiguráció elkészítése után:
+
+```powershell
+npm.cmd ci
+npm.cmd run build
+npm.cmd run db:migrate
+npm.cmd run db:check-schema
+npm.cmd run db:migrate
+npm.cmd run start:prod
+```
 
 ## 4. Frontend
 
@@ -78,9 +98,9 @@ PowerShell alatt:
 ```powershell
 Set-Location Frontend/modular-ecommerce
 Copy-Item .env.example .env.local
-npm ci
-npm run build
-npm run start -- --port 3001
+npm.cmd ci
+npm.cmd run build
+npm.cmd run start -- --port 3001
 ```
 
 A `NEXT_PUBLIC_API_URL=http://localhost:3000` az alapértelmezett. A szerverhez igazított URL-változtatás után készíts új frontend buildet. A fejlesztői frontend indítható az `npm run dev -- --port 3001` paranccsal is.
@@ -120,8 +140,8 @@ PowerShell:
 $env:DATABASE_NAME = 'modular_ecommerce_test'
 $env:REDIS_PORT = '6380'
 $env:E2E_ROUTE_REPORT = '1'
-npm run db:migrate
-npm run test:e2e -- --runInBand
+npm.cmd run db:migrate
+npm.cmd run test:e2e -- --runInBand
 Remove-Item Env:DATABASE_NAME, Env:REDIS_PORT, Env:E2E_ROUTE_REPORT
 ```
 
@@ -146,7 +166,7 @@ PowerShell:
 ```powershell
 $pw = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
 New-Item -ItemType Directory -Path $pw | Out-Null
-npm install --prefix $pw --no-save playwright@1.65.1 axe-core@4.11.2
+npm.cmd install --prefix $pw --no-save playwright@1.65.1 axe-core@4.11.2
 node "$pw/node_modules/playwright/cli.js" install chromium
 $env:PLAYWRIGHT_PACKAGE = "$pw/node_modules/playwright"
 $env:AXE_SCRIPT = "$pw/node_modules/axe-core/axe.min.js"
@@ -161,6 +181,13 @@ node test/browser-accessibility.cjs
 ```
 
 Az admin Chromium-esetekhez add át a helyi adminjelszót `SMOKE_ADMIN_PASSWORD` környezeti változóként. A CI CSP-ellenőrzésének helyi futtatásához állítsd a frontend `.env.local` fájljában a `CSP_ENFORCE=true` értéket, futtasd újra a buildet, indítsd újra a frontendet és add át a böngészőtesztnek a `SMOKE_CSP_ENFORCE=yes` értéket. A futások szintetikus boltokat és rendeléseket hagynak az adatbázisban. Az elfogadási lépéseket a [kézi ellenőrzőlista](MANUAL_ACCEPTANCE_TEST.md) vezeti végig.
+
+## Meglévő adatbázis biztonságos frissítése
+
+1. Jegyezd fel a jelenlegi commitot és a céladatbázist. Készíts titkosított pillanatképet vagy `pg_dump -Fc` mentést. Azonos PostgreSQL-főverzióval próbáld visszaállítani elkülönített adatbázisba, majd ellenőrizd a rekordszámokat és a szükséges archív pluginkulcsokat.
+2. Buildeld a kiadásjelölt backendet. A visszaállított másolatban futtasd a `db:status`, `db:migrate` és `db:check-schema` parancsokat. Migrációs előzmény nélküli, korábbi sémánál a másolaton próbáld ki először a `db:adopt-baseline` parancsot, és vizsgáld ki az esetleges eltérést.
+3. Ellenőrizd a mintarekordokat és a readiness végpontot, majd futtasd ismét a migrációt. Várt eredmény nulla új migráció és változatlan üzleti adatok. Tervezz karbantartási ablakot, ha a migráció írási zárolással járhat.
+4. A jóváhagyott átállásnál állíts le minden párhuzamos migrációs feladatot és használd a kijelölt céladatbázist. A `DATABASE_SYNCHRONIZE` értéke legyen `false`. Visszaállításkor a klónon ellenőrzött mentésre és a hozzá kompatibilis alkalmazásverzióra válts. [Adatbázis-üzemeltetés](Backend/README.md#postgresql-migráció-és-helyreállítás)
 
 ## Gyakori hibák
 

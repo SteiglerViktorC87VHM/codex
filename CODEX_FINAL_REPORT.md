@@ -132,3 +132,7 @@ A három cache-konfiguráció egyenként több mint 30 perc folyamatos helyi veg
 ## 28. fázis
 
 A Billingo, Stripe és checkout válaszain célzott futásidejű típusellenőrzés került be. A visszavont vagy eltávolított munkatárs régi tokenjével kilenc műveletet ellenőriztünk mindkét állapotban, adatbázis- és szolgáltatói mellékhatás nélkül. A rendszer több kritikus modulja továbbra sem éri el a 85%-os ág-célt. A célzott katalóguspróbák 100 párhuzamos kliensnél változó válaszidőt adtak. [Típusbiztonsági és lefedettségi audit](CODEX_FINAL_TYPE_SAFETY_AND_COVERAGE_AUDIT.md)
+
+## 29. fázis
+
+Az AUD-174–180 a záró típusbiztonsági javításokat, az aktuális lint- és lefedettségi mérést, a célzott regressziót és a projektgazdai kiadási előfeltételeket rögzíti. [Kiadási jelentés](CODEX_FINAL_RELEASE_PREPARATION.md)
