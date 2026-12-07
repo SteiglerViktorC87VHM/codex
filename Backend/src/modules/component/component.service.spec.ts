@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import {
+  BadRequestException,
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
@@ -142,6 +143,16 @@ describe('ComponentService', () => {
     await expect(
       service.findOne('unknown-component'),
     ).rejects.toThrow(NotFoundException);
+  });
+
+  it.each([
+    { type: 'TEXT', order: '0' },
+    { type: 'EMPTY_BOX', config: { children: [null] } },
+    { type: 'EMPTY_BOX', config: { children: [{ id: 'child', type: ' ' }] } },
+  ])('rejects invalid bulk input before a transaction or cache invalidation', async component => {
+    await expect(service.syncByPage(pageId, [component], owner)).rejects.toBeInstanceOf(BadRequestException);
+    expect(transaction).not.toHaveBeenCalled();
+    expect(cacheMock.del).not.toHaveBeenCalled();
   });
 
   it('UT-BLD-03: should synchronize components and preserve their configuration', async () => {

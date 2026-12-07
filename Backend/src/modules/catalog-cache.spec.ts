@@ -48,6 +48,40 @@ describe('optional local catalog cache', () => {
     expect(markHit).toHaveBeenCalledTimes(3);
   });
 
+  it('does not contact Redis for a scope without a database revision', async () => {
+    query.mockResolvedValue([]);
+    expect(await cache.read(scope, load, markHit)).toEqual(['database']);
+    expect(mockRedis.get).not.toHaveBeenCalled();
+    expect(markHit).not.toHaveBeenCalled();
+  });
+
+  it.each(['invalid JSON', '{"not":"an array"}'])('uses the database for a malformed payload %s', async value => {
+    mockRedis.get.mockResolvedValue(value);
+    expect(await cache.read(scope, load, markHit)).toEqual(['database']);
+    expect(markHit).not.toHaveBeenCalled();
+    mockRedis.get.mockResolvedValue('["recovered"]');
+    expect(await cache.read(scope, load, markHit)).toEqual(['recovered']);
+  });
+
+  it('returns fresh reads during a Redis deadline and retries after the backoff', async () => {
+    jest.useFakeTimers({ now: 10_000 });
+    try {
+      mockRedis.get.mockReturnValueOnce(new Promise<never>(() => undefined));
+      const first = cache.read(scope, load, markHit);
+      await jest.advanceTimersByTimeAsync(180);
+      expect(await first).toEqual(['database']);
+      expect(await cache.read(scope, load, markHit)).toEqual(['database']);
+      expect(mockRedis.get).toHaveBeenCalledTimes(1);
+      expect(markHit).not.toHaveBeenCalled();
+
+      await jest.advanceTimersByTimeAsync(750);
+      mockRedis.get.mockResolvedValue('["recovered"]');
+      expect(await cache.read(scope, load, markHit)).toEqual(['recovered']);
+      expect(query).toHaveBeenCalledTimes(2);
+      expect(markHit).toHaveBeenCalledTimes(1);
+    } finally { jest.useRealTimers(); }
+  });
+
   it('expires entries without renewing them on hits', async () => {
     const now = jest.spyOn(Date, 'now').mockReturnValue(10_000);
     await cache.read(scope, load, markHit);
