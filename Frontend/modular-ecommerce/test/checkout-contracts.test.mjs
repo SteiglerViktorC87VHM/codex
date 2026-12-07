@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { checkoutAction, finishCheckout, getCheckoutKey, hasCheckoutKey } from '../src/app/shop/[storeId]/checkout/checkout-attempt.ts';
+import { checkoutAction, parseCheckoutOrder, parseCheckoutStore, checkoutPriceUpdates, finishCheckout, getCheckoutKey, hasCheckoutKey } from '../src/app/shop/[storeId]/checkout/checkout-attempt.ts';
 import { canAcceptCouponResponse, couponCartKey, couponQuoteKey, currentCouponQuote, parseCouponQuote } from '../src/app/shop/[storeId]/checkout/coupon-preview.ts';
 
 function localStorage() {
@@ -69,4 +69,30 @@ test('rejects invalid quote totals, currencies represented as text, and response
     { valid: false }, { code: 'OTHER' }, { finalTotal: 1081 }, { finalTotal: 1080.1 },
     { subtotal: '1200' }, { discountAmount: 1500 }, { discountValue: Infinity },
   ]) assert.throws(() => parseCouponQuote({ ...input, ...patch }, input.code), /érvénytelen/);
+});
+
+test('checkout preserves valid decimal totals and rejects malformed persisted orders', () => {
+  const order = { id: 'fixture', total: '1200.00', paymentMethod: 'card', status: 'PENDING' };
+  assert.deepEqual(parseCheckoutOrder(order), {
+    id: 'fixture', total: 1200, action: 'pay', guestCheckoutToken: undefined,
+  });
+  assert.throws(() => parseCheckoutOrder({ ...order, total: true }), /végösszege/);
+  assert.throws(() => parseCheckoutOrder({ ...order, id: 12 }), /azonosítója/);
+  assert.throws(() => parseCheckoutOrder({ ...order, status: [] }), /nem folytatható/);
+});
+
+test('only usable store identities and nonnegative price updates enter checkout state', () => {
+  assert.deepEqual(parseCheckoutStore({ id: 'store', name: 'Fixture', unused: 1 }), { id: 'store', name: 'Fixture' });
+  assert.throws(() => parseCheckoutStore({ id: 1, name: 'Fixture' }), /bolt válasza/);
+  const valid = { productId: 'item', unitPrice: 42 };
+  assert.deepEqual(checkoutPriceUpdates([valid, null, { productId: 'bad', unitPrice: -1 }, { unitPrice: 2 }]), [valid]);
+  assert.deepEqual(checkoutPriceUpdates(null), []);
+});
+
+test('coupon previews discard malformed optional amounts', () => {
+  const result = parseCouponQuote({ ...input, eligibleSubtotal: 'invalid', eligibleUnitsCount: -1 }, input.code);
+  assert.equal(result.eligibleSubtotal, undefined);
+  assert.equal(result.eligibleUnitsCount, undefined);
+  const valid = parseCouponQuote({ ...input, eligibleSubtotal: 1200, eligibleUnitsCount: 2 }, input.code);
+  assert.deepEqual([valid.eligibleSubtotal, valid.eligibleUnitsCount], [1200, 2]);
 });

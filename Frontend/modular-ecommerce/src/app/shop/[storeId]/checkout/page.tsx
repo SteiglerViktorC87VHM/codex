@@ -6,14 +6,11 @@ import { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { loadStripe } from '@stripe/stripe-js';
 import { Elements, CardElement, useStripe, useElements } from '@stripe/react-stripe-js';
-import { getCheckoutKey, finishCheckout, checkoutAction, hasCheckoutKey } from './checkout-attempt';
+import { getCheckoutKey, finishCheckout, hasCheckoutKey, parseCheckoutOrder, parseCheckoutStore, checkoutPriceUpdates, responseFields, type CheckoutStore, type PriceUpdate } from './checkout-attempt';
 import { couponCartKey, couponQuoteKey, currentCouponQuote, parseCouponQuote, canAcceptCouponResponse, type AppliedCoupon } from './coupon-preview';
 
 const stripeKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
 const stripePromise = stripeKey ? loadStripe(stripeKey).catch(() => null) : Promise.resolve(null);
-
-type CheckoutStore = { id: string; name: string };
-type PriceUpdate = { productId: string; unitPrice: number };
 
 function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: {
   storeData: CheckoutStore;
@@ -98,7 +95,7 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ storeId: resolvedStoreId, code: selectedCode, items: cartItems }),
     }).then(async res => {
-      const data = await res.json();
+      const data = responseFields(await res.json());
       if (!accept()) return;
       if (!res.ok) throw new Error(typeof data?.message === 'string' ? data.message : 'A kupon nem érvényes a kosárra.');
       setQuote({ key: quoteKey, data: parseCouponQuote(data, selectedCode), error: null });
@@ -184,9 +181,10 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: {
       });
 
       if (!response.ok) {
-        const errData = await response.json().catch(() => null);
+        const errData = responseFields(await response.json().catch(() => null));
         if (errData?.code === 'CHECKOUT_TOTAL_CHANGED') {
-          if (Array.isArray(errData.prices)) updatePrices(errData.prices);
+          const prices = checkoutPriceUpdates(errData.prices);
+          if (prices.length) updatePrices(prices);
           ++requestVersion.current;
           setRevision(v => v + 1);
           setInputError('Az összeg megváltozott. Ellenőrizd az új végösszeget, majd erősítsd meg ismét.');
@@ -202,17 +200,15 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: {
           setRevision(v => v + 1);
           setInputError(typeof errData?.message === 'string' ? errData.message : 'A rendelés nem hozható létre. Ellenőrizd a kupont.');
         }
-        throw new Error(response.status === 409 ? 'A korábbi vásárlási kísérlet adatai eltérnek. Állítsd vissza az eredeti adatokat, vagy egyeztess a bolttal.' : errData?.message || 'Hiba történt a rendelés létrehozásakor.');
+        throw new Error(response.status === 409 ? 'A korábbi vásárlási kísérlet adatai eltérnek. Állítsd vissza az eredeti adatokat, vagy egyeztess a bolttal.' : (typeof errData.message === 'string' && errData.message) || 'Hiba történt a rendelés létrehozásakor.');
       }
 
-      const createdOrder = await response.json().catch(() => {
+      const orderPayloadFromServer: unknown = await response.json().catch(() => {
         throw new Error('A rendelés válasza nem olvasható. A mentés eredménye bizonytalan.');
       });
-      const serverFinalTotal = Number(createdOrder?.total);
-      if (createdOrder?.total == null || !Number.isSafeInteger(serverFinalTotal) || serverFinalTotal < 0) throw new Error('A rendelés mentett végösszege érvénytelen.');
-
-      if (!createdOrder?.id) throw new Error('Hiányzik a rendelés azonosítója.');
-      if (checkoutAction(createdOrder) === 'pay') {
+      const createdOrder = parseCheckoutOrder(orderPayloadFromServer);
+      const serverFinalTotal = createdOrder.total;
+      if (createdOrder.action === 'pay') {
         // Recovery always uses the saved order amount, not the new preview.
         if ((resumeOnly || serverFinalTotal !== payableTotal) &&
             !window.confirm(`A mentett rendelés fizetendő összege ${serverFinalTotal.toLocaleString('hu-HU')} Ft. Folytatod a fizetést?`)) {
@@ -241,14 +237,14 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: {
         });
 
         if (!payRes.ok) {
-          const errorData = await payRes.json().catch(() => null);
-          if ([400, 401, 403, 409].includes(payRes.status) && errorData?.message) {
+          const errorData = responseFields(await payRes.json().catch(() => null));
+          if ([400, 401, 403, 409].includes(payRes.status) && typeof errorData.message === 'string' && errorData.message) {
             throw new Error(errorData.message);
           }
           throw new Error('Nem sikerült kapcsolódni a fizetési szerverhez.');
         }
 
-        const { clientSecret } = await payRes.json();
+        const { clientSecret } = responseFields(await payRes.json());
 
         if (typeof clientSecret !== 'string' || !clientSecret) throw new Error('Hiányzó fizetési azonosító.');
         // Elveszett válasz után az előző PaymentIntent már sikeres is lehet.
@@ -279,7 +275,7 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: {
       completed = true;
 
       router.push(userId ? '/customer/dashboard' : `/shop/${storeId}`);
-    } catch (err: any) {
+    } catch (err: unknown) {
       setRetryMessage('A vásárlási azonosító megmarad. Ugyanezekkel az adatokkal próbáld újra. Bizonytalan fizetésnél ne indíts új rendelést.');
       setCheckoutError(err instanceof TypeError
         ? 'Megszakadt a kapcsolat. Próbáld újra ugyanazokkal az adatokkal.'
@@ -553,13 +549,13 @@ export default function CheckoutPage() {
       try {
         const bySlugRes = await fetch(`${API_URL}/store/by-slug/${storeParam}?includeProducts=false`, { signal });
         if (bySlugRes.ok) {
-          const data = await bySlugRes.json();
+          const data = parseCheckoutStore(await bySlugRes.json());
           if (!signal.aborted) setStoreData(data);
           return;
         }
         const byIdRes = await fetch(`${API_URL}/store/${storeParam}?includeProducts=false`, { signal });
         if (byIdRes.ok) {
-          const data = await byIdRes.json();
+          const data = parseCheckoutStore(await byIdRes.json());
           if (!signal.aborted) setStoreData(data);
         } else if (!signal.aborted) setStoreError(true);
       } catch {
