@@ -1,8 +1,11 @@
 'use client';
 import { catalogCardIds } from '@/src/lib/catalog-card-ids';
-import { builderImageUrl, componentToBlock, type PageBlock, type StoredComponent } from '@/src/lib/builder-blocks';
+import { builderImageUrl, builderVideoUrl, componentToBlock, type PageBlock, type StoredComponent } from '@/src/lib/builder-blocks';
+import { managedBlockStyle, managedCanvasHeight, productGridLayout } from '@/src/lib/builder-layout';
 import { contrastingText } from '@/src/lib/contrast';
 import { addCartProduct, cartStorageKey, readCart, type CartItem, type CartProduct } from '@/src/lib/cart-storage';
+import StoreReviews from '@/src/components/StoreReviews';
+import Link from 'next/link';
 import CartDrawer from '@/src/components/CartDrawer';
 import { API_URL } from "../../../lib/api-base";
 import { StorefrontTitle } from "../../../components/StorefrontTitle";
@@ -197,6 +200,7 @@ function PublicShop({ storeId }: { storeId: string }) {
 
   const renderBlock = (block: PageBlock, isNested = false) => {
     const imageUrl = builderImageUrl(block.content.url);
+    const grid = productGridLayout(block.styles.textAlign);
     const leadingImage = !isNested && pageBlocks[0]?.id === block.id;
     const bgStyle = block.styles?.backgroundColor === 'transparent' ? 'transparent' : block.styles?.backgroundColor;
     const alignClass = block.styles?.textAlign === 'left' ? 'justify-start items-start text-left' : block.styles?.textAlign === 'right' ? 'justify-end items-end text-right' : 'justify-center items-center text-center';
@@ -215,7 +219,7 @@ function PublicShop({ storeId }: { storeId: string }) {
     };
 
     return (
-      <div key={block.id} style={{ ...blockStyle, color: automaticText }} className={`${isNested ? 'relative m-1 rounded-xl flex flex-col bg-white/5' : 'relative rounded-[2rem] flex flex-col w-full'}`}>
+      <div key={block.id} data-storefront-block={block.type} style={{ ...blockStyle, ...managedBlockStyle(block), color: automaticText }} className={`${isNested ? 'relative m-1 rounded-xl flex flex-col bg-white/5' : 'relative rounded-[2rem] flex flex-col w-full'}`}>
         {block.type === 'HERO' && (
           <header className={`relative py-12 px-4 sm:px-8 rounded-[2rem] w-full flex flex-col h-full ${alignClass}`}>
             {block.styles?.backgroundColor === 'transparent' && <div className="absolute inset-0" style={{ background: `linear-gradient(to bottom right, ${secondaryColor}, transparent)` }}></div>}
@@ -281,10 +285,10 @@ function PublicShop({ storeId }: { storeId: string }) {
         )}
 
         {block.type === 'PRODUCT_GRID' && (
-          <div className={`p-8 w-full h-full ${alignClass}`}>
-            <h3 className="text-4xl font-black mb-2 w-full">{block.content?.title}</h3>
-            <div className={`h-1.5 w-16 mb-8 rounded-full ${block.styles?.textAlign === 'center' ? 'mx-auto' : block.styles?.textAlign === 'right' ? 'ml-auto' : ''}`} style={{ backgroundColor: accent, color: accentText }}></div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 w-full">
+          <div className={grid.container}>
+            <h3 className={grid.title}>{block.content?.title}</h3>
+            <div className={grid.marker} style={{ backgroundColor: accent, color: accentText }}></div>
+            <div className={grid.cards}>
               {products.filter(p => block.content?.productIds?.includes(p.id)).map(p => {
                 const priceNum = Number(p.price);
                 const compareNum =
@@ -334,8 +338,18 @@ function PublicShop({ storeId }: { storeId: string }) {
           </div>
         )}
         
+        {block.type === 'REVIEWS' && <StoreReviews storeId={storeData.id} slug={storeId}
+          mode={block.content.reviewMode} products={block.content.productIds}
+          selected={block.content.reviewIds} columns={block.content.columns} heading={block.content.title} />}
+        {block.type === 'VIDEO' && <div className="p-4">
+          {builderVideoUrl(block.content.url) && <video src={builderVideoUrl(block.content.url)}
+            controls playsInline preload="none" className="mx-auto max-h-[60vh] max-w-full"
+            aria-label={block.content.caption || 'Videó'} />}
+          {block.content.caption && <p className="mt-2 text-center text-sm">{block.content.caption}</p>}
+        </div>}
+
         {block.type === 'EMPTY_BOX' && (
-          <div className="w-full h-full p-6 rounded-[2rem] relative">
+          <div className="relative isolate h-full w-full rounded-[2rem] p-6" style={{ minHeight: managedCanvasHeight(block.children ?? []) }}>
             {block.children?.map((child: any) => renderBlock(child, true))}
           </div>
         )}
@@ -346,7 +360,7 @@ function PublicShop({ storeId }: { storeId: string }) {
   return (
     <div className="min-h-screen font-sans flex flex-col transition-colors duration-500" style={{ backgroundColor: activeBgColor }}>
       {/* Vásárlói Fejléc */}
-      <div className="bg-black/60 text-white backdrop-blur-md border-b border-white/5 px-3 md:px-12 py-3 flex gap-3 justify-between items-center sticky top-0 z-40 shadow-md">
+      <div className="bg-black/60 text-white backdrop-blur-md border-b border-white/5 px-3 md:px-12 py-3 flex flex-wrap gap-3 justify-between items-center sticky top-0 z-40 shadow-md">
         <div className="flex min-w-0 items-center gap-2 sm:gap-4">
            <button type="button" aria-label={`${storeData.name} kezdőlap`} className="min-h-11 min-w-0 wrap-anywhere text-left" onClick={() => setCurrentPageId(pages[0]?.id)}>
              {logoUrl ? <img src={logoUrl} alt="" className="h-8 object-contain" /> : <span className="text-xl font-black tracking-tighter uppercase">{storeData.name}</span>}
@@ -354,6 +368,8 @@ function PublicShop({ storeId }: { storeId: string }) {
         </div>
         
         <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+          <Link className="rounded-full border border-white/20 px-2.5 py-2 text-[10px] font-bold hover:text-blue-300 sm:px-5"
+            href={`/shop/${encodeURIComponent(storeId)}/reviews`}>Értékelések</Link>
           <button 
             onClick={() => isLogged ? router.push('/customer/dashboard') : router.push(`/login?returnTo=/shop/${storeId}`)} 
             className="text-[10px] font-bold text-white hover:text-blue-400 uppercase border border-white/20 bg-white/5 px-2.5 sm:px-5 py-2 rounded-full transition-all"
@@ -389,7 +405,9 @@ function PublicShop({ storeId }: { storeId: string }) {
             <p className="text-xl font-black" style={{ color: contrastingText(activeBgColor) }}>Az oldal jelenleg üres.</p>
           </div>
         ) : (
-          pageBlocks.map(block => renderBlock(block))
+          <div className="relative isolate flex flex-col gap-8" style={{ minHeight: managedCanvasHeight(pageBlocks) }}>
+            {pageBlocks.map(block => renderBlock(block))}
+          </div>
         )}
       </main>
 

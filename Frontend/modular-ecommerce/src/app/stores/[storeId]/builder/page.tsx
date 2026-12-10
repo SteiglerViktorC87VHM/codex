@@ -6,6 +6,8 @@ import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 're
 import { useParams } from 'next/navigation';
 import ForbiddenAccess from '../../../../components/ForbiddenAccess';
 import { blockToComponentPayload, builderBlockLabel, componentToBlock, isBuilderBlockType, syncBlockDimensions } from '@/src/lib/builder-blocks';
+import { useStoreReviews } from '@/src/components/StoreReviews';
+import { blockPlacement, builderPixels, layerOf, managedCanvasHeight } from '@/src/lib/builder-layout';
 import type { BuilderBlockType, PageBlock, StoredComponent } from '@/src/lib/builder-blocks';
 
 import { discardBuilderDraft, listBuilderDrafts, readBuilderDraft, type BuilderStoreConfig as StoreConfig, type BuilderPage as Page, type BuilderPageSettings as PageSettings, type DraftContent, type DraftInfo } from '@/src/lib/builder-drafts';
@@ -812,9 +814,25 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         items.filter((_, position) => position !== index));
       if (parentId) {
         if (findBlockById(remaining, parentId)?.type !== 'EMPTY_BOX') return;
-        const styles = { ...block.styles, position: 'absolute' as const, left: `${dropLeft}px`, top: `${dropTop}px`, margin: '0' };
+        const styles = block.styles.layoutMode === 'flow'
+          ? { ...block.styles, position: 'relative' as const, left: undefined, top: undefined, margin: undefined }
+          : { ...block.styles, position: 'absolute' as const, left: `${Math.round(dropLeft)}px`, top: `${Math.round(dropTop)}px`, margin: '0' };
         setPageBlocks(insertInContainer(remaining, parentId, { ...block, styles }));
       } else {
+        if (block.styles.layoutMode === 'free') {
+          const root = canvas.current?.querySelector('[data-builder-root]')?.getBoundingClientRect();
+          if (!root) return;
+          const offset = (axis: string) => Number(e.dataTransfer.getData(axis)) || 0;
+          const left = Math.max(0, Math.round(e.clientX - root.left - offset('offsetX')));
+          const top = Math.max(0, Math.round(e.clientY - root.top - offset('offsetY')));
+          const styles = { ...block.styles, position: 'absolute' as const, left: `${left}px`, top: `${top}px`, margin: '0' };
+          if (pageBlocks.some(item => item.id === existingBlockId)) {
+            setPageBlocks(editSiblings(syncedBlocks, existingBlockId, (items, index) => items.with(index, { ...block, styles })));
+          } else {
+            setPageBlocks([...remaining, { ...block, styles }]);
+          }
+          return;
+        }
         const styles = { ...block.styles, position: 'relative' as const, left: undefined, top: undefined, margin: undefined };
         const hit = e.target instanceof Element
           ? e.target.closest<HTMLElement>('[data-block-type][data-nested="false"]') : null;
@@ -848,6 +866,8 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
       case 'TEXT': newBlock.content = { text: 'Szabadon formázható szöveg.' }; break;
       case 'PRODUCT_GRID': newBlock.content = { title: 'Kiemelt Termékek', productIds: [] }; break;
       case 'NAV': newBlock.content = { links: [{ id: `link-${Date.now()}-1`, text: 'Főoldal', targetPageId: null }, { id: `link-${Date.now()}-2`, text: 'Termékek', targetPageId: null }] }; break;
+      case 'REVIEWS': newBlock.content = { title: 'Vásárlói értékelések', reviewMode: 'grid', columns: 2 }; break;
+      case 'VIDEO': newBlock.content = { url: '', caption: '' }; break;
       case 'IMAGE':
         newBlock.content = { url: '', caption: 'Kép' };
         newBlock.styles.height = parentId ? '220px' : '350px';
@@ -924,6 +944,31 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         target.closest('input, textarea, select, [contenteditable], [role="textbox"]')) return;
     event.preventDefault();
     removeBlock(selectedBlockId);
+  };
+
+  const setPlacement = (block: PageBlock, mode: 'flow' | 'free') => {
+    const element = document.getElementById(block.id);
+    const parent = element?.parentElement;
+    if (!element || !parent) return;
+    const rect = element.getBoundingClientRect();
+    const area = parent.getBoundingClientRect();
+    const styles = mode === 'free' ? {
+      ...block.styles, layoutMode: mode, position: 'absolute' as const, margin: '0',
+      left: `${Math.max(0, Math.round(rect.left - area.left))}px`,
+      top: `${Math.max(0, Math.round(rect.top - area.top))}px`,
+      width: `${element.offsetWidth}px`, height: `${element.offsetHeight}px`,
+      zIndex: Math.max(1, layerOf(block)),
+    } : { ...block.styles, layoutMode: mode, position: 'relative' as const,
+      margin: undefined, left: undefined, top: undefined, zIndex: undefined };
+    setPageBlocks(previous => editSiblings(previous, block.id, (items, index) => items.with(index, { ...items[index], styles })));
+  };
+
+  const setLayerEdge = (block: PageBlock, forward: boolean) => {
+    setPageBlocks(previous => editSiblings(previous, block.id, (items, index) => {
+      const layers = items.filter(item => item.id !== block.id).map(layerOf);
+      const zIndex = forward ? Math.max(0, ...layers) + 1 : Math.min(0, ...layers) - 1;
+      return items.with(index, { ...items[index], styles: { ...items[index].styles, zIndex } });
+    }));
   };
 
   const removeBlock = (id: string) => {
@@ -1089,6 +1134,12 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
                    <button type="button" draggable onDragStart={(e) => handleDragStart(e, 'PRODUCT_GRID')} onClick={event => addBlockFromPalette(event, 'PRODUCT_GRID')} className="p-3 bg-blue-600/10 border border-blue-500/30 rounded-lg flex justify-between items-center cursor-grab hover:bg-blue-600/20 transition">
                      <span className="text-[11px] font-bold text-blue-400">🔥 Termék Rács</span>
                    </button>
+                   {(['REVIEWS', 'VIDEO'] as const).map(type => (
+                     <button key={type} type="button" draggable onDragStart={event => handleDragStart(event, type)}
+                       onClick={event => addBlockFromPalette(event, type)} className="block rounded-lg border border-blue-500/30 p-3 text-xs hover:bg-blue-900/40">
+                       {builderBlockLabel(type)}
+                     </button>
+                   ))}
                  </div>
                </div>
              </div>
@@ -1254,7 +1305,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         </div>
 
         <div ref={canvas} tabIndex={-1} aria-label="Oldal tartalma" aria-describedby={pageBlocks.length > 0 ? "builder-canvas-help" : undefined}
-          className="flex-1 min-w-0 p-3 sm:p-6 max-w-7xl mx-auto w-full space-y-4 transition-all duration-300 pb-8 border-4 border-transparent data-[drag-over]:bg-blue-500/10 data-[drag-over]:border-dashed data-[drag-over]:border-blue-500/50"
+          className="flex-1 min-w-0 p-3 sm:p-6 max-w-7xl mx-auto w-full transition-all duration-300 pb-8 border-4 border-transparent data-[drag-over]:bg-blue-500/10 data-[drag-over]:border-dashed data-[drag-over]:border-blue-500/50"
           onKeyDown={handleCanvasDelete}
           onDragOver={handleDragOverCanvas}
           onDragLeave={handleDragLeaveCanvas}
@@ -1277,7 +1328,8 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
               <p>Válassz blokkot a katalógusból, vagy húzd a vászonra.</p>
             </div>
           ) : (
-            pageBlocks.map((block, index) => {
+            <div data-builder-root className="relative isolate flex flex-col gap-8" style={{ minHeight: managedCanvasHeight(pageBlocks) }}>
+            {pageBlocks.map((block, index) => {
               const onSelectedPath = block.id === selectedPath[0];
               return <BuilderBlock key={block.id} block={block}
                 isSelected={onSelectedPath && selectedPath.length === 1}
@@ -1285,7 +1337,8 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
                 selectedPath={onSelectedPath ? childSelection : noBuilderSelection}
                 actions={blockActions} products={products} config={config}
                 accentText={accentText} canvasTextColor={canvasTextColor} />;
-            })
+            })}
+            </div>
           )}
         </div>
         
@@ -1438,6 +1491,29 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
                   <button type="button" onClick={() => moveBlock(selectedBlock.id, 1)} className="min-h-10 rounded-lg bg-slate-800">Lejjebb</button>
                   <button type="button" onClick={() => duplicateBlock(selectedBlock)} className="min-h-10 rounded-lg bg-slate-800">Duplikálás</button>
                   <button type="button" onClick={() => removeBlock(selectedBlock.id)} className="min-h-10 rounded-lg bg-red-950 text-red-200">Törlés</button>
+                  <label className="col-span-2 flex items-center gap-2 rounded-lg bg-slate-800 p-2">
+                    <input type="checkbox" checked={blockPlacement(selectedBlock, !pageBlocks.some(item => item.id === selectedBlock.id)) === 'flow'}
+                      onChange={event => setPlacement(selectedBlock, event.target.checked ? 'flow' : 'free')} />
+                    Strukturált elrendezés
+                  </label>
+                  {selectedBlock.styles.layoutMode === 'free' && <>
+                    {([
+                      ['left', 'X (px)', 0], ['top', 'Y (px)', 0],
+                      ['width', 'Szélesség (px)', 1], ['height', 'Magasság (px)', 50],
+                    ] as const).map(([field, label, min]) => (
+                      <label key={field} className="min-w-0 text-slate-200">
+                        {label}
+                        <input type="number" step={1} min={min} max={20000} className="mt-1 w-full rounded border border-white/15 bg-slate-900 p-2"
+                          value={builderPixels(selectedBlock.styles[field])}
+                          onChange={event => {
+                            const value = event.target.valueAsNumber;
+                            updateSelectedBlock(field, `${Number.isFinite(value) ? Math.min(20000, Math.max(min, Math.round(value))) : min}px`, true);
+                          }} />
+                      </label>
+                    ))}
+                    <button type="button" onClick={() => setLayerEdge(selectedBlock, true)} className="min-h-10 rounded-lg bg-slate-800">Előtérbe</button>
+                    <button type="button" onClick={() => setLayerEdge(selectedBlock, false)} className="min-h-10 rounded-lg bg-slate-800">Háttérbe</button>
+                  </>}
                   {selectedBlock.styles.position === 'absolute' && (
                     <div aria-label="Blokk helyzete a dobozban" role="group" className="col-span-2 grid grid-cols-2 gap-2">
                       <button type="button" onClick={() => nudgeBlock(selectedBlock, 'left', -8)} className="min-h-10 rounded-lg bg-slate-800">Balra</button>
@@ -1515,6 +1591,19 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
                 </div>
               )}
 
+              {selectedBlock?.type === 'VIDEO' && <div className="mt-4 grid gap-2">
+                <label className="grid gap-1 text-xs">Közvetlen HTTPS-videó URL (MP4, WebM vagy Ogg)
+                  <input type="url" className="w-full rounded border border-white/20 bg-slate-950 p-2" value={selectedBlock.content.url || ''}
+                    onChange={event => updateSelectedBlock('url', event.target.value)} />
+                </label>
+                <label className="grid gap-1 text-xs">Videó felirata
+                  <input className="w-full rounded border border-white/20 bg-slate-950 p-2" value={selectedBlock.content.caption || ''}
+                    onChange={event => updateSelectedBlock('caption', event.target.value)} />
+                </label>
+              </div>}
+              {selectedBlock?.type === 'REVIEWS' && <ReviewBlockSettings key={selectedBlock.id}
+                storeId={currentStoreId} block={selectedBlock} update={updateSelectedBlock} products={products} />}
+
               {selectedBlock?.type === 'PRODUCT_GRID' && (
                 <div className="space-y-4">
                   <div><label htmlFor="builder-grid-title" className="text-[10px] text-slate-300 block mb-2 font-bold">SZEKCIÓ CÍME</label><input id="builder-grid-title" type="text" value={selectedBlock.content.title || ''} onChange={(e) => updateSelectedBlock('title', e.target.value)} className="w-full bg-slate-800/40 border-white/5 rounded-lg p-3 text-xs text-white" /></div>
@@ -1588,4 +1677,60 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
       </aside>
     </div>
   );
+}
+
+function ReviewBlockSettings({ storeId, block, update, products }: {
+  storeId: string; block: PageBlock; update(key: string, value: unknown): void;
+  products: { id: string; name: string }[];
+}) {
+  const featured = block.content.reviewMode === 'featured';
+  const [page, setPage] = useState(1);
+  const scope = block.content.productIds || [];
+  const selected = block.content.reviewIds || [];
+  const query = new URLSearchParams({ page: String(page), limit: '8' });
+  if (scope.length) query.set('products', scope.slice(0, 40).join(','));
+  const choices = useStoreReviews(featured ? storeId : '', query.toString());
+  const toggle = (field: 'productIds' | 'reviewIds', list: string[], id: string) => {
+    if (list.includes(id)) update(field, list.filter(value => value !== id));
+    else if (list.length < 40) update(field, [...list, id]);
+  };
+  return <div className="mt-4 grid gap-3 text-xs">
+    <label className="grid gap-1">Értékelésblokk címe
+      <input className="rounded border border-white/20 bg-slate-950 p-2" value={block.content.title || ''}
+        onChange={event => update('title', event.target.value)} />
+    </label>
+    <label className="grid gap-1">Megjelenítés
+      <select className="rounded border border-white/20 bg-slate-950 p-2" value={block.content.reviewMode || 'grid'}
+        onChange={event => update('reviewMode', event.target.value)}>
+        <option value="grid">Rács</option><option value="featured">Kézzel kiemelt</option><option value="interactive">Szűrhető lista</option>
+      </select>
+    </label>
+    <label className="grid gap-1">Oszlopok
+      <select className="rounded border border-white/20 bg-slate-950 p-2" value={block.content.columns || 2}
+        onChange={event => update('columns', Number(event.target.value))}>
+        {[1,2,3].map(count => <option key={count} value={count}>{count}</option>)}
+      </select>
+    </label>
+    <fieldset className="max-h-36 space-y-1 overflow-y-auto rounded border border-white/20 p-2">
+      <legend>Termékek (üresen: az egész bolt)</legend>
+      {products.map(product => <label key={product.id} className="flex items-start gap-2">
+        <input type="checkbox" checked={scope.includes(product.id)} onChange={() => { toggle('productIds', scope, product.id); setPage(1); }} /> {product.name}
+      </label>)}
+    </fieldset>
+    {featured && <fieldset className="space-y-2 rounded border border-white/20 p-2">
+      <legend>Kiemelt értékelések</legend>
+      <p>{selected.length} kiválasztva</p>
+      {selected.length > 0 && <button className="underline" type="button" onClick={() => update('reviewIds', [])}>Kijelölés törlése</button>}
+      {choices?.error && <p role="alert">Az értékelések nem érhetők el.</p>}
+      {choices?.items.map(review => <label key={review.id} className="flex items-start gap-2">
+        <input type="checkbox" checked={selected.includes(review.id)} onChange={() => toggle('reviewIds', selected, review.id)} />
+        {review.title || review.comment || review.authorName} ({review.rating}★)
+      </label>)}
+      <div className="flex justify-between">
+        <button type="button" className="underline disabled:opacity-50" onClick={() => setPage(current => current - 1)} disabled={page <= 1}>Előző</button>
+        <button type="button" className="underline disabled:opacity-50" onClick={() => setPage(current => current + 1)}
+          disabled={!choices || page * 8 >= choices.total}>Következő</button>
+      </div>
+    </fieldset>}
+  </div>;
 }

@@ -9,6 +9,8 @@ import { Elements, CardElement, useStripe, useElements } from '@stripe/react-str
 import { getCheckoutKey, finishCheckout, hasCheckoutKey, parseCheckoutOrder, parseCheckoutStore, checkoutPriceUpdates, responseFields, type CheckoutStore, type PriceUpdate } from './checkout-attempt';
 import { couponCartKey, couponQuoteKey, currentCouponQuote, parseCouponQuote, canAcceptCouponResponse, type AppliedCoupon } from './coupon-preview';
 
+import { checkoutProfileFields, emptyCheckoutShipping, fillUntouchedShipping } from './checkout-profile';
+
 const stripeKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
 const stripePromise = stripeKey ? loadStripe(stripeKey).catch(() => null) : Promise.resolve(null);
 
@@ -38,12 +40,34 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: {
   const submittingRef = useRef(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [retryMessage, setRetryMessage] = useState<string | null>(null);
-  const [customerName, setCustomerName] = useState('');
-  const [customerEmail, setCustomerEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [city, setCity] = useState('');
-  const [shippingZip, setShippingZip] = useState('');
-  const [address, setAddress] = useState('');
+  const [shipping, setShipping] = useState(emptyCheckoutShipping);
+  const touched = useRef(new Set<keyof typeof emptyCheckoutShipping>());
+  const { customerName, customerEmail, phone, city, shippingZip, address } = shipping;
+  const changeShipping = (field: keyof typeof emptyCheckoutShipping, value: string) => {
+    touched.current.add(field);
+    setShipping(previous => ({ ...previous, [field]: value }));
+  };
+
+  useEffect(() => {
+    if (!userId) return;
+    const token = localStorage.getItem('token');
+    if (!token) return;
+    try {
+      const session = jwtDecode<{ sub?: string; id?: string }>(token);
+      if ((session.sub || session.id) !== userId) return;
+    } catch { return; }
+    const request = new AbortController();
+    fetch(`${API_URL}/user/${encodeURIComponent(userId)}`, {
+      cache: 'no-store', signal: request.signal, headers: { Authorization: `Bearer ${token}` },
+    }).then(async response => {
+      if (!response.ok) return;
+      const defaults = checkoutProfileFields(await response.json());
+      if (request.signal.aborted || localStorage.getItem('token') !== token) return;
+      setShipping(previous => fillUntouchedShipping(previous, defaults, touched.current));
+    }).catch(() => { /* Guests and unavailable profiles can still fill the form manually. */ });
+    return () => request.abort();
+  }, [userId]);
+
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card'>('cash');
 
   // --- KUPON ÁLLAPOTOK ---
@@ -302,7 +326,7 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: {
               pattern=".*\S.*"
               className="w-full bg-black/40 p-4 rounded-2xl border border-white/25"
               value={customerName}
-              onChange={(e) => setCustomerName(e.target.value)}
+              onChange={(e) => changeShipping('customerName', e.target.value)}
             />
           </label>
           <label className="block min-w-0">
@@ -313,7 +337,7 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: {
               required
               className="w-full bg-black/40 p-4 rounded-2xl border border-white/25"
               value={customerEmail}
-              onChange={(e) => setCustomerEmail(e.target.value)}
+              onChange={(e) => changeShipping('customerEmail', e.target.value)}
             />
           </label>
           <label className="block min-w-0">
@@ -324,7 +348,7 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: {
               pattern=".*\S.*"
               className="w-full bg-black/40 p-4 rounded-2xl border border-white/25"
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              onChange={(e) => changeShipping('phone', e.target.value)}
             />
           </label>
           <label className="block min-w-0">
@@ -337,7 +361,7 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: {
               maxLength={4}
               className="w-full bg-black/40 p-4 rounded-2xl border border-white/25"
               value={shippingZip}
-              onChange={(e) => setShippingZip(e.target.value)}
+              onChange={(e) => changeShipping('shippingZip', e.target.value)}
             />
           </label>
           <label className="block min-w-0">
@@ -348,7 +372,7 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: {
               pattern=".*\S.*"
               className="w-full bg-black/40 p-4 rounded-2xl border border-white/25"
               value={city}
-              onChange={(e) => setCity(e.target.value)}
+              onChange={(e) => changeShipping('city', e.target.value)}
             />
           </label>
           <label className="block min-w-0 sm:col-span-2">
@@ -359,7 +383,7 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: {
               pattern=".*\S.*"
               className="w-full bg-black/40 p-4 rounded-2xl border border-white/25"
               value={address}
-              onChange={(e) => setAddress(e.target.value)}
+              onChange={(e) => changeShipping('address', e.target.value)}
             />
           </label>
         </div>
@@ -567,18 +591,20 @@ export default function CheckoutPage() {
 
     const loadCart = () => setCart(readCart(localStorage, storeParam));
     loadCart();
+    const syncIdentity = () => {
+      const token = localStorage.getItem('token');
+      try {
+        const payload = token ? jwtDecode<{ sub?: unknown; id?: unknown }>(token) : null;
+        const id = payload?.sub || payload?.id;
+        setUserId(typeof id === 'string' && id ? id : null);
+      } catch { setUserId(null); }
+    };
+    syncIdentity();
     const onStorage = (event: StorageEvent) => {
       if (event.key === cartStorageKey(storeParam) || event.key === null) loadCart();
+      if (event.key === 'token' || event.key === null) syncIdentity();
     };
     window.addEventListener('storage', onStorage);
-
-    const token = localStorage.getItem('token');
-    if (token) {
-      try {
-        const payload = jwtDecode<{ sub?: string; id?: string }>(token);
-        setUserId(payload.sub || payload.id || null);
-      } catch {}
-    }
     return () => {
       controller.abort();
       window.removeEventListener('storage', onStorage);
@@ -605,7 +631,7 @@ export default function CheckoutPage() {
   return (
     <div className="min-h-screen bg-[#000b1a]">
       <Elements stripe={stripePromise}>
-        <CheckoutForm key={storeData.id} storeData={storeData} cart={cart} cartTotal={cartTotal} userId={userId} updatePrices={updatePrices} />
+        <CheckoutForm key={`${storeData.id}:${userId ?? 'guest'}`} storeData={storeData} cart={cart} cartTotal={cartTotal} userId={userId} updatePrices={updatePrices} />
       </Elements>
     </div>
   );

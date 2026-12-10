@@ -9,6 +9,8 @@ const paletteLabels = {
   BUTTON: 'Gomb',
   LOGO: 'Logó',
   EMPTY_BOX: 'Doboz',
+  REVIEWS: 'Értékelések',
+  VIDEO: 'Videó',
 } as const;
 
 export type BuilderBlockType = keyof typeof paletteLabels;
@@ -19,8 +21,6 @@ export function isBuilderBlockType(type: string): type is BuilderBlockType {
 
 export function builderBlockLabel(type: string): string {
   if (isBuilderBlockType(type)) return paletteLabels[type];
-  if (type === 'VIDEO') return 'Videó';
-  if (type === 'REVIEWS') return 'Értékelések';
   return type;
 }
 
@@ -42,10 +42,14 @@ interface BlockContent extends Record<string, unknown> {
   link2?: string;
   link3?: string;
   productIds?: string[];
+  reviewIds?: string[];
+  reviewMode?: 'grid' | 'featured' | 'interactive';
+  columns?: number;
 }
 
 interface BlockStyles extends CSSProperties {
   textColor?: string;
+  layoutMode?: 'flow' | 'free';
 }
 
 export interface PageBlock {
@@ -76,7 +80,16 @@ function normalizeBlock(id: string, type: string, config: unknown, depth: number
   for (const field of ['backgroundColor', 'textColor', 'fontFamily', 'fontStyle', 'fontWeight', 'width', 'height', 'left', 'top', 'position', 'textAlign'] as const) {
     if (styles[field] != null && !['string', 'number'].includes(typeof styles[field])) delete styles[field];
   }
+  if (styles.layoutMode !== 'flow' && styles.layoutMode !== 'free') delete styles.layoutMode;
+  if (styles.zIndex != null && !Number.isSafeInteger(styles.zIndex)) delete styles.zIndex;
   if (type === 'PRODUCT_GRID' && !Array.isArray(content.productIds)) delete content.productIds;
+  if (type === 'REVIEWS') {
+    for (const field of ['productIds', 'reviewIds'] as const) {
+      if (Array.isArray(content[field])) content[field] = content[field].filter(id => typeof id === 'string').slice(0, 40);
+    }
+    if (!['grid', 'featured', 'interactive'].includes(String(content.reviewMode))) delete content.reviewMode;
+    if (![1, 2, 3].includes(Number(content.columns))) delete content.columns;
+  }
   if (type === 'NAV') {
     if (Array.isArray(content.links)) {
       content.links = content.links.flatMap((raw, index) => {
@@ -155,4 +168,13 @@ export function syncBlockDimensions(
     return { ...block, styles, children };
   });
   return changed ? updated : blocks;
+}
+
+export function builderVideoUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string' || /[\u0000-\u001f\u007f]/.test(value.trim())) return undefined;
+  try {
+    const url = new URL(value.trim());
+    if (url.protocol === 'https:' && !url.username && !url.password && /\.(mp4|webm|ogg)$/i.test(url.pathname))
+      return url.href;
+  } catch { /* Older and invalid video data remains saved without loading a media source. */ }
 }

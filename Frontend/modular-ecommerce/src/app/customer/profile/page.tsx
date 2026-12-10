@@ -8,6 +8,7 @@ export default function CustomerProfile() {
   const [userId, setUserId] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     username: '',
+    fullName: '',
     email: '',
     phone: '',
     address: '',
@@ -39,6 +40,7 @@ export default function CustomerProfile() {
         if (request.signal.aborted) return;
         setFormData({
           username: data.username || '',
+          fullName: data.fullName || '',
           email: data.email || '',
           phone: data.phone || '',
           address: data.address || '',
@@ -56,10 +58,10 @@ export default function CustomerProfile() {
     if (!userId) return;
 
     try {
-      const { username, phone, address, city, zip } = formData;
+      const { username, fullName, phone, address, city, zip } = formData;
       await fetchWithAuth(`/user/${userId}`, {
         method: 'PATCH',
-        body: JSON.stringify({ username, phone, address, city, zip }),
+        body: JSON.stringify({ username, fullName, phone, address, city, zip }),
       });
       alert('✅ Profil adatok sikeresen frissítve az adatbázisban!');
     } catch (error) {
@@ -99,6 +101,12 @@ export default function CustomerProfile() {
               <div>
                 <label htmlFor="profile-username" className="block text-[10px] font-bold text-slate-300 uppercase mb-2">Felhasználónév</label>
                 <input id="profile-username" type="text" value={formData.username} onChange={e => setFormData({...formData, username: e.target.value})} className="w-full bg-slate-900 border border-slate-800 p-3 rounded-xl outline-none focus:border-blue-500 transition-all text-sm" />
+              </div>
+              <div>
+                <label htmlFor="profile-full-name" className="block text-[10px] font-bold text-slate-300 uppercase mb-2">Teljes név</label>
+                <input id="profile-full-name" type="text" autoComplete="name" maxLength={120} value={formData.fullName}
+                  onChange={event => setFormData({ ...formData, fullName: event.target.value })}
+                  className="w-full rounded-xl border border-slate-800 bg-slate-900 p-3 text-sm focus:border-blue-500" />
               </div>
               <div>
                 <label htmlFor="profile-email" className="block text-[10px] font-bold text-slate-300 uppercase mb-2">Email cím</label>

@@ -180,6 +180,75 @@ export class ReviewService {
     }));
   }
 
+  async findPublicStoreReviews(
+    storeId: string,
+    page: ListPage,
+    filters: {
+      products: string[];
+      reviews: string[];
+      rating?: number;
+      verified: boolean;
+    },
+  ) {
+    const qb = this.reviewRepository
+      .createQueryBuilder('review')
+      .innerJoin('review.product', 'product', 'product.storeId = :storeId')
+      .addSelect(['product.id', 'product.name'])
+      .leftJoin('review.user', 'user')
+      .addSelect(['user.id', 'user.username'])
+      .where('review.storeId = :storeId', { storeId })
+      .andWhere('review.deletedAt IS NULL')
+      .orderBy('review.createdAt', 'DESC')
+      .addOrderBy('review.id', 'DESC');
+    if (filters.products.length)
+      qb.andWhere('review.productId IN (:...products)', {
+        products: filters.products,
+      });
+    if (filters.reviews.length)
+      qb.andWhere('review.id IN (:...reviews)', { reviews: filters.reviews });
+    if (filters.rating !== undefined)
+      qb.andWhere('review.rating = :rating', { rating: filters.rating });
+    if (filters.verified) qb.andWhere('review.isVerifiedPurchase = TRUE');
+    const [reviews, total] = await qb
+      .skip(page.offset)
+      .take(page.limit)
+      .getManyAndCount();
+    return paginated(
+      [
+        reviews.map((review) => ({
+          id: review.id,
+          productId: review.productId,
+          productName: review.product?.name,
+          rating: review.rating,
+          title: review.title,
+          comment: review.comment,
+          isVerifiedPurchase: review.isVerifiedPurchase,
+          storeReply: review.storeReply,
+          createdAt: review.createdAt,
+          authorName: review.user?.username || 'Vásárló',
+        })),
+        total,
+      ],
+      page,
+    );
+  }
+
+  async findPublicReviewProducts(storeId: string, search?: string) {
+    const qb = this.productRepository
+      .createQueryBuilder('product')
+      .select(['product.id', 'product.name'])
+      .where('product.storeId = :storeId', { storeId });
+    const text = search?.trim();
+    if (text)
+      qb.andWhere('strpos(lower(product.name), lower(:text)) > 0', { text });
+    const products = await qb
+      .orderBy('product.name', 'ASC')
+      .addOrderBy('product.id', 'ASC')
+      .take(50)
+      .getMany();
+    return products.map(({ id, name }) => ({ id, name }));
+  }
+
   async findByStore(
     storeId: string,
     user: ReviewActor | undefined,

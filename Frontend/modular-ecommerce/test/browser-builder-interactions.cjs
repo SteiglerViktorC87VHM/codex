@@ -29,9 +29,13 @@ async function run() {
     }));
     let rows = [{ id: 'intro', type: 'TEXT', config: { content: { text: 'Bevezető' } } }];
     let revision = 1;
+    let reviewPosted = false;
+    const productId = '93eaaf9a-b209-4d63-91d1-54a9c5e66160';
+    const reviews = [{ id: 'existing-review', productId, productName: 'Próba termék', authorName: 'Próba Anna',
+      rating: 5, title: 'Eredeti vélemény', isVerifiedPurchase: true }];
     const cors = {
       'access-control-allow-origin': web.origin,
-      'access-control-allow-methods': 'GET, PUT, OPTIONS',
+      'access-control-allow-methods': 'GET, POST, PUT, OPTIONS',
       'access-control-allow-headers': 'authorization, content-type, x-builder-revision',
     };
     const token = role => `fixture.${Buffer.from(JSON.stringify({ role, sub: 'fixture-owner' })).toString('base64url')}.fixture`;
@@ -48,6 +52,24 @@ async function run() {
       else if (['/store/builder-fixture', '/store/by-slug/builder-fixture'].includes(url.pathname)) json = store;
       else if (url.pathname === '/page/store/builder-fixture') json = [home];
       else if (url.pathname === '/store/my-stores') json = [];
+      else if (url.pathname === '/notifications/store/builder-fixture/marketing-status') json = {
+        canSend: true, cooldownDays: 7, remainingDays: 0, totalCustomersCount: 2, eligibleCustomersCount: 1,
+      };
+      else if (url.pathname === '/notifications/store/builder-fixture/marketing' && req.method() === 'POST') json = { success: true, count: 1 };
+      else if (url.pathname === '/user/fixture-owner') json = {
+        fullName: 'Próba Anna', email: 'anna@example.test', phone: '+3612345678', zip: '0123', city: 'Pécs', address: 'Próba utca 5',
+      };
+      else if (url.pathname === '/reviews/public/store/builder-fixture/products') json = [{ id: productId, name: 'Próba termék' }];
+      else if (url.pathname === '/reviews/public/store/builder-fixture') {
+        const items = reviews.filter(review => !url.searchParams.get('rating') || String(review.rating) === url.searchParams.get('rating'));
+        json = { items, total: items.length };
+      } else if (url.pathname === '/reviews/product/' + productId && req.method() === 'POST') {
+        assert.match(req.headers().authorization, /^Bearer fixture\./);
+        assert.equal(req.postDataJSON().rating, 5);
+        reviews.unshift({ id: 'new-review', productId, productName: 'Próba termék', authorName: 'Próba vásárló', ...req.postDataJSON() });
+        reviewPosted = true;
+        json = reviews[0];
+      }
       else if (url.pathname === '/order/order-fixture') json = {
         id: 'order-fixture', store, items: [], status: 'DELIVERED', total: 2500, created_at: '2026-01-01',
       };
@@ -108,12 +130,52 @@ async function run() {
     const resized = await small.boundingBox();
     assert.ok(resized.width < before.width && resized.height > before.height, 'Top-level two-axis resize');
 
+    const placement = page.getByRole('checkbox', { name: 'Strukturált elrendezés' });
+    await text.press('Enter');
+    await placement.uncheck();
+    assert.equal(await text.evaluate(node => getComputedStyle(node).position), 'absolute');
+    await text.scrollIntoViewIfNeeded();
+    const textGrip = await text.locator('[data-builder-resize-handle]').boundingBox();
+    await page.mouse.move(textGrip.x + 5, textGrip.y + 5);
+    await page.mouse.down();
+    await page.mouse.move(textGrip.x - 150, textGrip.y + 5, { steps: 6 });
+    await page.mouse.up();
+    const previousPosition = await text.evaluate(node => ({ left: node.offsetLeft, top: node.offsetTop }));
+    // Drop a short distance inside the same visible area; dragTo can scroll distant targets out of view.
+    const source = await text.boundingBox();
+    assert.ok(source);
+    await page.mouse.move(source.x + 25, source.y + 25);
+    await page.mouse.down();
+    await page.mouse.move(source.x + 105, source.y + 25, { steps: 10 });
+    await page.mouse.move(source.x + 106, source.y + 25);
+    await page.mouse.up();
+    const movedPosition = await text.evaluate(node => ({ left: node.offsetLeft, top: node.offsetTop }));
+    assert.ok(movedPosition.left > previousPosition.left,
+      `Free positioning responds to a mouse drag: ${JSON.stringify({ previousPosition, movedPosition, source })}`);
+    await page.getByRole('spinbutton', { name: 'X (px)' }).fill('67');
+    assert.equal(await text.evaluate(node => node.offsetLeft), 67);
+    await page.getByRole('button', { name: 'Háttérbe', exact: true }).click();
+    assert.equal(await text.evaluate(node => getComputedStyle(node).zIndex), '-1');
+    await page.getByRole('button', { name: 'Előtérbe', exact: true }).click();
+    assert.equal(await text.evaluate(node => getComputedStyle(node).zIndex), '1');
+
     await page.getByRole('button', { name: 'MENTÉS ADATBÁZISBA' }).click();
     await page.getByRole('status').filter({ hasText: 'sikeresen mentve' }).waitFor();
     assert.deepEqual(rows.map(row => row.type), ['IMAGE', 'TEXT', 'IMAGE', 'IMAGE']);
+    const free = rows.find(row => row.type === 'TEXT').config.styles;
+    assert.equal(free.layoutMode, 'free');
+    assert.equal(free.zIndex, 1);
     await page.reload();
     await text.waitFor();
     assert.deepEqual(await order(), ['IMAGE', 'TEXT', 'IMAGE', 'IMAGE']);
+    assert.equal(await text.evaluate(node => getComputedStyle(node).zIndex), '1');
+    await shop();
+    const publicText = page.locator('[data-storefront-block=TEXT]');
+    await publicText.waitFor();
+    assert.deepEqual(await publicText.evaluate(node => {
+      const css = getComputedStyle(node);
+      return [css.top, css.zIndex, css.position];
+    }), [free.top, '1', 'absolute']);
 
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });
@@ -152,7 +214,48 @@ async function run() {
     const orderedStore = page.getByRole('link', { name: store.name });
     await orderedStore.waitFor();
     assert.equal(await orderedStore.getAttribute('href'), '/shop/builder-fixture');
-    console.log('PASS: Builder keyboard deletion/undo, real images, mouse reorder/resize, mock publication, responsive rendering, and admin/order links');
+    await editor();
+    await text.waitFor();
+    await page.getByRole('button', { name: 'Blokkok', exact: false }).click();
+    const palette = page.getByRole('complementary', { name: 'Komponenskatalógus és oldalkapcsolatok' });
+    await palette.getByRole('button', { name: 'Értékelések', exact: true }).click();
+    const reviewBlock = canvas.locator('[data-block-type=REVIEWS]');
+    await reviewBlock.press('Enter');
+    await page.getByLabel('Értékelésblokk címe').fill('Bolt véleményei');
+    await page.getByRole('button', { name: 'Blokkok', exact: false }).click();
+    await palette.getByRole('button', { name: 'Videó', exact: true }).click();
+    await canvas.locator('[data-block-type=VIDEO]').press('Enter');
+    await page.getByLabel('Közvetlen HTTPS-videó URL (MP4, WebM vagy Ogg)').fill('https://video.example.test/demo.webm');
+    await page.getByLabel('Videó felirata').fill('Próba videó');
+    await page.getByRole('button', { name: 'MENTÉS ADATBÁZISBA' }).click();
+    await page.getByRole('status').filter({ hasText: 'sikeresen mentve' }).waitFor();
+    await shop();
+    await page.getByRole('heading', { name: 'Bolt véleményei', exact: true }).waitFor();
+    assert.equal(await page.locator('video').getAttribute('src'), 'https://video.example.test/demo.webm');
+    await page.getByRole('link', { name: 'Értékelések', exact: true }).click();
+    await page.getByText('Eredeti vélemény', { exact: true }).waitFor();
+    await page.getByLabel('Csillagok', { exact: true }).selectOption('1');
+    await page.getByText('Nincs a szűrőknek megfelelő értékelés.').waitFor();
+    await page.getByLabel('Csillagok', { exact: true }).selectOption('5');
+    await page.getByLabel('Termék', { exact: true }).selectOption(productId);
+    await page.getByLabel('Cím', { exact: true }).fill('Új szintetikus értékelés');
+    await page.getByRole('button', { name: 'Értékelés elküldése' }).click();
+    await page.getByText('Új szintetikus értékelés', { exact: true }).waitFor();
+    assert.equal(reviewPosted, true);
+
+    await page.goto(new URL('/shop/builder-fixture/checkout', web).href);
+    const recipient = page.getByRole('textbox', { name: 'Név', exact: true });
+    await recipient.waitFor();
+    await page.waitForFunction(() => document.querySelector('input[name=name]')?.value === 'Próba Anna');
+    await recipient.fill('Másik név');
+    assert.equal(await recipient.inputValue(), 'Másik név');
+    assert.equal(await page.getByRole('textbox', { name: 'Irányítószám', exact: true }).inputValue(), '0123');
+    await page.goto(new URL('/stores/builder-fixture/marketing', web).href);
+    await page.getByText('Jogosult címzettek:', { exact: false }).waitFor();
+    await page.locator('textarea').fill('Szintetikus üzenet a próba címzettnek.');
+    await page.getByRole('button', { name: /Értesítés Kiküldése/ }).click();
+    await page.getByRole('status').filter({ hasText: '1 vásárlód' }).waitFor();
+    console.log('PASS: Builder keyboard deletion/undo, real images, mouse reorder/resize, mock publication, responsive rendering, admin/order links, reviews, and checkout profile');
   } finally { await browser.close(); }
 }
 

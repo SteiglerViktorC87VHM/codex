@@ -1,6 +1,7 @@
 import { listPage } from '../../config/list-page';
 import type { StoreActor } from '../store-team/store-access.service';
 import {
+  BadRequestException,
   Controller,
   Get,
   Post,
@@ -14,7 +15,7 @@ import {
   ParseUUIDPipe,
   Header,
 } from '@nestjs/common';
-import { IsIn, IsOptional, IsUUID } from 'class-validator';
+import { IsIn, IsOptional, IsUUID, isUUID } from 'class-validator';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { ReviewService } from './review.service';
 import {
@@ -59,6 +60,59 @@ export class ReviewController {
     @Query('verifiedOnly') verifiedOnly?: string,
   ) {
     return this.reviewService.findByProduct(productId, verifiedOnly === 'true');
+  }
+
+  @Get('public/store/:storeId')
+  @Header('Cache-Control', 'no-store')
+  findPublicStoreReviews(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Query('products') products?: string,
+    @Query('reviews') reviews?: string,
+    @Query('rating') rating?: string,
+    @Query('verified') verified?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    const ids = (value: string | undefined) => {
+      if (value === undefined) return [];
+      if (typeof value !== 'string' || value.length > 2000)
+        throw new BadRequestException('Érvénytelen azonosítólista.');
+      const list = [...new Set(value.split(','))];
+      if (list.length > 40 || list.some((id) => !isUUID(id)))
+        throw new BadRequestException('Érvénytelen azonosítólista.');
+      return list;
+    };
+    if (
+      rating !== undefined &&
+      (typeof rating !== 'string' || !/^[1-5]$/.test(rating))
+    )
+      throw new BadRequestException('Az értékelés 1 és 5 közötti lehet.');
+    if (verified !== undefined && verified !== 'true' && verified !== 'false')
+      throw new BadRequestException('Érvénytelen ellenőrzött vásárlás szűrő.');
+    return this.reviewService.findPublicStoreReviews(
+      storeId,
+      listPage(page ?? '1', limit)!,
+      {
+        products: ids(products),
+        reviews: ids(reviews),
+        rating: rating ? Number(rating) : undefined,
+        verified: verified === 'true',
+      },
+    );
+  }
+
+  @Get('public/store/:storeId/products')
+  @Header('Cache-Control', 'no-store')
+  findPublicReviewProducts(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Query('search') search?: string,
+  ) {
+    if (
+      search !== undefined &&
+      (typeof search !== 'string' || search.length > 100)
+    )
+      throw new BadRequestException('Érvénytelen keresőkifejezés.');
+    return this.reviewService.findPublicReviewProducts(storeId, search);
   }
 
   // Új értékelés írása (bárki, aki be van lépve)

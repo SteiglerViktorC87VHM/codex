@@ -1,0 +1,46 @@
+import type { PageBlock } from './builder-blocks';
+
+export function blockPlacement(block: PageBlock, nested = false): 'flow' | 'free' {
+  return block.styles.layoutMode ?? (nested && block.styles.position === 'absolute' ? 'free' : 'flow');
+}
+
+export function builderPixels(value: unknown): number {
+  if (typeof value === 'number' && Number.isFinite(value)) return Math.max(0, value);
+  if (typeof value !== 'string' || !/^\d+(?:\.\d+)?px$/.test(value)) return 0;
+  return Math.max(0, Number.parseFloat(value));
+}
+
+export function layerOf(block: PageBlock): number {
+  return Number.isSafeInteger(block.styles.zIndex) ? Number(block.styles.zIndex) : 0;
+}
+
+export function managedBlockStyle(block: PageBlock) {
+  if (block.styles.layoutMode === 'flow') return { position: 'relative' as const };
+  if (block.styles.layoutMode !== 'free') return {};
+  const width = Math.max(24, builderPixels(block.styles.width));
+  const horizontal = `min(${builderPixels(block.styles.left)}px, max(0px, calc(100% - ${width}px)))`;
+  return {
+    position: 'absolute' as const, left: horizontal, top: builderPixels(block.styles.top),
+    margin: 0, zIndex: layerOf(block), maxWidth: `calc(100% - ${horizontal})`,
+  };
+}
+
+export function managedCanvasHeight(blocks: readonly PageBlock[]): number | undefined {
+  let height: number | undefined;
+  for (const block of blocks) {
+    if (block.styles.layoutMode !== 'free') continue;
+    const bottom = builderPixels(block.styles.top) + Math.max(50, builderPixels(block.styles.height));
+    height = Math.max(height ?? 0, bottom);
+  }
+  return height;
+}
+
+export function productGridLayout(alignment: unknown) {
+  const horizontal = alignment === 'left' ? 'left' : alignment === 'right' ? 'right' : 'center';
+  return {
+    container: `@container h-full w-full p-4 sm:p-6 ${horizontal === 'left' ? 'text-left' : horizontal === 'right' ? 'text-right' : 'text-center'}`,
+    title: 'mb-2 w-full break-words text-4xl font-black',
+    marker: `mb-8 h-1.5 w-16 rounded-full ${horizontal === 'left' ? '' : horizontal === 'right' ? 'ml-auto' : 'mx-auto'}`,
+    cards: 'grid w-full grid-cols-1 gap-6 @min-[30rem]:grid-cols-2 @min-[55rem]:grid-cols-4',
+  };
+}

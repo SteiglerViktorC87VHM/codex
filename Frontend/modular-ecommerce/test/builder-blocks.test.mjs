@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { blockToComponentPayload, componentToBlock, builderImageUrl, isBuilderBlockType, syncBlockDimensions } from '../src/lib/builder-blocks.ts';
+import { blockToComponentPayload, componentToBlock, builderImageUrl, builderVideoUrl, isBuilderBlockType, syncBlockDimensions } from '../src/lib/builder-blocks.ts';
 
 test('legacy navigation links have distinct IDs and leave the received payload intact', () => {
   const config = { content: { link1: 'Kezdőlap', link3: 'Kapcsolat' } };
@@ -13,14 +13,14 @@ test('legacy navigation links have distinct IDs and leave the received payload i
 });
 
 test('unavailable types round-trip as persisted data and cannot be created from the palette', () => {
-  for (const type of ['VIDEO', 'REVIEWS', 'custom', '__proto__']) {
+  for (const type of ['custom', '__proto__']) {
     const config = { content: { title: 'Saved' }, styles: { width: '25px', height: '50px' } };
     assert.equal(isBuilderBlockType(type), false);
     const block = componentToBlock({ id: 'a', type, config });
     assert.deepEqual(blockToComponentPayload(block, 0, 'page').config.content, config.content);
     assert.equal(block.type, type);
   }
-  assert.equal(isBuilderBlockType('TEXT'), true);
+  for (const type of ['TEXT', 'REVIEWS', 'VIDEO']) assert.equal(isBuilderBlockType(type), true);
 });
 
 test('synchronizing nested dimensions preserves stored values missing in the canvas', () => {
@@ -62,4 +62,10 @@ test('Builder images accept relative URLs, HTTPS and uploaded images', () => {
   for (const url of ['mailto:fixture@example.invalid', 'data:text/plain,fixture', 'https://user@example.invalid/file', {}]) {
     assert.equal(builderImageUrl(url), undefined);
   }
+});
+
+test('video accepts direct HTTPS media, not credentialed URLs, insecure HTTP or arbitrary embeds', () => {
+  assert.equal(builderVideoUrl('https://cdn.example.test/demo.webm?token=sample'), 'https://cdn.example.test/demo.webm?token=sample');
+  for (const url of ['http://example.test/a.mp4', 'https://u@example.test/a.mp4', 'https://example.test/embed', 'javascript:alert(1)'])
+    assert.equal(builderVideoUrl(url), undefined);
 });

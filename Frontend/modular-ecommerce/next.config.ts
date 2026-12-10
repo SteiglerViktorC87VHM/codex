@@ -48,6 +48,7 @@ const nextConfig: NextConfig = {
           "script-src-attr 'none'",
           "style-src 'self' 'unsafe-inline'",
           "img-src 'self' https: data: blob:",
+          "media-src 'self' https:",
           "font-src 'self' data:",
           `connect-src 'self' ${backend} https://api.stripe.com https://m.stripe.network`,
           'frame-src https://js.stripe.com https://hooks.stripe.com',

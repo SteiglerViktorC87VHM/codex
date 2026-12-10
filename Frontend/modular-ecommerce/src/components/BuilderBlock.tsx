@@ -1,7 +1,8 @@
 import { memo, type DragEvent, type KeyboardEvent } from 'react';
 import { contrastingText } from '@/src/lib/contrast';
-import { builderImageUrl, builderBlockLabel, type PageBlock } from '@/src/lib/builder-blocks';
+import { builderImageUrl, builderVideoUrl, builderBlockLabel, type PageBlock } from '@/src/lib/builder-blocks';
 import type { BuilderStoreConfig } from '@/src/lib/builder-drafts';
+import { managedBlockStyle, managedCanvasHeight, productGridLayout } from '@/src/lib/builder-layout';
 import { StorefrontTitle } from './StorefrontTitle';
 import BuilderResizeHandle from './BuilderResizeHandle';
 
@@ -45,6 +46,7 @@ export const BuilderBlock = memo(function BuilderBlockView({
 }: Props) {
   const childSelection = selectedPath.length > 1 ? selectedPath.slice(1) : noBuilderSelection;
   const imageUrl = builderImageUrl(block.content.url);
+  const grid = productGridLayout(block.styles.textAlign);
   const bgStyle = block.styles.backgroundColor === 'transparent' ? 'transparent' : block.styles.backgroundColor;
   const alignClass = block.styles.textAlign === 'left' ? 'justify-start items-start text-left' : block.styles.textAlign === 'right' ? 'justify-end items-end text-right' : 'justify-center items-center text-center';
 
@@ -80,7 +82,8 @@ export const BuilderBlock = memo(function BuilderBlockView({
       style={{
         backgroundColor: bgStyle, color: automaticText, overflow: 'hidden',
         width: block.styles.width || (isNested ? 'auto' : '100%'), maxWidth: isNested ? undefined : '100%', height: block.styles.height || 'auto', minHeight: isNested ? '50px' : '100px',
-        position: block.styles.position || 'relative', left: block.styles.left, top: block.styles.top, margin: block.styles.position === 'absolute' ? '0' : undefined
+        position: block.styles.position || 'relative', left: block.styles.left, top: block.styles.top, margin: block.styles.position === 'absolute' ? '0' : undefined,
+        ...managedBlockStyle(block),
       }}
     >
       {block.type === 'HERO' && (
@@ -129,6 +132,7 @@ export const BuilderBlock = memo(function BuilderBlockView({
       {block.type === 'EMPTY_BOX' && (
         <div
           data-builder-dropbox
+          style={{ minHeight: managedCanvasHeight(block.children ?? []) }}
           className="w-full h-full p-6 rounded-[2rem] transition-colors relative border border-dashed border-white/20 data-[drag-over]:bg-blue-500/20 data-[drag-over]:border-transparent data-[drag-over]:outline-2 data-[drag-over]:outline-offset-[-2px] data-[drag-over]:outline-dashed data-[drag-over]:outline-blue-400"
           onDrop={(e) => actions.drop(e, block.id)}
         >
@@ -148,10 +152,10 @@ export const BuilderBlock = memo(function BuilderBlockView({
       )}
 
       {block.type === 'PRODUCT_GRID' && (
-        <div className={`p-4 sm:p-6 w-full h-full ${alignClass}`}>
-          <h3 className="text-4xl font-black mb-2 w-full">{block.content.title}</h3>
-          <div className={`h-1.5 w-16 mb-8 rounded-full ${block.styles.textAlign === 'center' ? 'mx-auto' : block.styles.textAlign === 'right' ? 'ml-auto' : ''}`} style={{ backgroundColor: config.primaryColor, color: accentText }}></div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-6 pointer-events-none w-full">
+        <div className={grid.container}>
+          <h3 className={grid.title}>{block.content.title}</h3>
+          <div className={grid.marker} style={{ backgroundColor: config.primaryColor, color: accentText }}></div>
+          <div className={grid.cards + ' pointer-events-none'}>
             {(() => {
               const selectedIds = new Set(block.content.productIds);
               if (selectedIds.size === 0) return <p className="text-slate-300 col-span-full text-center py-10 border border-dashed border-white/10 rounded-2xl">Még nem adtál hozzá terméket ehhez a rácshoz. Válaszd ki őket a Beállításoknál!</p>;
@@ -206,6 +210,17 @@ export const BuilderBlock = memo(function BuilderBlockView({
           )}
         </div>
       )}
+
+      {block.type === 'VIDEO' && <div className="p-4">
+        {builderVideoUrl(block.content.url) ? (
+          <video className="mx-auto max-h-80 max-w-full pointer-events-none" preload="none" aria-label={block.content.caption || 'Videó'} />
+        ) : <p className="text-sm">Adj meg egy közvetlen videó URL-t.</p>}
+        {block.content.caption && <p className="mt-2 text-sm">{block.content.caption}</p>}
+      </div>}
+      {block.type === 'REVIEWS' && <div className="p-4">
+        <p className="font-bold">{block.content.title || 'Vásárlói értékelések'}</p>
+        <p className="text-sm">A publikált oldalon a bolt értékelései jelennek meg.</p>
+      </div>}
 
       <BuilderResizeHandle blockId={block.id} horizontal={true} nested={isNested} selected={isSelected} onCommit={actions.resizeEnd} />
     </div>

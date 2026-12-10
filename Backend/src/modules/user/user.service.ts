@@ -323,7 +323,15 @@ export class UserService implements OnModuleInit {
       relations: ['stores'],
     });
     if (!user) throw new NotFoundException('A felhasználó nem található!');
-    return this.withoutPassword(user);
+    const result = this.withoutPassword(user);
+    if (currentUser?.userId === id) {
+      const own = await this.userRepository.findOne({
+        where: { id },
+        select: { fullName: true },
+      });
+      if (own?.fullName !== undefined) result.fullName = own.fullName;
+    }
+    return result;
   }
 
   async updateByAdmin(id: string, username?: string, role?: any) {
@@ -393,6 +401,8 @@ export class UserService implements OnModuleInit {
         : null;
     }
     if (updateUserDto.email !== undefined) user.email = updateUserDto.email;
+    if (updateUserDto.fullName !== undefined)
+      user.fullName = updateUserDto.fullName?.trim() || null;
     if (updateUserDto.phone !== undefined) user.phone = updateUserDto.phone;
     if (updateUserDto.address !== undefined)
       user.address = updateUserDto.address;

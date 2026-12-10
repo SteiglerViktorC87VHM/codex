@@ -21,6 +21,9 @@ export class User {
   @Column({ type: 'varchar', unique: true, nullable: true })
   username!: string | null;
 
+  @Column({ type: 'varchar', length: 120, nullable: true, select: false })
+  fullName!: string | null;
+
   @Column({ select: false })
   password!: string;
 
