@@ -60,20 +60,26 @@ export const BuilderBlock = memo(function BuilderBlockView({
       role="group" aria-label={`Blokk: ${builderBlockLabel(block.type)}`}
       tabIndex={isTabStop ? 0 : -1}
       onKeyDown={event => actions.keyDown(event, block)}
-      draggable={isNested}
-      onDragStart={(e) => {
-        if (isNested) {
-          e.stopPropagation(); e.dataTransfer.setData('existingBlockId', block.id);
-          const rect = e.currentTarget.getBoundingClientRect();
-          e.dataTransfer.setData('offsetX', (e.clientX - rect.left).toString());
-          e.dataTransfer.setData('offsetY', (e.clientY - rect.top).toString());
-        }
+      draggable
+      onDragStart={event => {
+        if (event.target !== event.currentTarget) return;
+        event.stopPropagation();
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('existingBlockId', block.id);
+        const rect = event.currentTarget.getBoundingClientRect();
+        event.dataTransfer.setData('offsetX', String(event.clientX - rect.left));
+        event.dataTransfer.setData('offsetY', String(event.clientY - rect.top));
       }}
-      onClick={event => { event.stopPropagation(); actions.select(block.id, window.matchMedia('(pointer: coarse)').matches); }}
+      onClick={event => {
+        event.stopPropagation();
+        const touch = window.matchMedia('(pointer: coarse)').matches;
+        if (!touch) event.currentTarget.focus({ preventScroll: true });
+        actions.select(block.id, touch);
+      }}
       className={`${isNested ? 'relative m-1 group cursor-pointer transition-colors duration-300 rounded-xl border-2 flex flex-col bg-white/5' : 'relative group cursor-pointer transition-colors duration-300 rounded-[2rem] border-2 flex flex-col w-full'} ${isSelected ? 'ring-4 ring-blue-500 shadow-2xl z-20' : 'border-transparent hover:border-white/10'}`}
       style={{
         backgroundColor: bgStyle, color: automaticText, overflow: 'hidden',
-        width: block.styles.width || (isNested ? 'auto' : '100%'), height: block.styles.height || 'auto', minHeight: isNested ? '50px' : '100px',
+        width: block.styles.width || (isNested ? 'auto' : '100%'), maxWidth: isNested ? undefined : '100%', height: block.styles.height || 'auto', minHeight: isNested ? '50px' : '100px',
         position: block.styles.position || 'relative', left: block.styles.left, top: block.styles.top, margin: block.styles.position === 'absolute' ? '0' : undefined
       }}
     >
@@ -184,15 +190,16 @@ export const BuilderBlock = memo(function BuilderBlockView({
       )}
 
       {block.type === 'IMAGE' && (
-        <div className={`p-4 w-full h-full min-h-[200px] flex flex-col ${alignClass}`}>
+        <div className={`p-4 w-full min-w-0 flex flex-col gap-3 ${block.styles?.height && block.styles.height !== 'auto' ? 'h-full min-h-0' : ''} ${alignClass}`}>
           {imageUrl ? (
             <img
               src={imageUrl}
+              draggable={false}
               alt={block.content?.caption || 'User Upload'}
-              className={`w-full flex-1 min-h-[150px] object-cover rounded-xl mb-3 pointer-events-none ${block.styles?.textAlign === 'center' ? 'mx-auto' : block.styles?.textAlign === 'right' ? 'ml-auto' : ''}`}
+              className={`block max-w-full object-contain rounded-xl ${block.styles?.height && block.styles.height !== 'auto' ? 'w-full min-h-0 flex-1' : 'h-auto w-auto max-h-[60vh]'} pointer-events-none ${block.styles?.textAlign === 'center' ? 'mx-auto' : block.styles?.textAlign === 'right' ? 'ml-auto' : ''}`}
             />
           ) : (
-             <div className="w-full min-h-[200px] h-full bg-white/5 border border-dashed border-slate-500 rounded-xl flex items-center justify-center pointer-events-none">Tölts fel egy képet!</div>
+             <div className={`w-full ${block.styles?.height && block.styles.height !== 'auto' ? 'flex-1 min-h-0' : 'min-h-[150px]'} bg-white/5 border border-dashed border-slate-500 rounded-xl flex items-center justify-center pointer-events-none`}>Tölts fel egy képet!</div>
           )}
           {block.content?.caption && (
             <p className="text-sm w-full pointer-events-none shrink-0">{block.content.caption}</p>
@@ -200,7 +207,7 @@ export const BuilderBlock = memo(function BuilderBlockView({
         </div>
       )}
 
-      <BuilderResizeHandle blockId={block.id} horizontal={isNested} selected={isSelected} onCommit={actions.resizeEnd} />
+      <BuilderResizeHandle blockId={block.id} horizontal={true} nested={isNested} selected={isSelected} onCommit={actions.resizeEnd} />
     </div>
   );
 });

@@ -14,9 +14,10 @@ type Resize = {
 
 type Coordinates = { clientX: number; clientY: number };
 
-export default function BuilderResizeHandle({ blockId, horizontal, selected, onCommit }: {
+export default function BuilderResizeHandle({ blockId, horizontal, nested, selected, onCommit }: {
   blockId: string;
   horizontal: boolean;
+  nested: boolean;
   selected: boolean;
   onCommit(id: string): void;
 }) {
@@ -41,7 +42,7 @@ export default function BuilderResizeHandle({ blockId, horizontal, selected, onC
     const dx = event.clientX - resize.x;
     const dy = event.clientY - resize.y;
     if (horizontal) resize.block.style.width = dx ? `${Math.max(1, resize.width + dx)}px` : resize.previousWidth;
-    resize.block.style.height = dy ? `${Math.max(horizontal ? 50 : 100, resize.height + dy)}px` : resize.previousHeight;
+    resize.block.style.height = dy ? `${Math.max(nested ? 50 : 100, resize.height + dy)}px` : resize.previousHeight;
   };
 
   const finish = (resize: Resize, event?: Coordinates) => {
@@ -95,7 +96,7 @@ export default function BuilderResizeHandle({ blockId, horizontal, selected, onC
     finish(resize, commit ? event : undefined);
   };
 
-  const layer = selected ? 'z-40' : horizontal ? 'z-30' : 'z-10';
+  const layer = selected ? 'z-40' : nested ? 'z-30' : 'z-10';
 
   return (
     <span

@@ -787,6 +787,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   const handleDrop = (e: React.DragEvent, parentId: string | null = null) => {
     e.preventDefault(); e.stopPropagation(); 
     setDragTarget(null);
+    if (!activePageLoaded || saving.current) return;
     const blockType = e.dataTransfer.getData('blockType');
     const existingBlockId = e.dataTransfer.getData('existingBlockId');
 
@@ -815,7 +816,14 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         setPageBlocks(insertInContainer(remaining, parentId, { ...block, styles }));
       } else {
         const styles = { ...block.styles, position: 'relative' as const, left: undefined, top: undefined, margin: undefined };
-        setPageBlocks([...remaining, { ...block, styles }]);
+        const hit = e.target instanceof Element
+          ? e.target.closest<HTMLElement>('[data-block-type][data-nested="false"]') : null;
+        if (hit?.id === existingBlockId) return;
+        const index = hit ? remaining.findIndex(item => item.id === hit.id) : -1;
+        const bounds = hit?.getBoundingClientRect();
+        const insertion = index < 0 || !bounds ? remaining.length
+          : index + Number(e.clientY >= bounds.top + bounds.height / 2);
+        setPageBlocks(remaining.toSpliced(insertion, 0, { ...block, styles }));
       }
       return;
     }
@@ -1235,12 +1243,23 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
 
         <div ref={canvas} tabIndex={-1} aria-label="Oldal tartalma" aria-describedby={pageBlocks.length > 0 ? "builder-canvas-help" : undefined}
           className="flex-1 min-w-0 p-3 sm:p-6 max-w-7xl mx-auto w-full space-y-4 transition-all duration-300 pb-32 border-4 border-transparent data-[drag-over]:bg-blue-500/10 data-[drag-over]:border-dashed data-[drag-over]:border-blue-500/50"
+          onKeyDown={event => {
+            if (event.key !== 'Delete' || event.repeat || event.nativeEvent.isComposing || event.altKey ||
+                event.ctrlKey || event.metaKey || event.shiftKey || !selectedBlockId ||
+                !activePageLoaded || saving.current || imageReaders.current.size) return;
+            const target = event.target;
+            if (!(target instanceof HTMLElement) ||
+                target.closest('input, textarea, select, [contenteditable], [role="textbox"]') ||
+                (target !== event.currentTarget && !target.matches('[data-block-type]'))) return;
+            event.preventDefault();
+            removeBlock(selectedBlockId);
+          }}
           onDragOver={handleDragOverCanvas}
           onDragLeave={handleDragLeaveCanvas}
           onDrop={(e) => handleDrop(e, null)}
           style={{ minHeight: '320px' }}
         >
-          {pageBlocks.length > 0 && <p className="sr-only" id="builder-canvas-help">A nyilakkal választhatsz blokkot. Az Enter megnyitja a beállításait.</p>}
+          {pageBlocks.length > 0 && <p className="sr-only" id="builder-canvas-help">A nyilakkal választhatsz blokkot. Az Enter megnyitja a beállításait. A Delete törli a kijelölt blokkot.</p>}
           {pageLoadError === activePageId && activePageId ? (
             <div role="alert" className="p-4 text-red-200">
               Nem sikerült betölteni az oldal komponenseit. <button type="button" onClick={() => setPageRetry(value => value + 1)} className="min-h-11 underline">Újrapróbálás</button>

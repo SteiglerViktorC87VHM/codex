@@ -210,7 +210,7 @@ function PublicShop({ storeId }: { storeId: string }) {
       minHeight: '50px', position: block.styles?.position as any || 'relative', 
       left: block.styles?.left, top: block.styles?.top, margin: block.styles?.position === 'absolute' ? '0' : undefined
     } : {
-      backgroundColor: bgStyle, overflow: 'hidden', width: '100%', maxWidth: '100%',
+      backgroundColor: bgStyle, overflow: 'hidden', width: block.styles?.width || '100%', maxWidth: '100%',
       height: block.styles?.height || 'auto', minHeight: '100px', position: 'relative', margin: '0'
     };
 
@@ -259,7 +259,7 @@ function PublicShop({ storeId }: { storeId: string }) {
 
         {/* KÉP (IMAGE) KOMPONENS STABIL MEGJELENÍTÉSE */}
         {block.type === 'IMAGE' && (
-          <div className={`p-4 w-full h-full min-h-[200px] flex flex-col ${alignClass}`}>
+          <div className={`p-4 w-full min-w-0 flex flex-col gap-3 ${block.styles?.height && block.styles.height !== 'auto' ? 'h-full min-h-0' : ''} ${alignClass}`}>
             {imageUrl ? (
               <img 
                 src={imageUrl}
@@ -267,10 +267,10 @@ function PublicShop({ storeId }: { storeId: string }) {
                 loading={leadingImage ? 'eager' : 'lazy'}
                 fetchPriority={leadingImage ? 'high' : undefined}
                 decoding={leadingImage ? undefined : 'async'}
-                className={`w-full flex-1 min-h-[150px] object-cover rounded-xl mb-3 ${block.styles?.textAlign === 'center' ? 'mx-auto' : block.styles?.textAlign === 'right' ? 'ml-auto' : ''}`} 
+                className={`block max-w-full object-contain rounded-xl ${block.styles?.height && block.styles.height !== 'auto' ? 'w-full min-h-0 flex-1' : 'h-auto w-auto max-h-[60vh]'} ${block.styles?.textAlign === 'center' ? 'mx-auto' : block.styles?.textAlign === 'right' ? 'ml-auto' : ''}`}
               />
             ) : (
-              <div className="w-full min-h-[200px] h-full bg-white/5 border border-dashed border-white/20 rounded-xl flex items-center justify-center text-gray-500">
+              <div className={`w-full ${block.styles?.height && block.styles.height !== 'auto' ? 'flex-1 min-h-0' : 'min-h-[150px]'} bg-white/5 border border-dashed border-white/20 rounded-xl flex items-center justify-center text-gray-500`}>
                 Nincs kép feltöltve.
               </div>
             )}
