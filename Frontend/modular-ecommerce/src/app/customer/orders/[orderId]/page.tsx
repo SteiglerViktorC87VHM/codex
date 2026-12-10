@@ -59,6 +59,14 @@ export default function CustomerOrderDetailsPage() {
             </Link>
             <h1 className="text-3xl font-black uppercase tracking-widest italic mb-2">Rendelésem Részletei</h1>
             <p className="text-gray-500 text-sm font-mono wrap-anywhere">{order.id}</p>
+            {typeof order.store?.name === 'string' && order.store.name.trim() && (
+              <p className="mt-2 wrap-anywhere text-sm text-slate-300">
+                Webshop:{' '}
+                {typeof order.store.slug === 'string' && order.store.slug
+                  ? <Link className="font-semibold text-blue-300 underline" href={`/shop/${encodeURIComponent(order.store.slug)}`}>{order.store.name}</Link>
+                  : <span className="font-semibold">{order.store.name}</span>}
+              </p>
+            )}
           </div>
           <div>
             {getStatusBadge(order.status)}

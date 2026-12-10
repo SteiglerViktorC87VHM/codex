@@ -34,7 +34,10 @@ async function run() {
       'access-control-allow-methods': 'GET, PUT, OPTIONS',
       'access-control-allow-headers': 'authorization, content-type, x-builder-revision',
     };
-    await context.addInitScript(() => localStorage.setItem('token', 'synthetic-builder-test'));
+    const token = role => `fixture.${Buffer.from(JSON.stringify({ role, sub: 'fixture-owner' })).toString('base64url')}.fixture`;
+    await context.addInitScript(value => {
+      if (!localStorage.getItem('token')) localStorage.setItem('token', value);
+    }, token('store_owner'));
     await context.route(url => url.origin !== web.origin, async route => {
       const req = route.request();
       const url = new URL(req.url());
@@ -44,6 +47,10 @@ async function run() {
       if (url.pathname === '/component/store/builder-fixture/builder-revision') json = { revision: String(revision), actorId: 'fixture-owner' };
       else if (['/store/builder-fixture', '/store/by-slug/builder-fixture'].includes(url.pathname)) json = store;
       else if (url.pathname === '/page/store/builder-fixture') json = [home];
+      else if (url.pathname === '/store/my-stores') json = [];
+      else if (url.pathname === '/order/order-fixture') json = {
+        id: 'order-fixture', store, items: [], status: 'DELIVERED', total: 2500, created_at: '2026-01-01',
+      };
       else if (url.pathname === '/component/page/page-fixture') json = rows;
       else if (url.pathname === '/store/builder-fixture/catalog-cards') json = [];
       else if (url.pathname === '/component/store/builder-fixture/builder' && req.method() === 'PUT') {
@@ -68,7 +75,7 @@ async function run() {
     await input.press('Delete');
     assert.equal(await input.inputValue(), 'evezetőx');
     assert.equal(await text.count(), 1);
-    await text.click();
+    await text.press('Enter');
     await page.keyboard.press('Delete');
     await text.waitFor({ state: 'detached' });
     await page.getByRole('button', { name: 'Visszavonás', exact: true }).click();
@@ -130,7 +137,22 @@ async function run() {
         assert.ok(horizontalOverflow <= 1, `Unexpected page overflow at ${width}px`);
       }
     }
-    console.log('PASS: Builder keyboard deletion/undo, real images, mouse reorder/resize, mock publication and responsive rendering');
+    await page.goto(new URL('/stores', web).href);
+    const adminLink = page.getByRole('link', { name: 'Vissza az adminfelületre' });
+    await page.getByRole('heading', { name: /Üdv/ }).waitFor();
+    assert.equal(await adminLink.count(), 0, 'Store owners do not get the platform-admin link');
+    await page.evaluate(value => localStorage.setItem('token', value), token('ADMIN'));
+    await page.reload();
+    await adminLink.waitFor();
+    assert.equal(await adminLink.getAttribute('href'), '/admin');
+    await editor();
+    await adminLink.waitFor();
+
+    await page.goto(new URL('/customer/orders/order-fixture', web).href);
+    const orderedStore = page.getByRole('link', { name: store.name });
+    await orderedStore.waitFor();
+    assert.equal(await orderedStore.getAttribute('href'), '/shop/builder-fixture');
+    console.log('PASS: Builder keyboard deletion/undo, real images, mouse reorder/resize, mock publication, responsive rendering, and admin/order links');
   } finally { await browser.close(); }
 }
 

@@ -914,6 +914,18 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     return blocks;
   };
 
+  const handleCanvasDelete = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Delete' || event.repeat || event.nativeEvent.isComposing || event.altKey ||
+        event.ctrlKey || event.metaKey || event.shiftKey || !selectedBlockId ||
+        !activePageLoaded || saving.current || imageReaders.current.size) return;
+    const target = event.target;
+    if (!(target instanceof HTMLElement) ||
+        (target !== event.currentTarget && !target.matches('[data-block-type]')) ||
+        target.closest('input, textarea, select, [contenteditable], [role="textbox"]')) return;
+    event.preventDefault();
+    removeBlock(selectedBlockId);
+  };
+
   const removeBlock = (id: string) => {
     setPageBlocks(editSiblings(pageBlocks, id, (items, index) => items.filter((_, itemIndex) => itemIndex !== index)));
     setSelectedBlockId(null);
@@ -1242,18 +1254,8 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         </div>
 
         <div ref={canvas} tabIndex={-1} aria-label="Oldal tartalma" aria-describedby={pageBlocks.length > 0 ? "builder-canvas-help" : undefined}
-          className="flex-1 min-w-0 p-3 sm:p-6 max-w-7xl mx-auto w-full space-y-4 transition-all duration-300 pb-32 border-4 border-transparent data-[drag-over]:bg-blue-500/10 data-[drag-over]:border-dashed data-[drag-over]:border-blue-500/50"
-          onKeyDown={event => {
-            if (event.key !== 'Delete' || event.repeat || event.nativeEvent.isComposing || event.altKey ||
-                event.ctrlKey || event.metaKey || event.shiftKey || !selectedBlockId ||
-                !activePageLoaded || saving.current || imageReaders.current.size) return;
-            const target = event.target;
-            if (!(target instanceof HTMLElement) ||
-                target.closest('input, textarea, select, [contenteditable], [role="textbox"]') ||
-                (target !== event.currentTarget && !target.matches('[data-block-type]'))) return;
-            event.preventDefault();
-            removeBlock(selectedBlockId);
-          }}
+          className="flex-1 min-w-0 p-3 sm:p-6 max-w-7xl mx-auto w-full space-y-4 transition-all duration-300 pb-8 border-4 border-transparent data-[drag-over]:bg-blue-500/10 data-[drag-over]:border-dashed data-[drag-over]:border-blue-500/50"
+          onKeyDown={handleCanvasDelete}
           onDragOver={handleDragOverCanvas}
           onDragLeave={handleDragLeaveCanvas}
           onDrop={(e) => handleDrop(e, null)}
@@ -1288,8 +1290,8 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         </div>
         
         {/* --- LAPOZÓ SÁV A BUILDERBEN --- */}
-        <div role="group" aria-label="Szerkesztő oldalai" className="sticky bottom-0 flex flex-wrap items-center gap-2 bg-[#001529] p-2 border-t border-white/10 z-30">
-           <span className="text-[9px] text-slate-300 font-bold px-3 border-r border-white/10 uppercase">OLDALAK:</span>
+        <div role="group" aria-label="Szerkesztő oldalai" className="sticky bottom-0 z-30 mt-auto flex min-w-0 shrink-0 items-center gap-1 overflow-x-auto border-t border-white/10 bg-[#001529] p-2 sm:gap-2 [&>button]:shrink-0">
+           <span className="hidden shrink-0 border-r border-white/10 px-2 text-[9px] font-bold uppercase text-slate-300 sm:block">OLDALAK:</span>
 
            <button 
              aria-label="Előző oldal" disabled={currentPageIndex === 0}
@@ -1310,7 +1312,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
                     key={p.id} 
                     onClick={(e) => { e.stopPropagation(); setCurrentPageIndex(actualIndex); setSelectedBlockId(null); }} 
                     className={`w-10 h-10 rounded-xl font-black text-xs transition-all ${
-                      isActive ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30 scale-110' : 'bg-slate-800 text-gray-400 hover:bg-slate-700'
+                      isActive ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30' : 'bg-slate-800 text-gray-400 hover:bg-slate-700'
                     }`}
                     aria-label={p.name} aria-current={isActive ? 'page' : undefined}
                   >
@@ -1347,7 +1349,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
 
       <aside aria-label="Tulajdonságok" inert={isSaving || isPageLoading}
         className={`order-2 xl:order-3 min-h-0 min-w-0 max-h-[65dvh] overflow-y-auto border-l border-blue-900/40 bg-[#001529] p-4 xl:block xl:max-h-none ${activeTab === 'settings' ? '' : 'hidden'}`}>
-        <div role="region" aria-label="Szerkesztési beállítások" tabIndex={-1}
+        <div role="region" aria-label="Szerkesztési beállítások" tabIndex={-1} onKeyDown={handleCanvasDelete}
           ref={panel => {
             settingsPanel.current = panel;
             if (panel && focusBlockSettings.current) {

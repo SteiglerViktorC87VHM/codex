@@ -2,6 +2,8 @@
 import { signOut } from '@/src/lib/api';
 import { useParams, useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { jwtDecode } from 'jwt-decode';
 import ManagementNavigation from '@/src/components/ManagementNavigation';
 import NotificationBell from '@/src/components/NotificationBell';
 
@@ -9,6 +11,23 @@ export default function StoresLayout({ children }: { children: React.ReactNode }
   const params = useParams();
   const router = useRouter();
   const pathname = usePathname();
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
+
+  useEffect(() => {
+    const refreshRole = () => {
+      try {
+        const token = localStorage.getItem('token');
+        const claims = token ? jwtDecode<{ role?: string; exp?: number }>(token) : null;
+        setIsPlatformAdmin(claims?.role?.toLowerCase() === 'admin' &&
+          (claims.exp == null || claims.exp * 1000 > Date.now()));
+      } catch {
+        setIsPlatformAdmin(false);
+      }
+    };
+    refreshRole();
+    window.addEventListener('storage', refreshRole);
+    return () => window.removeEventListener('storage', refreshRole);
+  }, [pathname]);
 
   const storeId =
     typeof params.storeId === 'string'
@@ -29,6 +48,10 @@ export default function StoresLayout({ children }: { children: React.ReactNode }
     <div className="min-h-screen bg-[#000b1a]">
       {/* SIDEBAR */}
       <ManagementNavigation label="Boltkezelés" headerActions={<>
+        {isPlatformAdmin && <Link href="/admin"
+          className="flex min-h-11 items-center rounded-lg border border-blue-500/30 px-2 text-center text-xs font-semibold text-blue-200 hover:bg-blue-900/40 sm:px-3">
+          Vissza az adminfelületre
+        </Link>}
         {storeId && <NotificationBell />}
         <Link href="/customer/dashboard" aria-label="Vásárlói fiókom"
           className="flex size-11 items-center justify-center rounded-full border border-blue-500/30 bg-blue-900/40 text-sm hover:bg-blue-600/50">👤</Link>
