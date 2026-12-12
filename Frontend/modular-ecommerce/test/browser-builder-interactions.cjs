@@ -59,6 +59,9 @@ async function run() {
       else if (url.pathname === '/user/fixture-owner') json = {
         fullName: 'Próba Anna', email: 'anna@example.test', phone: '+3612345678', zip: '0123', city: 'Pécs', address: 'Próba utca 5',
       };
+      else if (url.pathname === '/reviews/public/store/builder-fixture/summary') json = {
+        count: reviews.length, average: 5, distribution: [0, 0, 0, 0, reviews.length],
+      };
       else if (url.pathname === '/reviews/public/store/builder-fixture/products') json = [{ id: productId, name: 'Próba termék' }];
       else if (url.pathname === '/reviews/public/store/builder-fixture') {
         const items = reviews.filter(review => !url.searchParams.get('rating') || String(review.rating) === url.searchParams.get('rating'));
@@ -262,6 +265,10 @@ async function run() {
     assert.equal(await page.locator('video').getAttribute('src'), 'https://video.example.test/demo.webm');
     await page.getByRole('link', { name: 'Értékelések', exact: true }).click();
     await page.getByText('Eredeti vélemény', { exact: true }).waitFor();
+    await page.getByText('Átlag: 5 / 5 · 1 értékelés', { exact: true }).waitFor();
+    const sortedReviews = page.waitForRequest(request => new URL(request.url()).searchParams.get('sort') === 'lowest');
+    await page.getByLabel('Rendezés', { exact: true }).selectOption('lowest');
+    await sortedReviews;
     await page.getByLabel('Csillagok', { exact: true }).selectOption('1');
     await page.getByText('Nincs a szűrőknek megfelelő értékelés.').waitFor();
     await page.getByLabel('Csillagok', { exact: true }).selectOption('5');

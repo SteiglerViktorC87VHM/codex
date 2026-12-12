@@ -187,6 +187,8 @@ export class ReviewService {
       products: string[];
       reviews: string[];
       rating?: number;
+      ratings?: number[];
+      sort?: 'newest' | 'oldest' | 'highest' | 'lowest';
       verified: boolean;
     },
   ) {
@@ -197,9 +199,15 @@ export class ReviewService {
       .leftJoin('review.user', 'user')
       .addSelect(['user.id', 'user.username'])
       .where('review.storeId = :storeId', { storeId })
-      .andWhere('review.deletedAt IS NULL')
-      .orderBy('review.createdAt', 'DESC')
-      .addOrderBy('review.id', 'DESC');
+      .andWhere('review.deletedAt IS NULL');
+    if (filters.sort === 'highest' || filters.sort === 'lowest') {
+      qb.orderBy('review.rating', filters.sort === 'highest' ? 'DESC' : 'ASC');
+    }
+    const chronology = filters.sort === 'oldest' ? 'ASC' : 'DESC';
+    qb.addOrderBy('review.createdAt', chronology).addOrderBy(
+      'review.id',
+      chronology,
+    );
     if (filters.products.length)
       qb.andWhere('review.productId IN (:...products)', {
         products: filters.products,
@@ -208,6 +216,10 @@ export class ReviewService {
       qb.andWhere('review.id IN (:...reviews)', { reviews: filters.reviews });
     if (filters.rating !== undefined)
       qb.andWhere('review.rating = :rating', { rating: filters.rating });
+    if (filters.ratings?.length)
+      qb.andWhere('review.rating IN (:...ratings)', {
+        ratings: filters.ratings,
+      });
     if (filters.verified) qb.andWhere('review.isVerifiedPurchase = TRUE');
     const [reviews, total] = await qb
       .skip(page.offset)
@@ -231,6 +243,33 @@ export class ReviewService {
       ],
       page,
     );
+  }
+
+  async publicStoreSummary(storeId: string) {
+    const rows = await this.reviewRepository
+      .createQueryBuilder('review')
+      .innerJoin('review.product', 'product', 'product.storeId = :storeId')
+      .where('review.storeId = :storeId', { storeId })
+      .andWhere('review.deletedAt IS NULL')
+      .select('review.rating', 'rating')
+      .addSelect('COUNT(*)::integer', 'count')
+      .groupBy('review.rating')
+      .getRawMany<{ rating: number; count: number }>();
+    const distribution = Array<number>(5).fill(0);
+    for (const { rating, count } of rows) {
+      if (rating >= 1 && rating <= 5 && Number.isInteger(rating))
+        distribution[rating - 1] = count;
+    }
+    const count = distribution.reduce((sum, value) => sum + value, 0);
+    const weighted = distribution.reduce(
+      (sum, value, index) => sum + value * (index + 1),
+      0,
+    );
+    return {
+      count,
+      average: count ? Math.round((weighted * 100) / count) / 100 : null,
+      distribution,
+    };
   }
 
   async findPublicReviewProducts(storeId: string, search?: string) {

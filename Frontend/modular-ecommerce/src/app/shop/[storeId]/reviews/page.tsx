@@ -24,7 +24,7 @@ export default function StoreReviewsPage() {
     <Link className="inline-block py-2 underline" href={`/shop/${encodeURIComponent(slug)}`}>Vissza a boltba</Link>
     {!current ? <p role="status">Bolt betöltése…</p> : !current.store ? <p role="alert">A bolt nem érhető el.</p> :
       <><h1 className="text-2xl font-black">{current.store.name}</h1>
-        <StoreReviews key={current.store.id} storeId={current.store.id} slug={slug} mode="interactive" allowWriting />
+        <StoreReviews key={current.store.id} storeId={current.store.id} slug={slug} mode="interactive" allowWriting showSummary />
       </>}
   </main>;
 }

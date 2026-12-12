@@ -72,6 +72,8 @@ export class ReviewController {
     @Query('verified') verified?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
+    @Query('ratings') ratings?: string,
+    @Query('sort') sort?: string,
   ) {
     const ids = (value: string | undefined) => {
       if (value === undefined) return [];
@@ -87,6 +89,19 @@ export class ReviewController {
       (typeof rating !== 'string' || !/^[1-5]$/.test(rating))
     )
       throw new BadRequestException('Az értékelés 1 és 5 közötti lehet.');
+    if (
+      ratings !== undefined &&
+      (typeof ratings !== 'string' || !/^[1-5](,[1-5]){0,4}$/.test(ratings))
+    )
+      throw new BadRequestException('Érvénytelen csillagértékek.');
+    if (
+      sort !== undefined &&
+      sort !== 'newest' &&
+      sort !== 'oldest' &&
+      sort !== 'highest' &&
+      sort !== 'lowest'
+    )
+      throw new BadRequestException('Érvénytelen rendezési mód.');
     if (verified !== undefined && verified !== 'true' && verified !== 'false')
       throw new BadRequestException('Érvénytelen ellenőrzött vásárlás szűrő.');
     return this.reviewService.findPublicStoreReviews(
@@ -96,9 +111,21 @@ export class ReviewController {
         products: ids(products),
         reviews: ids(reviews),
         rating: rating ? Number(rating) : undefined,
+        ratings: ratings
+          ? [...new Set(ratings.split(',').map(Number))]
+          : undefined,
+        sort,
         verified: verified === 'true',
       },
     );
+  }
+
+  @Get('public/store/:storeId/summary')
+  @Header('Cache-Control', 'no-store')
+  getPublicStoreReviewSummary(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+  ) {
+    return this.reviewService.publicStoreSummary(storeId);
   }
 
   @Get('public/store/:storeId/products')

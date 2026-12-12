@@ -4330,6 +4330,36 @@ describe('Store and authentication HTTP contracts', () => {
         { rating: 3, isVerifiedPurchase: false },
       );
       await aggregate(2, 4);
+      const reviewStorePath = `/reviews/public/store/${store.id}`;
+      const sorted = await http
+        .get(reviewStorePath)
+        .query({
+          products: product.id,
+          sort: 'lowest',
+          ratings: '3,5',
+          limit: 1,
+        })
+        .expect(200);
+      expect(sorted.body).toMatchObject({
+        total: 2,
+        items: [{ id: unverifiedId, rating: 3 }],
+      });
+      expect(sorted.body.items[0]).not.toHaveProperty('userId');
+      expect(sorted.body.items[0]).not.toHaveProperty('flagReason');
+      const summary = await http.get(`${reviewStorePath}/summary`).expect(200);
+      expect(summary.body).toMatchObject({
+        count: 2,
+        average: 4,
+        distribution: [0, 0, 1, 0, 1],
+      });
+      await http
+        .get(`/reviews/public/store/${foreignStore.id}/summary`)
+        .expect(200, {
+          count: 0,
+          average: null,
+          distribution: [0, 0, 0, 0, 0],
+        });
+      await http.get(reviewStorePath).query({ sort: 'unknown' }).expect(400);
 
       const editPath = `/reviews/${verifiedId}`;
       await http
@@ -4373,6 +4403,9 @@ describe('Store and authentication HTTP contracts', () => {
         }),
       ).toMatchObject({ deletedAt: expect.any(Date) });
       await aggregate(1, 3);
+      await http
+        .get(`${reviewStorePath}/summary`)
+        .expect(200, { count: 1, average: 3, distribution: [0, 0, 1, 0, 0] });
       const remaining = await http.get(reviewPath).expect(200);
       expect(remaining.body.map((row: Review) => row.id)).toEqual([
         unverifiedId,

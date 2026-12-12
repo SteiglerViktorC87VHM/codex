@@ -7,7 +7,10 @@ import { API_URL } from '@/src/lib/api-base';
 type Review = {
   id: string; productId: string; productName?: string; title?: string; comment?: string;
   rating: number; isVerifiedPurchase: boolean; storeReply?: string; authorName: string;
+  createdAt?: string;
 };
+
+type ReviewSummary = { count: number; average: number | null; distribution: number[] };
 
 const style = 'min-h-10 rounded-lg border border-slate-400/40 bg-slate-950 px-3 text-white';
 
@@ -30,17 +33,19 @@ export function useStoreReviews(storeId: string, query: string) {
 }
 
 export default function StoreReviews({ storeId, slug, mode = 'grid', products = [], selected = [], columns = 2,
-  heading = 'Vásárlói értékelések', allowWriting = false }: {
+  heading = 'Vásárlói értékelések', allowWriting = false, showSummary = false }: {
   storeId: string; slug: string; mode?: 'grid' | 'featured' | 'interactive';
-  products?: string[]; selected?: string[]; columns?: number; heading?: string; allowWriting?: boolean;
+  products?: string[]; selected?: string[]; columns?: number; heading?: string; allowWriting?: boolean; showSummary?: boolean;
 }) {
   const interactive = mode === 'interactive';
   const [search, setSearch] = useState('');
   const [product, setProduct] = useState('');
   const [rating, setRating] = useState('');
   const [verified, setVerified] = useState(false);
+  const [sort, setSort] = useState('newest');
   const [page, setPage] = useState(1);
   const [refresh, setRefresh] = useState(0);
+  const [summary, setSummary] = useState<{ storeId: string; values: ReviewSummary }>();
   const [options, setOptions] = useState<{ id: string; name: string }[]>([]);
   const [entry, setEntry] = useState({ rating: 5, title: '', comment: '' });
   const [feedback, setFeedback] = useState('');
@@ -52,7 +57,26 @@ export default function StoreReviews({ storeId, slug, mode = 'grid', products = 
   if (mode === 'featured' && selected.length) query.set('reviews', selected.slice(0, 40).join(','));
   if (rating) query.set('rating', rating);
   if (verified) query.set('verified', 'true');
+  if (sort !== 'newest') query.set('sort', sort);
   const results = useStoreReviews(mode === 'featured' && !selected.length ? '' : storeId, query.toString());
+
+  useEffect(() => {
+    if (!showSummary || !storeId) return;
+    const controller = new AbortController();
+    fetch(`${API_URL}/reviews/public/store/${encodeURIComponent(storeId)}/summary`, {
+      signal: controller.signal, cache: 'no-store',
+    }).then(async response => {
+      if (!response.ok) return;
+      const values: unknown = await response.json();
+      if (!values || typeof values !== 'object' ||
+          !('count' in values) || typeof values.count !== 'number' ||
+          !('average' in values) || (typeof values.average !== 'number' && values.average !== null) ||
+          !('distribution' in values) || !Array.isArray(values.distribution) ||
+          values.distribution.length !== 5 || !values.distribution.every(value => Number.isSafeInteger(value))) return;
+      if (!controller.signal.aborted) setSummary({ storeId, values: { count: values.count, average: values.average, distribution: values.distribution } });
+    }).catch(() => undefined);
+    return () => controller.abort();
+  }, [storeId, showSummary, refresh]);
 
   useEffect(() => {
     if (!interactive || !storeId) return;
@@ -98,6 +122,12 @@ export default function StoreReviews({ storeId, slug, mode = 'grid', products = 
   return (
     <section className="w-full min-w-0 space-y-4 rounded-xl p-3 sm:p-5" aria-label="Vásárlói értékelések">
       <h2 className="text-xl font-black">{heading}</h2>
+      {showSummary && summary?.storeId === storeId && <div className="rounded-lg border border-slate-400/30 p-3" aria-label="A bolt nyilvános értékeléseinek összesítése">
+        <p className="font-semibold">{summary.values.average === null ? 'Még nincs értékelés' : `Átlag: ${summary.values.average.toLocaleString('hu-HU')} / 5`} · {summary.values.count} értékelés</p>
+        <dl className="mt-2 grid grid-cols-2 gap-2 text-sm sm:grid-cols-5">
+          {[5, 4, 3, 2, 1].map(score => <div key={score}><dt>{score} csillag</dt><dd>{summary.values.distribution[score - 1]}</dd></div>)}
+        </dl>
+      </div>}
       {interactive && <div className="flex flex-wrap gap-3">
         <label className="flex min-w-0 flex-col gap-1 text-sm">Termék keresése
           <input className={style} maxLength={100} value={search} onChange={event => setSearch(event.target.value)} />
@@ -113,6 +143,12 @@ export default function StoreReviews({ storeId, slug, mode = 'grid', products = 
           <select aria-label="Csillagok" className={style} value={rating} onChange={event => { setRating(event.target.value); setPage(1); }}>
             <option value="">Mind</option>
             {[5, 4, 3, 2, 1].map(score => <option key={score} value={score}>{score}</option>)}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm">Rendezés
+          <select aria-label="Rendezés" className={style} value={sort} onChange={event => { setSort(event.target.value); setPage(1); }}>
+            <option value="newest">Legújabb</option><option value="oldest">Legrégebbi</option>
+            <option value="highest">Legjobb értékelés</option><option value="lowest">Legalacsonyabb értékelés</option>
           </select>
         </label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={verified}
