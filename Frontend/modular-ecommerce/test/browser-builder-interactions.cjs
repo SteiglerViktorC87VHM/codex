@@ -35,7 +35,7 @@ async function run() {
       rating: 5, title: 'Eredeti vélemény', isVerifiedPurchase: true }];
     const cors = {
       'access-control-allow-origin': web.origin,
-      'access-control-allow-methods': 'GET, POST, PUT, OPTIONS',
+      'access-control-allow-methods': 'GET, POST, PUT, PATCH, OPTIONS',
       'access-control-allow-headers': 'authorization, content-type, x-builder-revision',
     };
     const token = role => `fixture.${Buffer.from(JSON.stringify({ role, sub: 'fixture-owner' })).toString('base64url')}.fixture`;
@@ -52,6 +52,19 @@ async function run() {
       else if (['/store/builder-fixture', '/store/by-slug/builder-fixture'].includes(url.pathname)) json = store;
       else if (url.pathname === '/page/store/builder-fixture') json = [home];
       else if (url.pathname === '/store/my-stores') json = [];
+      else if (url.pathname === '/categories/store/builder-fixture') json = [{ id: 'fixture-category', name: 'Próba kategória' }];
+      else if (url.pathname === '/store/builder-fixture/category/fixture-category/products') json = {
+        items: [{ id: productId, name: 'Kategória próba termék', price: 2500 }], total: 1,
+      };
+      else if (url.pathname === '/user/purchased-stores') json = [store];
+      else if (url.pathname === '/user/preferences' && req.method() === 'PATCH') {
+        assert.equal(req.postDataJSON().preferences.store_opt_outs[store.id], false);
+        json = req.postDataJSON().preferences;
+      }
+      else if (url.pathname === '/store/builder-fixture/contact' && req.method() === 'POST') {
+        assert.equal(req.postDataJSON().message, 'Szintetikus kapcsolatfelvétel');
+        json = { sent: true };
+      }
       else if (url.pathname === '/notifications/store/builder-fixture/marketing-status') json = {
         canSend: true, cooldownDays: 7, remainingDays: 0, totalCustomersCount: 2, eligibleCustomersCount: 1,
       };
@@ -348,6 +361,7 @@ async function run() {
     for (const [label, type] of [
       ['Elválasztó', 'DIVIDER'], ['Promóciós sáv', 'PROMOTION'], ['Visszaszámláló', 'COUNTDOWN'],
       ['Gyakori kérdések', 'FAQ'], ['Galéria', 'GALLERY'], ['Lapozható képváltó', 'CAROUSEL'], ['Közösségi hivatkozások', 'SOCIAL_LINKS'],
+      ['Kategóriarács', 'CATEGORY_GRID'], ['Hírlevél', 'NEWSLETTER'], ['Kapcsolat', 'CONTACT'],
     ]) {
       await page.getByRole('button', { name: /Blokkok/ }).click();
       await palette.getByRole('button', { name: label, exact: true }).click();
@@ -377,6 +391,18 @@ async function run() {
     await publicBlock('CAROUSEL').getByRole('button', { name: 'Következő kép' }).click();
     await publicBlock('CAROUSEL').getByRole('img', { name: 'Második galériakép' }).waitFor();
     assert.equal(await publicBlock('SOCIAL_LINKS').getByRole('link', { name: 'Közösségi oldal' }).getAttribute('href'), 'https://example.test/social');
+    await publicBlock('NEWSLETTER').getByRole('button', { name: 'Feliratkozás', exact: true }).click();
+    await publicBlock('NEWSLETTER').getByText('A bolti feliratkozást mentettük.', { exact: true }).waitFor();
+    const contact = publicBlock('CONTACT');
+    await contact.getByLabel('Név', { exact: true }).fill('Próba Anna');
+    await contact.getByLabel('E-mail', { exact: true }).fill('fixture@example.test');
+    await contact.getByLabel('Üzenet', { exact: true }).fill('Szintetikus kapcsolatfelvétel');
+    await contact.getByRole('button', { name: 'Üzenet küldése' }).click();
+    await contact.getByText('Az üzenetet elküldtük.', { exact: true }).waitFor();
+    await publicBlock('CATEGORY_GRID').getByRole('link', { name: 'Próba kategória' }).click();
+    await page.getByRole('heading', { name: 'Próba kategória' }).waitFor();
+    await page.getByRole('link', { name: /Kategória próba termék/ }).waitFor();
+
 
     rows = Array.from({ length: 60 }, (_, index) => ({
       id: `long-${index}`, type: 'TEXT', config: { content: { text: `Hosszú oldal ${index}` } },

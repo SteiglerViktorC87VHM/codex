@@ -1,3 +1,4 @@
+import { MailService } from '../mail/mail.service';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { StoreController } from './store.controller';
@@ -39,6 +40,7 @@ describe('StoreController', () => {
     const module = await Test.createTestingModule({
       controllers: [StoreController],
       providers: [
+        { provide: MailService, useValue: { sendStoreContact: jest.fn() } },
         StoreService,
         { provide: getRepositoryToken(Store), useValue: { findOne } },
         { provide: getRepositoryToken(StoreConfig), useValue: {} },

@@ -238,7 +238,7 @@ function PublicShop({ storeId }: { storeId: string }) {
 
     return (
       <div key={block.id} data-storefront-block={block.type} style={{ ...blockStyle, ...managedBlockStyle(block), color: automaticText }} className={`${isNested ? 'relative m-1 rounded-xl flex flex-col bg-white/5' : 'relative rounded-[2rem] flex flex-col w-full'}`}>
-        {isContentBlock(block.type) && <BuilderContent block={block} />}
+        {isContentBlock(block.type) && <BuilderContent block={block} store={{ id: storeData.id, slug: storeId }} />}
 
         {block.type === 'HERO' && (
           <header className={`relative py-12 px-4 sm:px-8 rounded-[2rem] w-full flex flex-col h-full ${alignClass}`}>

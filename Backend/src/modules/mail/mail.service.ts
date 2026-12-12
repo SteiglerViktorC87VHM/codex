@@ -14,6 +14,19 @@ export class MailService {
     });
   }
 
+  async sendStoreContact(
+    recipient: string,
+    storeName: string,
+    input: { name: string; email: string; message: string },
+  ) {
+    await this.mailerService.sendMail({
+      to: recipient,
+      replyTo: input.email,
+      subject: 'Üzenet a webáruház kapcsolatfelvételi űrlapjáról',
+      text: `${storeName}\n\nFeladó: ${input.name} (${input.email})\n\n${input.message}`,
+    });
+  }
+
   async sendOrderConfirmation(
     email: string,
     customerName: string,

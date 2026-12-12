@@ -68,6 +68,7 @@ describe('Store and authentication HTTP contracts', () => {
   let token: string;
   const observedRoutes = new Set<string>();
   const sendPasswordReset = jest.fn().mockResolvedValue(undefined);
+  const sendStoreContact = jest.fn().mockResolvedValue(undefined);
   const password = 'Local-E2E-password';
 
   beforeAll(async () => {
@@ -75,6 +76,7 @@ describe('Store and authentication HTTP contracts', () => {
       .overrideProvider(MailService)
       .useValue({
         sendPasswordReset,
+        sendStoreContact,
         sendOrderConfirmation: jest.fn().mockResolvedValue(undefined),
       })
       .compile();
@@ -619,6 +621,78 @@ describe('Store and authentication HTTP contracts', () => {
     } finally {
       await stores.delete(fixture.id);
     }
+  });
+
+  it('projects only products from the requested public category and store', async () => {
+    const categories = dataSource.getRepository(Category);
+    const products = dataSource.getRepository(Product);
+    const label = randomUUID();
+    const category = await categories.save({ store, name: label, slug: label });
+    const product = await products.save({
+      storeId: store.id,
+      categoryId: category.id,
+      name: label,
+      price: 500,
+      stock: 5,
+    });
+    const http = request(app.getHttpServer());
+    try {
+      const prefix = `/store/${store.id}/category/${category.id}/products`;
+      await http
+        .get(prefix)
+        .query({ page: 1, limit: 1 })
+        .expect(200)
+        .expect(({ body }) => {
+          expect(body).toMatchObject({
+            total: 1,
+            items: [{ id: product.id, name: label }],
+          });
+          expect(body.items[0]).not.toHaveProperty('store');
+        });
+      await http
+        .get(`/store/${foreignStore.id}/category/${category.id}/products`)
+        .expect(200)
+        .expect(({ body }) => expect(body.items).toEqual([]));
+      await http.get(prefix).query({ limit: 101 }).expect(400);
+    } finally {
+      await products.delete(product.id);
+      await categories.delete(category.id);
+    }
+  });
+
+  it('routes a bounded public contact message only to the selected store owner', async () => {
+    const http = request(app.getHttpServer());
+    const route = `/store/${store.id}/contact`;
+    const message = {
+      name: 'Synthetic sender',
+      email: 'fixture@example.test',
+      message: 'A real text message fixture.',
+    };
+    sendStoreContact.mockClear();
+    await http
+      .post(route)
+      .send({ ...message, email: 'not-an-email' })
+      .expect(400);
+    await http.post(`/store/${randomUUID()}/contact`).send(message).expect(404);
+    expect(sendStoreContact).not.toHaveBeenCalled();
+    await http.post(route).send(message).expect(201, { sent: true });
+    expect(sendStoreContact).toHaveBeenLastCalledWith(
+      owner.email,
+      store.name,
+      message,
+    );
+    await http
+      .post(`/store/${foreignStore.id}/contact`)
+      .send(message)
+      .expect(201, { sent: true });
+    expect(sendStoreContact).toHaveBeenLastCalledWith(
+      foreignOwner.email,
+      foreignStore.name,
+      message,
+    );
+    sendStoreContact.mockRejectedValueOnce(new Error('Synthetic mail failure'));
+    await http.post(route).send(message).expect(503);
+    expect(sendStoreContact).toHaveBeenCalledTimes(3);
   });
 
   it('restricts direct category creation to the authenticated tenant', async () => {

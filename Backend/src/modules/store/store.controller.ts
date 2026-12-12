@@ -1,5 +1,10 @@
+import { listPage } from '../../config/list-page';
+import { MailService } from '../mail/mail.service';
+import { AuthRateLimitGuard } from '../auth/guards/auth-rate-limit.guard';
+import { ContactStoreDto } from './dto/contact-store.dto';
 import {
   Controller,
+  ServiceUnavailableException,
   Get,
   Post,
   Body,
@@ -29,7 +34,10 @@ import { CatalogCardsDto } from './dto/catalog-cards.dto';
 @ApiBearerAuth()
 @Controller('store')
 export class StoreController {
-  constructor(private readonly storeService: StoreService) {}
+  constructor(
+    private readonly storeService: StoreService,
+    private readonly mail: MailService,
+  ) {}
 
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Get('my-stores')
@@ -67,6 +75,43 @@ export class StoreController {
       includeProducts !== 'false',
       productId,
     );
+  }
+
+  @Get(':storeId/category/:categoryId/products')
+  @Header('Cache-Control', 'no-store')
+  findCategoryProducts(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Param('categoryId', ParseUUIDPipe) categoryId: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.storeService.findCategoryProducts(
+      storeId,
+      categoryId,
+      listPage(page ?? '1', limit)!,
+    );
+  }
+
+  @Post(':storeId/contact')
+  @UseGuards(AuthRateLimitGuard)
+  async sendContact(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Body() input: ContactStoreDto,
+  ) {
+    const { email, storeName } =
+      await this.storeService.contactDestination(storeId);
+    try {
+      await this.mail.sendStoreContact(email, storeName, {
+        name: input.name.trim(),
+        email: input.email,
+        message: input.message.trim(),
+      });
+    } catch {
+      throw new ServiceUnavailableException(
+        'Az üzenet most nem kézbesíthető. Próbáld újra később.',
+      );
+    }
+    return { sent: true };
   }
 
   @Post(':id/catalog-cards')

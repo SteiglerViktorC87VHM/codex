@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { builderImageUrl } from '@/src/lib/builder-blocks';
 import type { PageBlock } from '@/src/lib/builder-blocks';
+import { StoreCategoryLinks, StoreContactForm, StoreNewsletter } from './StoreBuilderActions';
 
 function entries(value: unknown) {
   if (typeof value !== 'string') return [];
@@ -73,13 +74,17 @@ function Gallery({ rows, carousel }: { rows: ReturnType<typeof entries>; carouse
   </div>;
 }
 
-export default function BuilderContent({ block, editing = false }: { block: PageBlock; editing?: boolean }) {
+export default function BuilderContent({ block, editing = false, store }: { block: PageBlock; editing?: boolean; store?: { id: string; slug: string } }) {
   const { type, content, styles } = block;
   const rows = entries(content.itemsText);
   const promotionLink = typeof content.promotionLink === 'string' ? externalLink(content.promotionLink) : null;
   if (type === 'DIVIDER') return <div className="my-auto px-6 py-5"><hr className="border-current opacity-50" /></div>;
   return <div inert={editing} className="w-full min-w-0 space-y-3 break-words p-4" style={{ textAlign: styles.textAlign }}>
     {content.title && <h3 className="font-bold">{content.title}</h3>}
+    {type === 'CATEGORY_GRID' && store && <StoreCategoryLinks storeId={store.id} slug={store.slug} />}
+    {type === 'NEWSLETTER' && store && <StoreNewsletter storeId={store.id} slug={store.slug} />}
+    {type === 'CONTACT' && content.text && <p className="whitespace-pre-wrap">{content.text}</p>}
+    {type === 'CONTACT' && store && <StoreContactForm storeId={store.id} />}
     {type === 'PROMOTION' && content.text && <p className="whitespace-pre-wrap">{content.text}</p>}
     {type === 'PROMOTION' && promotionLink &&
       <a href={promotionLink} className="inline-block py-2 underline">Ajánlat megnyitása</a>}

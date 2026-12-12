@@ -910,6 +910,9 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
       case 'VIDEO': newBlock.content = { url: '', caption: '' }; break;
       case 'PROMOTION': newBlock.content = { title: 'Ajánlat', text: '' }; break;
       case 'COUNTDOWN': newBlock.content = { title: 'Az ajánlat vége' }; break;
+      case 'CATEGORY_GRID': case 'NEWSLETTER': case 'CONTACT':
+        newBlock.content = { title: builderBlockLabel(blockType), text: '' };
+        break;
       case 'FAQ': case 'GALLERY': case 'CAROUSEL': case 'SOCIAL_LINKS':
         newBlock.content = { title: builderBlockLabel(blockType), itemsText: '' };
         break;
@@ -1834,6 +1837,10 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
                         onChange={event => updateSelectedBlock('promotionLink', event.target.value)} />
                     </label>
                   </>}
+                  {selectedBlock.type === 'CONTACT' && <label className="grid gap-1">Kapcsolati információ
+                    <textarea className="w-full rounded bg-slate-950 p-2" maxLength={3000} value={selectedBlock.content.text ?? ''}
+                      onChange={event => updateSelectedBlock('text', event.target.value)} />
+                  </label>}
                   {selectedBlock.type === 'COUNTDOWN' && <label className="grid gap-1">Határidő (helyi idő)
                     <input className="w-full rounded bg-slate-950 p-2" type="datetime-local"
                       defaultValue={selectedBlock.content.deadline ? localDateTime(selectedBlock.content.deadline) : ''}

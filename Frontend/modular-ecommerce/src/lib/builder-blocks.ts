@@ -18,6 +18,9 @@ const paletteLabels = {
   GALLERY: 'Galéria',
   CAROUSEL: 'Lapozható képváltó',
   SOCIAL_LINKS: 'Közösségi hivatkozások',
+  CATEGORY_GRID: 'Kategóriarács',
+  NEWSLETTER: 'Hírlevél',
+  CONTACT: 'Kapcsolat',
 } as const;
 
 export type BuilderBlockType = keyof typeof paletteLabels;
@@ -26,7 +29,7 @@ export function isBuilderBlockType(type: string): type is BuilderBlockType {
   return Object.hasOwn(paletteLabels, type);
 }
 
-export const contentBlockTypes = ['DIVIDER', 'PROMOTION', 'COUNTDOWN', 'FAQ', 'GALLERY', 'CAROUSEL', 'SOCIAL_LINKS'] as const;
+export const contentBlockTypes = ['DIVIDER', 'PROMOTION', 'COUNTDOWN', 'FAQ', 'GALLERY', 'CAROUSEL', 'SOCIAL_LINKS', 'CATEGORY_GRID', 'NEWSLETTER', 'CONTACT'] as const;
 
 export function isContentBlock(type: string): type is typeof contentBlockTypes[number] {
   return contentBlockTypes.some(item => item === type);

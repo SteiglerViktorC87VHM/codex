@@ -1,3 +1,4 @@
+import { paginated, type ListPage } from '../../config/list-page';
 import {
   BadRequestException,
   Injectable,
@@ -164,6 +165,36 @@ export class StoreService {
           }))
         : [],
     };
+  }
+
+  async findCategoryProducts(
+    storeId: string,
+    categoryId: string,
+    page: ListPage,
+  ) {
+    const rows = await this.storeRepository.manager
+      .getRepository(Product)
+      .findAndCount({
+        where: { storeId, categoryId },
+        select: { id: true, name: true, price: true, imageUrl: true },
+        order: { createdAt: 'DESC', id: 'DESC' },
+        skip: page.offset,
+        take: page.limit,
+      });
+    return paginated(rows, page);
+  }
+
+  async contactDestination(storeId: string) {
+    const store = await this.storeRepository.findOne({
+      where: { id: storeId },
+      relations: { owner: true },
+      select: { id: true, name: true, owner: { id: true, email: true } },
+    });
+    if (!store?.owner?.email)
+      throw new NotFoundException(
+        'Az áruház kapcsolatfelvétele nem érhető el.',
+      );
+    return { storeName: store.name, email: store.owner.email };
   }
 
   async findCatalogCards(
