@@ -259,19 +259,16 @@ async function run() {
       WHERE "storeId" = $1 AND action = 'STORE_MARKETING_SENT'`, [campaignShop.id]);
     const deliveredTo = () => db.query('SELECT user_id FROM notifications WHERE store_id = $1 AND message LIKE $2',
       [campaignShop.id, `%${campaignMessage}`]);
-    const emptyAudience = await send(400);
-    assert.match(emptyAudience.message, /nincsenek regisztrált vásárlóid/);
-    await delegatePage.getByText(/nincsenek regisztrált vásárlóid/).waitFor();
+    await message.fill(campaignMessage);
+    await delegatePage.getByText(/A boltban még nincs fiókhoz kapcsolt rendelés/).waitFor();
     assert.equal(await message.inputValue(), campaignMessage);
-    assert.equal(await sendCampaign.isEnabled(), true);
+    assert.equal(await sendCampaign.isDisabled(), true);
+    const emptyAudience = await api.post(campaignAPI, {
+      headers: headers(delegate.token), data: { message: campaignMessage },
+    });
+    assert.equal(emptyAudience.status(), 400);
+    assert.match((await emptyAudience.json()).message, /nincsenek regisztrált vásárlóid/);
     assert.equal((await auditCampaigns()).rowCount, 0);
-    assert.equal((await api.delete(`${campaignTeam}/roles/${campaignGrant.id}`, { headers: headers(owner.token) })).status(), 200);
-    await send(403);
-    await heading(delegatePage, lockedMarketing);
-    assert.equal((await auditCampaigns()).rowCount, 0);
-    assert.equal((await deliveredTo()).rowCount, 0);
-    await removeCampaignMembership();
-    await assignMarketing();
 
     const recipient = await account('marketing-recipient', 'user');
     const optedOut = await account('marketing-opt-out', 'user');
@@ -281,6 +278,15 @@ async function run() {
     assert.equal(preferences.status(), 200);
     await db.query('INSERT INTO orders (store_id, user_id, total) VALUES ($1, $2, 1000), ($1, $3, 1000)',
       [campaignShop.id, recipient.id, optedOut.id]);
+    await go(delegatePage, campaignPath);
+    await delegatePage.getByText(/Jogosult címzettek:.*1 \/ 2/).waitFor();
+    assert.equal((await api.delete(`${campaignTeam}/roles/${campaignGrant.id}`, { headers: headers(owner.token) })).status(), 200);
+    await send(403);
+    await heading(delegatePage, lockedMarketing);
+    assert.equal((await auditCampaigns()).rowCount, 0);
+    assert.equal((await deliveredTo()).rowCount, 0);
+    await removeCampaignMembership();
+    await assignMarketing();
     await go(delegatePage, campaignPath);
     assert.deepEqual(await send(201), { success: true, count: 1 });
     await delegatePage.getByRole('heading', { name: 'Anti-Spam Védelem Aktív' }).waitFor();
