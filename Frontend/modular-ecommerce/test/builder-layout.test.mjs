@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { blockPlacement, builderPixels, layerOf, managedBlockStyle, managedCanvasHeight, productGridLayout } from '../src/lib/builder-layout.ts';
+import { blockPlacement, builderPixels, layerOf, managedBlockStyle, managedCanvasHeight, productGridLayout, reorderLayers } from '../src/lib/builder-layout.ts';
 
 function block(styles) { return { id: 'a', type: 'TEXT', content: {}, styles }; }
 
@@ -27,4 +27,16 @@ test('product-grid headings and markers use a centered default and container-wid
   assert.deepEqual(productGridLayout(undefined), productGridLayout('center'));
   assert.match(productGridLayout('right').marker, /ml-auto/);
   assert.match(productGridLayout('center').cards, /30rem/);
+});
+
+test('hidden free layers occupy no canvas height and can still be reordered within their parent', () => {
+  const hidden = { ...block({ layoutMode: 'free', hidden: true, top: '800px', zIndex: -1 }), id: 'hidden' };
+  const visible = { ...block({ layoutMode: 'free', top: '50px', height: '50px', zIndex: 1 }), id: 'visible' };
+  const flow = { ...block({ layoutMode: 'flow' }), id: 'flow' };
+  assert.deepEqual(managedBlockStyle(hidden), { display: 'none' });
+  assert.equal(managedCanvasHeight([hidden, visible, flow]), 100);
+  const ordered = reorderLayers([hidden, visible, flow], hidden.id, 'up');
+  assert.ok(layerOf(ordered[0]) > layerOf(ordered[1]));
+  assert.equal(ordered[2], flow);
+  assert.equal(layerOf(reorderLayers([visible], visible.id, 'back')[0]), -1);
 });

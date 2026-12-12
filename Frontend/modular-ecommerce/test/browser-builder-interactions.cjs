@@ -180,6 +180,21 @@ async function run() {
     await page.getByRole('button', { name: 'Előtérbe', exact: true }).click();
     assert.equal(await text.evaluate(node => getComputedStyle(node).zIndex), '1');
 
+    await page.getByLabel('Réteg neve', { exact: true }).fill('Rögzített bemutatkozás');
+    await page.getByRole('checkbox', { name: 'Pozíció zárolása' }).check();
+    assert.equal(await placement.isDisabled(), true);
+    assert.equal(await text.getAttribute('draggable'), 'false');
+    await page.getByRole('checkbox', { name: 'Méret zárolása' }).check();
+    assert.equal(await text.locator('[data-builder-resize-handle]').count(), 0);
+    await page.getByRole('checkbox', { name: 'Réteg elrejtése' }).check();
+    await text.waitFor({ state: 'hidden' });
+    await page.getByRole('button', { name: 'Rétegek', exact: true }).click();
+    await page.getByRole('button', { name: /Rögzített bemutatkozás · rejtett/ }).click();
+    await page.getByRole('checkbox', { name: 'Réteg elrejtése' }).uncheck();
+    await text.waitFor();
+    await page.getByRole('checkbox', { name: 'Méret zárolása' }).uncheck();
+    await page.getByRole('checkbox', { name: 'Pozíció zárolása' }).uncheck();
+
     await page.getByRole('button', { name: 'MENTÉS ADATBÁZISBA' }).click();
     await page.getByRole('status').filter({ hasText: 'sikeresen mentve' }).waitFor();
     assert.deepEqual(rows.map(row => row.type), ['IMAGE', 'TEXT', 'IMAGE', 'IMAGE']);

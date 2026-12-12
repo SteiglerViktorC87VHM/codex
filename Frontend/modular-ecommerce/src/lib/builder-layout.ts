@@ -15,6 +15,7 @@ export function layerOf(block: PageBlock): number {
 }
 
 export function managedBlockStyle(block: PageBlock) {
+  if (block.styles.hidden) return { display: 'none' as const };
   if (block.styles.layoutMode === 'flow') return { position: 'relative' as const };
   if (block.styles.layoutMode !== 'free') return {};
   const width = Math.max(24, builderPixels(block.styles.width));
@@ -28,11 +29,31 @@ export function managedBlockStyle(block: PageBlock) {
 export function managedCanvasHeight(blocks: readonly PageBlock[]): number | undefined {
   let height: number | undefined;
   for (const block of blocks) {
-    if (block.styles.layoutMode !== 'free') continue;
+    if (block.styles.layoutMode !== 'free' || block.styles.hidden) continue;
     const bottom = builderPixels(block.styles.top) + Math.max(50, builderPixels(block.styles.height));
     height = Math.max(height ?? 0, bottom);
   }
   return height;
+}
+
+export function reorderLayers(blocks: PageBlock[], id: string, move: 'front' | 'back' | 'up' | 'down') {
+  const layers = blocks.filter(block => block.styles.layoutMode === 'free').sort((a, b) => layerOf(a) - layerOf(b));
+  const index = layers.findIndex(block => block.id === id);
+  if (index < 0) return blocks;
+  if (move === 'front' || move === 'back') {
+    const ranks = layers.filter(block => block.id !== id).map(layerOf);
+    const zIndex = move === 'front' ? Math.max(0, ...ranks) + 1 : Math.min(0, ...ranks) - 1;
+    return blocks.map(block => block.id === id ? { ...block, styles: { ...block.styles, zIndex } } : block);
+  }
+  const destination = Math.max(0, Math.min(layers.length - 1, index + (move === 'up' ? 1 : -1)));
+  if (index === destination) return blocks;
+  const [picked] = layers.splice(index, 1);
+  layers.splice(destination, 0, picked);
+  const ranks = new Map(layers.map((block, zIndex) => [block.id, zIndex + 1]));
+  return blocks.map(block => {
+    const zIndex = ranks.get(block.id);
+    return zIndex === undefined || zIndex === layerOf(block) ? block : { ...block, styles: { ...block.styles, zIndex } };
+  });
 }
 
 export function productGridLayout(alignment: unknown) {

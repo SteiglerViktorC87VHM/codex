@@ -88,6 +88,24 @@ export class ComponentService {
         'Érvénytelen vagy túl mély komponensbeállítás!',
       );
     }
+    if (
+      'styles' in config &&
+      config.styles &&
+      typeof config.styles === 'object'
+    ) {
+      const styles = config.styles;
+      if (
+        ('layerName' in styles &&
+          (typeof styles.layerName !== 'string' ||
+            styles.layerName.length > 80)) ||
+        ('hidden' in styles && typeof styles.hidden !== 'boolean') ||
+        ('positionLocked' in styles &&
+          typeof styles.positionLocked !== 'boolean') ||
+        ('sizeLocked' in styles && typeof styles.sizeLocked !== 'boolean')
+      ) {
+        throw new BadRequestException('Érvénytelen rétegbeállítás!');
+      }
+    }
     if (!('children' in config) || config.children == null) return;
     if (!Array.isArray(config.children))
       throw new BadRequestException(

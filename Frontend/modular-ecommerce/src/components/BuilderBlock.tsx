@@ -62,9 +62,9 @@ export const BuilderBlock = memo(function BuilderBlockView({
       role="group" aria-label={`Blokk: ${builderBlockLabel(block.type)}`}
       tabIndex={isTabStop ? 0 : -1}
       onKeyDown={event => actions.keyDown(event, block)}
-      draggable
+      draggable={!block.styles.positionLocked}
       onDragStart={event => {
-        if (event.target !== event.currentTarget) return;
+        if (event.target !== event.currentTarget || block.styles.positionLocked) return;
         event.stopPropagation();
         event.dataTransfer.effectAllowed = 'move';
         event.dataTransfer.setData('existingBlockId', block.id);
@@ -222,7 +222,7 @@ export const BuilderBlock = memo(function BuilderBlockView({
         <p className="text-sm">A publikált oldalon a bolt értékelései jelennek meg.</p>
       </div>}
 
-      <BuilderResizeHandle blockId={block.id} horizontal={true} nested={isNested} selected={isSelected} onCommit={actions.resizeEnd} />
+      {!block.styles.sizeLocked && <BuilderResizeHandle blockId={block.id} horizontal={true} nested={isNested} selected={isSelected} onCommit={actions.resizeEnd} />}
     </div>
   );
 });

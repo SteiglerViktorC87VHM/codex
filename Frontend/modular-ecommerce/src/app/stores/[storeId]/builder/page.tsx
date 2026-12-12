@@ -7,7 +7,7 @@ import { useParams } from 'next/navigation';
 import ForbiddenAccess from '../../../../components/ForbiddenAccess';
 import { blockToComponentPayload, builderBlockLabel, componentToBlock, isBuilderBlockType, syncBlockDimensions } from '@/src/lib/builder-blocks';
 import { useStoreReviews } from '@/src/components/StoreReviews';
-import { blockPlacement, builderPixels, layerOf, managedCanvasHeight } from '@/src/lib/builder-layout';
+import { blockPlacement, builderPixels, layerOf, managedCanvasHeight, reorderLayers } from '@/src/lib/builder-layout';
 import type { BuilderBlockType, PageBlock, StoredComponent } from '@/src/lib/builder-blocks';
 
 import { discardBuilderDraft, listBuilderDrafts, readBuilderDraft, type BuilderStoreConfig as StoreConfig, type BuilderPage as Page, type BuilderPageSettings as PageSettings, type DraftContent, type DraftInfo } from '@/src/lib/builder-drafts';
@@ -114,6 +114,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   const blockSequence = useRef(0);
   const canvas = useRef<HTMLDivElement>(null);
   const settingsPanel = useRef<HTMLDivElement>(null);
+  const [showLayers, setShowLayers] = useState(false);
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const dragTarget = useRef<HTMLElement | null>(null);
   const saving = useRef(false);
@@ -247,8 +248,8 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.altKey || event.isComposing || event.repeat ||
-          (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], [role="textbox"]'))) return;
+      if (event.defaultPrevented || event.altKey || event.isComposing || event.repeat ||
+          (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], [role="textbox"], dialog[open]'))) return;
       if (!currentPage?.isLoaded || !draftScope || saving.current || imageReaders.current.size) return;
       const key = event.key.toLowerCase();
       if (key === 'escape' && selectedBlockId) {
@@ -839,7 +840,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
 
     if (existingBlockId) {
       const block = findBlockById(syncedBlocks, existingBlockId);
-      if (!block) return;
+      if (!block || block.styles.positionLocked) return;
       const remaining = editSiblings(syncedBlocks, existingBlockId, (items, index) =>
         items.filter((_, position) => position !== index));
       if (parentId) {
@@ -977,6 +978,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   };
 
   const setPlacement = (block: PageBlock, mode: 'flow' | 'free') => {
+    if (block.styles.positionLocked) return;
     const element = document.getElementById(block.id);
     const parent = element?.parentElement;
     if (!element || !parent) return;
@@ -993,13 +995,24 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     setPageBlocks(previous => editSiblings(previous, block.id, (items, index) => items.with(index, { ...items[index], styles })));
   };
 
-  const setLayerEdge = (block: PageBlock, forward: boolean) => {
-    setPageBlocks(previous => editSiblings(previous, block.id, (items, index) => {
-      const layers = items.filter(item => item.id !== block.id).map(layerOf);
-      const zIndex = forward ? Math.max(0, ...layers) + 1 : Math.min(0, ...layers) - 1;
-      return items.with(index, { ...items[index], styles: { ...items[index].styles, zIndex } });
-    }));
+  const moveLayer = (block: PageBlock, move: 'front' | 'back' | 'up' | 'down') => {
+    setPageBlocks(previous => editSiblings(previous, block.id, items => reorderLayers(items, block.id, move)));
   };
+
+  const layerTree = (blocks: PageBlock[]) => (
+    <ul className="space-y-1">
+      {blocks.map(block => <li key={block.id}>
+        <button type="button" aria-pressed={selectedBlockId === block.id}
+          className="min-h-8 w-full truncate rounded px-2 text-left text-xs hover:bg-blue-900/40 aria-pressed:bg-blue-900"
+          onClick={() => selectBlock(block.id)}>
+          {block.styles.layerName || builderBlockLabel(block.type)}
+          {block.styles.hidden && ' · rejtett'}
+          {block.styles.positionLocked && ' · rögzített'}
+        </button>
+        {!!block.children?.length && <div className="ml-3 border-l border-blue-900 pl-1">{layerTree(block.children)}</div>}
+      </li>)}
+    </ul>
+  );
 
   const removeBlock = (id: string) => {
     if (!activePageLoaded || saving.current || imageReaders.current.size) return false;
@@ -1014,6 +1027,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   };
 
   const moveBlock = (id: string, step: number) => {
+    if (findBlockById(pageBlocks, id)?.styles.positionLocked) return;
     setPageBlocks(editSiblings(pageBlocks, id, (items, index) => {
       const destination = index + step;
       if (destination < 0 || destination >= items.length) return items;
@@ -1024,6 +1038,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   };
 
   const nudgeBlock = (block: PageBlock, coordinate: 'left' | 'top', step: number) => {
+    if (block.styles.positionLocked) return;
     const current = Number.parseFloat(String(block.styles[coordinate] ?? 0)) || 0;
     updateSelectedBlock(coordinate, `${Math.max(0, current + step)}px`, true);
   };
@@ -1249,6 +1264,11 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         </div>
 
         <div className="w-full p-3 border-t border-blue-900/30 bg-[#000b1a] max-h-[45dvh] overflow-y-auto shrink-0">
+          <button type="button" aria-expanded={showLayers} className="mb-2 min-h-9 text-xs underline"
+            onClick={() => setShowLayers(value => !value)}>Rétegek</button>
+          {showLayers && <section aria-label="Rétegek" className="mb-3 max-h-40 overflow-auto rounded border border-blue-900/40 p-1">
+            {pageBlocks.length ? layerTree(pageBlocks) : <p className="p-2 text-xs">Nincsenek rétegek.</p>}
+          </section>}
           {drafts.length > 0 && (
             <section aria-label="Vázlat helyreállítása" className="mb-3 space-y-2 text-xs">
               <h2 className="font-bold">Helyi vázlatok</h2>
@@ -1537,9 +1557,19 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
                   <button type="button" onClick={() => removeBlock(selectedBlock.id)} className="min-h-10 rounded-lg bg-red-950 text-red-200">Törlés</button>
                   <label className="col-span-2 flex items-center gap-2 rounded-lg bg-slate-800 p-2">
                     <input type="checkbox" checked={blockPlacement(selectedBlock, !pageBlocks.some(item => item.id === selectedBlock.id)) === 'flow'}
-                      onChange={event => setPlacement(selectedBlock, event.target.checked ? 'flow' : 'free')} />
+                      disabled={selectedBlock.styles.positionLocked} onChange={event => setPlacement(selectedBlock, event.target.checked ? 'flow' : 'free')} />
                     Strukturált elrendezés
                   </label>
+                  <label className="col-span-2">Réteg neve
+                    <input className="mt-1 w-full rounded border border-white/15 bg-slate-900 p-2" maxLength={80}
+                      value={selectedBlock.styles.layerName ?? ''} onChange={event => updateSelectedBlock('layerName', event.target.value, true)} />
+                  </label>
+                  {([
+                    ['hidden', 'Réteg elrejtése'], ['positionLocked', 'Pozíció zárolása'], ['sizeLocked', 'Méret zárolása'],
+                  ] as const).map(([field, label]) => <label key={field} className="col-span-2 flex gap-2">
+                    <input type="checkbox" checked={selectedBlock.styles[field] === true}
+                      onChange={event => updateSelectedBlock(field, event.target.checked, true)} />{label}
+                  </label>)}
                   {selectedBlock.styles.layoutMode === 'free' && <>
                     {([
                       ['left', 'X (px)', 0], ['top', 'Y (px)', 0],
@@ -1549,14 +1579,17 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
                         {label}
                         <input type="number" step={1} min={min} max={20000} className="mt-1 w-full rounded border border-white/15 bg-slate-900 p-2"
                           value={builderPixels(selectedBlock.styles[field])}
+                          disabled={field === 'width' || field === 'height' ? selectedBlock.styles.sizeLocked : selectedBlock.styles.positionLocked}
                           onChange={event => {
                             const value = event.target.valueAsNumber;
                             updateSelectedBlock(field, `${Number.isFinite(value) ? Math.min(20000, Math.max(min, Math.round(value))) : min}px`, true);
                           }} />
                       </label>
                     ))}
-                    <button type="button" onClick={() => setLayerEdge(selectedBlock, true)} className="min-h-10 rounded-lg bg-slate-800">Előtérbe</button>
-                    <button type="button" onClick={() => setLayerEdge(selectedBlock, false)} className="min-h-10 rounded-lg bg-slate-800">Háttérbe</button>
+                    <button type="button" onClick={() => moveLayer(selectedBlock, 'front')} className="min-h-10 rounded-lg bg-slate-800">Előtérbe</button>
+                    <button type="button" onClick={() => moveLayer(selectedBlock, 'back')} className="min-h-10 rounded-lg bg-slate-800">Háttérbe</button>
+                    <button type="button" onClick={() => moveLayer(selectedBlock, 'up')} className="min-h-10 rounded-lg bg-slate-800">Egy réteggel előrébb</button>
+                    <button type="button" onClick={() => moveLayer(selectedBlock, 'down')} className="min-h-10 rounded-lg bg-slate-800">Egy réteggel hátrébb</button>
                   </>}
                   {selectedBlock.styles.position === 'absolute' && (
                     <div aria-label="Blokk helyzete a dobozban" role="group" className="col-span-2 grid grid-cols-2 gap-2">
