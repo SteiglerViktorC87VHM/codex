@@ -524,6 +524,18 @@ async function run() {
     await shop();
     const publicBlock = type => page.locator(`[data-storefront-block="${type}"]`);
     await publicBlock('DIVIDER').locator('hr').waitFor();
+    if (process.env.AXE_SCRIPT) {
+      await page.addScriptTag({ path: process.env.AXE_SCRIPT });
+      const violations = await page.evaluate(async () => {
+        const blocks = Array.from(document.querySelectorAll('main [data-storefront-block]')).map((node, i) => {
+          node.dataset.a11yFixture = String(i);
+          return `[data-a11y-fixture="${i}"]`;
+        });
+        const result = await axe.run({ include: blocks }, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] });
+        return result.violations.map(rule => rule.id);
+      });
+      assert.deepEqual(violations, [], 'Accessibility checks for the published component set');
+    }
     assert.equal(await publicBlock('PROMOTION').getByRole('link', { name: 'Ajánlat megnyitása' }).getAttribute('href'), 'https://example.test/offer');
     await publicBlock('COUNTDOWN').getByRole('timer').waitFor();
     await publicBlock('FAQ').getByText('Meddig tart?', { exact: true }).click();

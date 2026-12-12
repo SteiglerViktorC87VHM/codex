@@ -291,12 +291,12 @@ function PublicShop({ storeId }: { storeId: string }) {
                 className={`block max-w-full object-contain rounded-xl ${block.styles?.height && block.styles.height !== 'auto' ? 'w-full min-h-0 flex-1' : 'h-auto w-auto max-h-[60vh]'} ${block.styles?.textAlign === 'center' ? 'mx-auto' : block.styles?.textAlign === 'right' ? 'ml-auto' : ''}`}
               />
             ) : (
-              <div className={`w-full ${block.styles?.height && block.styles.height !== 'auto' ? 'flex-1 min-h-0' : 'min-h-[150px]'} bg-white/5 border border-dashed border-white/20 rounded-xl flex items-center justify-center text-gray-500`}>
+              <div className={`w-full ${block.styles?.height && block.styles.height !== 'auto' ? 'flex-1 min-h-0' : 'min-h-[150px]'} bg-white/5 border border-dashed border-white/20 rounded-xl flex items-center justify-center`} style={{ color: textColorStyle }}>
                 Nincs kép feltöltve.
               </div>
             )}
             {block.content?.caption && (
-              <p className="text-gray-500 text-sm w-full shrink-0">{block.content.caption}</p>
+              <p className="text-sm w-full shrink-0" style={{ color: textColorStyle }}>{block.content.caption}</p>
             )}
           </div>
         )}

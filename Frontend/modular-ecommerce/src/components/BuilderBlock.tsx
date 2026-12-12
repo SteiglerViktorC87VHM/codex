@@ -210,10 +210,10 @@ export const BuilderBlock = memo(function BuilderBlockView({
               className={`block max-w-full object-contain rounded-xl ${block.styles?.height && block.styles.height !== 'auto' ? 'w-full min-h-0 flex-1' : 'h-auto w-auto max-h-[60vh]'} pointer-events-none ${block.styles?.textAlign === 'center' ? 'mx-auto' : block.styles?.textAlign === 'right' ? 'ml-auto' : ''}`}
             />
           ) : (
-             <div className={`w-full ${block.styles?.height && block.styles.height !== 'auto' ? 'flex-1 min-h-0' : 'min-h-[150px]'} bg-white/5 border border-dashed border-slate-500 rounded-xl flex items-center justify-center pointer-events-none`}>Tölts fel egy képet!</div>
+             <div className={`w-full ${block.styles?.height && block.styles.height !== 'auto' ? 'flex-1 min-h-0' : 'min-h-[150px]'} bg-white/5 border border-dashed border-slate-500 rounded-xl flex items-center justify-center pointer-events-none`} style={{ color: textColorStyle }}>Tölts fel egy képet!</div>
           )}
           {block.content?.caption && (
-            <p className="text-sm w-full pointer-events-none shrink-0">{block.content.caption}</p>
+            <p className="text-sm w-full pointer-events-none shrink-0" style={{ color: textColorStyle }}>{block.content.caption}</p>
           )}
         </div>
       )}
