@@ -3,7 +3,7 @@ import { catalogCardIds } from '@/src/lib/catalog-card-ids';
 import { builderImageUrl, builderVideoUrl, componentToBlock, type PageBlock, type StoredComponent } from '@/src/lib/builder-blocks';
 import BuilderContent from '@/src/components/BuilderContent';
 import { isContentBlock } from '@/src/lib/builder-blocks';
-import { builderImagePresentation, managedBlockStyle, managedCanvasHeight, productGridLayout } from '@/src/lib/builder-layout';
+import { builderImagePresentation, managedBlockStyle, managedCanvasHeight, productGridLayout, resolveBlockDevice } from '@/src/lib/builder-layout';
 import { contrastingText } from '@/src/lib/contrast';
 import { addCartProduct, cartStorageKey, readCart, type CartItem, type CartProduct } from '@/src/lib/cart-storage';
 import StoreReviews from '@/src/components/StoreReviews';
@@ -11,7 +11,7 @@ import Link from 'next/link';
 import CartDrawer from '@/src/components/CartDrawer';
 import { API_URL } from "../../../lib/api-base";
 import { StorefrontTitle } from "../../../components/StorefrontTitle";
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useSyncExternalStore } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 
 
@@ -54,12 +54,27 @@ async function loadCatalogCards(storeId: string, blocks: PageBlock[], signal: Ab
   );
 }
 
+const shopMobile = '(max-width: 767px)';
+const shopTablet = '(max-width: 1023px)';
+const desktopViewport = () => 'desktop' as const;
+function shopViewport() {
+  if (window.matchMedia(shopMobile).matches) return 'mobile' as const;
+  if (window.matchMedia(shopTablet).matches) return 'tablet' as const;
+  return desktopViewport();
+}
+function watchShopViewport(update: () => void) {
+  const queries = [window.matchMedia(shopMobile), window.matchMedia(shopTablet)];
+  queries.forEach(query => query.addEventListener('change', update));
+  return () => queries.forEach(query => query.removeEventListener('change', update));
+}
+
 export default function PublicShopPage() {
   const { storeId } = useParams<{ storeId: string }>();
   return <PublicShop key={storeId} storeId={storeId} />;
 }
 
 function PublicShop({ storeId }: { storeId: string }) {
+  const viewport = useSyncExternalStore(watchShopViewport, shopViewport, desktopViewport);
   const router = useRouter();
   
   const [storeData, setStoreData] = useState<any>(null);
@@ -200,7 +215,8 @@ function PublicShop({ storeId }: { storeId: string }) {
   const currentIndex = pages.findIndex(p => p.id === currentPageId);
   const currentGroup = Math.floor(currentIndex / pagesPerPage);
 
-  const renderBlock = (block: PageBlock, isNested = false) => {
+  const renderBlock = (source: PageBlock, isNested = false) => {
+    const block = resolveBlockDevice(source, viewport);
     const imageUrl = builderImageUrl(block.content.url);
     const grid = productGridLayout(block.styles.textAlign);
     const leadingImage = !isNested && pageBlocks[0]?.id === block.id;
@@ -354,7 +370,7 @@ function PublicShop({ storeId }: { storeId: string }) {
         </div>}
 
         {block.type === 'EMPTY_BOX' && (
-          <div className="relative isolate h-full w-full rounded-[2rem] p-6" style={{ minHeight: managedCanvasHeight(block.children ?? []) }}>
+          <div className="relative isolate h-full w-full rounded-[2rem] p-6" style={{ minHeight: managedCanvasHeight(block.children ?? [], viewport) }}>
             {block.children?.map((child: any) => renderBlock(child, true))}
           </div>
         )}
@@ -410,7 +426,7 @@ function PublicShop({ storeId }: { storeId: string }) {
             <p className="text-xl font-black" style={{ color: contrastingText(activeBgColor) }}>Az oldal jelenleg üres.</p>
           </div>
         ) : (
-          <div className="relative isolate flex flex-col gap-8" style={{ minHeight: managedCanvasHeight(pageBlocks) }}>
+          <div className="relative isolate flex flex-col gap-8" style={{ minHeight: managedCanvasHeight(pageBlocks, viewport) }}>
             {pageBlocks.map(block => renderBlock(block))}
           </div>
         )}

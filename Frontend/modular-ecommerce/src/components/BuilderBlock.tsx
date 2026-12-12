@@ -1,8 +1,8 @@
 import { memo, type DragEvent, type KeyboardEvent } from 'react';
 import { contrastingText } from '@/src/lib/contrast';
-import { builderImageUrl, builderVideoUrl, builderBlockLabel, type PageBlock } from '@/src/lib/builder-blocks';
+import { builderImageUrl, builderVideoUrl, builderBlockLabel, type BuilderDevice, type PageBlock } from '@/src/lib/builder-blocks';
 import type { BuilderStoreConfig } from '@/src/lib/builder-drafts';
-import { builderImagePresentation, managedBlockStyle, managedCanvasHeight, productGridLayout } from '@/src/lib/builder-layout';
+import { builderImagePresentation, managedBlockStyle, managedCanvasHeight, productGridLayout, resolveBlockDevice } from '@/src/lib/builder-layout';
 import { StorefrontTitle } from './StorefrontTitle';
 import BuilderContent from './BuilderContent';
 import { isContentBlock } from '@/src/lib/builder-blocks';
@@ -31,6 +31,7 @@ export const noBuilderSelection: readonly string[] = [];
 
 interface Props {
   block: PageBlock;
+  viewport?: BuilderDevice;
   isNested?: boolean;
   isSelected: boolean;
   isTabStop: boolean;
@@ -43,9 +44,10 @@ interface Props {
 }
 
 export const BuilderBlock = memo(function BuilderBlockView({
-  block, isNested = false, isSelected, isTabStop, selectedPath, actions, products,
+  block: source, viewport = 'desktop', isNested = false, isSelected, isTabStop, selectedPath, actions, products,
   config, accentText, canvasTextColor,
 }: Props) {
+  const block = resolveBlockDevice(source, viewport);
   const childSelection = selectedPath.length > 1 ? selectedPath.slice(1) : noBuilderSelection;
   const imageUrl = builderImageUrl(block.content.url);
   const grid = productGridLayout(block.styles.textAlign);
@@ -134,7 +136,7 @@ export const BuilderBlock = memo(function BuilderBlockView({
       {block.type === 'EMPTY_BOX' && (
         <div
           data-builder-dropbox
-          style={{ minHeight: managedCanvasHeight(block.children ?? []) }}
+          style={{ minHeight: managedCanvasHeight(block.children ?? [], viewport) }}
           className="w-full h-full p-6 rounded-[2rem] transition-colors relative border border-dashed border-white/20 data-[drag-over]:bg-blue-500/20 data-[drag-over]:border-transparent data-[drag-over]:outline-2 data-[drag-over]:outline-offset-[-2px] data-[drag-over]:outline-dashed data-[drag-over]:outline-blue-400"
           onDrop={(e) => actions.drop(e, block.id)}
         >
@@ -143,7 +145,7 @@ export const BuilderBlock = memo(function BuilderBlockView({
           )}
           {block.children?.map(child => {
             const onSelectedPath = child.id === selectedPath[0];
-            return <BuilderBlock key={child.id} block={child} isNested
+            return <BuilderBlock key={child.id} block={child} viewport={viewport} isNested
               isSelected={onSelectedPath && selectedPath.length === 1}
               isTabStop={onSelectedPath && selectedPath.length === 1}
               selectedPath={onSelectedPath ? childSelection : noBuilderSelection}

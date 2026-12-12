@@ -206,12 +206,26 @@ async function run() {
     await page.getByRole('checkbox', { name: 'Méret zárolása' }).uncheck();
     await page.getByRole('checkbox', { name: 'Pozíció zárolása' }).uncheck();
 
+    const device = page.getByLabel('Eszköz előnézete', { exact: true });
+    await device.selectOption('mobile');
+    await page.getByRole('spinbutton', { name: 'Eszköz X koordinátája' }).fill('24');
+    await page.getByRole('spinbutton', { name: 'Eszköz szélessége' }).fill('180');
+    assert.equal(await text.evaluate(node => node.offsetLeft), 24);
+    assert.equal(await text.evaluate(node => node.offsetWidth), 180);
+    await device.selectOption('tablet');
+    await page.getByLabel('Eszköz láthatósága', { exact: true }).selectOption('true');
+    await text.waitFor({ state: 'hidden' });
+    await device.selectOption('desktop');
+    await text.waitFor();
+    assert.match(await text.evaluate(node => node.style.left), /^min\(67px,/);
+
     await page.getByRole('button', { name: 'MENTÉS ADATBÁZISBA' }).click();
     await page.getByRole('status').filter({ hasText: 'sikeresen mentve' }).waitFor();
     assert.deepEqual(rows.map(row => row.type), ['IMAGE', 'TEXT', 'IMAGE', 'IMAGE']);
     const free = rows.find(row => row.type === 'TEXT').config.styles;
     assert.equal(free.layoutMode, 'free');
     assert.equal(free.zIndex, 1);
+    assert.deepEqual(free.responsive, { mobile: { left: '24px', width: '180px' }, tablet: { hidden: true } });
     await page.reload();
     await text.waitFor();
     assert.deepEqual(await order(), ['IMAGE', 'TEXT', 'IMAGE', 'IMAGE']);
@@ -223,6 +237,17 @@ async function run() {
       const css = getComputedStyle(node);
       return [css.top, css.zIndex, css.position];
     }), [free.top, '1', 'absolute']);
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.waitForFunction(() => {
+      const node = document.querySelector('[data-storefront-block="TEXT"]');
+      return node?.offsetLeft === 24 && node.offsetWidth === 180;
+    });
+    await page.setViewportSize({ width: 820, height: 900 });
+    await publicText.waitFor({ state: 'hidden' });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await publicText.waitFor();
+    assert.equal(await publicText.evaluate(node => node.offsetLeft), 67);
+
 
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });

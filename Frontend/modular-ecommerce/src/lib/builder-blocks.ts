@@ -65,6 +65,9 @@ interface BlockContent extends Record<string, unknown> {
   promotionLink?: string;
 }
 
+export type BuilderDevice = 'desktop' | 'tablet' | 'mobile';
+export type BuilderDeviceStyles = Pick<CSSProperties, 'left' | 'top' | 'width' | 'height' | 'textAlign'> & { hidden?: boolean };
+
 interface BlockStyles extends CSSProperties {
   textColor?: string;
   layoutMode?: 'flow' | 'free';
@@ -75,6 +78,7 @@ interface BlockStyles extends CSSProperties {
   imageFit?: 'contain' | 'cover' | 'fill';
   imagePosition?: 'center' | 'left' | 'right' | 'top' | 'bottom';
   lockAspectRatio?: boolean;
+  responsive?: Partial<Record<Exclude<BuilderDevice, 'desktop'>, BuilderDeviceStyles>>;
 }
 
 export interface PageBlock {
@@ -111,6 +115,22 @@ function normalizeBlock(id: string, type: string, config: unknown, depth: number
     if (typeof styles[field] !== 'boolean') delete styles[field];
   }
   if (typeof styles.layerName !== 'string' || styles.layerName.length > 80) delete styles.layerName;
+  if (styles.responsive) {
+    const source = record(styles.responsive);
+    const responsive: NonNullable<BlockStyles['responsive']> = {};
+    for (const device of ['tablet', 'mobile'] as const) {
+      const candidate = record(source[device]);
+      const override: BuilderDeviceStyles = {};
+      for (const key of ['left', 'top', 'width', 'height'] as const) {
+        const value = candidate[key];
+        if (typeof value === 'string' && /^\d{1,5}px$/.test(value) && Number.parseInt(value, 10) <= 20000) override[key] = value;
+      }
+      if (candidate.textAlign === 'left' || candidate.textAlign === 'center' || candidate.textAlign === 'right') override.textAlign = candidate.textAlign;
+      if (typeof candidate.hidden === 'boolean') override.hidden = candidate.hidden;
+      if (Object.keys(override).length) responsive[device] = override;
+    }
+    styles.responsive = responsive;
+  }
   if (type === 'PRODUCT_GRID' && !Array.isArray(content.productIds)) delete content.productIds;
   if (type === 'REVIEWS') {
     for (const field of ['productIds', 'reviewIds'] as const) {

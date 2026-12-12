@@ -8,7 +8,7 @@ import ForbiddenAccess from '../../../../components/ForbiddenAccess';
 import { blockToComponentPayload, builderBlockLabel, componentToBlock, contentBlockTypes, isBuilderBlockType, isContentBlock, syncBlockDimensions } from '@/src/lib/builder-blocks';
 import { useStoreReviews } from '@/src/components/StoreReviews';
 import { blockPlacement, builderPixels, layerOf, managedCanvasHeight, reorderLayers } from '@/src/lib/builder-layout';
-import type { BuilderBlockType, PageBlock, StoredComponent } from '@/src/lib/builder-blocks';
+import type { BuilderBlockType, BuilderDevice, BuilderDeviceStyles, PageBlock, StoredComponent } from '@/src/lib/builder-blocks';
 
 import { discardBuilderDraft, listBuilderDrafts, readBuilderDraft, type BuilderStoreConfig as StoreConfig, type BuilderPage as Page, type BuilderPageSettings as PageSettings, type DraftContent, type DraftInfo } from '@/src/lib/builder-drafts';
 import { BuilderHistory } from '@/src/lib/builder-history';
@@ -114,6 +114,9 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   const blockSequence = useRef(0);
   const canvas = useRef<HTMLDivElement>(null);
   const settingsPanel = useRef<HTMLDivElement>(null);
+  const [viewport, setViewport] = useState<BuilderDevice>('desktop');
+  const [snap, setSnap] = useState(false);
+  const [guides, setGuides] = useState(false);
   const [showLayers, setShowLayers] = useState(false);
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const dragTarget = useRef<HTMLElement | null>(null);
@@ -209,7 +212,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   const totalPages = pages.length;
   const currentGroup = Math.floor(currentPageIndex / pagesPerPage);
 
-  const readBlockDimensions = (id: string) => document.getElementById(id)?.style;
+  const readBlockDimensions = (id: string) => viewport === 'desktop' ? document.getElementById(id)?.style : undefined;
 
   const slugify = (text: string) =>
     text
@@ -816,6 +819,8 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     editSiblings(blocks, parentId, (items, index) => items.map((item, position) =>
       position === index ? { ...item, children: [...(item.children ?? []), child] } : item));
 
+  const snapped = (position: number) => Math.round(position / (snap ? 8 : 1)) * (snap ? 8 : 1);
+
   // --- DROP LOGIKA BEÉPÍTETT DOM SZKENNERREL ---
   const handleDrop = (e: React.DragEvent, parentId: string | null = null) => {
     e.preventDefault(); e.stopPropagation(); 
@@ -847,18 +852,22 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         if (findBlockById(remaining, parentId)?.type !== 'EMPTY_BOX') return;
         const styles = block.styles.layoutMode === 'flow'
           ? { ...block.styles, position: 'relative' as const, left: undefined, top: undefined, margin: undefined }
-          : { ...block.styles, position: 'absolute' as const, left: `${Math.round(dropLeft)}px`, top: `${Math.round(dropTop)}px`, margin: '0' };
+          : { ...block.styles, position: 'absolute' as const, left: `${snapped(dropLeft)}px`, top: `${snapped(dropTop)}px`, margin: '0' };
         setPageBlocks(insertInContainer(remaining, parentId, { ...block, styles }));
       } else {
         if (block.styles.layoutMode === 'free') {
           const root = canvas.current?.querySelector('[data-builder-root]')?.getBoundingClientRect();
           if (!root) return;
           const offset = (axis: string) => Number(e.dataTransfer.getData(axis)) || 0;
-          const left = Math.max(0, Math.round(e.clientX - root.left - offset('offsetX')));
-          const top = Math.max(0, Math.round(e.clientY - root.top - offset('offsetY')));
+          const left = Math.max(0, snapped(e.clientX - root.left - offset('offsetX')));
+          const top = Math.max(0, snapped(e.clientY - root.top - offset('offsetY')));
           const styles = { ...block.styles, position: 'absolute' as const, left: `${left}px`, top: `${top}px`, margin: '0' };
           if (pageBlocks.some(item => item.id === existingBlockId)) {
-            setPageBlocks(editSiblings(syncedBlocks, existingBlockId, (items, index) => items.with(index, { ...block, styles })));
+            const responsive = block.styles.responsive ?? {};
+            const placement = viewport === 'desktop' ? styles : { ...block.styles,
+              responsive: { ...responsive, [viewport]: { ...responsive[viewport], left: styles.left, top: styles.top } },
+            };
+            setPageBlocks(editSiblings(syncedBlocks, existingBlockId, (items, index) => items.with(index, { ...block, styles: placement })));
           } else {
             setPageBlocks([...remaining, { ...block, styles }]);
           }
@@ -983,7 +992,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   };
 
   const setPlacement = (block: PageBlock, mode: 'flow' | 'free') => {
-    if (block.styles.positionLocked) return;
+    if (block.styles.positionLocked || viewport !== 'desktop') return;
     const element = document.getElementById(block.id);
     const parent = element?.parentElement;
     if (!element || !parent) return;
@@ -1075,6 +1084,13 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     }), `${selectedBlockId}:${field}:${key}`);
   };
 
+  const updateDeviceStyle = <K extends keyof BuilderDeviceStyles>(
+    block: PageBlock, device: Exclude<BuilderDevice, 'desktop'>, key: K, value: BuilderDeviceStyles[K],
+  ) => {
+    const responsive = block.styles.responsive ?? {};
+    updateSelectedBlock('responsive', { ...responsive, [device]: { ...responsive[device], [key]: value } }, true);
+  };
+
   const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>, key: string) => {
     const file = event.target.files?.[0];
     const blockId = selectedBlockId;
@@ -1138,12 +1154,18 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     const newHeight = el.style.height;
 
     const block = findBlockById(pageBlocks, id);
-    if (!block || ((block.styles.width || (el.dataset.nested === 'true' ? 'auto' : '100%')) === newWidth
-      && (block.styles.height || 'auto') === newHeight)) return;
+    if (!block || block.styles.sizeLocked || (viewport === 'desktop' && ((block.styles.width || (el.dataset.nested === 'true' ? 'auto' : '100%')) === newWidth
+      && (block.styles.height || 'auto') === newHeight))) return;
 
     setPageBlocks(prevBlocks => editSiblings(prevBlocks, id, (items, index) => {
       const current = items[index];
-      return items.with(index, { ...current, styles: { ...current.styles, width: newWidth, height: newHeight } });
+      const styles = current.styles;
+      if (viewport === 'desktop') return items.with(index, { ...current, styles: { ...styles, width: newWidth, height: newHeight } });
+      const responsive = styles.responsive ?? {};
+      const currentDevice = responsive[viewport] ?? {};
+      const pixel = (value: string) => /^\d+(?:\.\d+)?px$/.test(value) ? `${Math.min(20000, Math.round(builderPixels(value)))}px` : undefined;
+      const dimensions = { ...currentDevice, width: pixel(newWidth) ?? currentDevice.width, height: pixel(newHeight) ?? currentDevice.height };
+      return items.with(index, { ...current, styles: { ...styles, responsive: { ...responsive, [viewport]: dimensions } } });
     }));
   };
 
@@ -1413,6 +1435,19 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
            </button>
         </div>
 
+        <div className="flex shrink-0 flex-wrap items-center gap-2 bg-[#001529] px-3 py-1 text-xs">
+          <label>Eszköz előnézete
+            <select aria-label="Eszköz előnézete" className="ml-1 rounded bg-slate-950 p-1" value={viewport}
+              onChange={event => {
+                const value = event.target.value;
+                if (value === 'desktop' || value === 'tablet' || value === 'mobile') setViewport(value);
+              }}>
+              <option value="desktop">Asztali</option><option value="tablet">Tablet</option><option value="mobile">Mobil</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-1"><input type="checkbox" checked={snap} onChange={event => setSnap(event.target.checked)} /> Rácshoz igazítás</label>
+          <label className="flex items-center gap-1"><input type="checkbox" checked={guides} onChange={event => setGuides(event.target.checked)} /> Segédrács</label>
+        </div>
         <div data-builder-scroll className="min-h-0 flex-1 overflow-y-auto">
         <div ref={canvas} tabIndex={-1} aria-label="Oldal tartalma" aria-describedby={pageBlocks.length > 0 ? "builder-canvas-help" : undefined}
           className="flex-1 min-w-0 p-3 sm:p-6 max-w-7xl mx-auto w-full transition-all duration-300 pb-8 border-4 border-transparent data-[drag-over]:bg-blue-500/10 data-[drag-over]:border-dashed data-[drag-over]:border-blue-500/50"
@@ -1438,10 +1473,17 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
               <p>Válassz blokkot a katalógusból, vagy húzd a vászonra.</p>
             </div>
           ) : (
-            <div data-builder-root className="relative isolate flex flex-col gap-8" style={{ minHeight: managedCanvasHeight(pageBlocks) }}>
+            <div data-builder-root className="relative isolate mx-auto flex flex-col gap-8"
+              style={{ minHeight: managedCanvasHeight(pageBlocks, viewport),
+                width: viewport === 'mobile' ? 'min(100%, 390px)' : viewport === 'tablet' ? 'min(100%, 768px)' : '100%',
+                ...(guides ? {
+                  backgroundImage: 'linear-gradient(90deg, #64748b50 1px, transparent 1px), linear-gradient(#64748b50 1px, transparent 1px)',
+                  backgroundSize: '8px 8px',
+                } : {}),
+              }}>
             {pageBlocks.map((block, index) => {
               const onSelectedPath = block.id === selectedPath[0];
-              return <BuilderBlock key={block.id} block={block}
+              return <BuilderBlock key={block.id} block={block} viewport={viewport}
                 isSelected={onSelectedPath && selectedPath.length === 1}
                 isTabStop={selectedPath.length ? onSelectedPath && selectedPath.length === 1 : index === 0}
                 selectedPath={onSelectedPath ? childSelection : noBuilderSelection}
@@ -1604,7 +1646,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
                   <button type="button" onClick={() => removeBlock(selectedBlock.id)} className="min-h-10 rounded-lg bg-red-950 text-red-200">Törlés</button>
                   <label className="col-span-2 flex items-center gap-2 rounded-lg bg-slate-800 p-2">
                     <input type="checkbox" checked={blockPlacement(selectedBlock, !pageBlocks.some(item => item.id === selectedBlock.id)) === 'flow'}
-                      disabled={selectedBlock.styles.positionLocked} onChange={event => setPlacement(selectedBlock, event.target.checked ? 'flow' : 'free')} />
+                      disabled={selectedBlock.styles.positionLocked || viewport !== 'desktop'} onChange={event => setPlacement(selectedBlock, event.target.checked ? 'flow' : 'free')} />
                     Strukturált elrendezés
                   </label>
                   <label className="col-span-2">Réteg neve
@@ -1714,6 +1756,40 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
                   <div><label htmlFor="builder-image-caption" className="text-[10px] text-slate-300 block mb-2 font-bold">KÉP ALÁÍRÁS</label><input id="builder-image-caption" type="text" value={selectedBlock.content.caption || ''} onChange={(e) => updateSelectedBlock('caption', e.target.value)} className="w-full bg-slate-800/40 border-white/5 rounded-lg p-3 text-xs text-white" /></div>
                 </div>
               )}
+
+              {selectedBlock && viewport !== 'desktop' && <fieldset className="mt-4 grid gap-2 rounded border border-blue-900 p-2 text-xs">
+                <legend>{viewport === 'mobile' ? 'Mobil' : 'Tablet'} felülbírálások</legend>
+                {([
+                  ['left', 'Eszköz X koordinátája'], ['top', 'Eszköz Y koordinátája'],
+                  ['width', 'Eszköz szélessége'], ['height', 'Eszköz magassága'],
+                ] as const).map(([field, label]) => {
+                  const value = selectedBlock.styles.responsive?.[viewport]?.[field];
+                  return <label key={field}>{label}
+                    <input type="number" min={0} max={20000} placeholder="Örökölt"
+                      className="mt-1 w-full rounded bg-slate-950 p-2" value={value === undefined ? '' : builderPixels(value)}
+                      disabled={field === 'width' || field === 'height' ? selectedBlock.styles.sizeLocked : selectedBlock.styles.positionLocked}
+                      onChange={event => updateDeviceStyle(selectedBlock, viewport, field,
+                        event.target.value ? `${Math.min(20000, Math.max(0, Math.round(event.target.valueAsNumber || 0)))}px` : undefined)} />
+                  </label>;
+                })}
+                <label>Eszköz igazítása
+                  <select aria-label="Eszköz igazítása" className="mt-1 w-full rounded bg-slate-950 p-2"
+                    value={selectedBlock.styles.responsive?.[viewport]?.textAlign ?? ''}
+                    onChange={event => {
+                      const value = event.target.value;
+                      updateDeviceStyle(selectedBlock, viewport, 'textAlign', value === 'left' || value === 'center' || value === 'right' ? value : undefined);
+                    }}>
+                    <option value="">Örökölt</option><option value="left">Balra</option><option value="center">Középre</option><option value="right">Jobbra</option>
+                  </select>
+                </label>
+                <label>Eszköz láthatósága
+                  <select aria-label="Eszköz láthatósága" className="mt-1 w-full rounded bg-slate-950 p-2"
+                    value={String(selectedBlock.styles.responsive?.[viewport]?.hidden ?? '')}
+                    onChange={event => updateDeviceStyle(selectedBlock, viewport, 'hidden', event.target.value ? event.target.value === 'true' : undefined)}>
+                    <option value="">Örökölt</option><option value="false">Látható</option><option value="true">Rejtett</option>
+                  </select>
+                </label>
+              </fieldset>}
 
               {selectedBlock && (selectedBlock.type === 'IMAGE' || selectedBlock.type === 'LOGO') && selectedBlock.content.url &&
                 <div className="mt-4 grid gap-2 text-xs">

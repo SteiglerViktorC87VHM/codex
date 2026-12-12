@@ -1,4 +1,4 @@
-import type { PageBlock } from './builder-blocks';
+import type { BuilderDevice, PageBlock } from './builder-blocks';
 import type { CSSProperties } from 'react';
 
 export function blockPlacement(block: PageBlock, nested = false): 'flow' | 'free' {
@@ -27,9 +27,15 @@ export function managedBlockStyle(block: PageBlock) {
   };
 }
 
-export function managedCanvasHeight(blocks: readonly PageBlock[]): number | undefined {
+export function resolveBlockDevice(block: PageBlock, device: BuilderDevice): PageBlock {
+  const override = device === 'desktop' ? undefined : block.styles.responsive?.[device];
+  return override ? { ...block, styles: { ...block.styles, ...override } } : block;
+}
+
+export function managedCanvasHeight(blocks: readonly PageBlock[], device: BuilderDevice = 'desktop'): number | undefined {
   let height: number | undefined;
-  for (const block of blocks) {
+  for (const source of blocks) {
+    const block = resolveBlockDevice(source, device);
     if (block.styles.layoutMode !== 'free' || block.styles.hidden) continue;
     const bottom = builderPixels(block.styles.top) + Math.max(50, builderPixels(block.styles.height));
     height = Math.max(height ?? 0, bottom);

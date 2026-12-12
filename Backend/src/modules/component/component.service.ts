@@ -187,6 +187,14 @@ export class ComponentService {
         }
       }
     }
+    if (
+      'styles' in config &&
+      config.styles &&
+      typeof config.styles === 'object' &&
+      'responsive' in config.styles
+    ) {
+      this.validateResponsiveStyles(config.styles.responsive);
+    }
     if (!('children' in config) || config.children == null) return;
     if (!Array.isArray(config.children))
       throw new BadRequestException(
@@ -207,6 +215,56 @@ export class ComponentService {
         throw new BadRequestException('Érvénytelen beágyazott komponens!');
       }
       this.validateComponentTree(child, depth + 1);
+    }
+  }
+
+  private validateResponsiveStyles(value: unknown) {
+    const invalid = () =>
+      new BadRequestException('Érvénytelen eszközspecifikus elrendezés!');
+    if (!value || typeof value !== 'object' || Array.isArray(value))
+      throw invalid();
+    for (const [device, override] of Object.entries(value) as [
+      string,
+      unknown,
+    ][]) {
+      if (
+        (device !== 'tablet' && device !== 'mobile') ||
+        !override ||
+        typeof override !== 'object' ||
+        Array.isArray(override)
+      )
+        throw invalid();
+      for (const [field, setting] of Object.entries(override) as [
+        string,
+        unknown,
+      ][]) {
+        switch (field) {
+          case 'left':
+          case 'top':
+          case 'width':
+          case 'height':
+            if (
+              typeof setting !== 'string' ||
+              !/^\d{1,5}px$/.test(setting) ||
+              Number.parseInt(setting, 10) > 20000
+            )
+              throw invalid();
+            break;
+          case 'textAlign':
+            if (
+              setting !== 'left' &&
+              setting !== 'center' &&
+              setting !== 'right'
+            )
+              throw invalid();
+            break;
+          case 'hidden':
+            if (typeof setting !== 'boolean') throw invalid();
+            break;
+          default:
+            throw invalid();
+        }
+      }
     }
   }
 
