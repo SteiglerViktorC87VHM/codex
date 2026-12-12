@@ -670,13 +670,14 @@ async function run() {
     const optOut = buyerPage.getByRole('switch', { name: /Globális Leiratkozás/ });
     const orderAlerts = buyerPage.getByRole('switch', { name: 'Rendelés Státusz Frissítések' });
     const newsletter = buyerPage.getByRole('button', { name: /Boltonkénti Hírlevél/ });
-    const storeOptOut = name => buyerPage.getByText(name, { exact: true }).locator('../..').getByRole('checkbox');
+    const subscription = name => buyerPage.getByRole('checkbox', { name: `Hírlevél engedélyezése – ${name}`, exact: true });
     const language = buyerPage.getByLabel('Nyelv', { exact: true });
     const currency = buyerPage.getByLabel('Alapértelmezett Pénznem', { exact: true });
     const timezone = buyerPage.getByLabel('Időzóna', { exact: true });
     await newsletter.click();
-    await storeOptOut(store.name).check();
-    assert.equal(await storeOptOut(foreign.name).isChecked(), false);
+    assert.equal(await subscription(store.name).isChecked(), true);
+    await subscription(store.name).uncheck();
+    assert.equal(await subscription(foreign.name).isChecked(), true);
     await optOut.click();
     await orderAlerts.click();
     await language.selectOption('en');
@@ -697,13 +698,16 @@ async function run() {
     assert.equal(await currency.inputValue(), 'EUR');
     assert.equal(await timezone.inputValue(), 'UTC');
     await newsletter.click();
-    assert.equal(await storeOptOut(store.name).isChecked(), true);
-    assert.equal(await storeOptOut(foreign.name).isChecked(), false);
+    assert.equal(await subscription(store.name).isChecked(), false);
+    assert.equal(await subscription(foreign.name).isChecked(), true);
     await optOut.click();
     await savePreferences(buyerPage);
     const restoredPreferences = await preferenceData(buyer);
     assert.equal(restoredPreferences.marketing_opt_out, false);
     assert.deepEqual(restoredPreferences.store_opt_outs, { [store.id]: true });
+    await subscription(store.name).check();
+    await savePreferences(buyerPage);
+    assert.deepEqual((await preferenceData(buyer)).store_opt_outs, { [store.id]: false });
 
     await go(ownerPage, '/settings');
     for (const name of ['Azonnali Értesítés Új Rendelésről', 'Készlethiány Figyelmeztetés']) {
