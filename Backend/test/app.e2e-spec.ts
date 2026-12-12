@@ -4398,7 +4398,7 @@ describe('Store and authentication HTTP contracts', () => {
     const shop = await stores.save({ name: key, slug: key, owner });
     const buyers = await users.save(
       [
-        {},
+        { store_opt_outs: { [shop.id]: true } },
         { marketing_opt_out: true },
         { store_opt_outs: { [shop.id]: true } },
       ].map((preferences, index) => ({
@@ -4413,6 +4413,7 @@ describe('Store and authentication HTTP contracts', () => {
         user_id: user.id,
         store_id: shop.id,
         total: 500,
+        status: 'DELIVERED',
       })),
     );
     await orders.save({
@@ -4430,6 +4431,16 @@ describe('Store and authentication HTTP contracts', () => {
     const send = (message: unknown) =>
       http.post(path).auth(token, { type: 'bearer' }).send({ message });
     try {
+      expect((await status()).body).toMatchObject({
+        totalCustomersCount: 3,
+        eligibleCustomersCount: 0,
+      });
+      const buyerToken = signFixtureSession(app.get(JwtService), buyers[0]);
+      await http
+        .patch('/user/preferences')
+        .auth(buyerToken, { type: 'bearer' })
+        .send({ preferences: { store_opt_outs: { [shop.id]: false } } })
+        .expect(200);
       const before = (await status()).body;
       expect(before).toMatchObject({
         canSend: true,

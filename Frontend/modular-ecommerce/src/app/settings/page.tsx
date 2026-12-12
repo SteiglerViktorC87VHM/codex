@@ -404,7 +404,9 @@ export default function GlobalSettingsPage() {
                             <label className="flex items-center gap-2 cursor-pointer text-xs text-gray-300 select-none">
                               <input
                                 type="checkbox"
-                                checked={isOptedOut}
+                                checked={!isOptedOut}
+                                disabled={preferences.marketing_opt_out === true}
+                                aria-label={`Hírlevél engedélyezése – ${store.name}`}
                                 onChange={() => handleStoreOptOutToggle(store.id)}
                                 className="w-4 h-4 accent-blue-600 rounded cursor-pointer"
                               />

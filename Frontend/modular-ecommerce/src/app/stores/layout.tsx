@@ -48,10 +48,7 @@ export default function StoresLayout({ children }: { children: React.ReactNode }
     <div className="min-h-screen bg-[#000b1a]">
       {/* SIDEBAR */}
       <ManagementNavigation label="Boltkezelés" headerActions={<>
-        {isPlatformAdmin && <Link href="/admin"
-          className="flex min-h-11 items-center rounded-lg border border-blue-500/30 px-2 text-center text-xs font-semibold text-blue-200 hover:bg-blue-900/40 sm:px-3">
-          Vissza az adminfelületre
-        </Link>}
+
         {storeId && <NotificationBell />}
         <Link href="/customer/dashboard" aria-label="Vásárlói fiókom"
           className="flex size-11 items-center justify-center rounded-full border border-blue-500/30 bg-blue-900/40 text-sm hover:bg-blue-600/50">👤</Link>
@@ -124,6 +121,10 @@ export default function StoresLayout({ children }: { children: React.ReactNode }
             <span>⚙️</span> Beállítások
           </Link>
 
+          {isPlatformAdmin && <Link href="/admin"
+            className="flex min-h-11 w-full items-center gap-3 rounded-xl p-3 text-xs font-semibold text-blue-200 hover:bg-blue-900/40">
+            Vissza az adminfelületre
+          </Link>}
           <button
             type="button"
             onClick={handleLogout}

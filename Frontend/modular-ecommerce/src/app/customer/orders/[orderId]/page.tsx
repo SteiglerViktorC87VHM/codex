@@ -1,36 +1,31 @@
 'use client';
-import { API_URL } from "../../../../lib/api-base";
+import { fetchWithAuth } from "../../../../lib/api";
 import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 
 export default function CustomerOrderDetailsPage() {
-  const { orderId } = useParams();
-  const [order, setOrder] = useState<any>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const { orderId } = useParams<{ orderId: string }>();
+  const [detail, setDetail] = useState<{ orderId: string; order: any }>();
+  const order = detail?.orderId === orderId ? detail.order : null;
+  const isLoading = detail?.orderId !== orderId;
 
   useEffect(() => {
-    const fetchOrderDetails = async () => {
-      try {
-        const token = localStorage.getItem('token');
-        const res = await fetch(`${API_URL}/order/${orderId}`, {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-        
-        if (res.ok) {
-          const data = await res.json();
-          setOrder(data);
-        } else {
-          console.error("Hiba a rendelés lekérésekor.");
-        }
-      } catch (err) {
-        console.error("Hálózati hiba:", err);
-      } finally {
-        setIsLoading(false);
-      }
+    const controller = new AbortController();
+    const clearSession = (event: StorageEvent) => {
+      if (event.key !== 'token' && event.key !== null) return;
+      controller.abort();
+      setDetail({ orderId, order: null });
     };
-    
-    fetchOrderDetails();
+    void fetchWithAuth(`/order/${encodeURIComponent(orderId)}`, { signal: controller.signal }).then(
+      result => { if (!controller.signal.aborted) setDetail({ orderId, order: result }); },
+      () => { if (!controller.signal.aborted) setDetail({ orderId, order: null }); },
+    );
+    window.addEventListener('storage', clearSession);
+    return () => {
+      controller.abort();
+      window.removeEventListener('storage', clearSession);
+    };
   }, [orderId]);
 
   const getStatusBadge = (status: string) => {
@@ -59,14 +54,14 @@ export default function CustomerOrderDetailsPage() {
             </Link>
             <h1 className="text-3xl font-black uppercase tracking-widest italic mb-2">Rendelésem Részletei</h1>
             <p className="text-gray-500 text-sm font-mono wrap-anywhere">{order.id}</p>
-            {typeof order.store?.name === 'string' && order.store.name.trim() && (
+            {typeof order.store?.name === 'string' && order.store.name.trim() ? (
               <p className="mt-2 wrap-anywhere text-sm text-slate-300">
                 Webshop:{' '}
                 {typeof order.store.slug === 'string' && order.store.slug
                   ? <Link className="font-semibold text-blue-300 underline" href={`/shop/${encodeURIComponent(order.store.slug)}`}>{order.store.name}</Link>
                   : <span className="font-semibold">{order.store.name}</span>}
               </p>
-            )}
+            ) : <p className="mt-2 text-sm text-slate-300">A bolt adatai már nem érhetők el.</p>}
           </div>
           <div>
             {getStatusBadge(order.status)}

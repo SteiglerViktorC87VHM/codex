@@ -217,16 +217,26 @@ async function run() {
         assert.ok(horizontalOverflow <= 1, `Unexpected page overflow at ${width}px`);
       }
     }
-    await page.goto(new URL('/stores', web).href);
     const adminLink = page.getByRole('link', { name: 'Vissza az adminfelületre' });
+    const checkAdminLink = async () => {
+      if (await page.getByRole('button', { name: 'Menü', exact: true }).isVisible()) {
+        await page.getByRole('button', { name: 'Menü', exact: true }).click();
+      }
+      await adminLink.waitFor();
+      assert.equal(await adminLink.getAttribute('href'), '/admin');
+    };
+    await page.goto(new URL('/stores', web).href);
     await page.getByRole('heading', { name: /Üdv/ }).waitFor();
+    await page.getByRole('button', { name: 'Menü', exact: true }).click();
     assert.equal(await adminLink.count(), 0, 'Store owners do not get the platform-admin link');
     await page.evaluate(value => localStorage.setItem('token', value), token('ADMIN'));
     await page.reload();
-    await adminLink.waitFor();
-    assert.equal(await adminLink.getAttribute('href'), '/admin');
+    await checkAdminLink();
     await editor();
-    await adminLink.waitFor();
+    await checkAdminLink();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(new URL('/stores', web).href);
+    await checkAdminLink();
 
     await page.goto(new URL('/customer/orders/order-fixture', web).href);
     const orderedStore = page.getByRole('link', { name: store.name });
