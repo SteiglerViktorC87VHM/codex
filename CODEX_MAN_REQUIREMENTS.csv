@@ -6,17 +6,17 @@ MAN-001.04,Rövid és rendkívül hosszú oldalaknál egyaránt működjön.,VER
 MAN-001.05,Ablakátméretezés és különböző képernyőméretek esetén is működjön.,VERIFIED,browser-builder-interactions.cjs és ac6fbda
 MAN-002.01,Vizsgáld meg a Builder és a Storefront renderelési különbségeit.,VERIFIED,"browser-builder-layout-parity.cjs, MAN-002 jelentéssor"
 MAN-002.02,Egységesítsd a komponensek elrendezési szabályait.,VERIFIED,"browser-builder-layout-parity.cjs, MAN-002 jelentéssor"
-MAN-002.03,"A pozíció, méret, igazítás, margó, padding és térköz egyezzen meg.",IN_PROGRESS,"browser-builder-layout-parity.cjs, MAN-002 jelentéssor"
-MAN-002.04,A közvetlenül elhelyezett és a konténerbe ágyazott komponensek egyaránt megfelelően jelenjenek meg.,IN_PROGRESS,"browser-builder-layout-parity.cjs, MAN-002 jelentéssor"
+MAN-002.03,"A pozíció, méret, igazítás, margó, padding és térköz egyezzen meg.",VERIFIED,"7 geometriai mező mind a 20 gyökér- és 20 beágyazott blokknál, 1440 px."
+MAN-002.04,A közvetlenül elhelyezett és a konténerbe ágyazott komponensek egyaránt megfelelően jelenjenek meg.,VERIFIED,"browser-builder-acceptance.cjs, minden gyökér- és dobozblokk."
 MAN-002.05,Az üres és termékekkel feltöltött termékrácsokat is ellenőrizd.,VERIFIED,"browser-builder-layout-parity.cjs, MAN-002 jelentéssor"
-MAN-002.06,"Ne csak a termékrácsot, hanem az összes komponens vizuális egyezőségét vizsgáld meg.",OPEN,"browser-builder-layout-parity.cjs, MAN-002 jelentéssor"
-MAN-002.07,"Azonos tartalom és viewport mellett automatizált koordináta- és méretellenőrzéssel, valamint képernyőképes összehasonlítással igazold az eredményt.",IN_PROGRESS,"browser-builder-layout-parity.cjs, MAN-002 jelentéssor"
+MAN-002.06,"Ne csak a termékrácsot, hanem az összes komponens vizuális egyezőségét vizsgáld meg.",IN_PROGRESS,"20/20 desktop, a termékrács 390 px-en is. Az összes típus mobilnézete nyitott."
+MAN-002.07,"Azonos tartalom és viewport mellett automatizált koordináta- és méretellenőrzéssel, valamint képernyőképes összehasonlítással igazold az eredményt.",VERIFIED,20/20 desktop koordinátapróba. A célzott termékrácsról nyolc előtte–utána képernyőkép.
 MAN-002.08,A szándékosan eltérő reszponzív beállításokat őrizd meg.,VERIFIED,"browser-builder-layout-parity.cjs, MAN-002 jelentéssor"
 MAN-003.01,Legyen „Vissza az adminfelületre” gomb a boltokat felsoroló főoldalon.,VERIFIED,browser-builder-interactions.cjs és 8448f60
 MAN-003.02,A közös Store Layoutban is jelenjen meg.,VERIFIED,browser-builder-interactions.cjs és 8448f60
 MAN-003.03,A kijelentkezés környezetében helyezkedjen el.,VERIFIED,browser-builder-interactions.cjs és 8448f60
 MAN-003.04,Kizárólag platformadminisztrátori jogosultsággal legyen látható.,VERIFIED,browser-builder-interactions.cjs és 8448f60
-MAN-003.05,Normál vásárlók és bolttulajdonosok ne lássák.,IN_PROGRESS,browser-builder-interactions.cjs és 8448f60
+MAN-003.05,Normál vásárlók és bolttulajdonosok ne lássák.,FIXED,Bolttulajdonosi kizárás böngészőben és szerepkapu a közös layoutban.
 MAN-003.06,Mobilnézetben is működjön.,VERIFIED,browser-builder-interactions.cjs és 8448f60
 MAN-003.07,Ne legyen szükség kijelentkezésre vagy kézi URL-módosításra.,VERIFIED,browser-builder-interactions.cjs és 8448f60
 MAN-004.01,A regisztrált vásárló rendelést adott le az adott boltban.,VERIFIED,"app.e2e-spec.ts, browser-final-acceptance.cjs és 0e140bf"
@@ -54,7 +54,7 @@ MAN-006.09,A hiányzó adatok maradjanak üresen.,VERIFIED,"checkout-profile.tes
 MAN-006.10,A Checkout módosításai ne írják felül automatikusan a profilt.,VERIFIED,"checkout-profile.test.mjs, browser-builder-interactions.cjs és fizetési fixture"
 MAN-006.11,A későn megérkező profiladatok ne írják felül a már kézzel kitöltött mezőket.,VERIFIED,"checkout-profile.test.mjs, browser-builder-interactions.cjs és fizetési fixture"
 MAN-006.12,Vendégvásárlás továbbra is működjön.,VERIFIED,"checkout-profile.test.mjs, browser-builder-interactions.cjs és fizetési fixture"
-MAN-006.13,"Sikertelen fizetés, rendelés vagy hálózati hiba esetén ne vesszenek el a megadott adatok.",OPEN,"checkout-profile.test.mjs, browser-builder-interactions.cjs és fizetési fixture"
+MAN-006.13,"Sikertelen fizetés, rendelés vagy hálózati hiba esetén ne vesszenek el a megadott adatok.",VERIFIED,A szintetikus hálózati hiba és HTTP 503 után megmaradt az űrlap és az ismételt rendeléskérés.
 MAN-006.14,Fiókváltáskor ne szivárogjanak át az előző felhasználó adatai.,VERIFIED,"checkout-profile.test.mjs, browser-builder-interactions.cjs és fizetési fixture"
 MAN-007.01,Az adott bolt összes termékének értékelései.,VERIFIED,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
 MAN-007.02,Egy konkrét termék értékelései.,VERIFIED,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
@@ -144,7 +144,7 @@ MAN-009.21,Szélesség és magasság.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPT
 MAN-009.22,Minimum- és maximumméretek.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.23,Automatikus méretezés.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.24,Pozíció és igazítás.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
-MAN-009.25,Margin és padding oldalanként.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.25,Margin és padding oldalanként.,FIXED,Oldalankénti mezők és szerverhatárok. A felső padding egyezése Chromiumban mért.
 MAN-009.26,Komponensek közötti távolság.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.27,Háttérszín.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.28,Háttérkép.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
@@ -182,7 +182,7 @@ MAN-009.59,Automatikus helyi piszkozatmentés.,IN_PROGRESS,CODEX_BUILDER_COMPONE
 MAN-009.60,Mentés és publikálás.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.61,Újratöltés utáni adatmegőrzés.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.62,Reszponzív megjelenítés.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
-MAN-009.63,Builder és Storefront vizuális egyezőség.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.63,Builder és Storefront vizuális egyezőség.,IN_PROGRESS,20 gyökér- és 20 dobozblokk 1440 px-en egyezik. Összes mobil- és tartalmi kombináció nyitott.
 MAN-009.64,A közös panel csak az adott blokknál értelmes beállításokat mutassa.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.65,"Rendezett, összecsukható szakaszok és működő alapértékek.",VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.66,"Új végpontok validációja, jogosultsága és tenantizolációja.",VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
@@ -218,7 +218,7 @@ MAN-011.03,A meglévő nyílbillentyűs navigáció és Enteres kiválasztás me
 MAN-011.04,Ctrl/Cmd+Z: visszavonás.,VERIFIED,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
 MAN-011.05,Ctrl+Y és Ctrl/Cmd+Shift+Z: újra végrehajtás.,VERIFIED,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
 MAN-011.06,Ctrl/Cmd+D: duplikálás.,VERIFIED,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
-MAN-011.07,Ctrl/Cmd+C: komponens másolása.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
+MAN-011.07,Ctrl/Cmd+C: komponens másolása.,VERIFIED,"Ctrl+C, Ctrl+V és Undo Chromiumban."
 MAN-011.08,Ctrl/Cmd+V: komponens beillesztése.,VERIFIED,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
 MAN-011.09,Ctrl/Cmd+X: kivágás.,VERIFIED,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
 MAN-011.10,Ctrl/Cmd+S: mentés.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"

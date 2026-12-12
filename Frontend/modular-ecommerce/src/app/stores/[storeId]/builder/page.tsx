@@ -1502,7 +1502,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
               <p>Válassz blokkot a katalógusból, vagy húzd a vászonra.</p>
             </div>
           ) : (
-            <div data-builder-root className="relative isolate mx-auto flex flex-col gap-8"
+            <div data-builder-root className="relative isolate mx-auto flex flex-col gap-8 font-sans"
               style={{ minHeight: managedCanvasHeight(pageBlocks, viewport),
                 width: viewport === 'mobile' ? 'min(100%, 390px)' : viewport === 'tablet' ? 'min(100%, 768px)' : '100%',
                 ...(guides ? {

@@ -362,7 +362,11 @@ async function run() {
           margin: css.margin, padding: css.padding, align: css.textAlign,
         };
       }));
+      const nestedReview = canvas(page).locator('[data-block-type=REVIEWS][data-nested=true]');
+      await nestedReview.press('Enter');
+      await nestedReview.getByText('Nincs a szűrőknek megfelelő értékelés.', { exact: true }).waitFor();
       const builderGeometry = await blockGeometry(canvas(page), '[data-block-type][data-nested=false]');
+      const nestedBuilderGeometry = await blockGeometry(canvas(page), '[data-block-type][data-nested=true]');
       await go(page, `/shop/${shop.slug}`);
       for (const text of ['Mátrix főcím', 'Mátrix alcím', 'Mátrix szöveg', 'Mátrix gomb',
         'Mátrix menü', 'Mátrix termékrács', 'Mátrix próbatermék', 'Mátrix beágyazott blokk']) {
@@ -371,7 +375,11 @@ async function run() {
       await page.getByRole('img', { name: 'Mátrix kép', exact: true }).waitFor();
       assert.equal(await page.locator('main img[src^="data:image/png"]').count(), 2);
       for (const [type] of cases) await page.locator(`[data-storefront-block="${type}"]`).first().waitFor();
+      const nestedPublicReview = page.locator('[data-storefront-block=EMPTY_BOX] [data-storefront-block=REVIEWS]');
+      await nestedPublicReview.getByText('Nincs a szűrőknek megfelelő értékelés.', { exact: true }).waitFor();
       const publicGeometry = await blockGeometry(page.locator('main'), ':scope > div > [data-storefront-block]');
+      const nestedPublicGeometry = await blockGeometry(page.locator('main'), '[data-storefront-block=EMPTY_BOX] [data-storefront-block]');
+      assert.deepEqual(nestedPublicGeometry, nestedBuilderGeometry, 'All nested blocks have matching geometry and flow spacing');
       assert.deepEqual(publicGeometry, builderGeometry, 'All 20 root blocks have matching geometry and flow spacing');
       const publicStyles = await page.locator('main [data-storefront-block]').evaluateAll(nodes => nodes.map(node => ({
         color: node.style.backgroundColor, height: node.style.height,

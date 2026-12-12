@@ -204,9 +204,9 @@ export default function StoreReviews({ storeId, slug, mode = 'grid', products = 
           onChange={event => { setVerified(event.target.checked); setPage(1); }} /> Csak ellenőrzött vásárlások</label>
       </div>}
       {mode === 'featured' && !selected.length ? <p>Nincs kiválasztott kiemelt értékelés.</p>
-        : !results ? <p role="status">{preview && !storeId ? "Jelöld ki a blokkot az értékelések előnézetéhez." : "Értékelések betöltése…"}</p>
+        : !results ? <p role="status" className="min-h-12">{preview && !storeId ? "Az előnézethez jelöld ki a blokkot." : "Értékelések betöltése…"}</p>
         : results.error ? <p role="alert">Az értékelések nem érhetők el. <button className="underline" type="button" onClick={() => setRefresh(value => value + 1)}>Újrapróbálás</button></p>
-        : !results.items.length ? <p>Nincs a szűrőknek megfelelő értékelés.</p>
+        : !results.items.length ? <p className="min-h-12">Nincs a szűrőknek megfelelő értékelés.</p>
         : <ul data-builder-gap className={display?.layout === 'horizontal' ? 'flex snap-x gap-3 overflow-x-auto [&>li]:w-64 [&>li]:shrink-0 [&>li]:snap-start'
           : `grid gap-3 ${display?.layout === 'vertical' ? '' : columns === 3 ? '@min-[24rem]:grid-cols-2 @min-[40rem]:grid-cols-3' : columns === 2 ? '@min-[24rem]:grid-cols-2' : ''}`}>
           {results.items.map(review => (

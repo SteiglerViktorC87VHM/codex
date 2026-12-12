@@ -11,7 +11,7 @@ export default function BuilderVideo({ content, editing = false }: { content: Pa
       aria-label={content.caption || 'Videó'}>
       {captions && <track kind="captions" src={captions} srcLang="hu" label="Magyar" />}
     </video> : <div className="grid aspect-video max-h-[60vh] place-items-center rounded-lg border border-dashed p-4 text-sm">
-      {editing ? 'Adj meg egy közvetlen videó URL-t.' : 'A videó nem érhető el.'}
+      Nincs megadva lejátszható videó.
     </div>}
     {content.caption && <figcaption className="mt-2 text-center text-sm">{content.caption}</figcaption>}
   </figure>;
