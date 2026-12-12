@@ -1,3 +1,4 @@
+import type { StoreActor } from '../store-team/store-access.service';
 import { listPage } from '../../config/list-page';
 import {
   Controller,
@@ -73,7 +74,10 @@ export class UserController {
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Get(':id')
-  findOne(@Param('id', ParseUUIDPipe) id: string, @Request() req) {
+  findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Request() req: { user: StoreActor },
+  ) {
     return this.userService.findOne(id, req.user);
   }
 
@@ -117,7 +121,7 @@ export class UserController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateUserDto: UpdateUserDto,
-    @Request() req,
+    @Request() req: { user: StoreActor },
   ) {
     return this.userService.update(id, updateUserDto, req.user);
   }

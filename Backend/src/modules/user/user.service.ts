@@ -1,3 +1,4 @@
+import type { StoreActor } from '../store-team/store-access.service';
 import { ListPage, paginated } from '../../config/list-page';
 import {
   Injectable,
@@ -308,7 +309,7 @@ export class UserService implements OnModuleInit {
       .filter((user) => user.stores.length > 0 || user.storeMembers.length > 0);
   }
 
-  async findOne(id: string, currentUser?: any) {
+  async findOne(id: string, currentUser?: StoreActor) {
     if (
       currentUser &&
       currentUser.userId !== id &&
@@ -376,7 +377,7 @@ export class UserService implements OnModuleInit {
     return this.withoutPassword(await this.userRepository.remove(user));
   }
 
-  async update(id: string, updateUserDto: UpdateUserDto, currentUser: any) {
+  async update(id: string, updateUserDto: UpdateUserDto, currentUser: StoreActor) {
     if (currentUser.userId !== id) {
       throw new ForbiddenException('Csak a saját profilodat módosíthatod!');
     }
