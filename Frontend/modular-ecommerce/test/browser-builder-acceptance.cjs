@@ -165,6 +165,11 @@ async function run() {
       const captured = await nested.evaluate(node => !node.draggable);
       await page.mouse.move(startX + 26, startY + 20, { steps: 8 });
       await page.mouse.up();
+      await page.waitForFunction(({ id, width, height }) => {
+        const node = document.getElementById(id);
+        return node?.draggable && Math.abs(node.offsetWidth - width) <= 1 &&
+          Math.abs(node.offsetHeight - height) <= 1;
+      }, { id: nestedId, width: beforeResize.width + 26, height: beforeResize.height + 20 });
       const resized = await nested.evaluate(node => ({ width: node.offsetWidth, height: node.offsetHeight }));
       if ((!captured || resized.width <= beforeResize.width) && process.env.GITHUB_ACTIONS === 'true') {
         console.error(`::error title=Builder grip events::${JSON.stringify(await observedInput.jsonValue())}`);

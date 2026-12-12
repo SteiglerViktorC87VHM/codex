@@ -208,7 +208,7 @@ MAN-010.16,"Álló, fekvő és négyzetes képek.",VERIFIED,"browser-builder-int
 MAN-010.17,Extrém képarányok.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
 MAN-010.18,Logók.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
 MAN-010.19,Konténerbe ágyazott képek.,VERIFIED,Beágyazott 600×2400 PNG contain módja és eredeti mérete mindkét felületen és viewporton.
-MAN-010.20,Termékképek.,OPEN,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
+MAN-010.20,Termékképek.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
 MAN-010.21,Mobilnézet.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
 MAN-010.22,Többszöri átméretezés.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
 MAN-010.23,"Mentés, újratöltés és publikálás.",VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"

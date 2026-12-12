@@ -126,7 +126,11 @@ async function run() {
         id: 'order-fixture', store, items: [], status: 'DELIVERED', total: 2500, created_at: '2026-01-01',
       };
       else if (url.pathname === '/component/page/page-fixture') json = rows;
-      else if (url.pathname === '/store/builder-fixture/catalog-cards') json = [];
+      else if (url.pathname === '/store/builder-fixture/catalog-cards') {
+        json = req.postDataJSON().ids.includes(productId) ? [
+          { id: productId, name: 'Fekvő termékkép', price: 2500, imageUrl: pngFixtures[0], createdAt: '2026-01-01T00:00:00Z' },
+        ] : [];
+      }
       else if (url.pathname === '/component/store/builder-fixture/builder' && req.method() === 'PUT') {
         assert.equal(req.headers()['x-builder-revision'], String(revision));
         const result = req.postDataJSON().pages.find(item => item.id === home.id);
@@ -552,6 +556,9 @@ async function run() {
         { id: 'nested-media', type: 'IMAGE', content: { url: pngFixtures[1], caption: 'Beágyazott kép', intrinsicWidth: 600, intrinsicHeight: 2400 },
           styles: { layoutMode: 'flow', width: '170px', height: '150px', imageFit: 'contain' } },
       ] },
+    }, {
+      id: 'media-products', type: 'PRODUCT_GRID', config: { styles: { width: '230px' },
+        content: { title: 'Termékképes rács', productIds: [productId] } },
     }];
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
@@ -569,6 +576,16 @@ async function run() {
         await image.evaluate(img => img.decode());
         const natural = await image.evaluate(img => [img.naturalWidth, img.naturalHeight, getComputedStyle(img).objectFit]);
         assert.deepEqual(natural, [600, 2400, 'contain']);
+        const productImage = page.getByRole('img', { name: 'Fekvő termékkép', exact: true });
+        await productImage.scrollIntoViewIfNeeded();
+        await productImage.evaluate(img => img.decode());
+        const thumbnail = await productImage.evaluate(img => {
+          const image = img.getBoundingClientRect();
+          const card = img.parentElement.getBoundingClientRect();
+          return [img.naturalWidth, img.naturalHeight, getComputedStyle(img).objectFit,
+            image.width <= card.width && image.height <= card.height];
+        });
+        assert.deepEqual(thumbnail, [2400, 600, 'cover', true]);
       }
     }
 
