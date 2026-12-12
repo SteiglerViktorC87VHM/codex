@@ -1334,10 +1334,10 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
 
       <section 
         aria-label="Szerkesztővászon" inert={isSaving}
-        className="order-3 xl:order-2 flex-1 min-h-0 min-w-0 flex flex-col overflow-y-auto relative transition-colors duration-500"
+        className="order-3 flex h-[76dvh] min-h-0 min-w-0 flex-col overflow-hidden transition-colors duration-500 xl:order-2 xl:h-full"
         style={{ backgroundColor: activeCanvasBgColor }}
       >
-        <div className="min-h-12 bg-[#001529]/95 border-b border-white/5 flex flex-wrap justify-between items-center gap-2 px-3 py-2 xl:sticky xl:top-0 z-30 shadow-md">
+        <div className="z-30 flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/5 bg-[#001529]/95 px-3 py-2 shadow-md">
            <div className="flex items-center gap-2">
              <span className="text-[10px] text-slate-300 font-bold uppercase tracking-widest">Szerkesztés:</span>
              <input 
@@ -1368,6 +1368,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
            </button>
         </div>
 
+        <div data-builder-scroll className="min-h-0 flex-1 overflow-y-auto">
         <div ref={canvas} tabIndex={-1} aria-label="Oldal tartalma" aria-describedby={pageBlocks.length > 0 ? "builder-canvas-help" : undefined}
           className="flex-1 min-w-0 p-3 sm:p-6 max-w-7xl mx-auto w-full transition-all duration-300 pb-8 border-4 border-transparent data-[drag-over]:bg-blue-500/10 data-[drag-over]:border-dashed data-[drag-over]:border-blue-500/50"
           onKeyDown={handleCanvasDelete}
@@ -1405,9 +1406,10 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
             </div>
           )}
         </div>
-        
+        </div>
+
         {/* --- LAPOZÓ SÁV A BUILDERBEN --- */}
-        <div role="group" aria-label="Szerkesztő oldalai" className="sticky bottom-0 z-30 mt-auto flex min-w-0 shrink-0 items-center gap-1 overflow-x-auto border-t border-white/10 bg-[#001529] p-2 sm:gap-2 [&>button]:shrink-0">
+        <div role="group" aria-label="Szerkesztő oldalai" className="z-30 flex min-w-0 shrink-0 items-center gap-1 overflow-x-auto border-t border-white/10 bg-[#001529] p-2 sm:gap-2 [&>button]:shrink-0">
            <span className="hidden shrink-0 border-r border-white/10 px-2 text-[9px] font-bold uppercase text-slate-300 sm:block">OLDALAK:</span>
 
            <button 

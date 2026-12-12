@@ -305,6 +305,26 @@ async function run() {
     await page.locator('textarea').fill('Szintetikus üzenet a próba címzettnek.');
     await page.getByRole('button', { name: /Értesítés Kiküldése/ }).click();
     await page.getByRole('status').filter({ hasText: '1 vásárlód' }).waitFor();
+    rows = Array.from({ length: 60 }, (_, index) => ({
+      id: `long-${index}`, type: 'TEXT', config: { content: { text: `Hosszú oldal ${index}` } },
+    }));
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 768, height: 720 }, { width: 390, height: 720 }]) {
+      await page.setViewportSize(viewport);
+      await editor();
+      await canvas.getByText('Hosszú oldal 59', { exact: true }).waitFor();
+      const bounds = await page.getByRole('region', { name: 'Szerkesztővászon' }).evaluate(node => {
+        const scroller = node.querySelector('[data-builder-scroll]');
+        const footer = node.querySelector('[aria-label="Szerkesztő oldalai"]');
+        const before = footer.getBoundingClientRect().top;
+        const height = scroller.clientHeight;
+        scroller.scrollTop = scroller.scrollHeight;
+        return { before, after: footer.getBoundingClientRect().top, end: scroller.getBoundingClientRect().bottom,
+          scroll: scroller.scrollTop, height };
+      });
+      assert.ok(bounds.scroll > 200 && bounds.height > 100, 'The long page has its own scroll region');
+      assert.ok(Math.abs(bounds.after - bounds.before) <= 1, 'Scrolling keeps the footer fixed in the editor');
+      assert.ok(bounds.end <= bounds.after + 1, 'The footer and scrolling canvas do not overlap');
+    }
     console.log('PASS: Builder keyboard deletion/undo, real images, mouse reorder/resize, mock publication, responsive rendering, admin/order links, reviews, and checkout profile');
   } finally { await browser.close(); }
 }
