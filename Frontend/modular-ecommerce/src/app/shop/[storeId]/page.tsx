@@ -213,6 +213,8 @@ function PublicShop({ storeId }: { storeId: string }) {
   // --- LAPOZÓ LOGIKA (PAGINATION) ---
   const pagesPerPage = 5;
   const totalPages = pages.length;
+  const canShowPageControls = totalPages > 1 &&
+    (pages.some(page => page.isLoaded) || failedPageId === activePageId);
   const currentIndex = pages.findIndex(p => p.id === currentPageId);
   const currentGroup = Math.floor(currentIndex / pagesPerPage);
 
@@ -423,7 +425,7 @@ function PublicShop({ storeId }: { storeId: string }) {
       </main>
 
       {/* --- ALSÓ LAPOZÓ SÁV --- */}
-      {totalPages > 1 && (
+      {canShowPageControls && (
         <div className="w-full bg-[#001529]/80 backdrop-blur-md border-t border-white/10 py-6 mt-auto">
           <div className="max-w-7xl mx-auto px-6 flex justify-center items-center gap-2">
             

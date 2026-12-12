@@ -28,7 +28,7 @@ async function run() {
     const continuous = process.env.SMOKE_BUILDER_CONTINUOUS === 'yes';
     const fixedSize = process.env.SMOKE_BUILDER_FIXED_SIZE === 'yes';
     const uploadProbe = process.env.SMOKE_BUILDER_IMAGE_UPLOAD === 'yes';
-    const fixturePng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/x1sAAAAASUVORK5CYII=', 'base64');
+    const fixturePng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64');
     const snapshotDir = process.env.SMOKE_BUILDER_HEAP_SNAPSHOT_DIR;
     const skipDetached = process.env.SMOKE_BUILDER_SKIP_DETACHED === 'yes';
     assert.ok(!fixedSize || (continuous && interactionProbe), 'Fixed size needs the continuous interaction probe');
@@ -173,7 +173,7 @@ async function run() {
     };
 
     const measureDrag = canvas => canvas.getByLabel('Oldal tartalma').evaluate(async target => {
-      const box = target.querySelector('[data-block-type="EMPTY_BOX"] > div');
+      const box = target.querySelector('[data-block-type="EMPTY_BOX"] > [data-builder-dropbox]');
       const source = box?.querySelector('[data-nested=true]');
       if (!box || !source) throw new Error('Missing draggable nested fixture');
       const transfer = new DataTransfer();
@@ -215,7 +215,7 @@ async function run() {
     } : undefined;
     const measureGeometry = async (canvas, round) => {
       const { id, dropMs, offset } = await canvas.getByLabel('Oldal tartalma').evaluate(async (target, round) => {
-        const box = target.querySelector('[data-block-type="EMPTY_BOX"] > div');
+        const box = target.querySelector('[data-block-type="EMPTY_BOX"] > [data-builder-dropbox]');
         const source = box?.querySelector('[data-nested=true]');
         if (!box || !source) throw new Error('Missing nested geometry fixture');
         const offset = 34 + round;
@@ -233,10 +233,10 @@ async function run() {
         for (let frame = 0; frame < 12; frame++) {
           await new Promise(requestAnimationFrame);
           updated = document.getElementById(source.id);
-          if (updated && Math.abs(parseFloat(updated.style.left) - offset) <= 2) break;
+          if (updated && Math.abs(updated.offsetLeft - offset) <= 2) break;
         }
-        if (!updated || !(Math.abs(parseFloat(updated.style.left) - offset) <= 2)) {
-          throw new Error(`Nested drop applied ${updated?.style.left ?? 'no position'} instead of ${offset}px (source ${dataTransfer.getData('existingBlockId') === source.id})`);
+        if (!updated || !(Math.abs(updated.offsetLeft - offset) <= 2)) {
+          throw new Error(`Nested drop applied ${updated?.offsetLeft ?? 'no position'} instead of ${offset}px (source ${dataTransfer.getData('existingBlockId') === source.id})`);
         }
         return { id: updated.id, dropMs: performance.now() - dropStarted, offset };
       }, round);
@@ -317,8 +317,9 @@ async function run() {
       }
       const blocks = Array.from({length:size}, (_, n) => {
         if (n === 1) return { type:'EMPTY_BOX',config:{
-          content:{},styles:{width:170,height:80},
-          children:[{id:randomUUID(),type:'TEXT',content:{text:'Nested'},styles:{}}],
+          content:{},styles:{width:220,height:130},
+          children:[{id:randomUUID(),type:'TEXT',content:{text:'Nested'},styles: renderProbe
+            ? { layoutMode: 'free', left: '12px', top: '12px', width: '120px', height: '50px' } : {}}],
         } };
         if (uploadProbe && n === 2) return { type:'IMAGE',config:{content:{caption:'Synthetic upload'},styles:{}} };
         return { type:'TEXT',config:{content:{text:`Block ${n}`},styles:{}} };

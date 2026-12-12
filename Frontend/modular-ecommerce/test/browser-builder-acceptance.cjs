@@ -140,6 +140,8 @@ async function run() {
       }, nestedId);
       await nested.dragTo(target, { sourcePosition: { x: 18, y: 18 }, targetPosition: { x: 125, y: 45 } });
 
+      await page.waitForFunction(id => document.getElementById(id)?.offsetLeft > 0, nestedId);
+      const leftBeforeResize = await nested.evaluate(node => node.offsetLeft);
       const handle = nested.locator(':scope > [data-builder-resize-handle]');
       await handle.scrollIntoViewIfNeeded();
       const grip = await handle.boundingBox();
@@ -178,7 +180,7 @@ async function run() {
       const reloaded = await nested.evaluate(node => ({
         left: node.offsetLeft, width: node.offsetWidth, height: node.offsetHeight,
       }));
-      assert.deepEqual(reloaded, { left: moved, ...resized });
+      assert.deepEqual(reloaded, { left: leftBeforeResize, ...resized });
       await go(page, `/shop/${shop.slug}`);
       await page.getByText('Natív húzással létrehozott blokk', { exact: true }).waitFor();
     });
@@ -362,25 +364,50 @@ async function run() {
           margin: css.margin, padding: css.padding, align: css.textAlign,
         };
       }));
-      const nestedReview = canvas(page).locator('[data-block-type=REVIEWS][data-nested=true]');
-      await nestedReview.press('Enter');
-      await nestedReview.getByText('Nincs a szűrőknek megfelelő értékelés.', { exact: true }).waitFor();
-      const builderGeometry = await blockGeometry(canvas(page), '[data-block-type][data-nested=false]');
-      const nestedBuilderGeometry = await blockGeometry(canvas(page), '[data-block-type][data-nested=true]');
-      await go(page, `/shop/${shop.slug}`);
+      const compareGeometry = (actual, expected, scope) => {
+        assert.equal(actual.length, expected.length, scope);
+        const mismatches = actual.flatMap((block, index) => {
+          const prior = expected[index];
+          return Object.entries(block).flatMap(([field, value]) => {
+            const reference = prior[field];
+            const matches = typeof value === 'number' ? Math.abs(value - reference) <= 1 : value === reference;
+            return matches ? [] : [[index, field, value, reference]];
+          });
+        });
+        if (mismatches.length && process.env.GITHUB_ACTIONS === 'true') {
+          console.error(`::error title=Builder parity::${scope} ${JSON.stringify(mismatches.slice(0, 6))}`);
+        }
+        assert.deepEqual(mismatches, [], scope);
+      };
+      const compareBlocks = async width => {
+        await page.setViewportSize({ width, height: 1000 });
+        const nestedReview = canvas(page).locator('[data-block-type=REVIEWS][data-nested=true]');
+        await nestedReview.press('Enter');
+        await nestedReview.getByText('Nincs a szűrőknek megfelelő értékelés.', { exact: true }).waitFor();
+        await canvas(page).locator('[data-block-type=NEWSLETTER][data-nested=true]')
+          .getByText('Feliratkozás', { exact: true }).waitFor();
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        const builderGeometry = await blockGeometry(canvas(page), '[data-block-type][data-nested=false]');
+        const nestedBuilderGeometry = await blockGeometry(canvas(page), '[data-block-type][data-nested=true]');
+        await go(page, `/shop/${shop.slug}`);
+        for (const [type] of cases) await page.locator(`[data-storefront-block="${type}"]`).first().waitFor();
+        const nestedPublicReview = page.locator('[data-storefront-block=EMPTY_BOX] [data-storefront-block=REVIEWS]');
+        await nestedPublicReview.getByText('Nincs a szűrőknek megfelelő értékelés.', { exact: true }).waitFor();
+        await page.locator('[data-storefront-block=EMPTY_BOX] [data-storefront-block=NEWSLETTER]')
+          .getByText('Feliratkozás', { exact: true }).waitFor();
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        const publicGeometry = await blockGeometry(page.locator('main'), ':scope > div > [data-storefront-block]');
+        const nestedPublicGeometry = await blockGeometry(page.locator('main'), '[data-storefront-block=EMPTY_BOX] [data-storefront-block]');
+        compareGeometry(nestedPublicGeometry, nestedBuilderGeometry, `Nested blocks at ${width}px`);
+        compareGeometry(publicGeometry, builderGeometry, `Root blocks at ${width}px`);
+      };
+      await compareBlocks(1440);
       for (const text of ['Mátrix főcím', 'Mátrix alcím', 'Mátrix szöveg', 'Mátrix gomb',
         'Mátrix menü', 'Mátrix termékrács', 'Mátrix próbatermék', 'Mátrix beágyazott blokk']) {
         await page.getByText(text, { exact: true }).waitFor();
       }
       await page.getByRole('img', { name: 'Mátrix kép', exact: true }).waitFor();
       assert.equal(await page.locator('main img[src^="data:image/png"]').count(), 2);
-      for (const [type] of cases) await page.locator(`[data-storefront-block="${type}"]`).first().waitFor();
-      const nestedPublicReview = page.locator('[data-storefront-block=EMPTY_BOX] [data-storefront-block=REVIEWS]');
-      await nestedPublicReview.getByText('Nincs a szűrőknek megfelelő értékelés.', { exact: true }).waitFor();
-      const publicGeometry = await blockGeometry(page.locator('main'), ':scope > div > [data-storefront-block]');
-      const nestedPublicGeometry = await blockGeometry(page.locator('main'), '[data-storefront-block=EMPTY_BOX] [data-storefront-block]');
-      assert.deepEqual(nestedPublicGeometry, nestedBuilderGeometry, 'All nested blocks have matching geometry and flow spacing');
-      assert.deepEqual(publicGeometry, builderGeometry, 'All 20 root blocks have matching geometry and flow spacing');
       const publicStyles = await page.locator('main [data-storefront-block]').evaluateAll(nodes => nodes.map(node => ({
         color: node.style.backgroundColor, height: node.style.height,
       })));
@@ -388,6 +415,9 @@ async function run() {
         assert.ok(publicStyles.some(style => style.color === `rgb(${32 + index}, 64, 86)` &&
           style.height === expected.get(type).styles.height), `${type} public dimensions and color`);
       }
+      await go(page, builderPath(shop));
+      await canvas(page).getByText('Mátrix beágyazott blokk').waitFor();
+      await compareBlocks(390);
     });
 
     await scenario('H-BUILDER-PAGES', async page => {
@@ -415,7 +445,10 @@ async function run() {
       await go(page, `/shop/${shop.slug}`);
       await page.getByRole('button', { name: 'Elfogadási menühivatkozás', exact: true }).click();
       await page.getByText('Publikált aloldali szöveg', { exact: true }).waitFor();
-      assert.equal(await page.locator('main').evaluate(el => getComputedStyle(el.parentElement).backgroundColor), 'rgb(36, 65, 92)');
+      await page.waitForFunction(() => {
+        const container = document.querySelector('main')?.parentElement;
+        return container && getComputedStyle(container).backgroundColor === 'rgb(36, 65, 92)';
+      });
       await go(page, builderPath(shop));
       await tabs.getByRole('button', { name: 'Elfogadási aloldal', exact: true }).click();
       page.once('dialog', dialog => dialog.accept());

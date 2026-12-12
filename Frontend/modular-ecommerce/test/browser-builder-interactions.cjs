@@ -541,6 +541,37 @@ async function run() {
     await page.getByRole('link', { name: /Kategória próba termék/ }).waitFor();
 
 
+    const nestedLayer = (id, label, zIndex) => ({
+      id, type: 'TEXT', content: { text: label },
+      styles: { layoutMode: 'free', left: '28px', top: '26px', width: '110px', height: '65px', zIndex },
+    });
+    rows = [{
+      id: 'layer-box', type: 'EMPTY_BOX', config: { styles: { width: '230px', height: '200px' }, children: [
+        nestedLayer('lower-layer', 'Hátsó próbaréteg', 1),
+        nestedLayer('upper-layer', 'Elülső próbaréteg', 2),
+        { id: 'nested-media', type: 'IMAGE', content: { url: pngFixtures[1], caption: 'Beágyazott kép', intrinsicWidth: 600, intrinsicHeight: 2400 },
+          styles: { layoutMode: 'flow', width: '170px', height: '150px', imageFit: 'contain' } },
+      ] },
+    }];
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const [view, selector] of [[editor, '[data-block-type=EMPTY_BOX]'], [shop, '[data-storefront-block=EMPTY_BOX]']]) {
+        await view();
+        const box = page.locator(selector);
+        await box.scrollIntoViewIfNeeded();
+        const topLayer = await box.evaluate(node => {
+          const base = node.getBoundingClientRect();
+          return document.elementsFromPoint(base.x + 65, base.y + 52)
+            .find(element => element.matches('[data-block-type=TEXT], [data-storefront-block=TEXT]'))?.textContent;
+        });
+        assert.equal(topLayer, 'Elülső próbaréteg');
+        const image = box.getByRole('img', { name: 'Beágyazott kép', exact: true });
+        await image.evaluate(img => img.decode());
+        const natural = await image.evaluate(img => [img.naturalWidth, img.naturalHeight, getComputedStyle(img).objectFit]);
+        assert.deepEqual(natural, [600, 2400, 'contain']);
+      }
+    }
+
     rows = Array.from({ length: 60 }, (_, index) => ({
       id: `long-${index}`, type: 'TEXT', config: { content: { text: `Hosszú oldal ${index}` } },
     }));

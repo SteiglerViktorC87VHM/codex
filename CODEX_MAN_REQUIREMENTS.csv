@@ -6,11 +6,11 @@ MAN-001.04,Rövid és rendkívül hosszú oldalaknál egyaránt működjön.,VER
 MAN-001.05,Ablakátméretezés és különböző képernyőméretek esetén is működjön.,VERIFIED,browser-builder-interactions.cjs és ac6fbda
 MAN-002.01,Vizsgáld meg a Builder és a Storefront renderelési különbségeit.,VERIFIED,"browser-builder-layout-parity.cjs, MAN-002 jelentéssor"
 MAN-002.02,Egységesítsd a komponensek elrendezési szabályait.,VERIFIED,"browser-builder-layout-parity.cjs, MAN-002 jelentéssor"
-MAN-002.03,"A pozíció, méret, igazítás, margó, padding és térköz egyezzen meg.",VERIFIED,"7 geometriai mező mind a 20 gyökér- és 20 beágyazott blokknál, 1440 px."
+MAN-002.03,"A pozíció, méret, igazítás, margó, padding és térköz egyezzen meg.",VERIFIED,"7 geometriai mező mind a 20 gyökér- és 20 beágyazott blokknál, 1440 és 390 px."
 MAN-002.04,A közvetlenül elhelyezett és a konténerbe ágyazott komponensek egyaránt megfelelően jelenjenek meg.,VERIFIED,"browser-builder-acceptance.cjs, minden gyökér- és dobozblokk."
 MAN-002.05,Az üres és termékekkel feltöltött termékrácsokat is ellenőrizd.,VERIFIED,"browser-builder-layout-parity.cjs, MAN-002 jelentéssor"
-MAN-002.06,"Ne csak a termékrácsot, hanem az összes komponens vizuális egyezőségét vizsgáld meg.",IN_PROGRESS,"20/20 desktop, a termékrács 390 px-en is. Az összes típus mobilnézete nyitott."
-MAN-002.07,"Azonos tartalom és viewport mellett automatizált koordináta- és méretellenőrzéssel, valamint képernyőképes összehasonlítással igazold az eredményt.",VERIFIED,20/20 desktop koordinátapróba. A célzott termékrácsról nyolc előtte–utána képernyőkép.
+MAN-002.06,"Ne csak a termékrácsot, hanem az összes komponens vizuális egyezőségét vizsgáld meg.",VERIFIED,20 gyökér- és 20 beágyazott blokk egyezése Chromiumban 1440 és 390 px-en az ellenőrzött mentett mintával.
+MAN-002.07,"Azonos tartalom és viewport mellett automatizált koordináta- és méretellenőrzéssel, valamint képernyőképes összehasonlítással igazold az eredményt.",VERIFIED,20/20 desktop és mobil koordinátapróba. A célzott termékrácsról nyolc előtte–utána képernyőkép.
 MAN-002.08,A szándékosan eltérő reszponzív beállításokat őrizd meg.,VERIFIED,"browser-builder-layout-parity.cjs, MAN-002 jelentéssor"
 MAN-003.01,Legyen „Vissza az adminfelületre” gomb a boltokat felsoroló főoldalon.,VERIFIED,browser-builder-interactions.cjs és 8448f60
 MAN-003.02,A közös Store Layoutban is jelenjen meg.,VERIFIED,browser-builder-interactions.cjs és 8448f60
@@ -182,7 +182,7 @@ MAN-009.59,Automatikus helyi piszkozatmentés.,IN_PROGRESS,CODEX_BUILDER_COMPONE
 MAN-009.60,Mentés és publikálás.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.61,Újratöltés utáni adatmegőrzés.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.62,Reszponzív megjelenítés.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
-MAN-009.63,Builder és Storefront vizuális egyezőség.,IN_PROGRESS,20 gyökér- és 20 dobozblokk 1440 px-en egyezik. Összes mobil- és tartalmi kombináció nyitott.
+MAN-009.63,Builder és Storefront vizuális egyezőség.,VERIFIED,20 gyökér- és 20 dobozblokk 1440 és 390 px-en. Azonos mentett tartalom és tárolt méretek.
 MAN-009.64,A közös panel csak az adott blokknál értelmes beállításokat mutassa.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.65,"Rendezett, összecsukható szakaszok és működő alapértékek.",VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.66,"Új végpontok validációja, jogosultsága és tenantizolációja.",VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
@@ -207,7 +207,7 @@ MAN-010.15,Kis képek.,VERIFIED,"browser-builder-interactions.cjs, browser-build
 MAN-010.16,"Álló, fekvő és négyzetes képek.",VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
 MAN-010.17,Extrém képarányok.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
 MAN-010.18,Logók.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
-MAN-010.19,Konténerbe ágyazott képek.,OPEN,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
+MAN-010.19,Konténerbe ágyazott képek.,VERIFIED,Beágyazott 600×2400 PNG contain módja és eredeti mérete mindkét felületen és viewporton.
 MAN-010.20,Termékképek.,OPEN,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
 MAN-010.21,Mobilnézet.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
 MAN-010.22,Többszöri átméretezés.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
@@ -275,6 +275,6 @@ MAN-012.45,A szabadon elhelyezett elemek ne lógjanak ki véletlenül a mobilos 
 MAN-012.46,A szándékosan kialakított átfedések maradjanak meg.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
 MAN-012.47,"Az eszközspecifikus beállítás hiányában legyen meghatározott, következetes alapértelmezett viselkedés.",VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
 MAN-012.48,A teljesen takart elemek kiválasztása a rétegpanelen.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
-MAN-012.49,Rétegsorrend a beágyazott stacking contexten belül is egyezzen.,OPEN,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.49,Rétegsorrend a beágyazott stacking contexten belül is egyezzen.,VERIFIED,Két azonos koordinátájú gyermek rétegsorrendje egyezik a storefronton 1440 és 390 px-en.
 MAN-012.50,A Builder és a storefront közös elrendezési és stílusmodellje.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
 MAN-012.51,A korábban elveszett natív egérmozgatás és átméretezés visszaállítása.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"

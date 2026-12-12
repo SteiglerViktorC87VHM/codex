@@ -89,10 +89,8 @@ export default function BuilderResizeHandle({ blockId, horizontal, nested, selec
     const listeners = new AbortController();
     mouseListeners.current = listeners;
     const options = { signal: listeners.signal };
-    window.addEventListener('mousemove', next => {
-      if (next.buttons & 1) move(resize, next);
-      else finish(resize);
-    }, options);
+    // During a native drag handoff WebKit can report zero buttons before delivering mouseup.
+    window.addEventListener('mousemove', next => move(resize, next), options);
     window.addEventListener('mouseup', next => {
       if (next.button === 0) finish(resize, next);
     }, options);
