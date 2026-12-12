@@ -406,19 +406,19 @@ function PublicShop({ storeId }: { storeId: string }) {
 
       <main className="flex-1 p-6 md:p-10 max-w-7xl mx-auto w-full flex flex-col gap-8 pb-10">
         {activePageId && failedPageId === activePageId ? (
-          <div role="alert" className="rounded-xl bg-slate-900 p-4 text-white">
+          <div key="page-error" role="alert" className="rounded-xl bg-slate-900 p-4 text-white">
             Az oldal tartalma nem érhető el. <button type="button" className="min-h-11 underline" onClick={() => setPageRetry(value => value + 1)}>Újrapróbálás</button>
           </div>
         ) : activePageId && !activePageLoaded ? (
-          <div role="status" className="py-40 text-center text-blue-500 animate-pulse font-bold">
+          <div key="page-loading" role="status" className="py-40 text-center text-blue-500 animate-pulse font-bold">
             <p className="text-xl">Oldal betöltése...</p>
           </div>
         ) : pageBlocks.length === 0 ? (
-          <div className="py-40 text-center text-gray-500 border-2 border-dashed border-white/10 rounded-[3rem]">
+          <div key="page-empty" className="py-40 text-center text-gray-500 border-2 border-dashed border-white/10 rounded-[3rem]">
             <p className="text-xl font-black" style={{ color: contrastingText(activeBgColor) }}>Az oldal jelenleg üres.</p>
           </div>
         ) : (
-          <div className="relative isolate flex flex-col gap-8" style={{ minHeight: managedCanvasHeight(pageBlocks, viewport) }}>
+          <div key={activePageId} className="relative isolate flex flex-col gap-8" style={{ minHeight: managedCanvasHeight(pageBlocks, viewport) }}>
             {pageBlocks.map(block => renderBlock(block))}
           </div>
         )}
