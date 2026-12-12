@@ -71,7 +71,7 @@ export default function BuilderResizeHandle({ blockId, horizontal, nested, selec
 
   const beginPointer = (event: PointerEvent<HTMLSpanElement>) => {
     const block = event.currentTarget.parentElement;
-    if (!block || event.pointerType === 'mouse' || event.button !== 0 || !event.isPrimary || active.current) return;
+    if (!block || event.button !== 0 || !event.isPrimary || active.current) return;
     event.preventDefault();
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -88,7 +88,7 @@ export default function BuilderResizeHandle({ blockId, horizontal, nested, selec
     // WebKit can deliver mouse events without pointer events immediately after native dragging.
     const listeners = new AbortController();
     mouseListeners.current = listeners;
-    const options = { signal: listeners.signal };
+    const options = { signal: listeners.signal, capture: true };
     // During a native drag handoff WebKit can report zero buttons before delivering mouseup.
     window.addEventListener('mousemove', next => move(resize, next), options);
     window.addEventListener('mouseup', next => {

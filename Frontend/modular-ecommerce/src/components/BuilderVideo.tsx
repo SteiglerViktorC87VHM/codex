@@ -10,7 +10,7 @@ export default function BuilderVideo({ content, editing = false }: { content: Pa
       className="mx-auto block aspect-video max-h-[60vh] w-full rounded-lg bg-black object-contain"
       aria-label={content.caption || 'Videó'}>
       {captions && <track kind="captions" src={captions} srcLang="hu" label="Magyar" />}
-    </video> : <div className="grid aspect-video max-h-[60vh] place-items-center rounded-lg border border-dashed p-4 text-sm">
+    </video> : <div className="grid aspect-video min-h-24 max-h-[60vh] place-items-center rounded-lg border border-dashed p-4 text-sm">
       Nincs megadva lejátszható videó.
     </div>}
     {content.caption && <figcaption className="mt-2 text-center text-sm">{content.caption}</figcaption>}

@@ -220,12 +220,10 @@ export const BuilderBlock = memo(function BuilderBlockView({
 
       {block.type === 'VIDEO' && <BuilderVideo content={block.content} editing />}
 
-      {block.type === 'REVIEWS' && <div inert>
-        <StoreReviews storeId={isSelected ? storeId : ''} slug={storeSlug} preview
-          mode={block.content.reviewMode} products={block.content.productIds}
-          selected={block.content.reviewIds} options={block.content.reviewOptions}
-          columns={block.content.columns} heading={block.content.title} />
-      </div>}
+      {block.type === 'REVIEWS' && <StoreReviews storeId={isSelected ? storeId : ''} slug={storeSlug} preview
+        mode={block.content.reviewMode} products={block.content.productIds}
+        selected={block.content.reviewIds} options={block.content.reviewOptions}
+        columns={block.content.columns} heading={block.content.title} />}
 
       {isContentBlock(block.type) && <BuilderContent block={block} editing store={{ id: storeId, slug: storeSlug }} />}
 

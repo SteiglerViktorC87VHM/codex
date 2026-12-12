@@ -168,7 +168,7 @@ export default function StoreReviews({ storeId, slug, mode = 'grid', products = 
 
   const productOptions = products.length ? options.filter(option => products.includes(option.id)) : options;
   return (
-    <section className="@container w-full min-w-0 space-y-4 rounded-xl p-3 sm:p-5" aria-label="Vásárlói értékelések">
+    <section inert={preview} className="@container w-full min-w-0 space-y-4 rounded-xl p-3 sm:p-5" aria-label="Vásárlói értékelések">
       <h2 className="text-xl font-black">{heading}</h2>
       {summaryEnabled && summary?.storeId === storeId && <div className="rounded-lg border border-slate-400/30 p-3" aria-label="A bolt nyilvános értékeléseinek összesítése">
         {field('average', showSummary) && <p className="font-semibold">{summary.values.average === null ? 'Még nincs értékelés' : `Átlag: ${summary.values.average.toLocaleString('hu-HU')} / 5`}{field('count', showSummary) && ` · ${summary.values.count} értékelés`}</p>}
@@ -206,7 +206,7 @@ export default function StoreReviews({ storeId, slug, mode = 'grid', products = 
       {mode === 'featured' && !selected.length ? <p>Nincs kiválasztott kiemelt értékelés.</p>
         : !results ? <p role="status" className="min-h-12">{preview && !storeId ? "Az előnézethez jelöld ki a blokkot." : "Értékelések betöltése…"}</p>
         : results.error ? <p role="alert">Az értékelések nem érhetők el. <button className="underline" type="button" onClick={() => setRefresh(value => value + 1)}>Újrapróbálás</button></p>
-        : !results.items.length ? <p className="min-h-12">Nincs a szűrőknek megfelelő értékelés.</p>
+        : !results.items.length ? <p className="min-h-18">Nincs a szűrőknek megfelelő értékelés.</p>
         : <ul data-builder-gap className={display?.layout === 'horizontal' ? 'flex snap-x gap-3 overflow-x-auto [&>li]:w-64 [&>li]:shrink-0 [&>li]:snap-start'
           : `grid gap-3 ${display?.layout === 'vertical' ? '' : columns === 3 ? '@min-[24rem]:grid-cols-2 @min-[40rem]:grid-cols-3' : columns === 2 ? '@min-[24rem]:grid-cols-2' : ''}`}>
           {results.items.map(review => (
