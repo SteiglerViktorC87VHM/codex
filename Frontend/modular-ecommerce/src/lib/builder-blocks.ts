@@ -46,6 +46,17 @@ interface BuilderLink {
   targetPageId: string | null;
 }
 
+export type ReviewDisplayField = 'average' | 'distribution' | 'count' | 'author' | 'date' | 'product' | 'verified' | 'reply' | 'link';
+export type BuilderReviewOptions = {
+  layout?: 'grid' | 'vertical' | 'horizontal';
+  limit?: number;
+  stars?: number[];
+  sort?: 'newest' | 'oldest' | 'highest' | 'lowest';
+  filters?: boolean;
+  paginate?: boolean;
+  fields?: Partial<Record<ReviewDisplayField, boolean>>;
+};
+
 interface BlockContent extends Record<string, unknown> {
   targetPageId?: string | null;
   title?: string;
@@ -60,6 +71,7 @@ interface BlockContent extends Record<string, unknown> {
   productIds?: string[];
   reviewIds?: string[];
   reviewMode?: 'grid' | 'featured' | 'interactive';
+  reviewOptions?: BuilderReviewOptions;
   columns?: number;
   intrinsicWidth?: number;
   intrinsicHeight?: number;
@@ -141,6 +153,23 @@ function normalizeBlock(id: string, type: string, config: unknown, depth: number
     }
     if (!['grid', 'featured', 'interactive'].includes(String(content.reviewMode))) delete content.reviewMode;
     if (![1, 2, 3].includes(Number(content.columns))) delete content.columns;
+    if (content.reviewOptions) {
+      const candidate = record(content.reviewOptions);
+      const opts: BuilderReviewOptions = {};
+      if (candidate.layout === 'grid' || candidate.layout === 'vertical' || candidate.layout === 'horizontal') opts.layout = candidate.layout;
+      if (candidate.sort === 'newest' || candidate.sort === 'oldest' || candidate.sort === 'highest' || candidate.sort === 'lowest') opts.sort = candidate.sort;
+      if (typeof candidate.limit === 'number' && Number.isInteger(candidate.limit) && candidate.limit >= 1 && candidate.limit <= 40) opts.limit = candidate.limit;
+      if (Array.isArray(candidate.stars)) opts.stars = (candidate.stars as unknown[]).filter((value): value is number =>
+        typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 5).slice(0, 5);
+      if (typeof candidate.filters === 'boolean') opts.filters = candidate.filters;
+      if (typeof candidate.paginate === 'boolean') opts.paginate = candidate.paginate;
+      const fields = record(candidate.fields);
+      opts.fields = {};
+      for (const key of ['average', 'distribution', 'count', 'author', 'date', 'product', 'verified', 'reply', 'link'] as const) {
+        if (typeof fields[key] === 'boolean') opts.fields[key] = fields[key];
+      }
+      content.reviewOptions = opts;
+    }
   }
   if (type === 'NAV') {
     if (Array.isArray(content.links)) {

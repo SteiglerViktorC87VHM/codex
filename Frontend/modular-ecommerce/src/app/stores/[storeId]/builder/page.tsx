@@ -8,7 +8,7 @@ import ForbiddenAccess from '../../../../components/ForbiddenAccess';
 import { blockToComponentPayload, builderBlockLabel, componentToBlock, contentBlockTypes, isBuilderBlockType, isContentBlock, syncBlockDimensions } from '@/src/lib/builder-blocks';
 import { useStoreReviews } from '@/src/components/StoreReviews';
 import { blockPlacement, builderPixels, layerOf, managedCanvasHeight, reorderLayers } from '@/src/lib/builder-layout';
-import type { BuilderBlockType, BuilderDevice, BuilderDeviceStyles, PageBlock, StoredComponent } from '@/src/lib/builder-blocks';
+import type { BuilderBlockType, BuilderDevice, BuilderDeviceStyles, BuilderReviewOptions, ReviewDisplayField, PageBlock, StoredComponent } from '@/src/lib/builder-blocks';
 
 import { discardBuilderDraft, listBuilderDrafts, readBuilderDraft, type BuilderStoreConfig as StoreConfig, type BuilderPage as Page, type BuilderPageSettings as PageSettings, type DraftContent, type DraftInfo } from '@/src/lib/builder-drafts';
 import { BuilderHistory } from '@/src/lib/builder-history';
@@ -1954,6 +1954,11 @@ function ReviewBlockSettings({ storeId, block, update, products }: {
   const [page, setPage] = useState(1);
   const scope = block.content.productIds || [];
   const selected = block.content.reviewIds || [];
+  const options = block.content.reviewOptions ?? {};
+  function setOption<K extends keyof BuilderReviewOptions>(key: K, value: BuilderReviewOptions[K]) {
+    update('reviewOptions', { ...options, [key]: value });
+  }
+
   const query = new URLSearchParams({ page: String(page), limit: '8' });
   if (scope.length) query.set('products', scope.slice(0, 40).join(','));
   const choices = useStoreReviews(featured ? storeId : '', query.toString());
@@ -1978,6 +1983,57 @@ function ReviewBlockSettings({ storeId, block, update, products }: {
         {[1,2,3].map(count => <option key={count} value={count}>{count}</option>)}
       </select>
     </label>
+    <details className="space-y-2 rounded border border-white/20 p-2">
+      <summary className="cursor-pointer">Értékelések megjelenítése</summary>
+      <label className="grid gap-1">Elrendezés
+        <select aria-label="Értékelések elrendezése" className="rounded bg-slate-950 p-2" value={options.layout ?? 'grid'} onChange={event => {
+          const value = event.target.value;
+          if (value === 'grid' || value === 'vertical' || value === 'horizontal') setOption('layout', value);
+        }}>
+          <option value="grid">Rács</option><option value="vertical">Függőleges lista</option><option value="horizontal">Görgethető vízszintes lista</option>
+        </select>
+      </label>
+      <label className="grid gap-1">Értékelések száma oldalanként
+        <input min={1} max={40} type="number" placeholder="Alapérték" className="rounded bg-slate-950 p-2"
+          value={options.limit ?? ''} onChange={event => setOption('limit', event.target.value
+            ? Math.max(1, Math.min(40, Math.round(event.target.valueAsNumber || 1))) : undefined)} />
+      </label>
+      <label className="grid gap-1">Alapértelmezett rendezés
+        <select aria-label="Értékelések alapértelmezett rendezése" className="rounded bg-slate-950 p-2" value={options.sort ?? 'newest'} onChange={event => {
+          const value = event.target.value;
+          if (value === 'newest' || value === 'oldest' || value === 'highest' || value === 'lowest') setOption('sort', value);
+        }}>
+          <option value="newest">Legújabb</option><option value="oldest">Legrégebbi</option>
+          <option value="highest">Legjobb értékelés</option><option value="lowest">Legalacsonyabb értékelés</option>
+        </select>
+      </label>
+      <fieldset className="flex flex-wrap gap-2"><legend>Csillagszűrés (üresen: mind)</legend>
+        {[1, 2, 3, 4, 5].map(score => <label key={score} className="flex items-center gap-1">
+          <input type="checkbox" checked={options.stars?.includes(score) ?? false} onChange={() => {
+            const stars = options.stars ?? [];
+            setOption('stars', stars.includes(score) ? stars.filter(value => value !== score) : [...stars, score]);
+          }} />{score} csillag
+        </label>)}
+      </fieldset>
+      <label className="flex gap-2">
+        <input type="checkbox" checked={options.filters ?? block.content.reviewMode === 'interactive'}
+          onChange={event => setOption('filters', event.target.checked)} /> Vásárlói szűrés és rendezés
+      </label>
+      <label className="flex gap-2">
+        <input type="checkbox" checked={options.paginate ?? block.content.reviewMode === 'interactive'}
+          onChange={event => setOption('paginate', event.target.checked)} /> Lapozás
+      </label>
+      <fieldset className="space-y-1"><legend>Látható mezők</legend>
+        {([
+          ['average', 'Átlag', false], ['distribution', 'Csillagok eloszlása', false], ['count', 'Értékelések száma', false],
+          ['author', 'Nyilvános név', true], ['date', 'Dátum', false], ['product', 'Terméknév', true],
+          ['verified', 'Ellenőrzött vásárló', true], ['reply', 'Bolt válasza', true], ['link', 'Összes értékelés hivatkozása', true],
+        ] satisfies [ReviewDisplayField, string, boolean][]).map(([field, label, initial]) => <label key={field} className="flex gap-2">
+          <input type="checkbox" checked={options.fields?.[field] ?? initial}
+            onChange={event => setOption('fields', { ...options.fields, [field]: event.target.checked })} /> {label}
+        </label>)}
+      </fieldset>
+    </details>
     <fieldset className="max-h-36 space-y-1 overflow-y-auto rounded border border-white/20 p-2">
       <legend>Termékek (üresen: az egész bolt)</legend>
       {products.map(product => <label key={product.id} className="flex items-start gap-2">

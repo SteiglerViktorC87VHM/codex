@@ -81,5 +81,6 @@ export function productGridLayout(alignment: unknown) {
     title: 'mb-2 w-full break-words text-4xl font-black',
     marker: `mb-8 h-1.5 w-16 rounded-full ${horizontal === 'left' ? '' : horizontal === 'right' ? 'ml-auto' : 'mx-auto'}`,
     cards: 'grid w-full grid-cols-1 gap-6 @min-[30rem]:grid-cols-2 @min-[55rem]:grid-cols-4',
+    empty: 'col-span-full rounded-2xl border border-dashed border-current py-10 text-center',
   };
 }

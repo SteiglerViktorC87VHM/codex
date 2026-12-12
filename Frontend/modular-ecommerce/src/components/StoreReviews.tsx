@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { API_URL } from '@/src/lib/api-base';
 import { fetchWithAuth } from '@/src/lib/api';
+import type { BuilderReviewOptions, ReviewDisplayField } from '@/src/lib/builder-blocks';
 
 type Review = {
   id: string; productId: string; productName?: string; title?: string; comment?: string;
@@ -38,16 +39,19 @@ export function useStoreReviews(storeId: string, query: string) {
 }
 
 export default function StoreReviews({ storeId, slug, mode = 'grid', products = [], selected = [], columns = 2,
-  heading = 'Vásárlói értékelések', allowWriting = false, showSummary = false }: {
+  heading = 'Vásárlói értékelések', allowWriting = false, showSummary = false, options: display }: {
   storeId: string; slug: string; mode?: 'grid' | 'featured' | 'interactive';
-  products?: string[]; selected?: string[]; columns?: number; heading?: string; allowWriting?: boolean; showSummary?: boolean;
+  products?: string[]; selected?: string[]; columns?: number; heading?: string; allowWriting?: boolean; showSummary?: boolean; options?: BuilderReviewOptions;
 }) {
-  const interactive = mode === 'interactive';
+  const interactive = display?.filters ?? mode === 'interactive';
+  const pager = display?.paginate ?? mode === 'interactive';
+  const field = (name: ReviewDisplayField, fallback = true) => display?.fields?.[name] ?? fallback;
+  const summaryEnabled = showSummary || field('average', false) || field('distribution', false) || field('count', false);
   const [search, setSearch] = useState('');
   const [product, setProduct] = useState('');
   const [rating, setRating] = useState('');
   const [verified, setVerified] = useState(false);
-  const [sort, setSort] = useState('newest');
+  const [sort, setSort] = useState<string>(display?.sort ?? 'newest');
   const [page, setPage] = useState(1);
   const [refresh, setRefresh] = useState(0);
   const [summary, setSummary] = useState<{ storeId: string; values: ReviewSummary }>();
@@ -61,18 +65,19 @@ export default function StoreReviews({ storeId, slug, mode = 'grid', products = 
   const ownEntry = ownState?.items.find(option => option.id === writingProduct);
   const [feedback, setFeedback] = useState('');
   const [saving, setSaving] = useState(false);
-  const limit = interactive ? 12 : mode === 'featured' ? Math.max(1, Math.min(40, selected.length)) : 6;
+  const limit = display?.limit ?? (mode === 'interactive' ? 12 : mode === 'featured' ? Math.max(1, Math.min(40, selected.length)) : 6);
   const query = new URLSearchParams({ page: String(page), limit: String(limit), refresh: String(refresh) });
   const scope = product ? [product] : products;
   if (scope.length) query.set('products', scope.slice(0, 40).join(','));
   if (mode === 'featured' && selected.length) query.set('reviews', selected.slice(0, 40).join(','));
+  if (display?.stars?.length) query.set('ratings', display.stars.join(','));
   if (rating) query.set('rating', rating);
   if (verified) query.set('verified', 'true');
   if (sort !== 'newest') query.set('sort', sort);
   const results = useStoreReviews(mode === 'featured' && !selected.length ? '' : storeId, query.toString());
 
   useEffect(() => {
-    if (!showSummary || !storeId) return;
+    if (!summaryEnabled || !storeId) return;
     const controller = new AbortController();
     fetch(`${API_URL}/reviews/public/store/${encodeURIComponent(storeId)}/summary`, {
       signal: controller.signal, cache: 'no-store',
@@ -87,7 +92,7 @@ export default function StoreReviews({ storeId, slug, mode = 'grid', products = 
       if (!controller.signal.aborted) setSummary({ storeId, values: { count: values.count, average: values.average, distribution: values.distribution } });
     }).catch(() => undefined);
     return () => controller.abort();
-  }, [storeId, showSummary, refresh]);
+  }, [storeId, summaryEnabled, refresh]);
 
   useEffect(() => {
     if (!interactive || !storeId) return;
@@ -163,11 +168,12 @@ export default function StoreReviews({ storeId, slug, mode = 'grid', products = 
   return (
     <section className="w-full min-w-0 space-y-4 rounded-xl p-3 sm:p-5" aria-label="Vásárlói értékelések">
       <h2 className="text-xl font-black">{heading}</h2>
-      {showSummary && summary?.storeId === storeId && <div className="rounded-lg border border-slate-400/30 p-3" aria-label="A bolt nyilvános értékeléseinek összesítése">
-        <p className="font-semibold">{summary.values.average === null ? 'Még nincs értékelés' : `Átlag: ${summary.values.average.toLocaleString('hu-HU')} / 5`} · {summary.values.count} értékelés</p>
-        <dl className="mt-2 grid grid-cols-2 gap-2 text-sm sm:grid-cols-5">
+      {summaryEnabled && summary?.storeId === storeId && <div className="rounded-lg border border-slate-400/30 p-3" aria-label="A bolt nyilvános értékeléseinek összesítése">
+        {field('average', showSummary) && <p className="font-semibold">{summary.values.average === null ? 'Még nincs értékelés' : `Átlag: ${summary.values.average.toLocaleString('hu-HU')} / 5`}{field('count', showSummary) && ` · ${summary.values.count} értékelés`}</p>}
+        {!field('average', showSummary) && field('count', showSummary) && <p>{summary.values.count} értékelés</p>}
+        {field('distribution', showSummary) && <dl className="mt-2 grid grid-cols-2 gap-2 text-sm sm:grid-cols-5">
           {[5, 4, 3, 2, 1].map(score => <div key={score}><dt>{score} csillag</dt><dd>{summary.values.distribution[score - 1]}</dd></div>)}
-        </dl>
+        </dl>}
       </div>}
       {interactive && <div className="flex flex-wrap gap-3">
         <label className="flex min-w-0 flex-col gap-1 text-sm">Termék keresése
@@ -199,23 +205,29 @@ export default function StoreReviews({ storeId, slug, mode = 'grid', products = 
         : !results ? <p role="status">Értékelések betöltése…</p>
         : results.error ? <p role="alert">Az értékelések nem érhetők el. <button className="underline" type="button" onClick={() => setRefresh(value => value + 1)}>Újrapróbálás</button></p>
         : !results.items.length ? <p>Nincs a szűrőknek megfelelő értékelés.</p>
-        : <ul className={`grid gap-3 ${columns === 3 ? 'sm:grid-cols-2 lg:grid-cols-3' : columns === 2 ? 'sm:grid-cols-2' : ''}`}>
+        : <ul className={display?.layout === 'horizontal' ? 'flex snap-x gap-3 overflow-x-auto [&>li]:w-64 [&>li]:shrink-0 [&>li]:snap-start'
+          : `grid gap-3 ${display?.layout === 'vertical' ? '' : columns === 3 ? 'sm:grid-cols-2 lg:grid-cols-3' : columns === 2 ? 'sm:grid-cols-2' : ''}`}>
           {results.items.map(review => (
             <li key={review.id} className="min-w-0 wrap-anywhere rounded-xl border border-slate-400/30 bg-slate-950 p-4 text-slate-100">
               <p aria-label={`${review.rating} az 5 csillagból`} className="text-yellow-300">{'★'.repeat(Math.max(0, Math.min(5, review.rating)))}</p>
-              <p className="text-xs text-slate-300">{review.authorName} · {review.productName}{review.isVerifiedPurchase ? ' · Ellenőrzött vásárló' : ''}</p>
+              <p className="text-xs text-slate-300">{[
+                field('author') && review.authorName, field('product') && review.productName,
+                field('verified') && review.isVerifiedPurchase && 'Ellenőrzött vásárló',
+                field('date', false) && review.createdAt && Number.isFinite(Date.parse(review.createdAt))
+                  && new Date(review.createdAt).toLocaleDateString('hu-HU'),
+              ].filter(Boolean).join(' · ')}</p>
               {review.title && <p className="mt-1 font-semibold">{review.title}</p>}
               {review.comment && <p className="whitespace-pre-wrap">{review.comment}</p>}
-              {review.storeReply && <p className="mt-2 border-l-2 border-slate-400 pl-2 text-sm">A bolt válasza: {review.storeReply}</p>}
+              {field('reply') && review.storeReply && <p className="mt-2 border-l-2 border-slate-400 pl-2 text-sm">A bolt válasza: {review.storeReply}</p>}
             </li>
           ))}
         </ul>}
-      {interactive && results && !results.error && (page > 1 || page * limit < results.total) &&
+      {pager && results && !results.error && (page > 1 || page * limit < results.total) &&
         <nav className="flex gap-2" aria-label="Értékelések lapozása">
           <button type="button" className={style} disabled={page <= 1} onClick={() => setPage(value => value - 1)}>Előző</button>
           <button type="button" className={style} disabled={page * limit >= results.total} onClick={() => setPage(value => value + 1)}>Következő</button>
         </nav>}
-      {!allowWriting && <Link className="inline-block underline" href={`/shop/${encodeURIComponent(slug)}/reviews`}>Összes értékelés</Link>}
+      {!allowWriting && field('link') && <Link className="inline-block underline" href={`/shop/${encodeURIComponent(slug)}/reviews`}>Összes értékelés</Link>}
       {allowWriting && <form onSubmit={submit} className="grid gap-2 border-t border-slate-400/30 pt-4">
         <h3 className="font-bold">Saját értékelés</h3>
         {!signedInToken ? <Link className="text-sm underline" href={`/login?returnTo=${encodeURIComponent(`/shop/${slug}/reviews`)}`}>

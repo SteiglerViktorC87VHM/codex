@@ -317,6 +317,12 @@ async function run() {
     const reviewBlock = canvas.locator('[data-block-type=REVIEWS]');
     await reviewBlock.press('Enter');
     await page.getByLabel('Értékelésblokk címe').fill('Bolt véleményei');
+    await page.getByText('Értékelések megjelenítése', { exact: true }).click();
+    await page.getByLabel('Értékelések elrendezése', { exact: true }).selectOption('horizontal');
+    await page.getByLabel('Értékelések száma oldalanként').fill('1');
+    await page.getByRole('checkbox', { name: '5 csillag', exact: true }).check();
+    await page.getByRole('checkbox', { name: 'Átlag', exact: true }).check();
+    await page.getByRole('checkbox', { name: 'Nyilvános név', exact: true }).uncheck();
     await page.getByRole('button', { name: 'Blokkok', exact: false }).click();
     await palette.getByRole('button', { name: 'Videó', exact: true }).click();
     await canvas.locator('[data-block-type=VIDEO]').press('Enter');
@@ -326,6 +332,9 @@ async function run() {
     await page.getByRole('status').filter({ hasText: 'sikeresen mentve' }).waitFor();
     await shop();
     await page.getByRole('heading', { name: 'Bolt véleményei', exact: true }).waitFor();
+    const publicReviews = page.locator('[data-storefront-block="REVIEWS"]');
+    await publicReviews.getByText('Átlag: 5 / 5', { exact: true }).waitFor();
+    assert.equal(await publicReviews.getByText('Próba Anna', { exact: true }).count(), 0);
     assert.equal(await page.locator('video').getAttribute('src'), 'https://video.example.test/demo.webm');
     await page.getByRole('link', { name: 'Értékelések', exact: true }).click();
     await page.getByText('Eredeti vélemény', { exact: true }).waitFor();

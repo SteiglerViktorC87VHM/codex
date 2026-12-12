@@ -134,6 +134,8 @@ export class ComponentService {
       config.content &&
       typeof config.content === 'object'
     ) {
+      if ('reviewOptions' in config.content)
+        this.validateReviewOptions(config.content.reviewOptions);
       const entries: unknown = Reflect.get(config.content, 'itemsText');
       if (
         entries !== undefined &&
@@ -215,6 +217,88 @@ export class ComponentService {
         throw new BadRequestException('Érvénytelen beágyazott komponens!');
       }
       this.validateComponentTree(child, depth + 1);
+    }
+  }
+
+  private validateReviewOptions(value: unknown) {
+    const invalid = () =>
+      new BadRequestException('Érvénytelen értékelési blokkbeállítás!');
+    if (!value || typeof value !== 'object' || Array.isArray(value))
+      throw invalid();
+    for (const [field, setting] of Object.entries(value) as [
+      string,
+      unknown,
+    ][]) {
+      switch (field) {
+        case 'layout':
+          if (
+            setting !== 'grid' &&
+            setting !== 'vertical' &&
+            setting !== 'horizontal'
+          )
+            throw invalid();
+          break;
+        case 'sort':
+          if (
+            setting !== 'newest' &&
+            setting !== 'oldest' &&
+            setting !== 'highest' &&
+            setting !== 'lowest'
+          )
+            throw invalid();
+          break;
+        case 'limit':
+          if (
+            typeof setting !== 'number' ||
+            !Number.isInteger(setting) ||
+            setting < 1 ||
+            setting > 40
+          )
+            throw invalid();
+          break;
+        case 'stars':
+          if (
+            !Array.isArray(setting) ||
+            setting.length > 5 ||
+            !setting.every(
+              (star: unknown) =>
+                typeof star === 'number' &&
+                Number.isInteger(star) &&
+                star >= 1 &&
+                star <= 5,
+            )
+          )
+            throw invalid();
+          break;
+        case 'filters':
+        case 'paginate':
+          if (typeof setting !== 'boolean') throw invalid();
+          break;
+        case 'fields':
+          if (
+            !setting ||
+            typeof setting !== 'object' ||
+            Array.isArray(setting) ||
+            !Object.entries(setting).every(
+              ([key, enabled]) =>
+                [
+                  'average',
+                  'distribution',
+                  'count',
+                  'author',
+                  'date',
+                  'product',
+                  'verified',
+                  'reply',
+                  'link',
+                ].includes(key) && typeof enabled === 'boolean',
+            )
+          )
+            throw invalid();
+          break;
+        default:
+          throw invalid();
+      }
     }
   }
 

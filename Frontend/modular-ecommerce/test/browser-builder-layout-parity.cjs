@@ -1,0 +1,96 @@
+const assert = require('node:assert/strict');
+const { mkdir } = require('node:fs/promises');
+const { join } = require('node:path');
+const { launchBrowser } = require('./browser-engine.cjs');
+
+const web = new URL(process.env.SMOKE_WEB_URL);
+const api = new URL(process.env.SMOKE_API_URL);
+for (const url of [web, api]) {
+  assert.equal(url.protocol, 'http:');
+  assert.ok(['127.0.0.1', 'localhost'].includes(url.hostname));
+}
+
+const shop = { id: 'parity-shop', slug: 'parity-shop', name: 'Rácsok próbaboltja', config: {} };
+const home = { id: 'parity-home', title: 'Rácsok', slug: 'home', isHome: true };
+const item = { id: '93eaaf9a-b209-4d63-91d1-54a9c5e66160', name: 'Próba terméknév', price: 2500, createdAt: '2026-01-01T00:00:00Z' };
+const grid = (id, title, products) => ({
+  id, type: 'PRODUCT_GRID', content: { title, productIds: products ? [item.id] : [] },
+  styles: { width: '230px', textAlign: 'center', backgroundColor: 'transparent' },
+});
+const blocks = [
+  grid('empty-grid', 'Üres termékrács', false),
+  grid('full-grid', 'Feltöltött termékrács', true),
+  { id: 'grid-box', type: 'EMPTY_BOX', content: {}, styles: { width: '286px' },
+    children: [grid('nested-grid', 'Beágyazott termékrács', true)] },
+];
+const rows = blocks.map(({ id, type, ...config }) => ({ id, type, config }));
+const titles = ['Üres termékrács', 'Feltöltött termékrács', 'Beágyazott termékrács'];
+
+async function geometry(page, title) {
+  return page.locator('h3').filter({ hasText: title }).evaluate(heading => {
+    const block = heading.closest('[data-block-type="PRODUCT_GRID"], [data-storefront-block="PRODUCT_GRID"]') ?? heading.parentElement.parentElement;
+    const box = block.getBoundingClientRect();
+    const marker = heading.nextElementSibling.getBoundingClientRect();
+    const contents = heading.nextElementSibling.nextElementSibling.getBoundingClientRect();
+    return {
+      width: box.width, height: box.height,
+      titleIndent: heading.getBoundingClientRect().left - box.left,
+      markerOffset: marker.left - box.left, markerTop: marker.top - box.top,
+      markerWidth: marker.width, contentOffset: contents.left - box.left, contentTop: contents.top - box.top,
+      contentWidth: contents.width, contentHeight: contents.height,
+    };
+  });
+}
+
+async function run() {
+  const reportDir = process.env.SMOKE_SCREENSHOTS_DIR;
+  const stage = process.env.SMOKE_PARITY_BASELINE === 'yes' ? 'before' : 'after';
+  if (reportDir) await mkdir(reportDir, { recursive: true });
+  const browser = await launchBrowser();
+  try {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    const page = await context.newPage();
+    const token = `fixture.${Buffer.from(JSON.stringify({ role: 'store_owner', sub: 'fixture-owner' })).toString('base64url')}.fixture`;
+    await context.addInitScript(value => localStorage.setItem('token', value), token);
+    await context.route(url => url.origin !== web.origin, async route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== api.origin) return route.abort();
+      const headers = { 'access-control-allow-origin': web.origin,
+        'access-control-allow-methods': 'GET, POST, OPTIONS',
+        'access-control-allow-headers': 'authorization, content-type' };
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      const path = url.pathname;
+      let json;
+      if (path === '/store/parity-shop' || path === '/store/by-slug/parity-shop') json = shop;
+      else if (path === '/page/store/parity-shop') json = [home];
+      else if (path === '/component/page/parity-home') json = rows;
+      else if (path === '/component/store/parity-shop/builder-revision') json = { revision: '1', actorId: 'fixture-owner' };
+      else if (path === '/store/parity-shop/catalog-cards') json = [item];
+      else return route.fulfill({ status: 404, headers, json: {} });
+      return route.fulfill({ status: 200, headers, json });
+    });
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const measurements = {};
+      for (const [view, route] of [['builder', '/stores/parity-shop/builder'], ['storefront', '/shop/parity-shop']]) {
+        await page.goto(new URL(route, web).href);
+        await page.getByText(item.name, { exact: true }).nth(1).waitFor({ state: stage === 'before' ? 'attached' : 'visible' });
+        measurements[view] = await Promise.all(titles.map(title => geometry(page, title)));
+        if (reportDir) {
+          await page.screenshot({ path: join(reportDir, `${stage}-${view}-${width}.png`), fullPage: true });
+        }
+      }
+      console.log(JSON.stringify({ stage, width, ...measurements }));
+      if (stage === 'after' && process.env.SMOKE_PARITY_MEASURE_ONLY !== 'yes') {
+        for (const [index, title] of titles.entries()) {
+          for (const key of Object.keys(measurements.builder[index])) {
+            assert.ok(Math.abs(measurements.builder[index][key] - measurements.storefront[index][key]) <= 1,
+              `${title} differs in ${key} at ${width}px`);
+          }
+        }
+      }
+    }
+  } finally { await browser.close(); }
+}
+
+run().catch(error => { console.error(error); process.exitCode = 1; });

@@ -306,10 +306,11 @@ function PublicShop({ storeId }: { storeId: string }) {
         )}
 
         {block.type === 'PRODUCT_GRID' && (
-          <div className={grid.container}>
+          <div className={grid.container} style={{ fontFamily: fontFamilyStyle }}>
             <h3 className={grid.title}>{block.content?.title}</h3>
             <div className={grid.marker} style={{ backgroundColor: accent, color: accentText }}></div>
             <div className={grid.cards}>
+              {!block.content.productIds?.length && <p className={grid.empty}>Nincs megjeleníthető termék.</p>}
               {products.filter(p => block.content?.productIds?.includes(p.id)).map(p => {
                 const priceNum = Number(p.price);
                 const compareNum =
@@ -361,7 +362,7 @@ function PublicShop({ storeId }: { storeId: string }) {
         
         {block.type === 'REVIEWS' && <StoreReviews storeId={storeData.id} slug={storeId}
           mode={block.content.reviewMode} products={block.content.productIds}
-          selected={block.content.reviewIds} columns={block.content.columns} heading={block.content.title} />}
+          selected={block.content.reviewIds} options={block.content.reviewOptions} columns={block.content.columns} heading={block.content.title} />}
         {block.type === 'VIDEO' && <div className="p-4">
           {builderVideoUrl(block.content.url) && <video src={builderVideoUrl(block.content.url)}
             controls playsInline preload="none" className="mx-auto max-h-[60vh] max-w-full"

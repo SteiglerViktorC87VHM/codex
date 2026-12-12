@@ -82,7 +82,7 @@ export const BuilderBlock = memo(function BuilderBlockView({
         if (!touch) event.currentTarget.focus({ preventScroll: true });
         actions.select(block.id, touch);
       }}
-      className={`${isNested ? 'relative m-1 group cursor-pointer transition-colors duration-300 rounded-xl border-2 flex flex-col bg-white/5' : 'relative group cursor-pointer transition-colors duration-300 rounded-[2rem] border-2 flex flex-col w-full'} ${isSelected ? 'ring-4 ring-blue-500 shadow-2xl z-20' : 'border-transparent hover:border-white/10'}`}
+      className={`${isNested ? 'relative m-1 group cursor-pointer transition-colors duration-300 rounded-xl flex flex-col bg-white/5' : 'relative group cursor-pointer transition-colors duration-300 rounded-[2rem] flex flex-col w-full'} ${block.type === 'PRODUCT_GRID' ? '' : 'border-2'} ${isSelected ? 'ring-4 ring-blue-500 shadow-2xl z-20' : 'border-transparent hover:border-white/10'}`}
       style={{
         backgroundColor: bgStyle, color: automaticText, overflow: 'hidden',
         width: block.styles.width || (isNested ? 'auto' : '100%'), maxWidth: isNested ? undefined : '100%', height: block.styles.height || 'auto', minHeight: isNested ? '50px' : '100px',
@@ -156,13 +156,13 @@ export const BuilderBlock = memo(function BuilderBlockView({
       )}
 
       {block.type === 'PRODUCT_GRID' && (
-        <div className={grid.container}>
+        <div className={grid.container} style={{ fontFamily: fontFamilyStyle }}>
           <h3 className={grid.title}>{block.content.title}</h3>
           <div className={grid.marker} style={{ backgroundColor: config.primaryColor, color: accentText }}></div>
           <div className={grid.cards + ' pointer-events-none'}>
             {(() => {
               const selectedIds = new Set(block.content.productIds);
-              if (selectedIds.size === 0) return <p className="text-slate-300 col-span-full text-center py-10 border border-dashed border-white/10 rounded-2xl">Még nem adtál hozzá terméket ehhez a rácshoz. Válaszd ki őket a Beállításoknál!</p>;
+              if (selectedIds.size === 0) return <p className={grid.empty}>Nincs megjeleníthető termék.</p>;
 
               const displayProducts = products.filter(p => selectedIds.has(p.id));
               return displayProducts.map((p) => {
@@ -186,7 +186,7 @@ export const BuilderBlock = memo(function BuilderBlockView({
                       )}
                     </div>
                     <div className="mt-auto space-y-2">
-                      <button type="button" tabIndex={-1} className="w-full py-2 text-sm border border-current rounded-lg">Részletek</button>
+                      <button type="button" tabIndex={-1} className="w-full py-2 text-sm border border-current rounded-lg font-bold">Részletek</button>
                       <button type="button" tabIndex={-1} className="w-full py-2 text-sm text-white rounded-lg font-bold" style={{ backgroundColor: config.primaryColor, color: accentText }}>Kosárba</button>
                     </div>
                   </div>
