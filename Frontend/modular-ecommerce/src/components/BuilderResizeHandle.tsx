@@ -14,11 +14,12 @@ type Resize = {
 
 type Coordinates = { clientX: number; clientY: number };
 
-export default function BuilderResizeHandle({ blockId, horizontal, nested, selected, onCommit }: {
+export default function BuilderResizeHandle({ blockId, horizontal, nested, selected, lockAspectRatio, onCommit }: {
   blockId: string;
   horizontal: boolean;
   nested: boolean;
   selected: boolean;
+  lockAspectRatio?: boolean;
   onCommit(id: string): void;
 }) {
   const active = useRef<Resize | null>(null);
@@ -41,6 +42,15 @@ export default function BuilderResizeHandle({ blockId, horizontal, nested, selec
   const move = (resize: Resize, event: Coordinates) => {
     const dx = event.clientX - resize.x;
     const dy = event.clientY - resize.y;
+    if (lockAspectRatio && resize.width && resize.height && (dx || dy)) {
+      const ratio = resize.width / resize.height;
+      const scale = Math.abs(dx / resize.width) >= Math.abs(dy / resize.height)
+        ? dx / resize.width : dy / resize.height;
+      const height = Math.max(nested ? 50 : 100, resize.height * (1 + scale));
+      resize.block.style.width = `${Math.round(height * ratio)}px`;
+      resize.block.style.height = `${Math.round(height)}px`;
+      return;
+    }
     if (horizontal) resize.block.style.width = dx ? `${Math.max(1, resize.width + dx)}px` : resize.previousWidth;
     resize.block.style.height = dy ? `${Math.max(nested ? 50 : 100, resize.height + dy)}px` : resize.previousHeight;
   };

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { blockPlacement, builderPixels, layerOf, managedBlockStyle, managedCanvasHeight, productGridLayout, reorderLayers } from '../src/lib/builder-layout.ts';
+import { builderImagePresentation, blockPlacement, builderPixels, layerOf, managedBlockStyle, managedCanvasHeight, productGridLayout, reorderLayers } from '../src/lib/builder-layout.ts';
 
 function block(styles) { return { id: 'a', type: 'TEXT', content: {}, styles }; }
 
@@ -39,4 +39,13 @@ test('hidden free layers occupy no canvas height and can still be reordered with
   assert.ok(layerOf(ordered[0]) > layerOf(ordered[1]));
   assert.equal(ordered[2], flow);
   assert.equal(layerOf(reorderLayers([visible], visible.id, 'back')[0]), -1);
+});
+
+
+test('image fitting caps small originals and admits only known fit and crop positions', () => {
+  const image = { ...block({ imageFit: 'contain' }), content: { intrinsicWidth: 48, intrinsicHeight: 48 } };
+  assert.deepEqual(builderImagePresentation(image), { objectFit: 'contain', objectPosition: 'center', maxWidth: 'min(100%, 48px)' });
+  assert.deepEqual(builderImagePresentation({ ...image, styles: { imageFit: 'cover', imagePosition: 'left' } }),
+    { objectFit: 'cover', objectPosition: 'left', maxWidth: '100%' });
+  assert.equal(builderImagePresentation({ ...image, styles: { imageFit: 'invalid' } }).objectFit, 'contain');
 });

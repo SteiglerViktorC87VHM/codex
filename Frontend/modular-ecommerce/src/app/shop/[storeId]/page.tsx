@@ -1,7 +1,7 @@
 'use client';
 import { catalogCardIds } from '@/src/lib/catalog-card-ids';
 import { builderImageUrl, builderVideoUrl, componentToBlock, type PageBlock, type StoredComponent } from '@/src/lib/builder-blocks';
-import { managedBlockStyle, managedCanvasHeight, productGridLayout } from '@/src/lib/builder-layout';
+import { builderImagePresentation, managedBlockStyle, managedCanvasHeight, productGridLayout } from '@/src/lib/builder-layout';
 import { contrastingText } from '@/src/lib/contrast';
 import { addCartProduct, cartStorageKey, readCart, type CartItem, type CartProduct } from '@/src/lib/cart-storage';
 import StoreReviews from '@/src/components/StoreReviews';
@@ -239,7 +239,7 @@ function PublicShop({ storeId }: { storeId: string }) {
 
         {block.type === 'LOGO' && (
           <button type="button" aria-label="Ugrás a bolt kezdőoldalára" className={`p-4 w-full h-full flex ${alignClass}`} onClick={() => setCurrentPageId(pages[0]?.id)}>
-             {imageUrl ? <img src={imageUrl} alt="Logo" className="h-full w-full object-contain" /> : <h2 className="font-black text-4xl tracking-tighter">{block.content?.text}</h2>}
+             {imageUrl ? <img src={imageUrl} alt="Logo" style={builderImagePresentation(block)} className="h-full w-full object-contain" /> : <h2 className="font-black text-4xl tracking-tighter">{block.content?.text}</h2>}
           </button>
         )}
 
@@ -271,6 +271,7 @@ function PublicShop({ storeId }: { storeId: string }) {
                 loading={leadingImage ? 'eager' : 'lazy'}
                 fetchPriority={leadingImage ? 'high' : undefined}
                 decoding={leadingImage ? undefined : 'async'}
+                style={builderImagePresentation(block)}
                 className={`block max-w-full object-contain rounded-xl ${block.styles?.height && block.styles.height !== 'auto' ? 'w-full min-h-0 flex-1' : 'h-auto w-auto max-h-[60vh]'} ${block.styles?.textAlign === 'center' ? 'mx-auto' : block.styles?.textAlign === 'right' ? 'ml-auto' : ''}`}
               />
             ) : (

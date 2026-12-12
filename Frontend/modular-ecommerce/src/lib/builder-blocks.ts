@@ -45,6 +45,8 @@ interface BlockContent extends Record<string, unknown> {
   reviewIds?: string[];
   reviewMode?: 'grid' | 'featured' | 'interactive';
   columns?: number;
+  intrinsicWidth?: number;
+  intrinsicHeight?: number;
 }
 
 interface BlockStyles extends CSSProperties {
@@ -54,6 +56,9 @@ interface BlockStyles extends CSSProperties {
   positionLocked?: boolean;
   sizeLocked?: boolean;
   layerName?: string;
+  imageFit?: 'contain' | 'cover' | 'fill';
+  imagePosition?: 'center' | 'left' | 'right' | 'top' | 'bottom';
+  lockAspectRatio?: boolean;
 }
 
 export interface PageBlock {
@@ -86,7 +91,7 @@ function normalizeBlock(id: string, type: string, config: unknown, depth: number
   }
   if (styles.layoutMode !== 'flow' && styles.layoutMode !== 'free') delete styles.layoutMode;
   if (styles.zIndex != null && !Number.isSafeInteger(styles.zIndex)) delete styles.zIndex;
-  for (const field of ['hidden', 'positionLocked', 'sizeLocked'] as const) {
+  for (const field of ['hidden', 'positionLocked', 'sizeLocked', 'lockAspectRatio'] as const) {
     if (typeof styles[field] !== 'boolean') delete styles[field];
   }
   if (typeof styles.layerName !== 'string' || styles.layerName.length > 80) delete styles.layerName;

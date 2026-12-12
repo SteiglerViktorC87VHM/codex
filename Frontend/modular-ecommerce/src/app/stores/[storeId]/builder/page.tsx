@@ -1070,18 +1070,52 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     }), `${selectedBlockId}:${field}:${key}`);
   };
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>, key: string) => {
-    const file = e.target.files?.[0];
-    if (!file || saving.current) return;
+  const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>, key: string) => {
+    const file = event.target.files?.[0];
+    const blockId = selectedBlockId;
+    if (!file || !blockId || saving.current) return;
     const reader = new FileReader();
     imageReaders.current.add(reader);
     setReadingImage(true);
-    reader.onloadend = () => {
-      imageReaders.current.delete(reader);
-      setReadingImage(imageReaders.current.size > 0);
-      if (typeof reader.result === 'string') updateSelectedBlock(key, reader.result);
+    reader.onloadend = async () => {
+      try {
+        if (typeof reader.result !== 'string') return;
+        const data = reader.result;
+        const image = new Image();
+        image.src = data;
+        await image.decode();
+        if (!imageReaders.current.has(reader)) return;
+        if (image.naturalWidth > 50000 || image.naturalHeight > 50000) {
+          setToastState({ msg: 'A kép mérete túl nagy.', type: 'error', durationMs: 5000 });
+          return;
+        }
+        setPageBlocks(blocks => editSiblings(blocks, blockId, (items, index) => {
+          const block = items[index];
+          return items.with(index, { ...block, content: {
+            ...block.content, [key]: data, intrinsicWidth: image.naturalWidth, intrinsicHeight: image.naturalHeight,
+          } });
+        }));
+      } catch {
+        if (imageReaders.current.has(reader)) setToastState({ msg: 'A képfájl nem olvasható.', type: 'error', durationMs: 5000 });
+      } finally {
+        if (imageReaders.current.delete(reader)) setReadingImage(imageReaders.current.size > 0);
+      }
     };
     reader.readAsDataURL(file);
+  };
+
+  const setImageSize = (block: PageBlock, original: boolean) => {
+    if (block.styles.sizeLocked) return;
+    const { intrinsicWidth: width, intrinsicHeight: height } = block.content;
+    if (typeof width !== 'number' || typeof height !== 'number' || width <= 0 || height <= 0) return;
+    const element = document.getElementById(block.id);
+    const available = element?.parentElement?.clientWidth || 640;
+    const fittedWidth = Math.max(1, Math.min(available, width));
+    const styles = { ...block.styles,
+      width: original || block.styles.layoutMode === 'free' ? `${fittedWidth}px` : undefined,
+      height: original ? `${Math.max(1, Math.round(height * fittedWidth / width))}px` : 'auto',
+    };
+    setPageBlocks(blocks => editSiblings(blocks, block.id, (items, index) => items.with(index, { ...items[index], styles })));
   };
 
   const selectedBlock = selectedBlockId ? findBlockById(pageBlocks, selectedBlockId) : undefined;
@@ -1669,6 +1703,33 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
                   <div><label htmlFor="builder-image-caption" className="text-[10px] text-slate-300 block mb-2 font-bold">KÉP ALÁÍRÁS</label><input id="builder-image-caption" type="text" value={selectedBlock.content.caption || ''} onChange={(e) => updateSelectedBlock('caption', e.target.value)} className="w-full bg-slate-800/40 border-white/5 rounded-lg p-3 text-xs text-white" /></div>
                 </div>
               )}
+
+              {selectedBlock && (selectedBlock.type === 'IMAGE' || selectedBlock.type === 'LOGO') && selectedBlock.content.url &&
+                <div className="mt-4 grid gap-2 text-xs">
+                  <label>Képillesztés
+                    <select aria-label="Képillesztés" className="ml-2 rounded bg-slate-900 p-2" value={selectedBlock.styles.imageFit ?? 'contain'}
+                      onChange={event => updateSelectedBlock('imageFit', event.target.value, true)}>
+                      <option value="contain">Teljes kép</option><option value="cover">Kitöltés kivágással</option><option value="fill">Nyújtás</option>
+                    </select>
+                  </label>
+                  <label>Kivágás pozíciója
+                    <select aria-label="Kivágás pozíciója" className="ml-2 rounded bg-slate-900 p-2" value={selectedBlock.styles.imagePosition ?? 'center'}
+                      onChange={event => updateSelectedBlock('imagePosition', event.target.value, true)}>
+                      <option value="center">Közép</option><option value="left">Balra</option><option value="right">Jobbra</option>
+                      <option value="top">Felül</option><option value="bottom">Alul</option>
+                    </select>
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" checked={selectedBlock.styles.lockAspectRatio ?? false}
+                      onChange={event => updateSelectedBlock('lockAspectRatio', event.target.checked, true)} /> Képarány zárolása átméretezésnél
+                  </label>
+                  {!!selectedBlock.content.intrinsicWidth && <div className="flex flex-wrap gap-2">
+                    <button type="button" className="min-h-10 underline" disabled={selectedBlock.styles.sizeLocked}
+                      onClick={() => setImageSize(selectedBlock, false)}>Automatikus méret</button>
+                    <button type="button" className="min-h-10 underline" disabled={selectedBlock.styles.sizeLocked}
+                      onClick={() => setImageSize(selectedBlock, true)}>Eredeti képarány</button>
+                  </div>}
+                </div>}
 
               {selectedBlock?.type === 'VIDEO' && <div className="mt-4 grid gap-2">
                 <label className="grid gap-1 text-xs">Közvetlen HTTPS-videó URL (MP4, WebM vagy Ogg)

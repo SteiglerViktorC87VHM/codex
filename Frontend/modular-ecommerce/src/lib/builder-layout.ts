@@ -1,4 +1,5 @@
 import type { PageBlock } from './builder-blocks';
+import type { CSSProperties } from 'react';
 
 export function blockPlacement(block: PageBlock, nested = false): 'flow' | 'free' {
   return block.styles.layoutMode ?? (nested && block.styles.position === 'absolute' ? 'free' : 'flow');
@@ -54,6 +55,17 @@ export function reorderLayers(blocks: PageBlock[], id: string, move: 'front' | '
     const zIndex = ranks.get(block.id);
     return zIndex === undefined || zIndex === layerOf(block) ? block : { ...block, styles: { ...block.styles, zIndex } };
   });
+}
+
+export function builderImagePresentation(block: PageBlock): CSSProperties {
+  const fit = block.styles.imageFit === 'cover' || block.styles.imageFit === 'fill' ? block.styles.imageFit : 'contain';
+  const position = block.styles.imagePosition;
+  const objectPosition = position === 'left' || position === 'right' || position === 'top' || position === 'bottom'
+    ? position : 'center';
+  const size = block.content.intrinsicWidth;
+  return { objectFit: fit, objectPosition,
+    maxWidth: fit === 'contain' && typeof size === 'number' && Number.isSafeInteger(size) && size > 0 && size <= 50000
+      ? `min(100%, ${size}px)` : '100%' };
 }
 
 export function productGridLayout(alignment: unknown) {

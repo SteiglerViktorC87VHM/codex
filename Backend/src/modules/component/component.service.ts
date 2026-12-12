@@ -106,6 +106,47 @@ export class ComponentService {
         throw new BadRequestException('Érvénytelen rétegbeállítás!');
       }
     }
+    if (
+      'styles' in config &&
+      config.styles &&
+      typeof config.styles === 'object'
+    ) {
+      const styles = config.styles;
+      if (
+        ('imageFit' in styles &&
+          styles.imageFit !== 'contain' &&
+          styles.imageFit !== 'cover' &&
+          styles.imageFit !== 'fill') ||
+        ('imagePosition' in styles &&
+          styles.imagePosition !== 'left' &&
+          styles.imagePosition !== 'right' &&
+          styles.imagePosition !== 'top' &&
+          styles.imagePosition !== 'bottom' &&
+          styles.imagePosition !== 'center') ||
+        ('lockAspectRatio' in styles &&
+          typeof styles.lockAspectRatio !== 'boolean')
+      ) {
+        throw new BadRequestException('Érvénytelen képillesztési beállítás!');
+      }
+    }
+    if (
+      'content' in config &&
+      config.content &&
+      typeof config.content === 'object'
+    ) {
+      for (const field of ['intrinsicWidth', 'intrinsicHeight']) {
+        if (!Object.hasOwn(config.content, field)) continue;
+        const value: unknown = Reflect.get(config.content, field);
+        if (
+          typeof value !== 'number' ||
+          !Number.isSafeInteger(value) ||
+          value <= 0 ||
+          value > 50000
+        ) {
+          throw new BadRequestException('Érvénytelen eredeti képméret!');
+        }
+      }
+    }
     if (!('children' in config) || config.children == null) return;
     if (!Array.isArray(config.children))
       throw new BadRequestException(

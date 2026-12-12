@@ -155,6 +155,13 @@ async function run() {
     const resized = await small.boundingBox();
     assert.ok(resized.width < before.width && resized.height > before.height, 'Top-level two-axis resize');
 
+    const smallImageWidth = await small.getByRole('img').evaluate(image => image.getBoundingClientRect().width);
+    assert.ok(smallImageWidth <= 49, 'A small original is not upscaled in contain mode');
+    await images.first().press('Enter');
+    await page.getByLabel('Képillesztés', { exact: true }).selectOption('cover');
+    await page.getByLabel('Kivágás pozíciója', { exact: true }).selectOption('left');
+    assert.equal(await images.first().getByRole('img').evaluate(image => getComputedStyle(image).objectFit), 'cover');
+
     const placement = page.getByRole('checkbox', { name: 'Strukturált elrendezés' });
     await text.press('Enter');
     await placement.uncheck();
@@ -230,7 +237,7 @@ async function run() {
             const parent = img.parentElement.getBoundingClientRect();
             return { fit: getComputedStyle(img).objectFit, left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, parent: { left: parent.left, right: parent.right, top: parent.top, bottom: parent.bottom } };
           });
-          assert.equal(geometry.fit, 'contain');
+          assert.equal(geometry.fit, caption === 'Fekvő kép' ? 'cover' : 'contain');
           assert.ok(geometry.left >= geometry.parent.left && geometry.right <= geometry.parent.right + 1 &&
             geometry.top >= geometry.parent.top && geometry.bottom <= geometry.parent.bottom + 1,
           `${caption} stays in its block at ${width}px`);

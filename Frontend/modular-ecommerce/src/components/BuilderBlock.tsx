@@ -2,7 +2,7 @@ import { memo, type DragEvent, type KeyboardEvent } from 'react';
 import { contrastingText } from '@/src/lib/contrast';
 import { builderImageUrl, builderVideoUrl, builderBlockLabel, type PageBlock } from '@/src/lib/builder-blocks';
 import type { BuilderStoreConfig } from '@/src/lib/builder-drafts';
-import { managedBlockStyle, managedCanvasHeight, productGridLayout } from '@/src/lib/builder-layout';
+import { builderImagePresentation, managedBlockStyle, managedCanvasHeight, productGridLayout } from '@/src/lib/builder-layout';
 import { StorefrontTitle } from './StorefrontTitle';
 import BuilderResizeHandle from './BuilderResizeHandle';
 
@@ -106,7 +106,7 @@ export const BuilderBlock = memo(function BuilderBlockView({
       {block.type === 'LOGO' && (
         <div className={`p-4 w-full h-full flex ${alignClass}`}>
            {imageUrl ? (
-             <img src={imageUrl} alt="Logo" className="h-full w-full object-contain pointer-events-none" />
+             <img src={imageUrl} alt="Logo" style={builderImagePresentation(block)} className="h-full w-full object-contain pointer-events-none" />
            ) : (
              <h2 className="font-black text-4xl tracking-tighter text-white">{block.content.text}</h2>
            )}
@@ -200,6 +200,7 @@ export const BuilderBlock = memo(function BuilderBlockView({
               src={imageUrl}
               draggable={false}
               alt={block.content?.caption || 'User Upload'}
+              style={builderImagePresentation(block)}
               className={`block max-w-full object-contain rounded-xl ${block.styles?.height && block.styles.height !== 'auto' ? 'w-full min-h-0 flex-1' : 'h-auto w-auto max-h-[60vh]'} pointer-events-none ${block.styles?.textAlign === 'center' ? 'mx-auto' : block.styles?.textAlign === 'right' ? 'ml-auto' : ''}`}
             />
           ) : (
@@ -222,7 +223,7 @@ export const BuilderBlock = memo(function BuilderBlockView({
         <p className="text-sm">A publikált oldalon a bolt értékelései jelennek meg.</p>
       </div>}
 
-      {!block.styles.sizeLocked && <BuilderResizeHandle blockId={block.id} horizontal={true} nested={isNested} selected={isSelected} onCommit={actions.resizeEnd} />}
+      {!block.styles.sizeLocked && <BuilderResizeHandle blockId={block.id} horizontal={true} nested={isNested} selected={isSelected} lockAspectRatio={block.styles.lockAspectRatio} onCommit={actions.resizeEnd} />}
     </div>
   );
 });
