@@ -57,14 +57,14 @@ function Gallery({ rows, carousel }: { rows: ReturnType<typeof entries>; carouse
     return src ? [{ src, alt: row.label }] : [];
   });
   if (!images.length) return null;
-  if (!carousel) return <ul className="grid gap-3 sm:grid-cols-2">
+  if (!carousel) return <ul data-builder-gap className="grid gap-3 sm:grid-cols-2">
     {images.map((image, i) => <li key={i}><img {...image} loading="lazy"
       className="max-h-80 w-full rounded-lg object-contain" /></li>)}
   </ul>;
   const current = index % images.length;
   return <div aria-label="Képváltó" className="space-y-2">
     <img {...images[current]} className="max-h-80 w-full rounded-lg object-contain" />
-    {images.length > 1 && <div className="flex items-center justify-center gap-3">
+    {images.length > 1 && <div data-builder-gap className="flex items-center justify-center gap-3">
       <button type="button" onClick={() => setIndex((current + images.length - 1) % images.length)}
         className="min-h-11 rounded border px-3">Előző kép</button>
       <span aria-live="polite">{current + 1} / {images.length}</span>

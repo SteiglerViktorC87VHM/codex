@@ -1,3 +1,4 @@
+import { builderDesignStyle } from './builder-design.ts';
 import type { BuilderDevice, PageBlock } from './builder-blocks';
 import type { CSSProperties } from 'react';
 
@@ -27,6 +28,32 @@ export function managedBlockStyle(block: PageBlock) {
   };
 }
 
+export function builderBlockSurface(block: PageBlock, nested: boolean, color: string): CSSProperties {
+  const { styles } = block;
+  return {
+    backgroundColor: styles.backgroundColor, color, textAlign: styles.textAlign, overflow: 'hidden',
+    width: styles.width || (nested ? 'auto' : '100%'), maxWidth: nested ? undefined : '100%',
+    height: styles.height || 'auto', minHeight: nested ? 50 : 100,
+    position: nested ? styles.position || 'relative' : 'relative',
+    left: nested ? styles.left : undefined, top: nested ? styles.top : undefined,
+    margin: !nested || styles.position === 'absolute' ? 0 : undefined,
+    ...builderDesignStyle(styles.design, styles.backgroundColor),
+    ...managedBlockStyle(block),
+  };
+}
+
+export const builderBoxClass = 'relative isolate h-full w-full rounded-[2rem] p-6';
+
+export function builderBoxSurface(block: PageBlock, device: BuilderDevice): CSSProperties {
+  const { columnWidth, gap } = block.styles.design ?? {};
+  return {
+    minHeight: managedCanvasHeight(block.children ?? [], device),
+    ...(columnWidth !== undefined ? {
+      display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${columnWidth}px), 1fr))`, gap,
+    } : gap !== undefined ? { display: 'flex', flexDirection: 'column', gap } : {}),
+  };
+}
+
 export function resolveBlockDevice(block: PageBlock, device: BuilderDevice): PageBlock {
   const override = device === 'desktop' ? undefined : block.styles.responsive?.[device];
   return override ? { ...block, styles: { ...block.styles, ...override } } : block;
@@ -37,7 +64,9 @@ export function managedCanvasHeight(blocks: readonly PageBlock[], device: Builde
   for (const source of blocks) {
     const block = resolveBlockDevice(source, device);
     if (block.styles.layoutMode !== 'free' || block.styles.hidden) continue;
-    const bottom = builderPixels(block.styles.top) + Math.max(50, builderPixels(block.styles.height));
+    const minimum = block.styles.design?.minHeight ?? 50;
+    const maximum = block.styles.design?.maxHeight ?? Infinity;
+    const bottom = builderPixels(block.styles.top) + Math.max(minimum, Math.min(maximum, builderPixels(block.styles.height)));
     height = Math.max(height ?? 0, bottom);
   }
   return height;

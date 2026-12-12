@@ -39,11 +39,12 @@ export function useStoreReviews(storeId: string, query: string) {
 }
 
 export default function StoreReviews({ storeId, slug, mode = 'grid', products = [], selected = [], columns = 2,
-  heading = 'Vásárlói értékelések', allowWriting = false, showSummary = false, options: display }: {
+  heading = 'Vásárlói értékelések', allowWriting = false, showSummary = false, preview = false, options: display }: {
   storeId: string; slug: string; mode?: 'grid' | 'featured' | 'interactive';
-  products?: string[]; selected?: string[]; columns?: number; heading?: string; allowWriting?: boolean; showSummary?: boolean; options?: BuilderReviewOptions;
+  products?: string[]; selected?: string[]; columns?: number; heading?: string; allowWriting?: boolean; showSummary?: boolean; preview?: boolean; options?: BuilderReviewOptions;
 }) {
   const interactive = display?.filters ?? mode === 'interactive';
+  const cardWidth = display?.cardWidth && `min(100%, ${display.cardWidth}px)`;
   const pager = display?.paginate ?? mode === 'interactive';
   const field = (name: ReviewDisplayField, fallback = true) => display?.fields?.[name] ?? fallback;
   const summaryEnabled = showSummary || field('average', false) || field('distribution', false) || field('count', false);
@@ -147,6 +148,7 @@ export default function StoreReviews({ storeId, slug, mode = 'grid', products = 
         method: remove ? 'DELETE' : ownEntry.reviewId ? 'PATCH' : 'POST',
         body: remove ? undefined : JSON.stringify({ ...entry, title: entry.title.trim(), comment: entry.comment.trim() }),
       });
+      if (localStorage.getItem('token') !== signedInToken) return;
       setWritingProduct('');
       setEntry(emptyEntry);
       setFeedback(remove ? 'Az értékelésedet töröltük.' : 'Az értékelésedet elmentettük.');
@@ -166,7 +168,7 @@ export default function StoreReviews({ storeId, slug, mode = 'grid', products = 
 
   const productOptions = products.length ? options.filter(option => products.includes(option.id)) : options;
   return (
-    <section className="w-full min-w-0 space-y-4 rounded-xl p-3 sm:p-5" aria-label="Vásárlói értékelések">
+    <section className="@container w-full min-w-0 space-y-4 rounded-xl p-3 sm:p-5" aria-label="Vásárlói értékelések">
       <h2 className="text-xl font-black">{heading}</h2>
       {summaryEnabled && summary?.storeId === storeId && <div className="rounded-lg border border-slate-400/30 p-3" aria-label="A bolt nyilvános értékeléseinek összesítése">
         {field('average', showSummary) && <p className="font-semibold">{summary.values.average === null ? 'Még nincs értékelés' : `Átlag: ${summary.values.average.toLocaleString('hu-HU')} / 5`}{field('count', showSummary) && ` · ${summary.values.count} értékelés`}</p>}
@@ -202,13 +204,13 @@ export default function StoreReviews({ storeId, slug, mode = 'grid', products = 
           onChange={event => { setVerified(event.target.checked); setPage(1); }} /> Csak ellenőrzött vásárlások</label>
       </div>}
       {mode === 'featured' && !selected.length ? <p>Nincs kiválasztott kiemelt értékelés.</p>
-        : !results ? <p role="status">Értékelések betöltése…</p>
+        : !results ? <p role="status">{preview && !storeId ? "Jelöld ki a blokkot az értékelések előnézetéhez." : "Értékelések betöltése…"}</p>
         : results.error ? <p role="alert">Az értékelések nem érhetők el. <button className="underline" type="button" onClick={() => setRefresh(value => value + 1)}>Újrapróbálás</button></p>
         : !results.items.length ? <p>Nincs a szűrőknek megfelelő értékelés.</p>
-        : <ul className={display?.layout === 'horizontal' ? 'flex snap-x gap-3 overflow-x-auto [&>li]:w-64 [&>li]:shrink-0 [&>li]:snap-start'
-          : `grid gap-3 ${display?.layout === 'vertical' ? '' : columns === 3 ? 'sm:grid-cols-2 lg:grid-cols-3' : columns === 2 ? 'sm:grid-cols-2' : ''}`}>
+        : <ul data-builder-gap className={display?.layout === 'horizontal' ? 'flex snap-x gap-3 overflow-x-auto [&>li]:w-64 [&>li]:shrink-0 [&>li]:snap-start'
+          : `grid gap-3 ${display?.layout === 'vertical' ? '' : columns === 3 ? '@min-[24rem]:grid-cols-2 @min-[40rem]:grid-cols-3' : columns === 2 ? '@min-[24rem]:grid-cols-2' : ''}`}>
           {results.items.map(review => (
-            <li key={review.id} className="min-w-0 wrap-anywhere rounded-xl border border-slate-400/30 bg-slate-950 p-4 text-slate-100">
+            <li key={review.id} style={cardWidth ? { width: cardWidth } : undefined} className="min-w-0 wrap-anywhere rounded-xl border border-slate-400/30 bg-slate-950 p-4 text-slate-100">
               <p aria-label={`${review.rating} az 5 csillagból`} className="text-yellow-300">{'★'.repeat(Math.max(0, Math.min(5, review.rating)))}</p>
               <p className="text-xs text-slate-300">{[
                 field('author') && review.authorName, field('product') && review.productName,
@@ -227,7 +229,7 @@ export default function StoreReviews({ storeId, slug, mode = 'grid', products = 
           <button type="button" className={style} disabled={page <= 1} onClick={() => setPage(value => value - 1)}>Előző</button>
           <button type="button" className={style} disabled={page * limit >= results.total} onClick={() => setPage(value => value + 1)}>Következő</button>
         </nav>}
-      {!allowWriting && field('link') && <Link className="inline-block underline" href={`/shop/${encodeURIComponent(slug)}/reviews`}>Összes értékelés</Link>}
+      {!allowWriting && field('link') && <Link prefetch={false} className="inline-block underline" href={`/shop/${encodeURIComponent(slug)}/reviews`}>Összes értékelés</Link>}
       {allowWriting && <form onSubmit={submit} className="grid gap-2 border-t border-slate-400/30 pt-4">
         <h3 className="font-bold">Saját értékelés</h3>
         {!signedInToken ? <Link className="text-sm underline" href={`/login?returnTo=${encodeURIComponent(`/shop/${slug}/reviews`)}`}>

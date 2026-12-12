@@ -1,8 +1,10 @@
 import { memo, type DragEvent, type KeyboardEvent } from 'react';
+import BuilderVideo from '@/src/components/BuilderVideo';
 import { contrastingText } from '@/src/lib/contrast';
-import { builderImageUrl, builderVideoUrl, builderBlockLabel, type BuilderDevice, type PageBlock } from '@/src/lib/builder-blocks';
+import { builderImageUrl, builderBlockLabel, type BuilderDevice, type PageBlock } from '@/src/lib/builder-blocks';
 import type { BuilderStoreConfig } from '@/src/lib/builder-drafts';
-import { builderImagePresentation, managedBlockStyle, managedCanvasHeight, productGridLayout, resolveBlockDevice } from '@/src/lib/builder-layout';
+import { builderImagePresentation, builderBlockSurface, builderBoxClass, builderBoxSurface, productGridLayout, resolveBlockDevice } from '@/src/lib/builder-layout';
+import StoreReviews from './StoreReviews';
 import { StorefrontTitle } from './StorefrontTitle';
 import BuilderContent from './BuilderContent';
 import { isContentBlock } from '@/src/lib/builder-blocks';
@@ -32,6 +34,8 @@ export const noBuilderSelection: readonly string[] = [];
 interface Props {
   block: PageBlock;
   viewport?: BuilderDevice;
+  storeId: string;
+  storeSlug: string;
   isNested?: boolean;
   isSelected: boolean;
   isTabStop: boolean;
@@ -45,7 +49,7 @@ interface Props {
 
 export const BuilderBlock = memo(function BuilderBlockView({
   block: source, viewport = 'desktop', isNested = false, isSelected, isTabStop, selectedPath, actions, products,
-  config, accentText, canvasTextColor,
+  config, accentText, canvasTextColor, storeId, storeSlug,
 }: Props) {
   const block = resolveBlockDevice(source, viewport);
   const childSelection = selectedPath.length > 1 ? selectedPath.slice(1) : noBuilderSelection;
@@ -55,8 +59,8 @@ export const BuilderBlock = memo(function BuilderBlockView({
   const alignClass = block.styles.textAlign === 'left' ? 'justify-start items-start text-left' : block.styles.textAlign === 'right' ? 'justify-end items-end text-right' : 'justify-center items-center text-center';
 
   const automaticText = bgStyle && bgStyle !== 'transparent' ? contrastingText(bgStyle) : canvasTextColor;
-  const textColorStyle = block.styles.textColor || automaticText;
-  const fontFamilyStyle = block.styles.fontFamily || 'sans-serif';
+  const textColorStyle = block.styles.design?.color || block.styles.textColor || automaticText;
+  const fontFamilyStyle = block.styles.design?.fontFamily || block.styles.fontFamily || 'sans-serif';
 
   return (
     <div
@@ -82,20 +86,18 @@ export const BuilderBlock = memo(function BuilderBlockView({
         if (!touch) event.currentTarget.focus({ preventScroll: true });
         actions.select(block.id, touch);
       }}
-      className={`${isNested ? 'relative m-1 group cursor-pointer transition-colors duration-300 rounded-xl flex flex-col bg-white/5' : 'relative group cursor-pointer transition-colors duration-300 rounded-[2rem] flex flex-col w-full'} ${block.type === 'PRODUCT_GRID' ? '' : 'border-2'} ${isSelected ? 'ring-4 ring-blue-500 shadow-2xl z-20' : 'border-transparent hover:border-white/10'}`}
-      style={{
-        backgroundColor: bgStyle, color: automaticText, overflow: 'hidden',
-        width: block.styles.width || (isNested ? 'auto' : '100%'), maxWidth: isNested ? undefined : '100%', height: block.styles.height || 'auto', minHeight: isNested ? '50px' : '100px',
-        position: block.styles.position || 'relative', left: block.styles.left, top: block.styles.top, margin: block.styles.position === 'absolute' ? '0' : undefined,
-        ...managedBlockStyle(block),
-      }}
+      data-builder-surface={block.styles.design ? true : undefined}
+      data-builder-hover={block.styles.design?.hover}
+      data-builder-animation={block.styles.design?.animation}
+      className={`${isNested ? 'm-1 rounded-xl bg-white/5' : 'rounded-[2rem] w-full'} group cursor-pointer relative flex flex-col ${isSelected ? 'ring-4 ring-blue-500' : 'hover:outline hover:outline-1 hover:-outline-offset-1 hover:outline-white/20'}`}
+      style={builderBlockSurface(block, isNested, automaticText)}
     >
       {block.type === 'HERO' && (
-        <header className={`relative py-12 px-4 sm:px-8 rounded-2xl w-full flex flex-col h-full ${alignClass}`}>
+        <header className={`relative py-12 px-4 sm:px-8 rounded-[2rem] w-full flex flex-col h-full ${alignClass}`}>
           {block.styles.backgroundColor === 'transparent' && <div className="absolute inset-0" style={{ background: `linear-gradient(to bottom right, ${config.secondaryColor}, transparent)` }}></div>}
           <div className="absolute top-0 right-0 w-2/3 h-full blur-[120px] rounded-full opacity-20 pointer-events-none" style={{ backgroundColor: config.primaryColor, color: accentText }}></div>
           <div className="relative z-10 w-full h-full flex flex-col justify-inherit">
-            <StorefrontTitle className="break-words text-3xl md:text-5xl font-black mb-6 leading-[1.1] w-full" title={block.content.title} />
+            <StorefrontTitle className="break-words text-3xl sm:text-5xl lg:text-7xl font-black mb-6 leading-[1.1] w-full" title={block.content.title} />
             <p className="text-xl whitespace-pre-wrap w-full" style={{ color: textColorStyle, fontFamily: fontFamilyStyle }}>{block.content.subtitle}</p>
           </div>
         </header>
@@ -103,7 +105,7 @@ export const BuilderBlock = memo(function BuilderBlockView({
 
       {block.type === 'TEXT' && (
         <div className={`p-8 w-full flex flex-col h-full ${alignClass}`}>
-          <p className="text-lg whitespace-pre-wrap w-full" style={{ fontWeight: block.styles.fontWeight, fontStyle: block.styles.fontStyle, color: textColorStyle, fontFamily: fontFamilyStyle }}>{block.content.text}</p>
+          <p className="text-lg whitespace-pre-wrap w-full" style={{ fontWeight: block.styles.design?.fontWeight ?? block.styles.fontWeight, fontStyle: block.styles.fontStyle, color: textColorStyle, fontFamily: fontFamilyStyle }}>{block.content.text}</p>
         </div>
       )}
 
@@ -112,7 +114,7 @@ export const BuilderBlock = memo(function BuilderBlockView({
            {imageUrl ? (
              <img src={imageUrl} alt="Logo" style={builderImagePresentation(block)} className="h-full w-full object-contain pointer-events-none" />
            ) : (
-             <h2 className="font-black text-4xl tracking-tighter text-white">{block.content.text}</h2>
+             <h2 className="font-black text-4xl tracking-tighter">{block.content.text}</h2>
            )}
         </div>
       )}
@@ -125,9 +127,9 @@ export const BuilderBlock = memo(function BuilderBlockView({
 
       {block.type === 'NAV' && (
         <nav className={`p-6 w-full flex flex-col md:flex-row gap-6 border-b border-white/5 flex-wrap h-full ${alignClass}`}>
-          <div className={`flex gap-8 text-sm font-bold text-gray-400 w-full ${alignClass}`}>
-             {(block.content.links || []).map((link: any, index: number) => (
-               <span key={link.id} className={index === 0 ? "text-white transition" : "hover:text-white transition"}>{link.text}</span>
+          <div data-builder-gap className={`flex flex-wrap gap-3 text-sm font-bold w-full ${alignClass}`}>
+             {(block.content.links || []).map(link => (
+               <span key={link.id} className="inline-flex min-h-11 items-center rounded-md px-2">{link.text}</span>
              ))}
           </div>
         </nav>
@@ -136,12 +138,12 @@ export const BuilderBlock = memo(function BuilderBlockView({
       {block.type === 'EMPTY_BOX' && (
         <div
           data-builder-dropbox
-          style={{ minHeight: managedCanvasHeight(block.children ?? [], viewport) }}
-          className="w-full h-full p-6 rounded-[2rem] transition-colors relative border border-dashed border-white/20 data-[drag-over]:bg-blue-500/20 data-[drag-over]:border-transparent data-[drag-over]:outline-2 data-[drag-over]:outline-offset-[-2px] data-[drag-over]:outline-dashed data-[drag-over]:outline-blue-400"
+          style={builderBoxSurface(block, viewport)}
+          className={`${builderBoxClass} outline outline-1 -outline-offset-1 outline-dashed outline-white/20 data-[drag-over]:bg-blue-500/20 data-[drag-over]:outline-2 data-[drag-over]:outline-blue-400`}
           onDrop={(e) => actions.drop(e, block.id)}
         >
           {(!block.children || block.children.length === 0) && (
-            <p className="text-blue-500 font-mono text-sm opacity-50 w-full text-center mt-10 pointer-events-none">Húzz ide Képet, Szöveget vagy Gombot!</p>
+            <p className="absolute inset-x-0 top-8 text-blue-500 font-mono text-sm opacity-50 text-center pointer-events-none">Húzz ide Képet, Szöveget vagy Gombot!</p>
           )}
           {block.children?.map(child => {
             const onSelectedPath = child.id === selectedPath[0];
@@ -149,7 +151,7 @@ export const BuilderBlock = memo(function BuilderBlockView({
               isSelected={onSelectedPath && selectedPath.length === 1}
               isTabStop={onSelectedPath && selectedPath.length === 1}
               selectedPath={onSelectedPath ? childSelection : noBuilderSelection}
-              actions={actions} products={products} config={config}
+              actions={actions} products={products} config={config} storeId={storeId} storeSlug={storeSlug}
               accentText={accentText} canvasTextColor={canvasTextColor} />;
           })}
         </div>
@@ -159,7 +161,7 @@ export const BuilderBlock = memo(function BuilderBlockView({
         <div className={grid.container} style={{ fontFamily: fontFamilyStyle }}>
           <h3 className={grid.title}>{block.content.title}</h3>
           <div className={grid.marker} style={{ backgroundColor: config.primaryColor, color: accentText }}></div>
-          <div className={grid.cards + ' pointer-events-none'}>
+          <div data-builder-gap className={grid.cards + ' pointer-events-none'}>
             {(() => {
               const selectedIds = new Set(block.content.productIds);
               if (selectedIds.size === 0) return <p className={grid.empty}>Nincs megjeleníthető termék.</p>;
@@ -216,18 +218,16 @@ export const BuilderBlock = memo(function BuilderBlockView({
         </div>
       )}
 
-      {block.type === 'VIDEO' && <div className="p-4">
-        {builderVideoUrl(block.content.url) ? (
-          <video className="mx-auto max-h-80 max-w-full pointer-events-none" preload="none" aria-label={block.content.caption || 'Videó'} />
-        ) : <p className="text-sm">Adj meg egy közvetlen videó URL-t.</p>}
-        {block.content.caption && <p className="mt-2 text-sm">{block.content.caption}</p>}
-      </div>}
-      {block.type === 'REVIEWS' && <div className="p-4">
-        <p className="font-bold">{block.content.title || 'Vásárlói értékelések'}</p>
-        <p className="text-sm">A publikált oldalon a bolt értékelései jelennek meg.</p>
+      {block.type === 'VIDEO' && <BuilderVideo content={block.content} editing />}
+
+      {block.type === 'REVIEWS' && <div inert>
+        <StoreReviews storeId={isSelected ? storeId : ''} slug={storeSlug} preview
+          mode={block.content.reviewMode} products={block.content.productIds}
+          selected={block.content.reviewIds} options={block.content.reviewOptions}
+          columns={block.content.columns} heading={block.content.title} />
       </div>}
 
-      {isContentBlock(block.type) && <BuilderContent block={block} editing />}
+      {isContentBlock(block.type) && <BuilderContent block={block} editing store={{ id: storeId, slug: storeSlug }} />}
 
       {!block.styles.sizeLocked && <BuilderResizeHandle blockId={block.id} horizontal={true} nested={isNested} selected={isSelected} lockAspectRatio={block.styles.lockAspectRatio} onCommit={actions.resizeEnd} />}
     </div>

@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { normalizeBuilderDesign, type BuilderDesign } from './builder-design.ts';
 
 const paletteLabels = {
   HERO: 'Főcím',
@@ -50,6 +51,7 @@ export type ReviewDisplayField = 'average' | 'distribution' | 'count' | 'author'
 export type BuilderReviewOptions = {
   layout?: 'grid' | 'vertical' | 'horizontal';
   limit?: number;
+  cardWidth?: number;
   stars?: number[];
   sort?: 'newest' | 'oldest' | 'highest' | 'lowest';
   filters?: boolean;
@@ -64,6 +66,8 @@ interface BlockContent extends Record<string, unknown> {
   text?: string;
   url?: string;
   caption?: string;
+  poster?: string;
+  captions?: string;
   links?: BuilderLink[];
   link1?: string;
   link2?: string;
@@ -84,8 +88,10 @@ export type BuilderDevice = 'desktop' | 'tablet' | 'mobile';
 export type BuilderDeviceStyles = Pick<CSSProperties, 'left' | 'top' | 'width' | 'height' | 'textAlign'> & { hidden?: boolean };
 
 interface BlockStyles extends CSSProperties {
+  design?: BuilderDesign;
   textColor?: string;
   layoutMode?: 'flow' | 'free';
+  flowSize?: { width: string | null; height: string | null };
   hidden?: boolean;
   positionLocked?: boolean;
   sizeLocked?: boolean;
@@ -114,15 +120,26 @@ function record(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 
+export function flowSizeValue(value: unknown): string | null {
+  if (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 20000) return `${value}px`;
+  return typeof value === 'string' &&
+    /^(auto|min-content|max-content|fit-content|\d{1,5}(?:\.\d{1,3})?(?:px|%|vw|vh|em|rem))$/.test(value) ? value : null;
+}
+
 function normalizeBlock(id: string, type: string, config: unknown, depth: number): PageBlock {
   const original = record(config);
   const content: BlockContent = { ...record(original.content) };
   const styles: BlockStyles = { ...record(original.styles) };
-  for (const field of ['title', 'subtitle', 'text', 'url', 'caption', 'targetPageId', 'itemsText', 'deadline', 'promotionLink'] as const) {
+  for (const field of ['title', 'subtitle', 'text', 'url', 'caption', 'poster', 'captions', 'targetPageId', 'itemsText', 'deadline', 'promotionLink'] as const) {
     if (content[field] != null && typeof content[field] !== 'string') delete content[field];
   }
   for (const field of ['backgroundColor', 'textColor', 'fontFamily', 'fontStyle', 'fontWeight', 'width', 'height', 'left', 'top', 'position', 'textAlign'] as const) {
     if (styles[field] != null && !['string', 'number'].includes(typeof styles[field])) delete styles[field];
+  }
+  if (styles.design !== undefined) styles.design = normalizeBuilderDesign(styles.design);
+  if (styles.flowSize) {
+    const size = record(styles.flowSize);
+    styles.flowSize = { width: flowSizeValue(size.width), height: flowSizeValue(size.height) };
   }
   if (styles.layoutMode !== 'flow' && styles.layoutMode !== 'free') delete styles.layoutMode;
   if (styles.zIndex != null && !Number.isSafeInteger(styles.zIndex)) delete styles.zIndex;
@@ -159,6 +176,8 @@ function normalizeBlock(id: string, type: string, config: unknown, depth: number
       if (candidate.layout === 'grid' || candidate.layout === 'vertical' || candidate.layout === 'horizontal') opts.layout = candidate.layout;
       if (candidate.sort === 'newest' || candidate.sort === 'oldest' || candidate.sort === 'highest' || candidate.sort === 'lowest') opts.sort = candidate.sort;
       if (typeof candidate.limit === 'number' && Number.isInteger(candidate.limit) && candidate.limit >= 1 && candidate.limit <= 40) opts.limit = candidate.limit;
+      if (typeof candidate.cardWidth === 'number' && Number.isInteger(candidate.cardWidth) &&
+          candidate.cardWidth >= 120 && candidate.cardWidth <= 800) opts.cardWidth = candidate.cardWidth;
       if (Array.isArray(candidate.stars)) opts.stars = (candidate.stars as unknown[]).filter((value): value is number =>
         typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 5).slice(0, 5);
       if (typeof candidate.filters === 'boolean') opts.filters = candidate.filters;
@@ -251,11 +270,14 @@ export function syncBlockDimensions(
   return changed ? updated : blocks;
 }
 
-export function builderVideoUrl(value: unknown): string | undefined {
-  if (typeof value !== 'string' || /[\u0000-\u001f\u007f]/.test(value.trim())) return undefined;
+export function builderVideoAssetUrl(value: unknown, extension: RegExp): string | undefined {
+  if (typeof value !== 'string' || value.length > 2048 || /[\u0000-\u001f\u007f]/.test(value.trim())) return undefined;
   try {
     const url = new URL(value.trim());
-    if (url.protocol === 'https:' && !url.username && !url.password && /\.(mp4|webm|ogg)$/i.test(url.pathname))
-      return url.href;
-  } catch { /* Older and invalid video data remains saved without loading a media source. */ }
+    if (url.protocol === 'https:' && !url.username && !url.password && extension.test(url.pathname)) return url.href;
+  } catch { /* Invalid older data remains inert. */ }
+}
+
+export function builderVideoUrl(value: unknown): string | undefined {
+  return builderVideoAssetUrl(value, /\.(mp4|webm|ogv|ogg)$/i);
 }

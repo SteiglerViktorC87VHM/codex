@@ -17,6 +17,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Component } from './entities/component.entity';
 import { EntityManager, Repository } from 'typeorm';
 import { Page } from '../page/entities/page.entity';
+import { validateBuilderDesign } from './builder-design';
+import { validateBuilderVideo } from './builder-video';
 import { PageService } from '../page/page.service'; // Behozzuk a PageService-t!
 import {
   assertBuilderRevision,
@@ -76,6 +78,7 @@ export class ComponentService {
 
   private validateComponentTree(
     config: unknown,
+    type: string,
     depth = 0,
   ): asserts config is Record<string, unknown> {
     if (
@@ -94,6 +97,8 @@ export class ComponentService {
       typeof config.styles === 'object'
     ) {
       const styles = config.styles;
+      if ('design' in styles) validateBuilderDesign(styles.design);
+      if ('flowSize' in styles) this.validateFlowSize(styles.flowSize);
       if (
         ('layerName' in styles &&
           (typeof styles.layerName !== 'string' ||
@@ -134,6 +139,7 @@ export class ComponentService {
       config.content &&
       typeof config.content === 'object'
     ) {
+      if (type === 'VIDEO') validateBuilderVideo(config.content);
       if ('reviewOptions' in config.content)
         this.validateReviewOptions(config.content.reviewOptions);
       const entries: unknown = Reflect.get(config.content, 'itemsText');
@@ -216,7 +222,7 @@ export class ComponentService {
       ) {
         throw new BadRequestException('Érvénytelen beágyazott komponens!');
       }
-      this.validateComponentTree(child, depth + 1);
+      this.validateComponentTree(child, child.type, depth + 1);
     }
   }
 
@@ -253,6 +259,15 @@ export class ComponentService {
             !Number.isInteger(setting) ||
             setting < 1 ||
             setting > 40
+          )
+            throw invalid();
+          break;
+        case 'cardWidth':
+          if (
+            typeof setting !== 'number' ||
+            !Number.isInteger(setting) ||
+            setting < 120 ||
+            setting > 800
           )
             throw invalid();
           break;
@@ -300,6 +315,26 @@ export class ComponentService {
           throw invalid();
       }
     }
+  }
+
+  private validateFlowSize(value: unknown) {
+    const validSize = (input: unknown) =>
+      input === null ||
+      (typeof input === 'string' &&
+        /^(auto|min-content|max-content|fit-content|\d{1,5}(?:\.\d{1,3})?(?:px|%|vw|vh|em|rem))$/.test(
+          input,
+        ));
+    if (
+      !value ||
+      typeof value !== 'object' ||
+      Array.isArray(value) ||
+      Object.keys(value).length !== 2 ||
+      !('width' in value) ||
+      !('height' in value) ||
+      !validSize(value.width) ||
+      !validSize(value.height)
+    )
+      throw new BadRequestException('Érvénytelen strukturált méret.');
   }
 
   private validateResponsiveStyles(value: unknown) {
@@ -382,7 +417,7 @@ export class ComponentService {
       ) {
         throw new BadRequestException('Érvénytelen komponensbeállítás!');
       }
-      this.validateComponentTree(config);
+      this.validateComponentTree(config, component.type);
       return { type: component.type, order, pageId, config };
     });
   }
@@ -529,7 +564,10 @@ export class ComponentService {
   ) {
     await this.assertCanEditPage(createComponentDto.pageId, user);
 
-    this.validateComponentTree(createComponentDto.config);
+    this.validateComponentTree(
+      createComponentDto.config,
+      createComponentDto.type,
+    );
     const savedComponent =
       await this.componentRepository.save(createComponentDto);
     await this.cacheManager.del(`/component/page/${savedComponent.pageId}`);
@@ -560,7 +598,10 @@ export class ComponentService {
     }
 
     if (updateComponentDto.config !== undefined)
-      this.validateComponentTree(updateComponentDto.config);
+      this.validateComponentTree(
+        updateComponentDto.config,
+        updateComponentDto.type ?? component.type,
+      );
     await this.componentRepository.update(id, updateComponentDto);
     await this.cacheManager.del(`/component/page/${component.pageId}`);
     if (targetPageId !== undefined && targetPageId !== component.pageId) {

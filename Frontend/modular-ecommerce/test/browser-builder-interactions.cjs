@@ -1,5 +1,7 @@
 const assert = require('node:assert/strict');
-const { launchBrowser } = require('./browser-engine.cjs');
+const { readFile } = require('node:fs/promises');
+const { join } = require('node:path');
+const { launchBrowser, reportBrowserFailure } = require('./browser-engine.cjs');
 
 const web = new URL(process.env.SMOKE_WEB_URL || 'http://127.0.0.1:3001');
 const api = new URL(process.env.SMOKE_API_URL || 'http://127.0.0.1:3000');
@@ -30,6 +32,7 @@ async function run() {
     let rows = [{ id: 'intro', type: 'TEXT', config: { content: { text: 'Bevezető' } } }];
     let revision = 1;
     let reviewPosted = false;
+    const checkoutAttempts = [];
     const productId = '93eaaf9a-b209-4d63-91d1-54a9c5e66160';
     const reviews = [{ id: 'existing-review', productId, productName: 'Próba termék', authorName: 'Próba Anna',
       rating: 5, title: 'Eredeti vélemény', isVerifiedPurchase: true }];
@@ -38,13 +41,25 @@ async function run() {
       'access-control-allow-methods': 'GET, POST, PUT, PATCH, OPTIONS',
       'access-control-allow-headers': 'authorization, content-type, x-builder-revision',
     };
-    const token = role => `fixture.${Buffer.from(JSON.stringify({ role, sub: 'fixture-owner' })).toString('base64url')}.fixture`;
+    const token = (role, sub = 'fixture-owner') => `fixture.${Buffer.from(JSON.stringify({ role, sub })).toString('base64url')}.fixture`;
     await context.addInitScript(value => {
       if (!localStorage.getItem('token')) localStorage.setItem('token', value);
     }, token('store_owner'));
+    const mediaOrigin = 'https://video.example.test';
+    const videoFixture = await readFile(join(__dirname, 'fixtures', 'builder-video.webm'));
     await context.route(url => url.origin !== web.origin, async route => {
       const req = route.request();
       const url = new URL(req.url());
+      if (url.origin === mediaOrigin) {
+        const headers = { 'access-control-allow-origin': web.origin };
+        if (url.pathname === '/demo.webm') return route.fulfill({ contentType: 'video/webm', headers, body: videoFixture });
+        if (url.pathname === '/cover.png') return route.fulfill({
+          contentType: 'image/png', headers, body: Buffer.from(pngFixtures[2].split(',')[1], 'base64'),
+        });
+        if (url.pathname === '/subtitles.vtt') return route.fulfill({
+          contentType: 'text/vtt', headers, body: 'WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nSzintetikus videó\n',
+        });
+      }
       if (url.origin !== api.origin) return route.abort();
       if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
       let json;
@@ -69,6 +84,10 @@ async function run() {
         canSend: true, cooldownDays: 7, remainingDays: 0, totalCustomersCount: 2, eligibleCustomersCount: 1,
       };
       else if (url.pathname === '/notifications/store/builder-fixture/marketing' && req.method() === 'POST') json = { success: true, count: 1 };
+      else if (url.pathname === '/user/fixture-next') json = { fullName: 'Próba Béla', email: 'bela@example.test' };
+      else if (url.pathname === '/product/store/builder-fixture/builder-options') json = {
+        items: [{ id: productId, name: 'Próba termék' }], total: 1,
+      };
       else if (url.pathname === '/user/fixture-owner') json = {
         fullName: 'Próba Anna', email: 'anna@example.test', phone: '+3612345678', zip: '0123', city: 'Pécs', address: 'Próba utca 5',
       };
@@ -89,6 +108,19 @@ async function run() {
         reviews.unshift({ id: 'new-review', productId, productName: 'Próba termék', authorName: 'Próba vásárló', ...req.postDataJSON() });
         reviewPosted = true;
         json = reviews[0];
+      }
+      else if (url.pathname === '/reviews/new-review' && req.method() === 'PATCH') {
+        Object.assign(reviews[0], req.postDataJSON());
+        json = reviews[0];
+      } else if (url.pathname === '/reviews/new-review' && req.method() === 'DELETE') {
+        reviews.shift();
+        reviewPosted = false;
+        json = { success: true };
+      }
+      else if (url.pathname === '/order' && req.method() === 'POST') {
+        checkoutAttempts.push(req.postDataJSON());
+        if (checkoutAttempts.length === 1) return route.abort();
+        return route.fulfill({ status: 503, headers: cors, json: { message: 'Ideiglenesen nem elérhető.' } });
       }
       else if (url.pathname === '/order/order-fixture') json = {
         id: 'order-fixture', store, items: [], status: 'DELIVERED', total: 2500, created_at: '2026-01-01',
@@ -138,6 +170,12 @@ async function run() {
     await page.keyboard.press('Escape');
     await page.keyboard.press('Delete');
     assert.equal(await text.count(), 2);
+    await page.keyboard.press('Control+z');
+    await text.nth(1).waitFor({ state: 'detached' });
+    await text.click();
+    await page.keyboard.press('Control+c');
+    await page.keyboard.press('Control+v');
+    await text.nth(1).waitFor();
     await page.keyboard.press('Control+z');
     await text.nth(1).waitFor({ state: 'detached' });
 
@@ -194,15 +232,18 @@ async function run() {
     await page.mouse.move(source.x + 105, source.y + 25, { steps: 10 });
     await page.mouse.move(source.x + 106, source.y + 25);
     await page.mouse.up();
+    const movedTextId = await text.getAttribute('id');
+    await page.waitForFunction(({ id, left }) => document.getElementById(id)?.offsetLeft > left,
+      { id: movedTextId, left: previousPosition.left });
     const movedPosition = await text.evaluate(node => ({ left: node.offsetLeft, top: node.offsetTop }));
     assert.ok(movedPosition.left > previousPosition.left,
       `Free positioning responds to a mouse drag: ${JSON.stringify({ previousPosition, movedPosition, source })}`);
     await page.getByRole('spinbutton', { name: 'X (px)' }).fill('67');
-    assert.equal(await text.evaluate(node => node.offsetLeft), 67);
+    await page.waitForFunction(id => document.getElementById(id)?.offsetLeft === 67, movedTextId);
     await page.getByRole('button', { name: 'Háttérbe', exact: true }).click();
-    assert.equal(await text.evaluate(node => getComputedStyle(node).zIndex), '-1');
+    await page.waitForFunction(id => getComputedStyle(document.getElementById(id)).zIndex === '-1', movedTextId);
     await page.getByRole('button', { name: 'Előtérbe', exact: true }).click();
-    assert.equal(await text.evaluate(node => getComputedStyle(node).zIndex), '1');
+    await page.waitForFunction(id => getComputedStyle(document.getElementById(id)).zIndex === '1', movedTextId);
 
     await page.getByLabel('Réteg neve', { exact: true }).fill('Rögzített bemutatkozás');
     await page.getByRole('checkbox', { name: 'Pozíció zárolása' }).check();
@@ -223,8 +264,10 @@ async function run() {
     await device.selectOption('mobile');
     await page.getByRole('spinbutton', { name: 'Eszköz X koordinátája' }).fill('24');
     await page.getByRole('spinbutton', { name: 'Eszköz szélessége' }).fill('180');
-    assert.equal(await text.evaluate(node => node.offsetLeft), 24);
-    assert.equal(await text.evaluate(node => node.offsetWidth), 180);
+    await page.waitForFunction(id => {
+      const node = document.getElementById(id);
+      return node?.offsetLeft === 24 && node.offsetWidth === 180;
+    }, movedTextId);
     await device.selectOption('tablet');
     await page.getByLabel('Eszköz láthatósága', { exact: true }).selectOption('true');
     await text.waitFor({ state: 'hidden' });
@@ -317,25 +360,78 @@ async function run() {
     const reviewBlock = canvas.locator('[data-block-type=REVIEWS]');
     await reviewBlock.press('Enter');
     await page.getByLabel('Értékelésblokk címe').fill('Bolt véleményei');
+    const configuredProduct = page.getByRole('checkbox', { name: 'Próba termék', exact: true });
+    const scopedReviews = page.waitForRequest(request => new URL(request.url()).searchParams.get('products') === productId);
+    await configuredProduct.check();
+    await scopedReviews;
+    assert.equal(await configuredProduct.isChecked(), true);
     await page.getByText('Értékelések megjelenítése', { exact: true }).click();
     await page.getByLabel('Értékelések elrendezése', { exact: true }).selectOption('horizontal');
     await page.getByLabel('Értékelések száma oldalanként').fill('1');
     await page.getByRole('checkbox', { name: '5 csillag', exact: true }).check();
     await page.getByRole('checkbox', { name: 'Átlag', exact: true }).check();
     await page.getByRole('checkbox', { name: 'Nyilvános név', exact: true }).uncheck();
+    await page.getByText('Tipográfia', { exact: true }).click();
+    await page.getByLabel('Betűméret', { exact: true }).fill('19');
+    await page.getByLabel('Sormagasság', { exact: true }).fill('28');
+    await page.getByText('Háttér, keret és hatások', { exact: true }).click();
+    await page.getByLabel('Lekerekítés', { exact: true }).fill('13');
+    await page.getByLabel('Keretvastagság', { exact: true }).fill('2');
+    await page.getByLabel('Árnyék', { exact: true }).selectOption('small');
+    await page.getByText('Méretek és térközök', { exact: true }).click();
+    await page.getByLabel('Felső belső térköz', { exact: true }).fill('14');
+    await page.getByLabel('Maximum szélesség', { exact: true }).fill('300');
+    const readDesign = block => block.evaluate(node => {
+      const surface = getComputedStyle(node);
+      const title = getComputedStyle(node.querySelector('h2, p'));
+      return [surface.maxWidth, surface.paddingTop, surface.borderRadius, surface.borderTopWidth, title.fontSize, title.lineHeight];
+    });
+    const design = await readDesign(reviewBlock);
+    assert.deepEqual(design.slice(1), ['14px', '13px', '2px', '19px', '28px']);
+
     await page.getByRole('button', { name: 'Blokkok', exact: false }).click();
     await palette.getByRole('button', { name: 'Videó', exact: true }).click();
     await canvas.locator('[data-block-type=VIDEO]').press('Enter');
     await page.getByLabel('Közvetlen HTTPS-videó URL (MP4, WebM vagy Ogg)').fill('https://video.example.test/demo.webm');
     await page.getByLabel('Videó felirata').fill('Próba videó');
+    await page.getByLabel('Videó borítóképének HTTPS-címe').fill(mediaOrigin + '/cover.png');
+    await page.getByLabel('Magyar WebVTT-felirat HTTPS-címe').fill(mediaOrigin + '/subtitles.vtt');
+    await page.getByText('Videó előnézete', { exact: true }).click();
+    const videoPreview = page.locator('details[open] video');
+    const playVideo = async player => {
+      await player.evaluate(async video => {
+        video.muted = true;
+        await video.play();
+      });
+      await page.waitForFunction(() => Array.from(document.querySelectorAll('video')).some(video => video.currentTime > .1));
+      assert.equal(await player.evaluate(video => video.videoWidth), 64);
+      await player.evaluate(video => video.pause());
+    };
+    await playVideo(videoPreview);
     await page.getByRole('button', { name: 'MENTÉS ADATBÁZISBA' }).click();
     await page.getByRole('status').filter({ hasText: 'sikeresen mentve' }).waitFor();
     await shop();
     await page.getByRole('heading', { name: 'Bolt véleményei', exact: true }).waitFor();
     const publicReviews = page.locator('[data-storefront-block="REVIEWS"]');
     await publicReviews.getByText('Átlag: 5 / 5', { exact: true }).waitFor();
+    assert.deepEqual(await readDesign(publicReviews), design);
     assert.equal(await publicReviews.getByText('Próba Anna', { exact: true }).count(), 0);
-    assert.equal(await page.locator('video').getAttribute('src'), 'https://video.example.test/demo.webm');
+    const storefrontVideo = page.locator('video');
+    assert.equal(await storefrontVideo.getAttribute('src'), mediaOrigin + '/demo.webm');
+    assert.equal(await storefrontVideo.getAttribute('poster'), mediaOrigin + '/cover.png');
+    assert.equal(await storefrontVideo.locator('track').getAttribute('src'), mediaOrigin + '/subtitles.vtt');
+    await playVideo(storefrontVideo);
+    const caption = await storefrontVideo.evaluate(async video => {
+      const track = video.querySelector('track');
+      const loaded = new Promise((resolve, reject) => {
+        track.addEventListener('load', resolve, { once: true });
+        track.addEventListener('error', reject, { once: true });
+      });
+      track.track.mode = 'showing';
+      if (track.readyState !== 2) await loaded;
+      return track.track.cues[0]?.text;
+    });
+    assert.equal(caption, 'Szintetikus videó');
     await page.getByRole('link', { name: 'Értékelések', exact: true }).click();
     await page.getByText('Eredeti vélemény', { exact: true }).waitFor();
     await page.getByText('Átlag: 5 / 5 · 1 értékelés', { exact: true }).waitFor();
@@ -352,7 +448,20 @@ async function run() {
     await page.getByRole('button', { name: 'Értékelés elküldése' }).click();
     await page.getByText('Új szintetikus értékelés', { exact: true }).waitFor();
     assert.equal(reviewPosted, true);
+    const ownProduct = page.getByLabel('Értékelhető termék', { exact: true });
+    await ownProduct.selectOption(productId);
+    await page.getByLabel('Cím', { exact: true }).fill('Javított szintetikus értékelés');
+    await page.getByRole('button', { name: 'Módosítás mentése' }).click();
+    await page.getByText('Javított szintetikus értékelés', { exact: true }).waitFor();
+    await ownProduct.selectOption(productId);
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: 'Saját értékelés törlése' }).click();
+    await page.getByText('Az értékelésedet töröltük.', { exact: true }).waitFor();
+    assert.equal(reviewPosted, false);
 
+    await page.evaluate(id => localStorage.setItem('cart_builder-fixture', JSON.stringify([
+      { product: { id, name: 'Próba termék', price: 2500 }, quantity: 1 },
+    ])), productId);
     await page.goto(new URL('/shop/builder-fixture/checkout', web).href);
     const recipient = page.getByRole('textbox', { name: 'Név', exact: true });
     await recipient.waitFor();
@@ -360,6 +469,25 @@ async function run() {
     await recipient.fill('Másik név');
     assert.equal(await recipient.inputValue(), 'Másik név');
     assert.equal(await page.getByRole('textbox', { name: 'Irányítószám', exact: true }).inputValue(), '0123');
+    await page.getByRole('button', { name: 'Utánvét', exact: true }).click();
+    const checkout = page.getByRole('button', { name: /^Fizetés •/ });
+    await checkout.click();
+    await page.getByText('Megszakadt a kapcsolat. Próbáld újra ugyanazokkal az adatokkal.').waitFor();
+    assert.equal(await recipient.inputValue(), 'Másik név');
+    await checkout.click();
+    await page.getByRole('alert').filter({ hasText: /rendelés|elérhető/ }).waitFor();
+    assert.equal(await recipient.inputValue(), 'Másik név');
+    assert.equal(await page.locator('input[name=email]').inputValue(), 'anna@example.test');
+    assert.equal(checkoutAttempts.length, 2);
+    assert.deepEqual(checkoutAttempts[0], checkoutAttempts[1]);
+    const otherTab = await context.newPage();
+    await otherTab.goto(web.href);
+    await otherTab.evaluate(value => localStorage.setItem('token', value), token('user', 'fixture-next'));
+    await page.waitForFunction(() => document.querySelector('input[name=name]')?.value === 'Próba Béla');
+    assert.equal(await page.getByRole('textbox', { name: 'Irányítószám', exact: true }).inputValue(), '');
+    assert.equal(await page.locator('input[name=email]').inputValue(), 'bela@example.test');
+    await otherTab.evaluate(value => localStorage.setItem('token', value), token('ADMIN'));
+    await otherTab.close();
     await page.goto(new URL('/stores/builder-fixture/marketing', web).href);
     await page.getByText('Jogosult címzettek:', { exact: false }).waitFor();
     await page.locator('textarea').fill('Szintetikus üzenet a próba címzettnek.');
@@ -437,4 +565,8 @@ async function run() {
   } finally { await browser.close(); }
 }
 
-run().catch(error => { console.error(error); process.exitCode = 1; });
+run().catch(error => {
+  reportBrowserFailure('builder-interactions', error);
+  console.error(error);
+  process.exitCode = 1;
+});

@@ -37,3 +37,24 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* Only explicitly configured properties override the component defaults. */
+:where([data-builder-surface]) :is(h1, h2, h3, h4, p, a, button, summary, label):not([data-builder-control]) {
+  color: var(--builder-color, revert-layer);
+  font-family: var(--builder-font, revert-layer);
+  font-size: var(--builder-font-size, revert-layer);
+  font-weight: var(--builder-font-weight, revert-layer);
+  line-height: var(--builder-line-height, revert-layer);
+  letter-spacing: var(--builder-letter-spacing, revert-layer);
+}
+
+[data-builder-hover="brighten"]:is(:hover, :focus-within) { filter: brightness(1.12); }
+[data-builder-hover="darken"]:is(:hover, :focus-within) { filter: brightness(.9); }
+@media (prefers-reduced-motion: no-preference) {
+  [data-builder-animation="fade"] { animation: builder-fade-in .25s ease-out; }
+  @keyframes builder-fade-in { from { opacity: 0; } }
+}
+
+[data-builder-surface] :where([data-builder-gap]) {
+  gap: var(--builder-gap, revert-layer);
+}

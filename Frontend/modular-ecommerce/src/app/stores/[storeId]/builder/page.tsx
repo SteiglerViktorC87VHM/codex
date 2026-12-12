@@ -1,11 +1,13 @@
 'use client';
+import BuilderVideo from '@/src/components/BuilderVideo';
+import BuilderDesignSettings from '@/src/components/BuilderDesignSettings';
 import { contrastingText } from "@/src/lib/contrast";
 import { API_URL } from "../../../../lib/api-base";
 import { BuilderBlock, noBuilderSelection, type BuilderBlockActions, type BuilderPreviewProduct } from "@/src/components/BuilderBlock";
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useParams } from 'next/navigation';
 import ForbiddenAccess from '../../../../components/ForbiddenAccess';
-import { blockToComponentPayload, builderBlockLabel, componentToBlock, contentBlockTypes, isBuilderBlockType, isContentBlock, syncBlockDimensions } from '@/src/lib/builder-blocks';
+import { blockToComponentPayload, builderBlockLabel, componentToBlock, contentBlockTypes, flowSizeValue, isBuilderBlockType, isContentBlock, syncBlockDimensions } from '@/src/lib/builder-blocks';
 import { useStoreReviews } from '@/src/components/StoreReviews';
 import { blockPlacement, builderPixels, layerOf, managedCanvasHeight, reorderLayers } from '@/src/lib/builder-layout';
 import type { BuilderBlockType, BuilderDevice, BuilderDeviceStyles, BuilderReviewOptions, ReviewDisplayField, PageBlock, StoredComponent } from '@/src/lib/builder-blocks';
@@ -815,9 +817,13 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     return undefined;
   }
 
-  const insertInContainer = (blocks: PageBlock[], parentId: string, child: PageBlock): PageBlock[] =>
-    editSiblings(blocks, parentId, (items, index) => items.map((item, position) =>
-      position === index ? { ...item, children: [...(item.children ?? []), child] } : item));
+  const insertInContainer = (blocks: PageBlock[], parentId: string, child: PageBlock, before?: string): PageBlock[] =>
+    editSiblings(blocks, parentId, (items, index) => {
+      const parent = items[index];
+      const children = parent.children ?? [];
+      const position = children.findIndex(item => item.id === before);
+      return items.with(index, { ...parent, children: children.toSpliced(position < 0 ? children.length : position, 0, child) });
+    });
 
   const snapped = (position: number) => Math.round(position / (snap ? 8 : 1)) * (snap ? 8 : 1);
 
@@ -830,18 +836,6 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     const existingBlockId = e.dataTransfer.getData('existingBlockId');
 
     const syncedBlocks = syncBlockDimensions(pageBlocks, readBlockDimensions);
-    let dropLeft = 0; let dropTop = 0;
-
-    if (parentId) {
-      const el = document.getElementById(parentId);
-      if (el) {
-        const rect = el.getBoundingClientRect();
-        const offsetX = parseFloat(e.dataTransfer.getData('offsetX') || '0');
-        const offsetY = parseFloat(e.dataTransfer.getData('offsetY') || '0');
-        dropLeft = e.clientX - rect.left - offsetX; dropTop = e.clientY - rect.top - offsetY;
-        if (dropLeft < 0) dropLeft = 0; if (dropTop < 0) dropTop = 0;
-      }
-    }
 
     if (existingBlockId) {
       const block = findBlockById(syncedBlocks, existingBlockId);
@@ -850,10 +844,40 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         items.filter((_, position) => position !== index));
       if (parentId) {
         if (findBlockById(remaining, parentId)?.type !== 'EMPTY_BOX') return;
-        const styles = block.styles.layoutMode === 'flow'
-          ? { ...block.styles, position: 'relative' as const, left: undefined, top: undefined, margin: undefined }
-          : { ...block.styles, position: 'absolute' as const, left: `${snapped(dropLeft)}px`, top: `${snapped(dropTop)}px`, margin: '0' };
-        setPageBlocks(insertInContainer(remaining, parentId, { ...block, styles }));
+        const target = findBlockById(remaining, parentId);
+        if (!target || target.type !== 'EMPTY_BOX') return;
+        const sameParent = findBlockById(syncedBlocks, parentId)?.children?.some(item => item.id === existingBlockId);
+        const area = e.currentTarget.getBoundingClientRect();
+        const offset = (axis: string) => Number(e.dataTransfer.getData(axis)) || 0;
+        const left = `${Math.max(0, snapped(e.clientX - area.left - offset('offsetX')))}px`;
+        const top = `${Math.max(0, snapped(e.clientY - area.top - offset('offsetY')))}px`;
+        const free = blockPlacement(block, !syncedBlocks.some(item => item.id === block.id)) === 'free';
+        if (free && viewport !== 'desktop') {
+          if (!sameParent) return;
+          const responsive = block.styles.responsive ?? {};
+          const styles = { ...block.styles,
+            responsive: { ...responsive, [viewport]: { ...responsive[viewport], left, top } },
+          };
+          setPageBlocks(editSiblings(syncedBlocks, existingBlockId, (items, index) => items.with(index, { ...block, styles })));
+          return;
+        }
+        if (free && sameParent) {
+          const styles = { ...block.styles, left, top };
+          setPageBlocks(editSiblings(syncedBlocks, existingBlockId, (items, index) => items.with(index, { ...block, styles })));
+          return;
+        }
+        const styles = free
+          ? { ...block.styles, layoutMode: 'free' as const, position: 'absolute' as const, left, top, margin: '0' }
+          : { ...block.styles, layoutMode: 'flow' as const, position: 'relative' as const, left: undefined, top: undefined, margin: undefined };
+        const targetBlock = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-block-type]') : null;
+        const sibling = targetBlock?.parentElement === e.currentTarget ? targetBlock : null;
+        const siblings = target.children ?? [];
+        const targetIndex = siblings.findIndex(item => item.id === sibling?.id);
+        const bounds = sibling?.getBoundingClientRect();
+        const before = !free && bounds && targetIndex >= 0
+          ? siblings[targetIndex + Number(e.clientY >= bounds.top + bounds.height / 2)]?.id
+          : undefined;
+        setPageBlocks(insertInContainer(remaining, parentId, { ...block, styles }, before));
       } else {
         if (block.styles.layoutMode === 'free') {
           const root = canvas.current?.querySelector('[data-builder-root]')?.getBoundingClientRect();
@@ -886,18 +910,17 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
       return;
     }
     
-    if (isBuilderBlockType(blockType)) addBlock(blockType, syncedBlocks, parentId, dropLeft, dropTop);
+    if (isBuilderBlockType(blockType)) addBlock(blockType, syncedBlocks, parentId);
   };
 
   const newBlockId = () => `block-${Date.now()}-${blockSequence.current++}`;
 
-  const addBlock = (blockType: BuilderBlockType, syncedBlocks = pageBlocks, parentId: string | null = null,
-    dropLeft = 0, dropTop = 0) => {
+  const addBlock = (blockType: BuilderBlockType, syncedBlocks = pageBlocks, parentId: string | null = null) => {
     if (!activePageLoaded || saving.current) return;
     const newId = newBlockId();
     const newBlock: PageBlock = {
       id: newId, type: blockType, content: { targetPageId: null },
-      styles: { backgroundColor: 'transparent', textAlign: 'center', fontWeight: 'normal', fontStyle: 'normal', fontFamily: 'sans-serif', ...(parentId ? { position: 'absolute', left: `${dropLeft}px`, top: `${dropTop}px`, margin: '0' } : {}) },
+      styles: { backgroundColor: 'transparent', textAlign: 'center', fontWeight: 'normal', fontStyle: 'normal', fontFamily: 'sans-serif', layoutMode: 'flow' },
       children: blockType === 'EMPTY_BOX' ? [] : undefined
     };
 
@@ -918,14 +941,13 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         break;
       case 'IMAGE':
         newBlock.content = { url: '', caption: 'Kép' };
-        newBlock.styles.height = parentId ? '220px' : '350px';
         if (parentId) newBlock.styles.width = '250px';
         break;
       case 'LOGO': newBlock.content = { url: '', text: 'MYSTORE' }; break;
       case 'BUTTON': newBlock.content = { text: 'Kattints Rám' }; break;
       case 'EMPTY_BOX':
         newBlock.content = { placeholder: '' };
-        newBlock.styles.height = '300px';
+        newBlock.styles.design = { minHeight: 300 };
         break;
     }
 
@@ -944,7 +966,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   const addBlockFromPalette = (event: React.MouseEvent<HTMLButtonElement>, type: BuilderBlockType) => {
     focusBlockSettings.current = event.detail === 0;
     const parent = containerTarget && findBlockById(pageBlocks, containerTarget)?.type === 'EMPTY_BOX' ? containerTarget : null;
-    addBlock(type, pageBlocks, parent, 12, 12);
+    addBlock(type, pageBlocks, parent);
     setContainerTarget(null);
   };
 
@@ -1003,12 +1025,16 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     const area = parent.getBoundingClientRect();
     const styles = mode === 'free' ? {
       ...block.styles, layoutMode: mode, position: 'absolute' as const, margin: '0',
+      flowSize: { width: flowSizeValue(block.styles.width), height: flowSizeValue(block.styles.height) },
       left: `${Math.max(0, Math.round(rect.left - area.left))}px`,
       top: `${Math.max(0, Math.round(rect.top - area.top))}px`,
       width: `${element.offsetWidth}px`, height: `${element.offsetHeight}px`,
       zIndex: Math.max(1, layerOf(block)),
     } : { ...block.styles, layoutMode: mode, position: 'relative' as const,
-      margin: undefined, left: undefined, top: undefined, zIndex: undefined };
+      margin: undefined, left: undefined, top: undefined, zIndex: undefined, flowSize: undefined,
+      width: block.styles.flowSize ? block.styles.flowSize.width ?? undefined : block.styles.width,
+      height: block.styles.flowSize ? block.styles.flowSize.height ?? undefined : block.styles.height,
+    };
     setPageBlocks(previous => editSiblings(previous, block.id, (items, index) => items.with(index, { ...items[index], styles })));
   };
 
@@ -1078,13 +1104,13 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
 
   const duplicateBlock = (block: PageBlock) => insertCopy(block, block.id);
 
-  const updateSelectedBlock = (key: string, value: unknown, isStyle = false) => {
+  const updateSelectedBlock = (key: string, value: unknown, isStyle = false, historyKey = key) => {
     if (!selectedBlockId) return;
     const field = isStyle ? 'styles' : 'content';
     setPageBlocks(prevBlocks => editSiblings(prevBlocks, selectedBlockId, (items, index) => {
       const block = items[index];
       return items.with(index, { ...block, [field]: { ...block[field], [key]: value } });
-    }), `${selectedBlockId}:${field}:${key}`);
+    }), `${selectedBlockId}:${field}:${historyKey}`);
   };
 
   const updateDeviceStyle = <K extends keyof BuilderDeviceStyles>(
@@ -1490,7 +1516,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
                 isSelected={onSelectedPath && selectedPath.length === 1}
                 isTabStop={selectedPath.length ? onSelectedPath && selectedPath.length === 1 : index === 0}
                 selectedPath={onSelectedPath ? childSelection : noBuilderSelection}
-                actions={blockActions} products={products} config={config}
+                actions={blockActions} products={products} config={config} storeId={currentStoreId} storeSlug={storeSlug ?? currentStoreId}
                 accentText={accentText} canvasTextColor={canvasTextColor} />;
             })}
             </div>
@@ -1697,6 +1723,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
                   )}
                 </div>
               )}
+              {selectedBlock && <BuilderDesignSettings key={selectedBlock.id} block={selectedBlock} update={updateSelectedBlock} />}
               {selectedBlock?.type === 'HERO' && (
                 <div className="space-y-4">
                   <div><label htmlFor="builder-hero-title" className="text-[10px] text-slate-300 block mb-2 font-bold">FŐCÍM</label><textarea id="builder-hero-title" value={selectedBlock.content.title || ''} onChange={(e) => updateSelectedBlock('title', e.target.value)} className="w-full bg-slate-800/40 border-white/5 rounded-lg p-3 text-xs text-white h-20" /></div>
@@ -1860,16 +1887,28 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
 
               {selectedBlock?.type === 'VIDEO' && <div className="mt-4 grid gap-2">
                 <label className="grid gap-1 text-xs">Közvetlen HTTPS-videó URL (MP4, WebM vagy Ogg)
-                  <input type="url" className="w-full rounded border border-white/20 bg-slate-950 p-2" value={selectedBlock.content.url || ''}
+                  <input type="url" maxLength={2048} className="w-full rounded border border-white/20 bg-slate-950 p-2" value={selectedBlock.content.url || ''}
                     onChange={event => updateSelectedBlock('url', event.target.value)} />
                 </label>
                 <label className="grid gap-1 text-xs">Videó felirata
-                  <input className="w-full rounded border border-white/20 bg-slate-950 p-2" value={selectedBlock.content.caption || ''}
+                  <input maxLength={200} className="w-full rounded border border-white/20 bg-slate-950 p-2" value={selectedBlock.content.caption || ''}
                     onChange={event => updateSelectedBlock('caption', event.target.value)} />
                 </label>
+                <label className="grid gap-1 text-xs">Videó borítóképének HTTPS-címe
+                  <input type="url" maxLength={2048} className="w-full rounded bg-slate-950 p-2" value={selectedBlock.content.poster ?? ''}
+                    onChange={event => updateSelectedBlock('poster', event.target.value)} />
+                </label>
+                <label className="grid gap-1 text-xs">Magyar WebVTT-felirat HTTPS-címe
+                  <input type="url" maxLength={2048} className="w-full rounded bg-slate-950 p-2" value={selectedBlock.content.captions ?? ''}
+                    onChange={event => updateSelectedBlock('captions', event.target.value)} />
+                </label>
+                <details key={selectedBlock.id} className="rounded border border-white/10">
+                  <summary className="cursor-pointer p-2">Videó előnézete</summary>
+                  <BuilderVideo content={selectedBlock.content} />
+                </details>
               </div>}
               {selectedBlock?.type === 'REVIEWS' && <ReviewBlockSettings key={selectedBlock.id}
-                storeId={currentStoreId} block={selectedBlock} update={updateSelectedBlock} products={products} />}
+                storeId={currentStoreId} block={selectedBlock} update={updateSelectedBlock} />}
 
               {selectedBlock?.type === 'PRODUCT_GRID' && (
                 <div className="space-y-4">
@@ -1946,9 +1985,8 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   );
 }
 
-function ReviewBlockSettings({ storeId, block, update, products }: {
+function ReviewBlockSettings({ storeId, block, update }: {
   storeId: string; block: PageBlock; update(key: string, value: unknown): void;
-  products: { id: string; name: string }[];
 }) {
   const featured = block.content.reviewMode === 'featured';
   const [page, setPage] = useState(1);
@@ -1998,6 +2036,11 @@ function ReviewBlockSettings({ storeId, block, update, products }: {
           value={options.limit ?? ''} onChange={event => setOption('limit', event.target.value
             ? Math.max(1, Math.min(40, Math.round(event.target.valueAsNumber || 1))) : undefined)} />
       </label>
+      <label className="grid gap-1">Értékeléskártya szélessége (px)
+        <input min={120} max={800} type="number" placeholder="Automatikus" className="rounded bg-slate-950 p-2"
+          value={options.cardWidth ?? ''} onChange={event => setOption('cardWidth', event.target.value
+            ? Math.max(120, Math.min(800, Math.round(event.target.valueAsNumber || 120))) : undefined)} />
+      </label>
       <label className="grid gap-1">Alapértelmezett rendezés
         <select aria-label="Értékelések alapértelmezett rendezése" className="rounded bg-slate-950 p-2" value={options.sort ?? 'newest'} onChange={event => {
           const value = event.target.value;
@@ -2034,12 +2077,11 @@ function ReviewBlockSettings({ storeId, block, update, products }: {
         </label>)}
       </fieldset>
     </details>
-    <fieldset className="max-h-36 space-y-1 overflow-y-auto rounded border border-white/20 p-2">
-      <legend>Termékek (üresen: az egész bolt)</legend>
-      {products.map(product => <label key={product.id} className="flex items-start gap-2">
-        <input type="checkbox" checked={scope.includes(product.id)} onChange={() => { toggle('productIds', scope, product.id); setPage(1); }} /> {product.name}
-      </label>)}
-    </fieldset>
+    <p className="text-slate-300">Termékkiválasztás nélkül az egész bolt értékelései látszanak.</p>
+    <ProductPicker builder storeId={storeId} selectedIds={scope} onToggle={id => {
+      toggle('productIds', scope, id);
+      setPage(1);
+    }} />
     {featured && <fieldset className="space-y-2 rounded border border-white/20 p-2">
       <legend>Kiemelt értékelések</legend>
       <p>{selected.length} kiválasztva</p>

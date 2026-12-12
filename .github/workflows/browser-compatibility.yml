@@ -1,5 +1,13 @@
 name: Browser compatibility
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/audit-phase-3]
+    paths:
+      - 'Backend/**'
+      - 'Frontend/modular-ecommerce/**'
+      - '.github/workflows/browser-compatibility.yml'
+      - '.github/workflows/verify.yml'
 
 permissions:
   contents: read

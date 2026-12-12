@@ -127,8 +127,13 @@ async function run() {
     await inspector.getByRole('button', { name: 'Blokk hozzáadása a dobozhoz' }).click();
     await page.getByRole('button', { name: /Szöveg/ }).click();
     await inspector.getByLabel('SZÖVEG TARTALMA').fill('Beágyazott tesztszöveg');
-    await inspector.getByRole('button', { name: 'Jobbra' }).press('Enter');
-    assert.equal(await box.locator('[data-nested=true]').evaluate(node => node.style.left), '20px');
+    const placement = inspector.getByRole('checkbox', { name: 'Strukturált elrendezés', exact: true });
+    assert.equal(await placement.isChecked(), true);
+    await placement.uncheck();
+    await inspector.getByRole('spinbutton', { name: 'Szélesség (px)', exact: true }).fill('180');
+    await inspector.getByRole('spinbutton', { name: 'X (px)', exact: true }).fill('20');
+    const nestedId = await box.locator('[data-nested=true]').getAttribute('id');
+    await page.waitForFunction(id => document.getElementById(id)?.offsetLeft === 20, nestedId);
     await inspector.getByRole('button', { name: 'Duplikálás' }).press('Enter');
     assert.equal(await box.getByText('Beágyazott tesztszöveg').count(), 2);
     await inspector.getByRole('button', { name: 'Törlés', exact: true }).press('Enter');

@@ -1,0 +1,280 @@
+id,requirement,status,evidence
+MAN-001.01,A sáv mindig a szerkesztőfelület erre kijelölt alsó részén maradjon.,VERIFIED,browser-builder-interactions.cjs és ac6fbda
+MAN-001.02,Ne takarja el a szerkesztett tartalmat.,VERIFIED,browser-builder-interactions.cjs és ac6fbda
+MAN-001.03,A szerkesztő vászna önállóan legyen görgethető.,VERIFIED,browser-builder-interactions.cjs és ac6fbda
+MAN-001.04,Rövid és rendkívül hosszú oldalaknál egyaránt működjön.,VERIFIED,browser-builder-interactions.cjs és ac6fbda
+MAN-001.05,Ablakátméretezés és különböző képernyőméretek esetén is működjön.,VERIFIED,browser-builder-interactions.cjs és ac6fbda
+MAN-002.01,Vizsgáld meg a Builder és a Storefront renderelési különbségeit.,VERIFIED,"browser-builder-layout-parity.cjs, MAN-002 jelentéssor"
+MAN-002.02,Egységesítsd a komponensek elrendezési szabályait.,VERIFIED,"browser-builder-layout-parity.cjs, MAN-002 jelentéssor"
+MAN-002.03,"A pozíció, méret, igazítás, margó, padding és térköz egyezzen meg.",IN_PROGRESS,"browser-builder-layout-parity.cjs, MAN-002 jelentéssor"
+MAN-002.04,A közvetlenül elhelyezett és a konténerbe ágyazott komponensek egyaránt megfelelően jelenjenek meg.,IN_PROGRESS,"browser-builder-layout-parity.cjs, MAN-002 jelentéssor"
+MAN-002.05,Az üres és termékekkel feltöltött termékrácsokat is ellenőrizd.,VERIFIED,"browser-builder-layout-parity.cjs, MAN-002 jelentéssor"
+MAN-002.06,"Ne csak a termékrácsot, hanem az összes komponens vizuális egyezőségét vizsgáld meg.",OPEN,"browser-builder-layout-parity.cjs, MAN-002 jelentéssor"
+MAN-002.07,"Azonos tartalom és viewport mellett automatizált koordináta- és méretellenőrzéssel, valamint képernyőképes összehasonlítással igazold az eredményt.",IN_PROGRESS,"browser-builder-layout-parity.cjs, MAN-002 jelentéssor"
+MAN-002.08,A szándékosan eltérő reszponzív beállításokat őrizd meg.,VERIFIED,"browser-builder-layout-parity.cjs, MAN-002 jelentéssor"
+MAN-003.01,Legyen „Vissza az adminfelületre” gomb a boltokat felsoroló főoldalon.,VERIFIED,browser-builder-interactions.cjs és 8448f60
+MAN-003.02,A közös Store Layoutban is jelenjen meg.,VERIFIED,browser-builder-interactions.cjs és 8448f60
+MAN-003.03,A kijelentkezés környezetében helyezkedjen el.,VERIFIED,browser-builder-interactions.cjs és 8448f60
+MAN-003.04,Kizárólag platformadminisztrátori jogosultsággal legyen látható.,VERIFIED,browser-builder-interactions.cjs és 8448f60
+MAN-003.05,Normál vásárlók és bolttulajdonosok ne lássák.,IN_PROGRESS,browser-builder-interactions.cjs és 8448f60
+MAN-003.06,Mobilnézetben is működjön.,VERIFIED,browser-builder-interactions.cjs és 8448f60
+MAN-003.07,Ne legyen szükség kijelentkezésre vagy kézi URL-módosításra.,VERIFIED,browser-builder-interactions.cjs és 8448f60
+MAN-004.01,A regisztrált vásárló rendelést adott le az adott boltban.,VERIFIED,"app.e2e-spec.ts, browser-final-acceptance.cjs és 0e140bf"
+MAN-004.02,A rendelést kézzel kézbesített állapotba állították.,VERIFIED,"app.e2e-spec.ts, browser-final-acceptance.cjs és 0e140bf"
+MAN-004.03,A vásárló bekapcsolta az adott bolt hírlevél-opcióját.,VERIFIED,"app.e2e-spec.ts, browser-final-acceptance.cjs és 0e140bf"
+MAN-004.04,A bolt kezelőfelületéről mégsem lehetett marketingértesítést küldeni neki.,IN_PROGRESS,"app.e2e-spec.ts, browser-final-acceptance.cjs és 0e140bf"
+MAN-004.05,Reprodukálni kell a konkrét hibát.,IN_PROGRESS,"app.e2e-spec.ts, browser-final-acceptance.cjs és 0e140bf"
+MAN-004.06,Ellenőrizni kell a rendelés és a felhasználói fiók összekapcsolását.,VERIFIED,"app.e2e-spec.ts, browser-final-acceptance.cjs és 0e140bf"
+MAN-004.07,Ellenőrizni kell a globális és bolti marketingpreferenciákat.,VERIFIED,"app.e2e-spec.ts, browser-final-acceptance.cjs és 0e140bf"
+MAN-004.08,Vizsgáld meg a címzetteket kiválasztó SQL-lekérdezést.,VERIFIED,"app.e2e-spec.ts, browser-final-acceptance.cjs és 0e140bf"
+MAN-004.09,"Vizsgáld meg a rendelési állapotok, fizetési állapotok és jogosultságok hatását.",IN_PROGRESS,"app.e2e-spec.ts, browser-final-acceptance.cjs és 0e140bf"
+MAN-004.10,Ellenőrizd a frontend küldés gombjának aktiválási feltételeit.,VERIFIED,"app.e2e-spec.ts, browser-final-acceptance.cjs és 0e140bf"
+MAN-004.11,"A feliratkozott, az üzleti szabályok szerint jogosult vásárló kapja meg az értesítést.",VERIFIED,"app.e2e-spec.ts, browser-final-acceptance.cjs és 0e140bf"
+MAN-004.12,A leiratkozott vásárló ne kapjon értesítést.,VERIFIED,"app.e2e-spec.ts, browser-final-acceptance.cjs és 0e140bf"
+MAN-004.13,Más boltok vásárlóihoz ne lehessen jogosulatlanul értesítést küldeni.,VERIFIED,"app.e2e-spec.ts, browser-final-acceptance.cjs és 0e140bf"
+MAN-004.14,A hétnapos küldési korlátozás és a párhuzamos küldések elleni védelem maradjon meg.,VERIFIED,"app.e2e-spec.ts, browser-final-acceptance.cjs és 0e140bf"
+MAN-004.15,Jelenjen meg az elérhető címzettek száma és a küldést akadályozó konkrét ok.,VERIFIED,"app.e2e-spec.ts, browser-final-acceptance.cjs és 0e140bf"
+MAN-004.16,Egy felhasználó egy küldés során csak egyszer kapja meg az értesítést.,VERIFIED,"app.e2e-spec.ts, browser-final-acceptance.cjs és 0e140bf"
+MAN-004.17,A platformon belüli értesítési csatorna működjön változatlanul.,VERIFIED,"app.e2e-spec.ts, browser-final-acceptance.cjs és 0e140bf"
+MAN-005.01,A részletes nézetben is jelenjen meg a bolt neve.,VERIFIED,"browser-builder-interactions.cjs, app.e2e-spec.ts és 8448f60"
+MAN-005.02,"Amennyiben a bolt elérhető, a név legyen kattintható.",VERIFIED,"browser-builder-interactions.cjs, app.e2e-spec.ts és 8448f60"
+MAN-005.03,A rendelési listában már működő megjelenítést őrizd meg.,VERIFIED,"browser-builder-interactions.cjs, app.e2e-spec.ts és 8448f60"
+MAN-005.04,Átnevezett vagy törölt boltok esetén biztosíts értelmes megjelenítést a rendelkezésre álló adatok alapján.,IN_PROGRESS,"browser-builder-interactions.cjs, app.e2e-spec.ts és 8448f60"
+MAN-005.05,Ne tegyél elérhetővé érzékeny bolti adatokat.,VERIFIED,"browser-builder-interactions.cjs, app.e2e-spec.ts és 8448f60"
+MAN-005.06,A vásárló csak a saját rendeléseihez férhessen hozzá.,VERIFIED,"browser-builder-interactions.cjs, app.e2e-spec.ts és 8448f60"
+MAN-006.01,"Név, amennyiben rendelkezésre áll.",VERIFIED,"checkout-profile.test.mjs, browser-builder-interactions.cjs és fizetési fixture"
+MAN-006.02,E-mail-cím.,VERIFIED,"checkout-profile.test.mjs, browser-builder-interactions.cjs és fizetési fixture"
+MAN-006.03,Telefonszám.,VERIFIED,"checkout-profile.test.mjs, browser-builder-interactions.cjs és fizetési fixture"
+MAN-006.04,Irányítószám.,VERIFIED,"checkout-profile.test.mjs, browser-builder-interactions.cjs és fizetési fixture"
+MAN-006.05,Város.,VERIFIED,"checkout-profile.test.mjs, browser-builder-interactions.cjs és fizetési fixture"
+MAN-006.06,"Utca, házszám.",VERIFIED,"checkout-profile.test.mjs, browser-builder-interactions.cjs és fizetési fixture"
+MAN-006.07,Egyéb már támogatott címadatok.,IN_PROGRESS,"checkout-profile.test.mjs, browser-builder-interactions.cjs és fizetési fixture"
+MAN-006.08,Az automatikusan kitöltött mezők módosíthatók legyenek.,VERIFIED,"checkout-profile.test.mjs, browser-builder-interactions.cjs és fizetési fixture"
+MAN-006.09,A hiányzó adatok maradjanak üresen.,VERIFIED,"checkout-profile.test.mjs, browser-builder-interactions.cjs és fizetési fixture"
+MAN-006.10,A Checkout módosításai ne írják felül automatikusan a profilt.,VERIFIED,"checkout-profile.test.mjs, browser-builder-interactions.cjs és fizetési fixture"
+MAN-006.11,A későn megérkező profiladatok ne írják felül a már kézzel kitöltött mezőket.,VERIFIED,"checkout-profile.test.mjs, browser-builder-interactions.cjs és fizetési fixture"
+MAN-006.12,Vendégvásárlás továbbra is működjön.,VERIFIED,"checkout-profile.test.mjs, browser-builder-interactions.cjs és fizetési fixture"
+MAN-006.13,"Sikertelen fizetés, rendelés vagy hálózati hiba esetén ne vesszenek el a megadott adatok.",OPEN,"checkout-profile.test.mjs, browser-builder-interactions.cjs és fizetési fixture"
+MAN-006.14,Fiókváltáskor ne szivárogjanak át az előző felhasználó adatai.,VERIFIED,"checkout-profile.test.mjs, browser-builder-interactions.cjs és fizetési fixture"
+MAN-007.01,Az adott bolt összes termékének értékelései.,VERIFIED,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.02,Egy konkrét termék értékelései.,VERIFIED,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.03,Több kiválasztott termék értékelései.,IN_PROGRESS,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.04,Egy vagy több kézzel kiválasztott értékelés.,IN_PROGRESS,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.05,Egyetlen értékelés megjelenítése.,VERIFIED,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.06,Több értékelés megjelenítése.,IN_PROGRESS,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.07,Függőleges lista.,IN_PROGRESS,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.08,Vízszintes lista.,VERIFIED,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.09,Rácsos elrendezés.,VERIFIED,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.10,Állítható oszlopszám és automatikus sortörés.,IN_PROGRESS,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.11,Lapozható vagy görgethető megjelenítés.,IN_PROGRESS,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.12,Interaktív értékelési felület.,IN_PROGRESS,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.13,Egy vagy több csillagérték kiválasztása.,VERIFIED,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.14,"Kizárólag ötcsillagos értékelések megjelenítése, ha ezt választja a kereskedő.",VERIFIED,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.15,Legújabb és legrégebbi értékelések.,IN_PROGRESS,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.16,Legjobb és legrosszabb értékelések.,IN_PROGRESS,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.17,Megjelenített értékelések számának beállítása.,VERIFIED,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.18,Vásárlói szűrés és rendezés opcionális engedélyezése.,IN_PROGRESS,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.19,Átlagos értékelés.,VERIFIED,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.20,Csillagok szerinti eloszlás.,IN_PROGRESS,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.21,Értékelések száma.,IN_PROGRESS,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.22,Vásárló nyilvános megjelenítési neve.,VERIFIED,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.23,Értékelés dátuma.,IN_PROGRESS,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.24,Termék neve.,IN_PROGRESS,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.25,Ellenőrzött vásárló jelölése.,IN_PROGRESS,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.26,Kereskedő válasza.,IN_PROGRESS,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.27,Összes értékelés megtekintése gomb.,IN_PROGRESS,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.28,Színek.,IN_PROGRESS,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.29,Betűméretek.,VERIFIED,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.30,Kártyaméretek.,IN_PROGRESS,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.31,Térközök.,IN_PROGRESS,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.32,Keretek.,VERIFIED,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.33,Lekerekítés.,VERIFIED,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.34,Árnyékok.,IN_PROGRESS,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.35,Háttér.,IN_PROGRESS,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.36,Igazítás.,IN_PROGRESS,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.37,Reszponzív elrendezés.,IN_PROGRESS,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.38,Meglévő Review modul és adatmodell használata.,VERIFIED,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.39,A komponens kezelje a beágyazást és a Builder szerkesztési életciklusát.,IN_PROGRESS,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.40,Elrejtett és törölt értékelések kizárása.,VERIFIED,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-007.41,A kiemelt értékelések a bolt tényleges nyilvános összesítésétől elkülönítve jelenjenek meg.,VERIFIED,"browser-builder-interactions.cjs, reviews E2E és StoreReviews.tsx"
+MAN-008.01,Az aktuális bolt nyilvános értékeléseinek megjelenítése.,VERIFIED,browser-builder-interactions.cjs és reviews PostgreSQL E2E
+MAN-008.02,Összesített értékelési átlag.,VERIFIED,browser-builder-interactions.cjs és reviews PostgreSQL E2E
+MAN-008.03,Csillagok szerinti statisztika.,VERIFIED,browser-builder-interactions.cjs és reviews PostgreSQL E2E
+MAN-008.04,Termék szerinti szűrés.,VERIFIED,browser-builder-interactions.cjs és reviews PostgreSQL E2E
+MAN-008.05,Csillag szerinti szűrés.,VERIFIED,browser-builder-interactions.cjs és reviews PostgreSQL E2E
+MAN-008.06,Dátum és értékelési pontszám szerinti rendezés.,VERIFIED,browser-builder-interactions.cjs és reviews PostgreSQL E2E
+MAN-008.07,Szerveroldali lapozás vagy fokozatos betöltés.,VERIFIED,browser-builder-interactions.cjs és reviews PostgreSQL E2E
+MAN-008.08,Görgethető értékelési lista.,IN_PROGRESS,browser-builder-interactions.cjs és reviews PostgreSQL E2E
+MAN-008.09,Kereskedői válaszok megjelenítése.,IN_PROGRESS,browser-builder-interactions.cjs és reviews PostgreSQL E2E
+MAN-008.10,"Mobilbarát, a bolt témájához illeszkedő felület.",IN_PROGRESS,browser-builder-interactions.cjs és reviews PostgreSQL E2E
+MAN-008.11,Bejelentkezett vásárló értékelhessen a meglévő üzleti szabályok szerint jogosult termékeket.,VERIFIED,browser-builder-interactions.cjs és reviews PostgreSQL E2E
+MAN-008.12,Az értékelhető termékek jelenjenek meg egy választható listában.,VERIFIED,browser-builder-interactions.cjs és reviews PostgreSQL E2E
+MAN-008.13,Legyen 1–5 csillagos értékelés.,VERIFIED,browser-builder-interactions.cjs és reviews PostgreSQL E2E
+MAN-008.14,Legyen szöveges értékelés.,VERIFIED,browser-builder-interactions.cjs és reviews PostgreSQL E2E
+MAN-008.15,Saját értékelés szerkeszthető és törölhető legyen.,VERIFIED,browser-builder-interactions.cjs és reviews PostgreSQL E2E
+MAN-008.16,A duplikált értékeléseket kezeld a meglévő üzleti szabályok szerint.,VERIFIED,browser-builder-interactions.cjs és reviews PostgreSQL E2E
+MAN-008.17,Az ellenőrzött vásárlói státusz szerveroldalon legyen meghatározva.,VERIFIED,browser-builder-interactions.cjs és reviews PostgreSQL E2E
+MAN-008.18,A jogosultságot ne kizárólag a frontend ellenőrizze.,VERIFIED,browser-builder-interactions.cjs és reviews PostgreSQL E2E
+MAN-008.19,A meglévő moderációs és kereskedői válaszadási rendszer maradjon működőképes.,IN_PROGRESS,browser-builder-interactions.cjs és reviews PostgreSQL E2E
+MAN-008.20,"Minden boltnak legyen külön, a Buildertől független értékelési oldala.",VERIFIED,browser-builder-interactions.cjs és reviews PostgreSQL E2E
+MAN-008.21,A közös vásárlói navigáció az aktuális bolt értékelési oldalára vezessen.,VERIFIED,browser-builder-interactions.cjs és reviews PostgreSQL E2E
+MAN-008.22,Kézbesített saját vásárlás és termékenként egy aktív értékelés.,VERIFIED,browser-builder-interactions.cjs és reviews PostgreSQL E2E
+MAN-008.23,Más boltok adatai és az érzékeny vásárlói mezők elkülönítése.,VERIFIED,browser-builder-interactions.cjs és reviews PostgreSQL E2E
+MAN-009.01,Főcím.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.02,Szöveg.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.03,Gomb.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.04,Kép.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.05,Logó.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.06,Menü.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.07,Termékrács.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.08,Doboz.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.09,Vásárlói értékelések.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.10,Videó.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.11,Képgaléria.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.12,Lapozható képváltó/carousel.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.13,Kategóriarács.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.14,Elválasztó.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.15,Promóciós sáv.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.16,Visszaszámláló.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.17,GYIK – lenyitható kérdések és válaszok.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.18,Hírlevél-feliratkozás.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.19,Kapcsolati információk és kapcsolatfelvételi űrlap.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.20,Közösségi média hivatkozások.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.21,Szélesség és magasság.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.22,Minimum- és maximumméretek.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.23,Automatikus méretezés.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.24,Pozíció és igazítás.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.25,Margin és padding oldalanként.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.26,Komponensek közötti távolság.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.27,Háttérszín.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.28,Háttérkép.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.29,Színátmenet.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.30,Átlátszóság.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.31,Keretszín.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.32,Keretvastagság.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.33,Lekerekítés.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.34,Árnyék.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.35,Betűtípus.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.36,Betűméret.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.37,Betűvastagság.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.38,Sorköz.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.39,Betűköz.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.40,Szövegigazítás.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.41,Hover állapot.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.42,Opcionális animáció.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.43,Eszközönkénti megjelenés.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.44,Strukturált vagy szabad pozicionálás.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.45,Rétegsorrend.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.46,Zárolás.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.47,Láthatóság.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.48,Drag-and-drop.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.49,Egérrel átméretezés.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.50,Strukturált és szabad mód.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.51,Rétegkezelés.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.52,Billentyűzetes vezérlés.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.53,Másolás.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.54,Beillesztés.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.55,Duplikálás.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.56,Törlés.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.57,Beágyazás.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.58,Undo/Redo.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.59,Automatikus helyi piszkozatmentés.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.60,Mentés és publikálás.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.61,Újratöltés utáni adatmegőrzés.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.62,Reszponzív megjelenítés.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.63,Builder és Storefront vizuális egyezőség.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.64,A közös panel csak az adott blokknál értelmes beállításokat mutassa.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.65,"Rendezett, összecsukható szakaszok és működő alapértékek.",VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.66,"Új végpontok validációja, jogosultsága és tenantizolációja.",VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.67,Nyilvános űrlapok visszaélés elleni védelme és adatkezelése.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.68,A videó CSP-kompatibilis és csak ellenőrzött médiaformátumot fogad.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.69,"Szerveroldali konfigurációvalidálás, korlátok és biztonságos erőforrás-kezelés.",VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-010.01,Kép feltöltésekor olvasd ki annak eredeti méretét és képarányát.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
+MAN-010.02,Automatikusan határozz meg reális kezdeti megjelenítési méretet.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
+MAN-010.03,"A kép alapértelmezetten ne lógjon ki, ne torzuljon és ne legyen levágva.",VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
+MAN-010.04,A kisebb képeket ne nagyítsd fel szükségtelenül.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
+MAN-010.05,A felhasználó később szabadon méretezhesse át.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
+MAN-010.06,Legyen választható képarányzárolás.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
+MAN-010.07,Legyen automatikus méretezés és eredeti képarány visszaállítása.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
+MAN-010.08,"Legyen `contain`, `cover` és `fill` képillesztési lehetőség.",IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
+MAN-010.09,Legyen állítható a kép igazítása és kivágási pozíciója.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
+MAN-010.10,A befogadó konténer alkalmazkodjon megfelelően.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
+MAN-010.11,Az eredeti képet ne módosítsd visszafordíthatatlanul.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
+MAN-010.12,A mentett beállítások újratöltés és publikálás után is maradjanak meg.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
+MAN-010.13,Builderben és Storefrontban azonos szabályok működjenek.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
+MAN-010.14,Nagy felbontású képek.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
+MAN-010.15,Kis képek.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
+MAN-010.16,"Álló, fekvő és négyzetes képek.",VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
+MAN-010.17,Extrém képarányok.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
+MAN-010.18,Logók.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
+MAN-010.19,Konténerbe ágyazott képek.,OPEN,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
+MAN-010.20,Termékképek.,OPEN,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
+MAN-010.21,Mobilnézet.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
+MAN-010.22,Többszöri átméretezés.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
+MAN-010.23,"Mentés, újratöltés és publikálás.",VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és f63ee27"
+MAN-011.01,"Delete: kijelölt komponens azonnali törlése, külön megerősítés nélkül.",VERIFIED,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
+MAN-011.02,Escape: kijelölés megszüntetése.,VERIFIED,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
+MAN-011.03,A meglévő nyílbillentyűs navigáció és Enteres kiválasztás megőrzése.,VERIFIED,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
+MAN-011.04,Ctrl/Cmd+Z: visszavonás.,VERIFIED,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
+MAN-011.05,Ctrl+Y és Ctrl/Cmd+Shift+Z: újra végrehajtás.,VERIFIED,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
+MAN-011.06,Ctrl/Cmd+D: duplikálás.,VERIFIED,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
+MAN-011.07,Ctrl/Cmd+C: komponens másolása.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
+MAN-011.08,Ctrl/Cmd+V: komponens beillesztése.,VERIFIED,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
+MAN-011.09,Ctrl/Cmd+X: kivágás.,VERIFIED,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
+MAN-011.10,Ctrl/Cmd+S: mentés.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
+MAN-011.11,"Natív Delete és vágólap szöveginputon, textarea-n és contenteditable elemen.",VERIFIED,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
+MAN-011.12,Beágyazott gyermekek törlésének visszavonása.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
+MAN-011.13,"Nagy fák megerősítése, ha a törlés nem fér az Undo keretébe.",VERIFIED,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
+MAN-011.14,Teljes oldal törlésének megerősítése.,VERIFIED,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
+MAN-011.15,Gyorsbillentyű-súgó a Builderben.,VERIFIED,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
+MAN-012.01,Legyen az új komponensek alapértelmezett módja.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.02,Automatikus sorok és oszlopok.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.03,Automatikus igazítás.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.04,Egymás alá vagy mellé helyezett komponensek.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.05,Tartalomhoz igazodó oldalhossz.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.06,Egérrel történő átrendezés.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.07,Egérrel történő átméretezés.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.08,Automatikus reszponzivitás.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.09,A meglévő iránygombok működjenek továbbra is.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.10,Egérrel szabadon mozgatható legyen.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.11,Egérrel szabadon átméretezhető legyen.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.12,Ne csak üres konténerben működjön a szabad szerkesztés.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.13,Az oldal gyökérszintjén és beágyazott konténerekben is működjön.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.14,A komponensek egymást átfedhessék.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.15,Legyen állítható X és Y koordináta.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.16,Legyen állítható szélesség és magasság.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.17,Legyen rétegkezelés.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.18,Legyen opcionális rácshoz igazítás.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.19,Legyenek opcionális segédvonalak.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.20,Legyen pozíció- és méretzárolás.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.21,Legyen képarányzárolás.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.22,A szabad komponenseket lehessen konténerbe helyezni és onnan kiemelni.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.23,A befogadó terület magassága kezelje megfelelően a szabad komponenseket.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.24,Legelőre hozás.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.25,Egy réteggel előrébb.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.26,Egy réteggel hátrébb.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.27,Leghátra küldés.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.28,Állítható rétegsorrend.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.29,Hierarchikus rétegek panel.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.30,Rétegek elnevezése.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.31,Rétegek zárolása.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.32,Rétegek láthatóságának kezelése.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.33,Egyetlen oldalon belül vegyesen lehessen strukturált és szabad komponenseket használni.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.34,A mód komponensenként legyen választható.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.35,A módváltás ne okozzon indokolatlan pozícióugrást vagy adatvesztést.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.36,Az eredeti strukturált elrendezési információk lehetőség szerint legyenek visszaállíthatók.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.37,"Minden elrendezés, pozíció, méret és rétegsorrend legyen menthető.",VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.38,Minden művelet integrálódjon az Undo/Redo és IndexedDB piszkozatkezelésbe.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.39,A meglévő Builder-revíziós és párhuzamos szerkesztés elleni védelem maradjon működőképes.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.40,A meglévő webáruházak elrendezése maradjon kompatibilis.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.41,"Asztali, tablet- és mobil-előnézet.",VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.42,Eszközönként felülbírálható pozíció és méret.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.43,Eszközönként választható láthatóság.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.44,Eszközönként állítható igazítás.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.45,A szabadon elhelyezett elemek ne lógjanak ki véletlenül a mobilos viewportból.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.46,A szándékosan kialakított átfedések maradjanak meg.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.47,"Az eszközspecifikus beállítás hiányában legyen meghatározott, következetes alapértelmezett viselkedés.",VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.48,A teljesen takart elemek kiválasztása a rétegpanelen.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.49,Rétegsorrend a beágyazott stacking contexten belül is egyezzen.,OPEN,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.50,A Builder és a storefront közös elrendezési és stílusmodellje.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.51,A korábban elveszett natív egérmozgatás és átméretezés visszaállítása.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"

@@ -24,7 +24,7 @@ export function StoreCategoryLinks({ storeId, slug }: { storeId: string; slug: s
   if (error) return <p role="alert">A kategóriák jelenleg nem érhetők el.</p>;
   if (!categories) return <p role="status">Kategóriák betöltése…</p>;
   if (!categories.length) return <p>A boltban még nincs kategória.</p>;
-  return <ul className="grid gap-3 sm:grid-cols-2">
+  return <ul data-builder-gap className="grid gap-3 sm:grid-cols-2">
     {categories.map(category => <li key={category.id}>
       <Link href={`/shop/${encodeURIComponent(slug)}/category/${encodeURIComponent(category.id)}`}
         className="block rounded border border-current p-3 underline">{category.name}</Link>

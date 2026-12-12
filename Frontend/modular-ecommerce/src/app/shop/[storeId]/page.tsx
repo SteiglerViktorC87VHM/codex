@@ -1,9 +1,10 @@
 'use client';
+import BuilderVideo from '@/src/components/BuilderVideo';
 import { catalogCardIds } from '@/src/lib/catalog-card-ids';
-import { builderImageUrl, builderVideoUrl, componentToBlock, type PageBlock, type StoredComponent } from '@/src/lib/builder-blocks';
+import { builderImageUrl, componentToBlock, type PageBlock, type StoredComponent } from '@/src/lib/builder-blocks';
 import BuilderContent from '@/src/components/BuilderContent';
 import { isContentBlock } from '@/src/lib/builder-blocks';
-import { builderImagePresentation, managedBlockStyle, managedCanvasHeight, productGridLayout, resolveBlockDevice } from '@/src/lib/builder-layout';
+import { builderImagePresentation, builderBlockSurface, builderBoxClass, builderBoxSurface, managedCanvasHeight, productGridLayout, resolveBlockDevice } from '@/src/lib/builder-layout';
 import { contrastingText } from '@/src/lib/contrast';
 import { addCartProduct, cartStorageKey, readCart, type CartItem, type CartProduct } from '@/src/lib/cart-storage';
 import StoreReviews from '@/src/components/StoreReviews';
@@ -223,21 +224,14 @@ function PublicShop({ storeId }: { storeId: string }) {
     const bgStyle = block.styles?.backgroundColor === 'transparent' ? 'transparent' : block.styles?.backgroundColor;
     const alignClass = block.styles?.textAlign === 'left' ? 'justify-start items-start text-left' : block.styles?.textAlign === 'right' ? 'justify-end items-end text-right' : 'justify-center items-center text-center';
     const automaticText = contrastingText(bgStyle && bgStyle !== 'transparent' ? bgStyle : activeBgColor);
-    const textColorStyle = block.styles?.textColor || automaticText;
-    const fontFamilyStyle = block.styles?.fontFamily || 'sans-serif';
-
-    const blockStyle: React.CSSProperties = isNested ? {
-      backgroundColor: bgStyle, overflow: 'hidden',
-      width: block.styles?.width || 'auto', height: block.styles?.height || 'auto', 
-      minHeight: '50px', position: block.styles?.position as any || 'relative', 
-      left: block.styles?.left, top: block.styles?.top, margin: block.styles?.position === 'absolute' ? '0' : undefined
-    } : {
-      backgroundColor: bgStyle, overflow: 'hidden', width: block.styles?.width || '100%', maxWidth: '100%',
-      height: block.styles?.height || 'auto', minHeight: '100px', position: 'relative', margin: '0'
-    };
+    const textColorStyle = block.styles.design?.color || block.styles.textColor || automaticText;
+    const fontFamilyStyle = block.styles.design?.fontFamily || block.styles.fontFamily || 'sans-serif';
 
     return (
-      <div key={block.id} data-storefront-block={block.type} style={{ ...blockStyle, ...managedBlockStyle(block), color: automaticText }} className={`${isNested ? 'relative m-1 rounded-xl flex flex-col bg-white/5' : 'relative rounded-[2rem] flex flex-col w-full'}`}>
+      <div key={block.id} data-storefront-block={block.type} data-builder-surface={block.styles.design ? true : undefined}
+        data-builder-hover={block.styles.design?.hover} data-builder-animation={block.styles.design?.animation}
+        style={builderBlockSurface(block, isNested, automaticText)}
+        className={`${isNested ? 'm-1 rounded-xl bg-white/5' : 'rounded-[2rem] w-full'} relative flex flex-col`}>
         {isContentBlock(block.type) && <BuilderContent block={block} store={{ id: storeData.id, slug: storeId }} />}
 
         {block.type === 'HERO' && (
@@ -253,7 +247,7 @@ function PublicShop({ storeId }: { storeId: string }) {
 
         {block.type === 'TEXT' && (
           <div className={`p-8 w-full flex flex-col h-full ${alignClass}`}>
-            <p className="text-lg whitespace-pre-wrap w-full" style={{ fontWeight: block.styles?.fontWeight, fontStyle: block.styles?.fontStyle, color: textColorStyle, fontFamily: fontFamilyStyle }}>{block.content?.text}</p>
+            <p className="text-lg whitespace-pre-wrap w-full" style={{ fontWeight: block.styles.design?.fontWeight ?? block.styles.fontWeight, fontStyle: block.styles?.fontStyle, color: textColorStyle, fontFamily: fontFamilyStyle }}>{block.content?.text}</p>
           </div>
         )}
 
@@ -273,7 +267,7 @@ function PublicShop({ storeId }: { storeId: string }) {
 
         {block.type === 'NAV' && (
           <nav className={`p-6 w-full flex flex-col md:flex-row gap-6 border-b border-white/5 flex-wrap h-full ${alignClass}`}>
-            <div className={`flex flex-wrap gap-3 text-sm font-bold w-full ${alignClass}`}>
+            <div data-builder-gap className={`flex flex-wrap gap-3 text-sm font-bold w-full ${alignClass}`}>
                {(block.content?.links || []).map((link: any) => (
                  <button key={link.id} onClick={() => handleNavClick(link.targetPageId)} className="min-h-11 rounded-md px-2 hover:underline">{link.text}</button>
                ))}
@@ -309,7 +303,7 @@ function PublicShop({ storeId }: { storeId: string }) {
           <div className={grid.container} style={{ fontFamily: fontFamilyStyle }}>
             <h3 className={grid.title}>{block.content?.title}</h3>
             <div className={grid.marker} style={{ backgroundColor: accent, color: accentText }}></div>
-            <div className={grid.cards}>
+            <div data-builder-gap className={grid.cards}>
               {!block.content.productIds?.length && <p className={grid.empty}>Nincs megjeleníthető termék.</p>}
               {products.filter(p => block.content?.productIds?.includes(p.id)).map(p => {
                 const priceNum = Number(p.price);
@@ -363,15 +357,10 @@ function PublicShop({ storeId }: { storeId: string }) {
         {block.type === 'REVIEWS' && <StoreReviews storeId={storeData.id} slug={storeId}
           mode={block.content.reviewMode} products={block.content.productIds}
           selected={block.content.reviewIds} options={block.content.reviewOptions} columns={block.content.columns} heading={block.content.title} />}
-        {block.type === 'VIDEO' && <div className="p-4">
-          {builderVideoUrl(block.content.url) && <video src={builderVideoUrl(block.content.url)}
-            controls playsInline preload="none" className="mx-auto max-h-[60vh] max-w-full"
-            aria-label={block.content.caption || 'Videó'} />}
-          {block.content.caption && <p className="mt-2 text-center text-sm">{block.content.caption}</p>}
-        </div>}
+        {block.type === 'VIDEO' && <BuilderVideo content={block.content} />}
 
         {block.type === 'EMPTY_BOX' && (
-          <div className="relative isolate h-full w-full rounded-[2rem] p-6" style={{ minHeight: managedCanvasHeight(block.children ?? [], viewport) }}>
+          <div className={builderBoxClass} style={builderBoxSurface(block, viewport)}>
             {block.children?.map((child: any) => renderBlock(child, true))}
           </div>
         )}
@@ -390,7 +379,7 @@ function PublicShop({ storeId }: { storeId: string }) {
         </div>
         
         <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-          <Link className="rounded-full border border-white/20 px-2.5 py-2 text-[10px] font-bold hover:text-blue-300 sm:px-5"
+          <Link prefetch={false} className="rounded-full border border-white/20 px-2.5 py-2 text-[10px] font-bold hover:text-blue-300 sm:px-5"
             href={`/shop/${encodeURIComponent(storeId)}/reviews`}>Értékelések</Link>
           <button 
             onClick={() => isLogged ? router.push('/customer/dashboard') : router.push(`/login?returnTo=/shop/${storeId}`)} 

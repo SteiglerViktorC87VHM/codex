@@ -87,7 +87,7 @@ async function run() {
       });
       assert.equal(created.status(), 201);
       const record = await created.json();
-      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/x1sAAAAASUVORK5CYII=', 'base64');
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64');
       const url = 'data:image/png;base64,' + Buffer.concat([png, Buffer.alloc(550_000)]).toString('base64');
       const seeded = await api.put(`/component/store/${bigShop.id}/builder`, {
         headers,
@@ -113,20 +113,32 @@ async function run() {
       await canvas(page).getByRole('heading', { name: /Építse fel/ }).waitFor();
       await controls(page).getByRole('button', { name: /Üres Doboz/ }).click();
       const box = canvas(page).getByRole('group', { name: 'Blokk: Doboz', exact: true });
-      const target = box.locator(':scope > div').first();
+      const target = box.locator(':scope > [data-builder-dropbox]');
       await palette(page).dragTo(target, { targetPosition: { x: 45, y: 30 } });
       const nested = box.locator('[data-block-type=TEXT][data-nested=true]');
       await nested.waitFor();
       await nested.click();
       const editor = panel(page).getByLabel('SZÖVEG TARTALMA');
       await editor.fill('Natív húzással létrehozott blokk');
-      const originalLeft = await nested.evaluate(node => parseFloat(node.style.left));
-      await nested.dragTo(target, { sourcePosition: { x: 8, y: 8 }, targetPosition: { x: 125, y: 45 } });
-      const moved = await nested.evaluate(node => parseFloat(node.style.left));
+      const settings = panel(page);
+      const placement = settings.getByRole('checkbox', { name: 'Strukturált elrendezés', exact: true });
+      assert.equal(await placement.isChecked(), true);
+      await placement.uncheck();
+      await settings.getByRole('spinbutton', { name: 'Szélesség (px)', exact: true }).fill('250');
+      const nestedId = await nested.getAttribute('id');
+      await page.waitForFunction(id => document.getElementById(id)?.offsetWidth === 250, nestedId);
+      const originalLeft = await nested.evaluate(node => node.offsetLeft);
+      await nested.dragTo(target, { sourcePosition: { x: 18, y: 18 }, targetPosition: { x: 125, y: 45 } });
+      await page.waitForFunction(({ id, left }) => document.getElementById(id)?.offsetLeft > left,
+        { id: nestedId, left: originalLeft });
+      const moved = await nested.evaluate(node => node.offsetLeft);
       assert.ok(moved > originalLeft, 'Nested block did not move right');
-      await nested.dragTo(target, { sourcePosition: { x: 25, y: 25 }, targetPosition: { x: 14, y: 14 } });
-      assert.deepEqual(await nested.evaluate(node => [node.style.left, node.style.top]), ['0px', '0px']);
-      await nested.dragTo(target, { sourcePosition: { x: 8, y: 8 }, targetPosition: { x: 125, y: 45 } });
+      await nested.dragTo(target, { sourcePosition: { x: 36, y: 36 }, targetPosition: { x: 25, y: 25 } });
+      await page.waitForFunction(id => {
+        const node = document.getElementById(id);
+        return node?.offsetLeft === 0 && node.offsetTop === 0;
+      }, nestedId);
+      await nested.dragTo(target, { sourcePosition: { x: 18, y: 18 }, targetPosition: { x: 125, y: 45 } });
 
       const handle = nested.locator(':scope > [data-builder-resize-handle]');
       await handle.scrollIntoViewIfNeeded();
@@ -164,7 +176,7 @@ async function run() {
       await page.reload();
       await nested.getByText('Natív húzással létrehozott blokk', { exact: true }).waitFor();
       const reloaded = await nested.evaluate(node => ({
-        left: parseFloat(node.style.left), width: node.offsetWidth, height: node.offsetHeight,
+        left: node.offsetLeft, width: node.offsetWidth, height: node.offsetHeight,
       }));
       assert.deepEqual(reloaded, { left: moved, ...resized });
       await go(page, `/shop/${shop.slug}`);
@@ -188,7 +200,7 @@ async function run() {
       assert.equal(await blocks.count(), 0);
       const image = {
         name: 'matrix.png', mimeType: 'image/png',
-        buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/x1sAAAAASUVORK5CYII=', 'base64'),
+        buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64'),
       };
       const cases = [
         ['HERO', /Főcím \(Hero\)/, 'FŐCÍM', 'title', 'Mátrix főcím'],
@@ -199,8 +211,28 @@ async function run() {
         ['NAV', /Menü Linkek/, null, null, null],
         ['PRODUCT_GRID', /Termék ?[Rr]ács/, 'SZEKCIÓ CÍME', 'title', 'Mátrix termékrács'],
         ['EMPTY_BOX', /Üres Doboz/, null, null, null],
+        ['REVIEWS', 'Értékelések', 'Értékelésblokk címe', 'title', 'Mátrix értékelés'],
+        ['VIDEO', 'Videó', 'Videó felirata', 'caption', 'Mátrix videó'],
+        ['DIVIDER', 'Elválasztó', null, null, null],
+        ['PROMOTION', 'Promóciós sáv', 'Blokk címe', 'title', 'Mátrix promóció'],
+        ['COUNTDOWN', 'Visszaszámláló', 'Blokk címe', 'title', 'Mátrix visszaszámláló'],
+        ['FAQ', 'Gyakori kérdések', 'Blokk címe', 'title', 'Mátrix GYIK'],
+        ['GALLERY', 'Galéria', 'Blokk címe', 'title', 'Mátrix galéria'],
+        ['CAROUSEL', 'Lapozható képváltó', 'Blokk címe', 'title', 'Mátrix képváltó'],
+        ['SOCIAL_LINKS', 'Közösségi hivatkozások', 'Blokk címe', 'title', 'Mátrix közösségi hivatkozások'],
+        ['CATEGORY_GRID', 'Kategóriarács', 'Blokk címe', 'title', 'Mátrix kategóriarács'],
+        ['NEWSLETTER', 'Hírlevél', 'Blokk címe', 'title', 'Mátrix hírlevél'],
+        ['CONTACT', 'Kapcsolat', 'Blokk címe', 'title', 'Mátrix kapcsolat'],
       ];
       const expected = new Map();
+      async function geometrySettings(block) {
+        const id = await block.getAttribute('id');
+        const details = inspector.locator(`[data-builder-design-for="${id}"] > details`).first();
+        const summary = details.locator(':scope > summary');
+        await summary.waitFor();
+        if (await details.getAttribute('open') === null) await summary.click();
+        return details;
+      }
       for (const [index, [type, name, field, key, value]] of cases.entries()) {
         const block = blocks.and(page.locator(`[data-block-type=${type}]`));
         await controls(page).getByRole('button', { name }).click();
@@ -237,6 +269,8 @@ async function run() {
           await block.getByRole('img').waitFor();
         }
 
+        const geometry = await geometrySettings(block);
+        await geometry.getByRole('spinbutton', { name: 'Szélesség (px)', exact: true }).fill('250');
         const grip = block.locator(':scope > [data-builder-resize-handle]');
         await grip.scrollIntoViewIfNeeded();
         const bounds = await grip.boundingBox();
@@ -251,6 +285,16 @@ async function run() {
         const dimensions = await block.evaluate(node => ({ rendered: node.offsetHeight, height: node.style.height }));
         assert.ok(dimensions.rendered > before, `${type} height`);
         styles.height = dimensions.height;
+        const placement = inspector.getByRole('checkbox', { name: 'Strukturált elrendezés', exact: true });
+        assert.equal(await placement.isChecked(), true, `${type} starts in flow`);
+        await placement.uncheck();
+        await block.locator('xpath=self::*[contains(@style, "position: absolute")]').waitFor();
+        await placement.check();
+        await block.locator('xpath=self::*[contains(@style, "position: relative")]').waitFor();
+        styles.height = await block.evaluate(node => node.style.height);
+        styles.layoutMode = 'flow';
+        styles.width = '250px';
+
 
         if (index) {
           await actions.getByRole('button', { name: 'Feljebb' }).click();
@@ -274,10 +318,15 @@ async function run() {
         await controls(page).getByRole('button', { name }).click();
         const nested = box.locator(`[data-block-type=${type}][data-nested=true]`);
         await nested.waitFor();
-        await actions.getByRole('button', { name: 'Jobbra', exact: true }).click();
-        assert.equal(await nested.evaluate(node => node.style.left), '20px');
+        const placement = inspector.getByRole('checkbox', { name: 'Strukturált elrendezés', exact: true });
+        assert.equal(await placement.isChecked(), true, `${type} starts in flow inside a box`);
+        assert.equal(await nested.evaluate(node => getComputedStyle(node).position), 'relative');
       }
       await inspector.getByLabel('SZÖVEG TARTALMA').fill('Mátrix beágyazott blokk');
+      await box.press('Enter');
+      const boxGeometry = await geometrySettings(box);
+      await boxGeometry.getByRole('spinbutton', { name: 'Magasság (px)', exact: true }).fill('');
+      expected.get('EMPTY_BOX').styles.height = 'auto';
       await publish(page);
 
       const pages = await (await api.get(`/page/store/${shop.id}`)).json();
@@ -292,7 +341,7 @@ async function run() {
       assert.equal(byBlockType('NAV').content.links[0].text, 'Mátrix menü');
       const savedChildren = byBlockType('EMPTY_BOX').children;
       assert.deepEqual(savedChildren.map(child => child.type), nestedCases.map(([type]) => type));
-      assert.ok(savedChildren.every(child => child.styles.position === 'absolute' && child.styles.left === '20px'));
+      assert.ok(savedChildren.every(child => child.styles.layoutMode === 'flow'));
       assert.equal(savedChildren.find(child => child.type === 'TEXT').content.text, 'Mátrix beágyazott blokk');
       for (const type of ['IMAGE', 'LOGO']) assert.match(byBlockType(type).content.url, /^data:image\/png;base64,/);
 
@@ -303,6 +352,17 @@ async function run() {
         const block = blocks.and(page.locator(`[data-block-type=${type}]`));
         assert.equal(await block.evaluate(element => element.style.height), styles.height);
       }
+      const blockGeometry = (container, selector) => container.locator(selector).evaluateAll(nodes => nodes.map(node => {
+        const area = node.parentElement.getBoundingClientRect();
+        const rect = node.getBoundingClientRect();
+        const css = getComputedStyle(node);
+        return {
+          x: Math.round(rect.left - area.left), y: Math.round(rect.top - area.top),
+          width: Math.round(rect.width), height: Math.round(rect.height),
+          margin: css.margin, padding: css.padding, align: css.textAlign,
+        };
+      }));
+      const builderGeometry = await blockGeometry(canvas(page), '[data-block-type][data-nested=false]');
       await go(page, `/shop/${shop.slug}`);
       for (const text of ['Mátrix főcím', 'Mátrix alcím', 'Mátrix szöveg', 'Mátrix gomb',
         'Mátrix menü', 'Mátrix termékrács', 'Mátrix próbatermék', 'Mátrix beágyazott blokk']) {
@@ -310,7 +370,10 @@ async function run() {
       }
       await page.getByRole('img', { name: 'Mátrix kép', exact: true }).waitFor();
       assert.equal(await page.locator('main img[src^="data:image/png"]').count(), 2);
-      const publicStyles = await page.locator('main div[style]').evaluateAll(nodes => nodes.map(node => ({
+      for (const [type] of cases) await page.locator(`[data-storefront-block="${type}"]`).first().waitFor();
+      const publicGeometry = await blockGeometry(page.locator('main'), ':scope > div > [data-storefront-block]');
+      assert.deepEqual(publicGeometry, builderGeometry, 'All 20 root blocks have matching geometry and flow spacing');
+      const publicStyles = await page.locator('main [data-storefront-block]').evaluateAll(nodes => nodes.map(node => ({
         color: node.style.backgroundColor, height: node.style.height,
       })));
       for (const [index, [type]] of cases.entries()) {
