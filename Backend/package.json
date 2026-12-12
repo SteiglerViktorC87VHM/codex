@@ -8,6 +8,7 @@
   "license": "UNLICENSED",
   "scripts": {
     "build": "nest build",
+    "postbuild": "node --check dist/database/run-migrations.js && node --check dist/database/check-schema.js",
     "db:migrate": "node --env-file-if-exists=.env dist/database/run-migrations.js",
     "db:rekey-plugin-configs": "node --env-file-if-exists=.env dist/database/run-plugin-config-rekey.js",
     "db:prune-expired-auth": "node --env-file-if-exists=.env dist/database/run-prune-expired-auth.js",

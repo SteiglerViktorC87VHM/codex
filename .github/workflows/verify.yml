@@ -25,6 +25,28 @@ permissions:
   contents: read
 
 jobs:
+  backend-windows-build:
+    if: inputs.compatibility_browser == ''
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: Backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: Backend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Rebuild with one missing output
+        run: |
+          Remove-Item dist/database/run-migrations.js
+          npm exec -- tsc -p tsconfig.build.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --check dist/database/run-migrations.js
   test:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -187,6 +209,10 @@ jobs:
             mkdir -p "$SMOKE_ACCEPTANCE_ARTIFACTS"
             run_browser_suite browser-acceptance | tee "$SMOKE_ACCEPTANCE_ARTIFACTS/results.jsonl"
             for suite in browser-account-acceptance browser-builder-acceptance browser-catalog-acceptance browser-final-acceptance browser-product-input; do
+              run_browser_suite "$suite" | tee "$SMOKE_ACCEPTANCE_ARTIFACTS/$suite.jsonl"
+            done
+            export SMOKE_SCREENSHOTS_DIR="$SMOKE_ACCEPTANCE_ARTIFACTS"
+            for suite in browser-builder-interactions browser-builder-layout-parity; do
               run_browser_suite "$suite" | tee "$SMOKE_ACCEPTANCE_ARTIFACTS/$suite.jsonl"
             done
 

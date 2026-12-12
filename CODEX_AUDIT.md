@@ -429,3 +429,7 @@ Az AUD-168–173 a típusbiztonsági változásokat, az aktuális lint- és cove
 ## 29. fázis
 
 Az AUD-174–180 a záró típusbiztonsági javításokat, az aktuális lint- és lefedettségi mérést, a célzott regressziót és a projektgazdai kiadási előfeltételeket rögzíti. [Kiadási jelentés](CODEX_FINAL_RELEASE_PREPARATION.md)
+
+## 30–33. fázis
+
+A MAN-001–012 javításai, a dot Builder-ág megőrzött commitjai, a migrációs frissítési próba és a komponensenkénti bizonyítékok állapota a fázis jelentésében követhető. [Kézi elfogadási jelentés](CODEX_MANUAL_ACCEPTANCE_AND_BUILDER_FINALIZATION.md) · [Komponensmátrix](CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv)
