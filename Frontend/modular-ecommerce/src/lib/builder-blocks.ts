@@ -11,12 +11,25 @@ const paletteLabels = {
   EMPTY_BOX: 'Doboz',
   REVIEWS: 'Értékelések',
   VIDEO: 'Videó',
+  DIVIDER: 'Elválasztó',
+  PROMOTION: 'Promóciós sáv',
+  COUNTDOWN: 'Visszaszámláló',
+  FAQ: 'Gyakori kérdések',
+  GALLERY: 'Galéria',
+  CAROUSEL: 'Lapozható képváltó',
+  SOCIAL_LINKS: 'Közösségi hivatkozások',
 } as const;
 
 export type BuilderBlockType = keyof typeof paletteLabels;
 
 export function isBuilderBlockType(type: string): type is BuilderBlockType {
   return Object.hasOwn(paletteLabels, type);
+}
+
+export const contentBlockTypes = ['DIVIDER', 'PROMOTION', 'COUNTDOWN', 'FAQ', 'GALLERY', 'CAROUSEL', 'SOCIAL_LINKS'] as const;
+
+export function isContentBlock(type: string): type is typeof contentBlockTypes[number] {
+  return contentBlockTypes.some(item => item === type);
 }
 
 export function builderBlockLabel(type: string): string {
@@ -47,6 +60,9 @@ interface BlockContent extends Record<string, unknown> {
   columns?: number;
   intrinsicWidth?: number;
   intrinsicHeight?: number;
+  itemsText?: string;
+  deadline?: string;
+  promotionLink?: string;
 }
 
 interface BlockStyles extends CSSProperties {
@@ -83,7 +99,7 @@ function normalizeBlock(id: string, type: string, config: unknown, depth: number
   const original = record(config);
   const content: BlockContent = { ...record(original.content) };
   const styles: BlockStyles = { ...record(original.styles) };
-  for (const field of ['title', 'subtitle', 'text', 'url', 'caption', 'targetPageId'] as const) {
+  for (const field of ['title', 'subtitle', 'text', 'url', 'caption', 'targetPageId', 'itemsText', 'deadline', 'promotionLink'] as const) {
     if (content[field] != null && typeof content[field] !== 'string') delete content[field];
   }
   for (const field of ['backgroundColor', 'textColor', 'fontFamily', 'fontStyle', 'fontWeight', 'width', 'height', 'left', 'top', 'position', 'textAlign'] as const) {

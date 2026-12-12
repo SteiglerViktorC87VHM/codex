@@ -318,6 +318,41 @@ async function run() {
     await page.locator('textarea').fill('Szintetikus üzenet a próba címzettnek.');
     await page.getByRole('button', { name: /Értesítés Kiküldése/ }).click();
     await page.getByRole('status').filter({ hasText: '1 vásárlód' }).waitFor();
+    await editor();
+    await text.waitFor();
+    for (const [label, type] of [
+      ['Elválasztó', 'DIVIDER'], ['Promóciós sáv', 'PROMOTION'], ['Visszaszámláló', 'COUNTDOWN'],
+      ['Gyakori kérdések', 'FAQ'], ['Galéria', 'GALLERY'], ['Lapozható képváltó', 'CAROUSEL'], ['Közösségi hivatkozások', 'SOCIAL_LINKS'],
+    ]) {
+      await page.getByRole('button', { name: /Blokkok/ }).click();
+      await palette.getByRole('button', { name: label, exact: true }).click();
+      await canvas.locator(`[data-block-type="${type}"]`).press('Enter');
+      if (type === 'PROMOTION') {
+        await page.getByLabel('Promóció szövege', { exact: true }).fill('Próbaajánlat szövege');
+        await page.getByLabel('Ajánlat HTTPS-linkje', { exact: true }).fill('https://example.test/offer');
+      }
+      if (type === 'COUNTDOWN') await page.getByLabel('Határidő (helyi idő)', { exact: true }).fill('2098-01-01T12:00');
+      if (['GALLERY', 'CAROUSEL', 'FAQ', 'SOCIAL_LINKS'].includes(type)) {
+        const fixture = type === 'FAQ' ? 'Meddig tart? | A készlet erejéig.'
+          : type === 'SOCIAL_LINKS' ? 'https://example.test/social | Közösségi oldal'
+          : `${pngFixtures[2]} | Első galériakép\n${pngFixtures[2]} | Második galériakép`;
+        await page.getByLabel(/^Listaelemek soronként/).fill(fixture);
+      }
+    }
+    await page.getByRole('button', { name: 'MENTÉS ADATBÁZISBA' }).click();
+    await page.getByRole('status').filter({ hasText: 'sikeresen mentve' }).waitFor();
+    await shop();
+    const publicBlock = type => page.locator(`[data-storefront-block="${type}"]`);
+    await publicBlock('DIVIDER').locator('hr').waitFor();
+    assert.equal(await publicBlock('PROMOTION').getByRole('link', { name: 'Ajánlat megnyitása' }).getAttribute('href'), 'https://example.test/offer');
+    await publicBlock('COUNTDOWN').getByRole('timer').waitFor();
+    await publicBlock('FAQ').getByText('Meddig tart?', { exact: true }).click();
+    await publicBlock('FAQ').getByText('A készlet erejéig.', { exact: true }).waitFor();
+    await publicBlock('GALLERY').getByRole('img', { name: 'Második galériakép' }).waitFor();
+    await publicBlock('CAROUSEL').getByRole('button', { name: 'Következő kép' }).click();
+    await publicBlock('CAROUSEL').getByRole('img', { name: 'Második galériakép' }).waitFor();
+    assert.equal(await publicBlock('SOCIAL_LINKS').getByRole('link', { name: 'Közösségi oldal' }).getAttribute('href'), 'https://example.test/social');
+
     rows = Array.from({ length: 60 }, (_, index) => ({
       id: `long-${index}`, type: 'TEXT', config: { content: { text: `Hosszú oldal ${index}` } },
     }));

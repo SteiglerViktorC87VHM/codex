@@ -5,7 +5,7 @@ import { BuilderBlock, noBuilderSelection, type BuilderBlockActions, type Builde
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useParams } from 'next/navigation';
 import ForbiddenAccess from '../../../../components/ForbiddenAccess';
-import { blockToComponentPayload, builderBlockLabel, componentToBlock, isBuilderBlockType, syncBlockDimensions } from '@/src/lib/builder-blocks';
+import { blockToComponentPayload, builderBlockLabel, componentToBlock, contentBlockTypes, isBuilderBlockType, isContentBlock, syncBlockDimensions } from '@/src/lib/builder-blocks';
 import { useStoreReviews } from '@/src/components/StoreReviews';
 import { blockPlacement, builderPixels, layerOf, managedCanvasHeight, reorderLayers } from '@/src/lib/builder-layout';
 import type { BuilderBlockType, PageBlock, StoredComponent } from '@/src/lib/builder-blocks';
@@ -899,6 +899,11 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
       case 'NAV': newBlock.content = { links: [{ id: `link-${Date.now()}-1`, text: 'Főoldal', targetPageId: null }, { id: `link-${Date.now()}-2`, text: 'Termékek', targetPageId: null }] }; break;
       case 'REVIEWS': newBlock.content = { title: 'Vásárlói értékelések', reviewMode: 'grid', columns: 2 }; break;
       case 'VIDEO': newBlock.content = { url: '', caption: '' }; break;
+      case 'PROMOTION': newBlock.content = { title: 'Ajánlat', text: '' }; break;
+      case 'COUNTDOWN': newBlock.content = { title: 'Az ajánlat vége' }; break;
+      case 'FAQ': case 'GALLERY': case 'CAROUSEL': case 'SOCIAL_LINKS':
+        newBlock.content = { title: builderBlockLabel(blockType), itemsText: '' };
+        break;
       case 'IMAGE':
         newBlock.content = { url: '', caption: 'Kép' };
         newBlock.styles.height = parentId ? '220px' : '350px';
@@ -1104,6 +1109,12 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     reader.readAsDataURL(file);
   };
 
+  const localDateTime = (iso: string) => {
+    const date = new Date(iso);
+    if (!Number.isFinite(date.getTime())) return '';
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  };
+
   const setImageSize = (block: PageBlock, original: boolean) => {
     if (block.styles.sizeLocked) return;
     const { intrinsicWidth: width, intrinsicHeight: height } = block.content;
@@ -1221,7 +1232,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
                    <button type="button" draggable onDragStart={(e) => handleDragStart(e, 'PRODUCT_GRID')} onClick={event => addBlockFromPalette(event, 'PRODUCT_GRID')} className="p-3 bg-blue-600/10 border border-blue-500/30 rounded-lg flex justify-between items-center cursor-grab hover:bg-blue-600/20 transition">
                      <span className="text-[11px] font-bold text-blue-400">🔥 Termék Rács</span>
                    </button>
-                   {(['REVIEWS', 'VIDEO'] as const).map(type => (
+                   {(['REVIEWS', 'VIDEO', ...contentBlockTypes] as const).map(type => (
                      <button key={type} type="button" draggable onDragStart={event => handleDragStart(event, type)}
                        onClick={event => addBlockFromPalette(event, type)} className="block rounded-lg border border-blue-500/30 p-3 text-xs hover:bg-blue-900/40">
                        {builderBlockLabel(type)}
@@ -1729,6 +1740,39 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
                     <button type="button" className="min-h-10 underline" disabled={selectedBlock.styles.sizeLocked}
                       onClick={() => setImageSize(selectedBlock, true)}>Eredeti képarány</button>
                   </div>}
+                </div>}
+
+              {selectedBlock && isContentBlock(selectedBlock.type) && selectedBlock.type !== 'DIVIDER' &&
+                <div className="mt-4 grid gap-2 text-xs">
+                  <label className="grid gap-1">Blokk címe
+                    <input className="w-full rounded bg-slate-950 p-2" maxLength={150} value={selectedBlock.content.title ?? ''}
+                      onChange={event => updateSelectedBlock('title', event.target.value)} />
+                  </label>
+                  {selectedBlock.type === 'PROMOTION' && <>
+                    <label className="grid gap-1">Promóció szövege
+                      <textarea className="w-full rounded bg-slate-950 p-2" maxLength={3000} value={selectedBlock.content.text ?? ''}
+                        onChange={event => updateSelectedBlock('text', event.target.value)} />
+                    </label>
+                    <label className="grid gap-1">Ajánlat HTTPS-linkje
+                      <input className="w-full rounded bg-slate-950 p-2" type="url" maxLength={2048} value={selectedBlock.content.promotionLink ?? ''}
+                        onChange={event => updateSelectedBlock('promotionLink', event.target.value)} />
+                    </label>
+                  </>}
+                  {selectedBlock.type === 'COUNTDOWN' && <label className="grid gap-1">Határidő (helyi idő)
+                    <input className="w-full rounded bg-slate-950 p-2" type="datetime-local"
+                      defaultValue={selectedBlock.content.deadline ? localDateTime(selectedBlock.content.deadline) : ''}
+                      key={selectedBlock.id}
+                      onChange={event => {
+                        const value = new Date(event.target.value);
+                        updateSelectedBlock('deadline', Number.isFinite(value.getTime()) ? value.toISOString() : '');
+                      }} />
+                  </label>}
+                  {(['GALLERY', 'CAROUSEL', 'FAQ', 'SOCIAL_LINKS'].includes(selectedBlock.type)) &&
+                    <label className="grid gap-1">Listaelemek soronként
+                      <span className="text-slate-300">{selectedBlock.type === 'FAQ' ? 'Kérdés | válasz' : 'HTTPS-URL | felirat'}</span>
+                      <textarea className="min-h-28 w-full rounded bg-slate-950 p-2" maxLength={12000}
+                        value={selectedBlock.content.itemsText ?? ''} onChange={event => updateSelectedBlock('itemsText', event.target.value)} />
+                    </label>}
                 </div>}
 
               {selectedBlock?.type === 'VIDEO' && <div className="mt-4 grid gap-2">

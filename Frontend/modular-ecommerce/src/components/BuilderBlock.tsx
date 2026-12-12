@@ -4,6 +4,8 @@ import { builderImageUrl, builderVideoUrl, builderBlockLabel, type PageBlock } f
 import type { BuilderStoreConfig } from '@/src/lib/builder-drafts';
 import { builderImagePresentation, managedBlockStyle, managedCanvasHeight, productGridLayout } from '@/src/lib/builder-layout';
 import { StorefrontTitle } from './StorefrontTitle';
+import BuilderContent from './BuilderContent';
+import { isContentBlock } from '@/src/lib/builder-blocks';
 import BuilderResizeHandle from './BuilderResizeHandle';
 
 export interface BuilderPreviewProduct {
@@ -222,6 +224,8 @@ export const BuilderBlock = memo(function BuilderBlockView({
         <p className="font-bold">{block.content.title || 'Vásárlói értékelések'}</p>
         <p className="text-sm">A publikált oldalon a bolt értékelései jelennek meg.</p>
       </div>}
+
+      {isContentBlock(block.type) && <BuilderContent block={block} editing />}
 
       {!block.styles.sizeLocked && <BuilderResizeHandle blockId={block.id} horizontal={true} nested={isNested} selected={isSelected} lockAspectRatio={block.styles.lockAspectRatio} onCommit={actions.resizeEnd} />}
     </div>

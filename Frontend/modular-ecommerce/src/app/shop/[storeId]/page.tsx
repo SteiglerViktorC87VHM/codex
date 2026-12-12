@@ -1,6 +1,8 @@
 'use client';
 import { catalogCardIds } from '@/src/lib/catalog-card-ids';
 import { builderImageUrl, builderVideoUrl, componentToBlock, type PageBlock, type StoredComponent } from '@/src/lib/builder-blocks';
+import BuilderContent from '@/src/components/BuilderContent';
+import { isContentBlock } from '@/src/lib/builder-blocks';
 import { builderImagePresentation, managedBlockStyle, managedCanvasHeight, productGridLayout } from '@/src/lib/builder-layout';
 import { contrastingText } from '@/src/lib/contrast';
 import { addCartProduct, cartStorageKey, readCart, type CartItem, type CartProduct } from '@/src/lib/cart-storage';
@@ -220,6 +222,8 @@ function PublicShop({ storeId }: { storeId: string }) {
 
     return (
       <div key={block.id} data-storefront-block={block.type} style={{ ...blockStyle, ...managedBlockStyle(block), color: automaticText }} className={`${isNested ? 'relative m-1 rounded-xl flex flex-col bg-white/5' : 'relative rounded-[2rem] flex flex-col w-full'}`}>
+        {isContentBlock(block.type) && <BuilderContent block={block} />}
+
         {block.type === 'HERO' && (
           <header className={`relative py-12 px-4 sm:px-8 rounded-[2rem] w-full flex flex-col h-full ${alignClass}`}>
             {block.styles?.backgroundColor === 'transparent' && <div className="absolute inset-0" style={{ background: `linear-gradient(to bottom right, ${secondaryColor}, transparent)` }}></div>}

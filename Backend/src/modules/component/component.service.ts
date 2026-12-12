@@ -134,6 +134,46 @@ export class ComponentService {
       config.content &&
       typeof config.content === 'object'
     ) {
+      const entries: unknown = Reflect.get(config.content, 'itemsText');
+      if (
+        entries !== undefined &&
+        (typeof entries !== 'string' ||
+          entries.length > 12000 ||
+          entries.trimEnd().split(/\r?\n/).length > 20)
+      ) {
+        throw new BadRequestException('Legfeljebb 20 listaelem adható meg.');
+      }
+      const deadline: unknown = Reflect.get(config.content, 'deadline');
+      if (
+        deadline !== undefined &&
+        (typeof deadline !== 'string' ||
+          (deadline !== '' &&
+            (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(deadline) ||
+              !Number.isFinite(Date.parse(deadline)))))
+      ) {
+        throw new BadRequestException('Érvénytelen határidő.');
+      }
+      const promotionLink: unknown = Reflect.get(
+        config.content,
+        'promotionLink',
+      );
+      if (
+        promotionLink !== undefined &&
+        (typeof promotionLink !== 'string' || promotionLink.length > 2048)
+      ) {
+        throw new BadRequestException('Érvénytelen ajánlati hivatkozás.');
+      }
+      if (typeof promotionLink === 'string' && promotionLink) {
+        try {
+          const url = new URL(promotionLink);
+          if (url.protocol !== 'https:' || url.username || url.password)
+            throw new Error();
+        } catch {
+          throw new BadRequestException(
+            'Az ajánlat hivatkozása hitelesítő adatok nélküli HTTPS-cím lehet.',
+          );
+        }
+      }
       for (const field of ['intrinsicWidth', 'intrinsicHeight']) {
         if (!Object.hasOwn(config.content, field)) continue;
         const value: unknown = Reflect.get(config.content, field);
