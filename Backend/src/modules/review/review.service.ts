@@ -370,10 +370,62 @@ export class ReviewService {
     return page ? paginated([items, total], page) : items;
   }
 
+  async eligibleStoreReviewProducts(
+    storeId: string,
+    user: ReviewActor | undefined,
+    search?: string,
+  ) {
+    const userId = this.extractUserId(user);
+    const options = this.orderRepository
+      .createQueryBuilder('purchase')
+      .innerJoin('purchase.items', 'item')
+      .innerJoin(
+        Product,
+        'product',
+        'product.id = item.product_id AND product.storeId = :storeId',
+      )
+      .leftJoin(
+        Review,
+        'mine',
+        'mine.productId = product.id AND mine.userId = :userId AND mine.deletedAt IS NULL',
+      )
+      .where('purchase.store_id = :storeId AND purchase.user_id = :userId', {
+        storeId,
+        userId,
+      })
+      .andWhere('purchase.status IN (:...statuses)', {
+        statuses: this.verifiedStatuses,
+      })
+      .select('product.id', 'id')
+      .addSelect('product.name', 'name')
+      .addSelect('mine.id', 'reviewId')
+      .addSelect('mine.rating', 'rating')
+      .addSelect('mine.title', 'title')
+      .addSelect('mine.comment', 'comment')
+      .orderBy('product.name', 'ASC')
+      .addOrderBy('product.id', 'ASC')
+      .distinct(true)
+      .limit(50);
+    const term = search?.trim();
+    if (term)
+      options.andWhere('strpos(lower(product.name), lower(:term)) > 0', {
+        term,
+      });
+    return options.getRawMany<{
+      id: string;
+      name: string;
+      reviewId: string | null;
+      rating: number | null;
+      title: string | null;
+      comment: string | null;
+    }>();
+  }
+
   async create(
     productId: string,
     dto: CreateReviewDto,
     user: ReviewActor | undefined,
+    requireDeliveredForStore?: string,
   ) {
     const userId = this.extractUserId(user);
 
@@ -381,7 +433,11 @@ export class ReviewService {
       const product = await manager.findOne(Product, {
         where: { id: productId },
       });
-      if (!product) {
+      if (
+        !product ||
+        (requireDeliveredForStore &&
+          product.storeId !== requireDeliveredForStore)
+      ) {
         throw new NotFoundException('A termék nem található.');
       }
 
@@ -400,6 +456,12 @@ export class ReviewService {
         product.id,
         manager,
       );
+
+      if (requireDeliveredForStore && !isVerifiedPurchase) {
+        throw new ForbiddenException(
+          'Itt csak kézbesített, saját bolti rendelés terméke értékelhető.',
+        );
+      }
 
       const review = manager.create(Review, {
         productId: product.id,

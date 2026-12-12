@@ -62,11 +62,15 @@ async function run() {
       else if (url.pathname === '/reviews/public/store/builder-fixture/summary') json = {
         count: reviews.length, average: 5, distribution: [0, 0, 0, 0, reviews.length],
       };
+      else if (url.pathname === '/reviews/store/builder-fixture/eligible-products') json = [{
+        id: productId, name: 'Próba termék', reviewId: reviewPosted ? 'new-review' : null,
+        rating: reviewPosted ? reviews[0].rating : null, title: reviewPosted ? reviews[0].title : null, comment: null,
+      }];
       else if (url.pathname === '/reviews/public/store/builder-fixture/products') json = [{ id: productId, name: 'Próba termék' }];
       else if (url.pathname === '/reviews/public/store/builder-fixture') {
         const items = reviews.filter(review => !url.searchParams.get('rating') || String(review.rating) === url.searchParams.get('rating'));
         json = { items, total: items.length };
-      } else if (url.pathname === '/reviews/product/' + productId && req.method() === 'POST') {
+      } else if (url.pathname === '/reviews/store/builder-fixture/product/' + productId && req.method() === 'POST') {
         assert.match(req.headers().authorization, /^Bearer fixture\./);
         assert.equal(req.postDataJSON().rating, 5);
         reviews.unshift({ id: 'new-review', productId, productName: 'Próba termék', authorName: 'Próba vásárló', ...req.postDataJSON() });
@@ -288,6 +292,8 @@ async function run() {
     await page.getByText('Nincs a szűrőknek megfelelő értékelés.').waitFor();
     await page.getByLabel('Csillagok', { exact: true }).selectOption('5');
     await page.getByLabel('Termék', { exact: true }).selectOption(productId);
+    await page.getByRole('option', { name: 'Próba termék' }).last().waitFor({ state: 'attached' });
+    await page.getByLabel('Értékelhető termék', { exact: true }).selectOption(productId);
     await page.getByLabel('Cím', { exact: true }).fill('Új szintetikus értékelés');
     await page.getByRole('button', { name: 'Értékelés elküldése' }).click();
     await page.getByText('Új szintetikus értékelés', { exact: true }).waitFor();

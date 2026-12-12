@@ -142,6 +142,40 @@ export class ReviewController {
     return this.reviewService.findPublicReviewProducts(storeId, search);
   }
 
+  @Get('store/:storeId/eligible-products')
+  @Header('Cache-Control', 'no-store')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  eligibleStoreProducts(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Request() req: { user?: StoreActor },
+    @Query('search') search?: string,
+  ) {
+    if (
+      search !== undefined &&
+      (typeof search !== 'string' || search.length > 100)
+    ) {
+      throw new BadRequestException('Érvénytelen keresőkifejezés.');
+    }
+    return this.reviewService.eligibleStoreReviewProducts(
+      storeId,
+      req.user,
+      search,
+    );
+  }
+
+  @Post('store/:storeId/product/:productId')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  createVerifiedStoreReview(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Param('productId', ParseUUIDPipe) productId: string,
+    @Body() dto: CreateReviewDto,
+    @Request() req: { user?: StoreActor },
+  ) {
+    return this.reviewService.create(productId, dto, req.user, storeId);
+  }
+
   // Új értékelés írása (bárki, aki be van lépve)
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)

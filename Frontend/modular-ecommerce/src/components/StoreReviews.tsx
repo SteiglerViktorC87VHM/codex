@@ -3,12 +3,17 @@
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { API_URL } from '@/src/lib/api-base';
+import { fetchWithAuth } from '@/src/lib/api';
 
 type Review = {
   id: string; productId: string; productName?: string; title?: string; comment?: string;
   rating: number; isVerifiedPurchase: boolean; storeReply?: string; authorName: string;
   createdAt?: string;
 };
+
+type OwnProduct = { id: string; name: string; reviewId: string | null; rating: number | null;
+  title: string | null; comment: string | null };
+const emptyEntry = { rating: 5, title: '', comment: '' };
 
 type ReviewSummary = { count: number; average: number | null; distribution: number[] };
 
@@ -47,7 +52,13 @@ export default function StoreReviews({ storeId, slug, mode = 'grid', products = 
   const [refresh, setRefresh] = useState(0);
   const [summary, setSummary] = useState<{ storeId: string; values: ReviewSummary }>();
   const [options, setOptions] = useState<{ id: string; name: string }[]>([]);
-  const [entry, setEntry] = useState({ rating: 5, title: '', comment: '' });
+  const [entry, setEntry] = useState(emptyEntry);
+  const [signedInToken, setSignedInToken] = useState<string | null>(null);
+  const [writingSearch, setWritingSearch] = useState('');
+  const [writingProduct, setWritingProduct] = useState('');
+  const [eligible, setEligible] = useState<{ token: string; items: OwnProduct[]; error: boolean }>();
+  const ownState = signedInToken && eligible?.token === signedInToken ? eligible : undefined;
+  const ownEntry = ownState?.items.find(option => option.id === writingProduct);
   const [feedback, setFeedback] = useState('');
   const [saving, setSaving] = useState(false);
   const limit = interactive ? 12 : mode === 'featured' ? Math.max(1, Math.min(40, selected.length)) : 6;
@@ -92,30 +103,60 @@ export default function StoreReviews({ storeId, slug, mode = 'grid', products = 
     return () => { clearTimeout(timer); controller.abort(); };
   }, [interactive, search, storeId]);
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!allowWriting || !product || saving) return;
-    setFeedback('');
-    const token = localStorage.getItem('token');
-    if (!token) { setFeedback('Értékelés írásához jelentkezz be.'); return; }
+  useEffect(() => {
+    if (!allowWriting) return;
+    const sync = () => {
+      setSignedInToken(localStorage.getItem('token'));
+      setWritingProduct('');
+      setEntry(emptyEntry);
+      setFeedback('');
+    };
+    sync();
+    const storage = (event: StorageEvent) => { if (event.key === 'token' || event.key === null) sync(); };
+    window.addEventListener('storage', storage);
+    return () => window.removeEventListener('storage', storage);
+  }, [allowWriting]);
+
+  useEffect(() => {
+    if (!allowWriting || !storeId || !signedInToken) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      const endpoint = `/reviews/store/${encodeURIComponent(storeId)}/eligible-products?search=${encodeURIComponent(writingSearch)}`;
+      void fetchWithAuth(endpoint, { signal: controller.signal, cache: 'no-store' }).then(
+        items => { if (!controller.signal.aborted) setEligible({ token: signedInToken, items: Array.isArray(items) ? items : [], error: false }); },
+        () => { if (!controller.signal.aborted) setEligible({ token: signedInToken, items: [], error: true }); },
+      );
+    }, 200);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [allowWriting, storeId, signedInToken, writingSearch, refresh]);
+
+  async function mutate(remove = false) {
+    if (!ownEntry || !signedInToken || saving || localStorage.getItem('token') !== signedInToken ||
+        (remove && (!ownEntry.reviewId || !window.confirm('Törlöd az értékelésedet?')))) return;
     setSaving(true);
+    setFeedback('');
     try {
-      const response = await fetch(`${API_URL}/reviews/product/${encodeURIComponent(product)}`, {
-        method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...entry, title: entry.title.trim(), comment: entry.comment.trim() }),
+      const endpoint = ownEntry.reviewId ? `/reviews/${encodeURIComponent(ownEntry.reviewId)}`
+        : `/reviews/store/${encodeURIComponent(storeId)}/product/${encodeURIComponent(ownEntry.id)}`;
+      await fetchWithAuth(endpoint, {
+        method: remove ? 'DELETE' : ownEntry.reviewId ? 'PATCH' : 'POST',
+        body: remove ? undefined : JSON.stringify({ ...entry, title: entry.title.trim(), comment: entry.comment.trim() }),
       });
-      if (localStorage.getItem('token') !== token) return;
-      if (!response.ok) {
-        const error: { message?: unknown } = await response.json().catch(() => ({}));
-        throw new Error(typeof error.message === 'string' ? error.message : 'Nem sikerült elküldeni az értékelést.');
-      }
-      setEntry({ rating: 5, title: '', comment: '' });
-      setFeedback('Az értékelésedet elmentettük.');
+      setWritingProduct('');
+      setEntry(emptyEntry);
+      setFeedback(remove ? 'Az értékelésedet töröltük.' : 'Az értékelésedet elmentettük.');
       setPage(1);
       setRefresh(value => value + 1);
     } catch (error) {
-      setFeedback(error instanceof Error ? error.message : 'Nem sikerült elküldeni az értékelést.');
+      if (localStorage.getItem('token') !== signedInToken) return;
+      const message = error && typeof error === 'object' && 'message' in error ? error.message : null;
+      setFeedback(typeof message === 'string' ? message : 'Az értékelési művelet nem sikerült.');
     } finally { setSaving(false); }
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    void mutate();
   }
 
   const productOptions = products.length ? options.filter(option => products.includes(option.id)) : options;
@@ -176,19 +217,45 @@ export default function StoreReviews({ storeId, slug, mode = 'grid', products = 
         </nav>}
       {!allowWriting && <Link className="inline-block underline" href={`/shop/${encodeURIComponent(slug)}/reviews`}>Összes értékelés</Link>}
       {allowWriting && <form onSubmit={submit} className="grid gap-2 border-t border-slate-400/30 pt-4">
-        <h3 className="font-bold">Értékelés írása</h3>
-        {!product && <p className="text-sm">Először válaszd ki a terméket.</p>}
-        <label className="flex flex-col gap-1">Értékelés
-          <select className={style} value={entry.rating} onChange={event => setEntry({ ...entry, rating: Number(event.target.value) })}>
-            {[5, 4, 3, 2, 1].map(score => <option key={score} value={score}>{score} csillag</option>)}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1">Cím<input className={style} value={entry.title} maxLength={150} onChange={event => setEntry({ ...entry, title: event.target.value })} /></label>
-        <label className="flex flex-col gap-1">Vélemény<textarea className={style} value={entry.comment} maxLength={3000} onChange={event => setEntry({ ...entry, comment: event.target.value })} /></label>
-        <button type="submit" className="min-h-11 rounded-lg bg-blue-700 px-4 font-bold text-white disabled:opacity-40" disabled={!product || saving}>Értékelés elküldése</button>
-        {feedback && <p role="status">{feedback}</p>}
-        <Link className="text-sm underline" href={`/login?returnTo=${encodeURIComponent(`/shop/${slug}/reviews`)}`}>Bejelentkezés</Link>
+        <h3 className="font-bold">Saját értékelés</h3>
+        {!signedInToken ? <Link className="text-sm underline" href={`/login?returnTo=${encodeURIComponent(`/shop/${slug}/reviews`)}`}>
+          Jelentkezz be értékelés írásához
+        </Link> : <>
+          <label className="grid gap-1">Értékelhető termék keresése
+            <input maxLength={100} className={style} value={writingSearch}
+              onChange={event => setWritingSearch(event.target.value)} />
+          </label>
+          {!ownState ? <p role="status">Vásárlások betöltése…</p>
+            : ownState.error ? <p role="alert">Az értékelhető termékek nem tölthetők be.</p>
+            : !ownState.items.length ? <p>Nincs a keresésnek megfelelő, kézbesített termék.</p> : null}
+          <label className="grid gap-1">Értékelhető termék
+            <select aria-label="Értékelhető termék" className={style} value={writingProduct} onChange={event => {
+              const chosen = ownState?.items.find(item => item.id === event.target.value);
+              setWritingProduct(event.target.value);
+              setEntry(chosen?.reviewId ? { rating: chosen.rating ?? 5, title: chosen.title ?? '', comment: chosen.comment ?? '' } : emptyEntry);
+              setFeedback('');
+            }}>
+              <option value="">Válassz terméket</option>
+              {ownState?.items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+          </label>
+          {ownEntry && <>
+            <label className="flex flex-col gap-1">Értékelés
+              <select aria-label="Értékelés" className={style} value={entry.rating} onChange={event => setEntry({ ...entry, rating: Number(event.target.value) })}>
+                {[5, 4, 3, 2, 1].map(score => <option key={score} value={score}>{score} csillag</option>)}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">Cím<input className={style} value={entry.title} maxLength={150} onChange={event => setEntry({ ...entry, title: event.target.value })} /></label>
+            <label className="flex flex-col gap-1">Vélemény<textarea className={style} value={entry.comment} maxLength={3000} onChange={event => setEntry({ ...entry, comment: event.target.value })} /></label>
+            <button type="submit" className="min-h-11 rounded-lg bg-blue-700 px-4 font-bold text-white disabled:opacity-40" disabled={saving}>
+              {ownEntry.reviewId ? 'Módosítás mentése' : 'Értékelés elküldése'}
+            </button>
+            {ownEntry.reviewId && <button type="button" className="min-h-11 underline" onClick={() => void mutate(true)} disabled={saving}>Saját értékelés törlése</button>}
+          </>}
+          {feedback && <p role="status">{feedback}</p>}
+        </>}
       </form>}
+
     </section>
   );
 }

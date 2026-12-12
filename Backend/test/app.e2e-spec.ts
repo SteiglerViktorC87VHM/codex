@@ -4274,6 +4274,9 @@ describe('Store and authentication HTTP contracts', () => {
     const bearer = { type: 'bearer' as const };
     const http = request(app.getHttpServer());
     const reviewPath = `/reviews/product/${product.id}`;
+    const storeWrite = `/reviews/store/${store.id}/product/${product.id}`;
+    const eligiblePath = `/reviews/store/${store.id}/eligible-products`;
+
     const buyerToken = signFixtureSession(jwt, buyer);
     const nonBuyerToken = signFixtureSession(jwt, nonBuyer);
     const reviewIds: string[] = [];
@@ -4298,13 +4301,47 @@ describe('Store and authentication HTTP contracts', () => {
         .send({ rating: 0 })
         .expect(400);
       expect(await reviews.countBy({ productId: product.id })).toBe(0);
+      await http.get(eligiblePath).expect(401);
+      await http.get(eligiblePath).auth(nonBuyerToken, bearer).expect(200, []);
+      await http
+        .get(eligiblePath)
+        .auth(buyerToken, bearer)
+        .expect(200)
+        .expect(({ body }) =>
+          expect(body).toEqual([
+            expect.objectContaining({ id: product.id, reviewId: null }),
+          ]),
+        );
+      await http
+        .post(storeWrite)
+        .auth(nonBuyerToken, bearer)
+        .send({ rating: 5 })
+        .expect(403);
+      await http
+        .post(`/reviews/store/${foreignStore.id}/product/${product.id}`)
+        .auth(buyerToken, bearer)
+        .send({ rating: 5 })
+        .expect(404);
       const verified = await http
-        .post(reviewPath)
+        .post(storeWrite)
         .auth(buyerToken, bearer)
         .send({ rating: 5, title: 'Delivered', comment: 'Synthetic review' })
         .expect(201);
       const verifiedId = verified.body.id;
       reviewIds.push(verifiedId);
+      await http
+        .get(eligiblePath)
+        .auth(buyerToken, bearer)
+        .expect(200)
+        .expect(({ body }) =>
+          expect(body).toEqual([
+            expect.objectContaining({
+              id: product.id,
+              reviewId: verifiedId,
+              rating: 5,
+            }),
+          ]),
+        );
       expect(await reviews.findOneByOrFail({ id: verifiedId })).toMatchObject({
         rating: 5,
         userId: buyer.id,
