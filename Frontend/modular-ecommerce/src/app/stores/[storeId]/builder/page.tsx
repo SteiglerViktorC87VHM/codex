@@ -103,6 +103,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   const [online, setOnline] = useState(true);
   const [readingImage, setReadingImage] = useState(false);
   const history = useRef(new BuilderHistory());
+  const clipboard = useRef<{ scope: string; block: PageBlock } | null>(null);
   const admittedToken = useRef<string | null>(null);
   const imageReaders = useRef(new Set<FileReader>());
   const dirty = configEdited || editedPages.size > 0;
@@ -246,13 +247,42 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing ||
-          (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]'))) return;
+      if (event.altKey || event.isComposing || event.repeat ||
+          (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], [role="textbox"]'))) return;
+      if (!currentPage?.isLoaded || !draftScope || saving.current || imageReaders.current.size) return;
       const key = event.key.toLowerCase();
-      const direction = key === 'y' || (key === 'z' && event.shiftKey) ? 'redo' : key === 'z' ? 'undo' : null;
-      if (!direction || !currentPage?.isLoaded || saving.current || imageReaders.current.size) return;
-      event.preventDefault();
-      moveHistory(direction);
+      if (key === 'escape' && selectedBlockId) {
+        event.preventDefault();
+        setSelectedBlockId(null);
+        setContainerTarget(null);
+        canvas.current?.focus();
+        return;
+      }
+      if (!(event.ctrlKey || event.metaKey)) return;
+      if (key === 'z' || key === 'y') {
+        event.preventDefault();
+        moveHistory(key === 'y' || event.shiftKey ? 'redo' : 'undo');
+        return;
+      }
+      if (key === 's') {
+        event.preventDefault();
+        void handleSave();
+        return;
+      }
+      const block = selectedBlockId ? findBlockById(pageBlocks, selectedBlockId) : undefined;
+      if (key === 'd' && block) {
+        event.preventDefault();
+        duplicateBlock(block);
+      }
+      if (key === 'v' && clipboard.current?.scope === draftScope) {
+        event.preventDefault();
+        insertCopy(clipboard.current.block, block?.id);
+      }
+      if ((key === 'c' || key === 'x') && block && window.getSelection()?.isCollapsed !== false) {
+        event.preventDefault();
+        if (key === 'x' && !removeBlock(block.id)) return;
+        clipboard.current = { scope: draftScope, block };
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -972,9 +1002,15 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   };
 
   const removeBlock = (id: string) => {
-    setPageBlocks(editSiblings(pageBlocks, id, (items, index) => items.filter((_, itemIndex) => itemIndex !== index)));
+    if (!activePageLoaded || saving.current || imageReaders.current.size) return false;
+    const remaining = editSiblings(pageBlocks, id, (items, index) => items.filter((_, itemIndex) => itemIndex !== index));
+    if (remaining === pageBlocks) return false;
+    if (!history.current.canRecord(pageBlocks) &&
+        !window.confirm('Az oldal túl nagy ehhez a visszavonáshoz. Végleg törlöd a kijelölt blokkot?')) return false;
+    setPageBlocks(remaining);
     setSelectedBlockId(null);
     canvas.current?.focus();
+    return true;
   };
 
   const moveBlock = (id: string, step: number) => {
@@ -992,7 +1028,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     updateSelectedBlock(coordinate, `${Math.max(0, current + step)}px`, true);
   };
 
-  const duplicateBlock = (block: PageBlock) => {
+  const insertCopy = (block: PageBlock, afterId?: string) => {
     const clone = (item: PageBlock): PageBlock => {
       const id = newBlockId();
       const content = { ...item.content };
@@ -1001,12 +1037,14 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
       }
       return { ...item, id, content, styles: { ...item.styles }, children: item.children?.map(clone) };
     };
-    const duplicate = clone(block);
-    setPageBlocks(editSiblings(pageBlocks, block.id, (items, index) =>
-      [...items.slice(0, index + 1), duplicate, ...items.slice(index + 1)]
-    ));
-    setSelectedBlockId(duplicate.id);
+    const copy = clone(block);
+    const siblings = afterId ? editSiblings(pageBlocks, afterId, (items, index) =>
+      [...items.slice(0, index + 1), copy, ...items.slice(index + 1)]) : pageBlocks;
+    setPageBlocks(siblings === pageBlocks ? [...pageBlocks, copy] : siblings);
+    setSelectedBlockId(copy.id);
   };
+
+  const duplicateBlock = (block: PageBlock) => insertCopy(block, block.id);
 
   const updateSelectedBlock = (key: string, value: unknown, isStyle = false) => {
     if (!selectedBlockId) return;
@@ -1260,6 +1298,12 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
               <button type="button" className="min-h-10 underline" onClick={() => void downloadDraft()}>Vázlat letöltése</button>
             </div>
           )}
+          <details className="mb-3 text-xs text-slate-200">
+            <summary className="cursor-pointer">Gyorsbillentyűk</summary>
+            <p className="mt-2">Delete törlés, Escape kijelölés megszüntetése. Nyilak és Enter a blokkok kiválasztásához.</p>
+            <p>Ctrl/Cmd+Z visszavonás, Ctrl+Y vagy Ctrl/Cmd+Shift+Z újra, Ctrl/Cmd+D duplikálás.</p>
+            <p>Ctrl/Cmd+C másolás, V beillesztés, X kivágás, S mentés.</p>
+          </details>
           <div className="mb-2 flex gap-2 text-xs">
             <button type="button" className="min-h-10 rounded px-2 bg-slate-800 disabled:opacity-50" onClick={() => moveHistory('undo')} disabled={isSaving || readingImage || !history.current.canUndo(activePageId)}>Visszavonás</button>
             <button type="button" className="min-h-10 rounded px-2 bg-slate-800 disabled:opacity-50" onClick={() => moveHistory('redo')} disabled={isSaving || readingImage || !history.current.canRedo(activePageId)}>Újraalkalmazás</button>

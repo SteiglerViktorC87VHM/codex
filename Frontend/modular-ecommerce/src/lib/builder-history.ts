@@ -16,6 +16,10 @@ export class BuilderHistory {
     this.group = undefined;
   }
 
+  canRecord(blocks: PageBlock[]) {
+    return new Blob([JSON.stringify(blocks)]).size <= maxBytes;
+  }
+
   canUndo(pageId: string | undefined) {
     return this.past.some(entry => entry.pageId === pageId);
   }

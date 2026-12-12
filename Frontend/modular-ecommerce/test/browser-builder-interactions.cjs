@@ -103,6 +103,24 @@ async function run() {
     await page.getByRole('button', { name: 'Visszavonás', exact: true }).click();
     await text.waitFor();
 
+    await text.click();
+    await page.keyboard.press('Control+d');
+    await text.nth(1).waitFor();
+    await page.keyboard.press('Control+z');
+    await text.nth(1).waitFor({ state: 'detached' });
+    await page.keyboard.press('Control+Shift+z');
+    await text.nth(1).waitFor();
+    await text.nth(1).click();
+    await page.keyboard.press('Control+x');
+    await text.nth(1).waitFor({ state: 'detached' });
+    await page.keyboard.press('Control+v');
+    await text.nth(1).waitFor();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Delete');
+    assert.equal(await text.count(), 2);
+    await page.keyboard.press('Control+z');
+    await text.nth(1).waitFor({ state: 'detached' });
+
     const captions = ['Fekvő kép', 'Álló kép', 'Kis kép'];
     for (const [index, caption] of captions.entries()) {
       await page.getByRole('complementary', { name: 'Komponenskatalógus és oldalkapcsolatok' }).getByRole('button', { name: /Kép/ }).click();
