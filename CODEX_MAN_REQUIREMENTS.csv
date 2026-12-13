@@ -9,7 +9,7 @@ MAN-002.02,Egységesítsd a komponensek elrendezési szabályait.,VERIFIED,"brow
 MAN-002.03,"A pozíció, méret, igazítás, margó, padding és térköz egyezzen meg.",VERIFIED,"7 geometriai mező mind a 20 gyökér- és 20 beágyazott blokknál, 1440 és 390 px."
 MAN-002.04,A közvetlenül elhelyezett és a konténerbe ágyazott komponensek egyaránt megfelelően jelenjenek meg.,VERIFIED,"browser-builder-acceptance.cjs, minden gyökér- és dobozblokk."
 MAN-002.05,Az üres és termékekkel feltöltött termékrácsokat is ellenőrizd.,VERIFIED,"browser-builder-layout-parity.cjs, MAN-002 jelentéssor"
-MAN-002.06,"Ne csak a termékrácsot, hanem az összes komponens vizuális egyezőségét vizsgáld meg.",VERIFIED,20 gyökér- és 20 beágyazott blokk egyezése Chromiumban 1440 és 390 px-en az ellenőrzött mentett mintával.
+MAN-002.06,"Ne csak a termékrácsot, hanem az összes komponens vizuális egyezőségét vizsgáld meg.",IN_PROGRESS,20 gyökér- és beágyazott blokk Chromiumban és Firefoxban. A WebKitben talált értékelési geometriahiba javítása CI-ellenőrzés alatt.
 MAN-002.07,"Azonos tartalom és viewport mellett automatizált koordináta- és méretellenőrzéssel, valamint képernyőképes összehasonlítással igazold az eredményt.",VERIFIED,20/20 desktop és mobil koordinátapróba. A célzott termékrácsról nyolc előtte–utána képernyőkép.
 MAN-002.08,A szándékosan eltérő reszponzív beállításokat őrizd meg.,VERIFIED,"browser-builder-layout-parity.cjs, MAN-002 jelentéssor"
 MAN-003.01,Legyen „Vissza az adminfelületre” gomb a boltokat felsoroló főoldalon.,VERIFIED,browser-builder-interactions.cjs és 8448f60
@@ -115,7 +115,7 @@ MAN-008.15,Saját értékelés szerkeszthető és törölhető legyen.,VERIFIED,
 MAN-008.16,A duplikált értékeléseket kezeld a meglévő üzleti szabályok szerint.,VERIFIED,browser-builder-interactions.cjs és reviews PostgreSQL E2E
 MAN-008.17,Az ellenőrzött vásárlói státusz szerveroldalon legyen meghatározva.,VERIFIED,browser-builder-interactions.cjs és reviews PostgreSQL E2E
 MAN-008.18,A jogosultságot ne kizárólag a frontend ellenőrizze.,VERIFIED,browser-builder-interactions.cjs és reviews PostgreSQL E2E
-MAN-008.19,A meglévő moderációs és kereskedői válaszadási rendszer maradjon működőképes.,IN_PROGRESS,browser-builder-interactions.cjs és reviews PostgreSQL E2E
+MAN-008.19,A meglévő moderációs és kereskedői válaszadási rendszer maradjon működőképes.,IN_PROGRESS,Az E2E és a delegált válaszadás átment. A bővített admin moderációs CI-próba célzott javítása ellenőrzés alatt.
 MAN-008.20,"Minden boltnak legyen külön, a Buildertől független értékelési oldala.",VERIFIED,browser-builder-interactions.cjs és reviews PostgreSQL E2E
 MAN-008.21,A közös vásárlói navigáció az aktuális bolt értékelési oldalára vezessen.,VERIFIED,browser-builder-interactions.cjs és reviews PostgreSQL E2E
 MAN-008.22,Kézbesített saját vásárlás és termékenként egy aktív értékelés.,VERIFIED,browser-builder-interactions.cjs és reviews PostgreSQL E2E
@@ -168,7 +168,7 @@ MAN-009.45,Rétegsorrend.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és
 MAN-009.46,Zárolás.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.47,Láthatóság.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.48,Drag-and-drop.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
-MAN-009.49,Egérrel átméretezés.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.49,Egérrel átméretezés.,VERIFIED,A Chromium Builder-mátrix mind a 20 blokknál tényleges egérátméretezést és visszatöltést ellenőrzött.
 MAN-009.50,Strukturált és szabad mód.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.51,Rétegkezelés.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.52,Billentyűzetes vezérlés.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
@@ -182,7 +182,7 @@ MAN-009.59,Automatikus helyi piszkozatmentés.,IN_PROGRESS,CODEX_BUILDER_COMPONE
 MAN-009.60,Mentés és publikálás.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.61,Újratöltés utáni adatmegőrzés.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.62,Reszponzív megjelenítés.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
-MAN-009.63,Builder és Storefront vizuális egyezőség.,VERIFIED,20 gyökér- és 20 dobozblokk 1440 és 390 px-en. Azonos mentett tartalom és tárolt méretek.
+MAN-009.63,Builder és Storefront vizuális egyezőség.,IN_PROGRESS,20 gyökér- és dobozblokk Chromiumban 1440 és 390 px-en. A WebKit javított geometriai próbáját a CI ellenőrzi.
 MAN-009.64,A közös panel csak az adott blokknál értelmes beállításokat mutassa.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.65,"Rendezett, összecsukható szakaszok és működő alapértékek.",VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.66,"Új végpontok validációja, jogosultsága és tenantizolációja.",VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
@@ -266,13 +266,13 @@ MAN-012.36,Az eredeti strukturált elrendezési információk lehetőség szerin
 MAN-012.37,"Minden elrendezés, pozíció, méret és rétegsorrend legyen menthető.",VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
 MAN-012.38,Minden művelet integrálódjon az Undo/Redo és IndexedDB piszkozatkezelésbe.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
 MAN-012.39,A meglévő Builder-revíziós és párhuzamos szerkesztés elleni védelem maradjon működőképes.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
-MAN-012.40,A meglévő webáruházak elrendezése maradjon kompatibilis.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.40,A meglévő webáruházak elrendezése maradjon kompatibilis.,VERIFIED,"A PostgreSQL-frissítési próba megőrizte a régi fiókot, boltot, kezdőlapot és abszolút Builder JSON-t."
 MAN-012.41,"Asztali, tablet- és mobil-előnézet.",VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
 MAN-012.42,Eszközönként felülbírálható pozíció és méret.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
 MAN-012.43,Eszközönként választható láthatóság.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
 MAN-012.44,Eszközönként állítható igazítás.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
 MAN-012.45,A szabadon elhelyezett elemek ne lógjanak ki véletlenül a mobilos viewportból.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
-MAN-012.46,A szándékosan kialakított átfedések maradjanak meg.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.46,A szándékosan kialakított átfedések maradjanak meg.,VERIFIED,Az átfedő gyermekek z-sorrendje a mintában egyezett 1440 és 390 px-en.
 MAN-012.47,"Az eszközspecifikus beállítás hiányában legyen meghatározott, következetes alapértelmezett viselkedés.",VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
 MAN-012.48,A teljesen takart elemek kiválasztása a rétegpanelen.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
 MAN-012.49,Rétegsorrend a beágyazott stacking contexten belül is egyezzen.,VERIFIED,Két azonos koordinátájú gyermek rétegsorrendje egyezik a storefronton 1440 és 390 px-en.

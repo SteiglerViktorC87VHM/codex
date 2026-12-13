@@ -1,3 +1,4 @@
+const { reportBrowserFailure } = require('./browser-engine.cjs');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { chromium, request } = require(process.env.PLAYWRIGHT_PACKAGE || 'playwright');
@@ -59,9 +60,10 @@ async function run() {
     return page;
   }
   const go = (page, path) => page.goto(new URL(path, webURL).href);
-  function watch(page, method, path) {
+  function watch(page, method, path, matchesQuery = () => true) {
     const response = page.waitForResponse(result => result.request().method() === method &&
-      new URL(result.url()).origin === apiURL.origin && new URL(result.url()).pathname === path, { timeout: 10000 });
+      new URL(result.url()).origin === apiURL.origin && new URL(result.url()).pathname === path &&
+      matchesQuery(new URL(result.url()).searchParams), { timeout: 10000 });
     response.catch(() => {}); // The action can fail before the caller awaits the response.
     return response;
   }
@@ -975,11 +977,16 @@ async function run() {
     await delegatePage.waitForURL('**/stores');
     await go(adminPage, '/admin/reviews');
     await adminPage.getByRole('checkbox', { name: /Élő frissítés/ }).uncheck();
+    const reviewPage = (page, flagged = false) => watch(adminPage, 'GET', '/reviews/admin/all', query =>
+      query.get('storeId') === store.id && query.get('page') === String(page) &&
+      (query.get('onlyFlagged') === 'true') === flagged);
+    const scopedReviews = reviewPage(1);
     await selectStore(store.name);
+    assert.ok((await scopedReviews).ok());
     await adminPage.getByText(reviews[0].title, { exact: true }).waitFor();
     await adminPage.getByText(foreignReview.title, { exact: true }).waitFor({ state: 'hidden' });
     const reviewPagination = adminPage.getByRole('navigation', { name: 'Értékelések lapozása' });
-    const nextReviews = watch(adminPage, 'GET', '/reviews/admin/all');
+    const nextReviews = reviewPage(2);
     await reviewPagination.getByRole('button', { name: 'Következő' }).click();
     const secondPage = await nextReviews;
     assert.equal(new URL(secondPage.url()).searchParams.get('page'), '2');
@@ -1000,8 +1007,11 @@ async function run() {
       has: adminPage.getByText(reviews[0].title, { exact: true }),
     });
     const deleteReview = reviewCard.getByRole('button', { name: 'Admin törlés' });
-    adminPage.once('dialog', confirm => confirm.dismiss());
-    await deleteReview.click();
+    const dismissReviewConfirmation = async control => {
+      const dismissal = adminPage.waitForEvent('dialog').then(dialog => dialog.dismiss());
+      await Promise.all([control.click(), dismissal]);
+    };
+    await dismissReviewConfirmation(deleteReview);
     assert.equal((await reviewRead(reviews[0].id)).deletedAt, null);
     const reviewDeleted = watch(adminPage, 'DELETE', `/reviews/${reviews[0].id}`);
     adminPage.once('dialog', confirm => confirm.accept());
@@ -1012,8 +1022,7 @@ async function run() {
     await db.query('UPDATE reviews SET "isFlagged" = true WHERE id = $1', [reviews[1].id]);
     await flagged.check();
     const approve = adminPage.getByRole('button', { name: 'Jelentés jóváhagyása (Törlés)' });
-    adminPage.once('dialog', confirm => confirm.dismiss());
-    await approve.click();
+    await dismissReviewConfirmation(approve);
     assert.deepEqual(await reviewRead(reviews[1].id), { isFlagged: true, deletedAt: null });
     const approved = watch(adminPage, 'POST', `/reviews/${reviews[1].id}/resolve-flag`);
     adminPage.once('dialog', confirm => confirm.accept());
@@ -1264,6 +1273,7 @@ async function run() {
 }
 
 run().catch(error => {
+  reportBrowserFailure(currentCase, error);
   if (process.env.GITHUB_ACTIONS === 'true') console.error(`::error title=Phase 24 browser acceptance::${currentCase} failed`);
   console.error(`${currentCase}: ${error.message}`);
   process.exitCode = 1;

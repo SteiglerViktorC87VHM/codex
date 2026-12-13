@@ -11,8 +11,8 @@ Kiindulás `503e5546b41e1e7ec9f6d6b3dcbb5118dfa36d0d`. A `dot/builder-interactio
 | MAN-005 | A rendelés részletes oldala kihagyta az API meglévő bolti projekcióját. | A név aktuális adata és kódolt slug-link megjelenik. Hiányzó bolti adatnál visszajelzés látszik, az elavult rendelésbetöltés megszakad. A hozzáférést a szerver meglévő rendeléstulajdonosi ellenőrzése és PostgreSQL-próbája, a linket Chromium ellenőrzi. Bolttörlésnél a jelenlegi törlési szerződés érvényes. | `a2601cb`, `8448f60` | FIXED |
 | MAN-006 | A checkout nem használta a profil címadatait, teljes név külön mezőben nem volt. | Csak érintetlen űrlapmezőket tölt fel, a profilmentés külön marad. Fiókazonosító szerint újraindul a checkout állapota. Az egységpróba ellenőrzi a késve érkező adatot, a kézi törlést, nevet és irányítószámot. Chromiumban az előtöltés és a kézi szerkesztés átment. Külön lapról végzett fiókváltáskor az új fiók neve és e-mail-címe töltődött be, az előző fiók irányítószáma eltűnt. A megszakított hálózati kérés és a következő HTTP 503 után a kitöltött adatok és az ismételt kérés törzse megmaradt. | `a2601cb` | FIXED |
 | MAN-007 | Az értékelési blokk hiányzott. | Rács, kiemelt és interaktív mód a meglévő Review modulból. A publikált blokk és tenantbiztos adatforrás igazolt. A rács, függőleges és vízszintes nézet, rendezés, oldalméret és megjelenítési kapcsolók menthetők. A Review ugyanazt a lapozott bolti termékválasztót használja, mint a termékrács. A közös panel tipográfiát, keretet, háttérszínt és térközt ad, a blokk saját kártyaszélességgel is rendelkezik. A kapcsolók összes kombinációja és a kiemelés nagy adatkészlettel még nyitott. | `a2601cb`, `a738088`, `7a39fca` | IN_PROGRESS |
-| MAN-008 | Boltonként nem volt önálló értékelési oldal. | Nyilvános bolti útvonal, szűrés, lapozás, stabil dátum- és csillagrendezés, valódi átlagszám és csillageloszlás. A PostgreSQL-próba ellenőrzi a tenantot, a törölt sor kizárását és az érzékeny mezők hiányát. A saját, kézbesített vásárlásból választható termék és a szerveroldali írásvédelem E2E-próbája, valamint a böngészős létrehozás átment. | `a2601cb`, `a738088`, `1721a7a` | IN_PROGRESS |
-| MAN-009 | Nyolc komponens, több kategóriában hiányos tulajdonságpanel. | Mind a 20 komponens implementálva. A tíz új interaktív vagy vizuális blokk létrehozása és publikálása Chromiumban ellenőrzött. A haladó panel mértékegységeit, színeit és HTTPS-háttérképét szerveroldali engedélylista ellenőrzi. A videó HTML5-lejátszó, HTTPS-borítókép és WebVTT-felirat útját helyi médiával, bekapcsolt CSP mellett is vizsgáltuk. A teljes komponensenkénti vázlat- és rétegkombináció nyitott. | `a2601cb`, `18655ae`, `48f1291` | IN_PROGRESS |
+| MAN-008 | Boltonként nem volt önálló értékelési oldal. | Nyilvános bolti útvonal, szűrés, lapozás, stabil dátum- és csillagrendezés, valódi átlagszám és csillageloszlás. A PostgreSQL-próba ellenőrzi a tenantot, a törölt sor kizárását és az érzékeny mezők hiányát. A saját, kézbesített vásárlásból választható termék és a szerveroldali írásvédelem E2E-próbája, valamint a böngészős létrehozás, szerkesztés és törlés átment. Az adminisztrátori moderáció bővített CI-próbáját a lezárási ellenőrzés külön követi. | `a2601cb`, `a738088`, `1721a7a` | IN_PROGRESS |
+| MAN-009 | Nyolc komponens, több kategóriában hiányos tulajdonságpanel. | Mind a 20 komponens implementálva. A tíz új interaktív vagy vizuális blokk létrehozása és publikálása Chromiumban ellenőrzött. A haladó panel mértékegységeit, színeit és HTTPS-háttérképét szerveroldali engedélylista ellenőrzi. A videó HTML5-lejátszó, HTTPS-borítókép és WebVTT-felirat útját helyi médiával, bekapcsolt CSP mellett is vizsgáltuk. A közös műveletek kipróbált kombinációi a komponensmátrixban szerepelnek. Az egyedi vázlat-, réteg- és gyorsbillentyű-kombinációk részben igazoltak. | `a2601cb`, `18655ae`, `48f1291` | IN_PROGRESS |
 | MAN-010 | Szélsőséges képaránynál túlméretezés és levágás jelentkezett. | A Builder és a storefront alapértelmezett képillesztése `contain`. 2400×600, 600×2400 és 48×48 PNG, desktop és mobil, újraméretezés és publikálás Chromiumban átment. Az eredeti méret, arányzár, automatikus méret, visszaállítás, `contain`, `cover`, `fill` és a kivágási pozíció elérhető. A logó, a beágyazott 600×2400 PNG és a 2400×600 termékkép átment. A termékkártya eredeti `cover` illesztése mindkét felületen és képernyőméreten megmaradt. | `7487859`, `a2601cb`, `f63ee27` | IN_PROGRESS |
 | MAN-011 | Delete és több gyorsbillentyű hiányzott vagy ütközött az űrlapokkal. | Delete, Escape, Undo/Redo, duplikálás, másolás, beillesztés, kivágás és mentés. A vágólap fiókhoz és bolthoz kötött. Nagy, vissza nem állítható törléshez megerősítés kell. A billentyűk tiszteletben tartják a szövegbevitelt és a nyitott dialógust. Chromiumban a natív szövegtörlés, duplikálás, kivágás, beillesztés és visszavonás átment. | `862a19b`, `6a688dd` | FIXED |
 | MAN-012 | Korábbi natív mozgatás és szabad elrendezési képességek hiányoztak. | Közös struktúra és szabad elhelyezés blokkra, pixeles méret, gyökér és doboz, hierarchikus rétegnézet, láthatóság, név és zárak. Chromium egérpróba mozgatást és méretezést, réteg-visszaállítást és mentést igazolt. Az opcionális rács és segédvonal elkészült. A mobil méret és pozíció, a tabletes elrejtés és az asztali érték megőrzése átment. Az új gyökér- és beágyazott komponensek strukturáltan indulnak. A pozícióváltás egérrel is működik a gyökéren és a dobozon belül, a menthető mód független a többi blokktól. A mentett régi abszolút gyerekek megőrzik az elrendezésüket. Két átfedő gyermek közül ugyanaz maradt elöl Builderben és storefronton asztali és mobil Chromiumban. | `7487859`, `a2601cb`, `6a688dd`, `a10624d` | IN_PROGRESS |
@@ -45,6 +45,37 @@ A haladó panelek és a médiaellenőrzés után a helyi regresszióban 1 774 ba
 | MAN-003, MAN-005–006 | Store Layout, boltok listája, vásárlói rendelések, checkout és profilmodul | `browser-ui.cjs`, `checkout-profile.test.mjs`, rendelési E2E |
 | MAN-004 | Marketingoldal, értesítési modul és fiókpreferenciák | Valós SQL és a delegált marketing böngészőpróbája |
 | MAN-007–009 | `StoreReviews.tsx`, `BuilderVideo.tsx`, `BuilderContent.tsx`, komponens-, Review- és Store-modul | 20 blokkos böngészőmátrix, tenant- és űrlap-E2E, stílus- és médiavalidálás |
+
+## Manuális átvétel
+
+A komponensenkénti korlátozásokat és a ténylegesen lefuttatott próbákat a komponensmátrix rögzíti. A követelménymátrix `VERIFIED` sora közvetlen tesztbizonyítékot jelöl. A `FIXED` és az `IN_PROGRESS` soroknál a megadott bizonyíték csak a követelmény egy részét fedi, vagy manuális megerősítésre vár.
+
+| Komponens | Kipróbálható működés és határ |
+| --- | --- |
+| Főcím | Főcím és alcím, igazítás, mentés. A tartalmat a blokk szövegként jeleníti meg. |
+| Szöveg | Formázás, másolás, beillesztés, mozgatás és visszavonás. |
+| Gomb | Felirat és belső Builder-oldal célként. |
+| Kép | Feltöltés, méretezés és vágás, `contain`, `cover`, `fill`. |
+| Logó | Szöveges logó vagy feltöltött kép. |
+| Menü | Szerkeszthető feliratok és belső oldalhivatkozások. |
+| Termékrács | Bolti termékválasztás, kártyák, kosár és részletek, üres állapot. A termékkártya eredeti `cover` illesztése marad. |
+| Doboz | Beágyazás, strukturált és szabad elrendezés, rétegek. |
+| Értékelések | Bolti, termékszűrt vagy kézzel kiválasztott értékelések, megjelenítési kapcsolók. A kiválasztott blokkon érhető el az adatokat betöltő Builder-előnézet. |
+| Videó | Közvetlen HTTPS MP4, WebM vagy Ogg, választható borító és WebVTT. Külső WebVTT esetén a médiahosztnak engedélyeznie kell a szükséges CORS-hozzáférést. |
+| Galéria | Több kép és képfelirat soronként. |
+| Lapozható képváltó | Előző és következő kép, pozíciójelző. |
+| Kategóriarács | Bolti kategóriák és lapozott terméklista. |
+| Elválasztó | Vizuális szakaszelválasztás. |
+| Promóciós sáv | Cím, szöveg és opcionális HTTPS-hivatkozás. |
+| Visszaszámláló | Határidő és lejárt állapot. |
+| GYIK | Lenyitható kérdés–válasz párok. |
+| Hírlevél | Fiókhoz tartozó bolti feliratkozás és leiratkozás. Ehhez korábbi vásárlás szükséges. A globális leiratkozás elsőbbséget élvez. |
+| Kapcsolat | Kapcsolati szöveg és védett űrlap. Kézbesítés a bolt tulajdonosának az SMTP-kapcsolaton keresztül. |
+| Közösségi hivatkozások | HTTPS-hivatkozások saját felirattal. |
+
+A tesztkörnyezet telepítésekor a backend build után futtatandó az `npm run db:migrate` és az `npm run db:check-schema` a Backend könyvtárban. A csomaghoz egy új séma-migráció tartozik, a `1764100000008-customer-profile-full-name`. Új kötelező környezeti változó nincs. A kapcsolatűrlap az alkalmazás meglévő Redis- és SMTP-beállításait használja. Az SMTP-hez `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` és `SMTP_SECURE`, hitelesítéskor `SMTP_USER` és `SMTP_PASS` szükséges. Az adatbázis, a publikus URL-ek, a Stripe és a titkosított pluginbeállítások kiadási értékei a meglévő ellenőrzőlistában vannak. [Kiadási ellenőrzőlista](CODEX_RELEASE_CHECKLIST.md)
+
+A lezárási ellenőrzés kezdetén a `bf148dc` normál Verify és a Firefox sikeres volt. A bővített Chromium az admin értékelések lapozási és moderációs próbáján állt meg. A WebKit az értékelési blokk körüli geometriai összevetésen jelzett eltérést. A célzott módosítás az adminpróbát a pontos boltszűréshez, oldalszámhoz és befejezett megerősítéshez köti, a geometriai próba pedig bevárja a kategóriatartalmat és a renderelést. Az értékelési hivatkozás blokkszintű elrendezést kapott. [Verify](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/49005091787) · [Bővített Chromium](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/49005091094) · [Böngészőkompatibilitás](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/49005091781)
 
 ## Elfogadási határok
 

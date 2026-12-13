@@ -229,7 +229,7 @@ export default function StoreReviews({ storeId, slug, mode = 'grid', products = 
           <button type="button" className={style} disabled={page <= 1} onClick={() => setPage(value => value - 1)}>Előző</button>
           <button type="button" className={style} disabled={page * limit >= results.total} onClick={() => setPage(value => value + 1)}>Következő</button>
         </nav>}
-      {!allowWriting && field('link') && <Link prefetch={false} className="inline-block underline" href={`/shop/${encodeURIComponent(slug)}/reviews`}>Összes értékelés</Link>}
+      {!allowWriting && field('link') && <Link prefetch={false} className="block w-fit max-w-full underline" href={`/shop/${encodeURIComponent(slug)}/reviews`}>Összes értékelés</Link>}
       {allowWriting && <form onSubmit={submit} className="grid gap-2 border-t border-slate-400/30 pt-4">
         <h3 className="font-bold">Saját értékelés</h3>
         {!signedInToken ? <Link className="text-sm underline" href={`/login?returnTo=${encodeURIComponent(`/shop/${slug}/reviews`)}`}>

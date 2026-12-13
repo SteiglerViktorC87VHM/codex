@@ -384,6 +384,13 @@ async function run() {
         }
         assert.deepEqual(mismatches, [], scope);
       };
+      const settleLayout = async (container, selector) => {
+        await container.locator(selector).getByText('Próba', { exact: true }).waitFor();
+        await page.evaluate(async () => {
+          await document.fonts.ready;
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        });
+      };
       const compareBlocks = async width => {
         await page.setViewportSize({ width, height: 1000 });
         const nestedReview = canvas(page).locator('[data-block-type=REVIEWS][data-nested=true]');
@@ -391,7 +398,7 @@ async function run() {
         await nestedReview.getByText('Nincs a szűrőknek megfelelő értékelés.', { exact: true }).waitFor();
         await canvas(page).locator('[data-block-type=NEWSLETTER][data-nested=true]')
           .getByText('Feliratkozás', { exact: true }).waitFor();
-        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        await settleLayout(canvas(page), '[data-block-type=CATEGORY_GRID][data-nested=true]');
         const builderGeometry = await blockGeometry(canvas(page), '[data-block-type][data-nested=false]');
         const nestedBuilderGeometry = await blockGeometry(canvas(page), '[data-block-type][data-nested=true]');
         await go(page, `/shop/${shop.slug}`);
@@ -400,7 +407,7 @@ async function run() {
         await nestedPublicReview.getByText('Nincs a szűrőknek megfelelő értékelés.', { exact: true }).waitFor();
         await page.locator('[data-storefront-block=EMPTY_BOX] [data-storefront-block=NEWSLETTER]')
           .getByText('Feliratkozás', { exact: true }).waitFor();
-        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        await settleLayout(page.locator('main'), '[data-storefront-block=EMPTY_BOX] [data-storefront-block=CATEGORY_GRID]');
         const publicGeometry = await blockGeometry(page.locator('main'), ':scope > div > [data-storefront-block]');
         const nestedPublicGeometry = await blockGeometry(page.locator('main'), '[data-storefront-block=EMPTY_BOX] [data-storefront-block]');
         compareGeometry(nestedPublicGeometry, nestedBuilderGeometry, `Nested blocks at ${width}px`);
