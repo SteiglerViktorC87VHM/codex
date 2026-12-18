@@ -9,7 +9,7 @@ import { useParams } from 'next/navigation';
 import ForbiddenAccess from '../../../../components/ForbiddenAccess';
 import { blockToComponentPayload, builderBlockLabel, componentToBlock, contentBlockTypes, flowSizeValue, isBuilderBlockType, isContentBlock, syncBlockDimensions } from '@/src/lib/builder-blocks';
 import { useStoreReviews } from '@/src/components/StoreReviews';
-import { blockPlacement, builderPixels, layerOf, managedCanvasHeight, reorderLayers } from '@/src/lib/builder-layout';
+import { blockPlacement, builderGuide, builderPixels, layerOf, managedCanvasHeight, reorderLayers } from '@/src/lib/builder-layout';
 import type { BuilderBlockType, BuilderDevice, BuilderDeviceStyles, BuilderReviewOptions, ReviewDisplayField, PageBlock, StoredComponent } from '@/src/lib/builder-blocks';
 
 import { discardBuilderDraft, listBuilderDrafts, readBuilderDraft, type BuilderStoreConfig as StoreConfig, type BuilderPage as Page, type BuilderPageSettings as PageSettings, type DraftContent, type DraftInfo } from '@/src/lib/builder-drafts';
@@ -119,10 +119,13 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   const [viewport, setViewport] = useState<BuilderDevice>('desktop');
   const [snap, setSnap] = useState(false);
   const [guides, setGuides] = useState(false);
+  const [alignmentGuides, setAlignmentGuides] = useState(false);
   const [showLayers, setShowLayers] = useState(false);
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [groupSelection, setGroupSelection] = useState<{ pageId: string; anchor: string; ids: string[] } | null>(null);
   const dragTarget = useRef<HTMLElement | null>(null);
+  const alignmentSource = useRef<{ element: HTMLElement; x: number; y: number; width: number; height: number } | null>(null);
+  const alignmentTarget = useRef<{ area: HTMLElement; xs: number[]; ys: number[] } | null>(null);
   const saving = useRef(false);
   const focusBlockSettings = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -812,14 +815,75 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     dragTarget.current = target;
   };
 
+  const clearAlignment = () => {
+    const area = alignmentTarget.current?.area;
+    area?.removeAttribute('data-builder-alignment');
+    area?.style.removeProperty('--builder-guide-x');
+    area?.style.removeProperty('--builder-guide-y');
+    alignmentTarget.current = null;
+  };
+
+  const startAlignment = (event: React.DragEvent<HTMLDivElement>) => {
+    const element = event.target;
+    if (!alignmentGuides || !(element instanceof HTMLElement) || !element.hasAttribute('data-builder-groupable') ||
+        (groupIds.length > 1 && groupIds.includes(element.id))) return;
+    const rect = element.getBoundingClientRect();
+    alignmentSource.current = { element, x: event.clientX - rect.left, y: event.clientY - rect.top,
+      width: rect.width, height: rect.height,
+    };
+  };
+
+  const alignment = (area: HTMLElement | null, clientX: number, clientY: number) => {
+    const source = alignmentSource.current;
+    if (!area || !source || source.element.contains(area)) {
+      clearAlignment();
+      return;
+    }
+    if (alignmentTarget.current?.area !== area) {
+      clearAlignment();
+      const xs = [0, area.clientWidth / 2, area.clientWidth];
+      const ys = [0];
+      for (const sibling of area.children) {
+        if (!(sibling instanceof HTMLElement) || sibling === source.element ||
+            !sibling.hasAttribute('data-block-type') || !sibling.offsetWidth) continue;
+        const { offsetLeft: left, offsetTop: top, offsetWidth: width, offsetHeight: height } = sibling;
+        xs.push(left, left + width / 2, left + width);
+        ys.push(top, top + height / 2, top + height);
+      }
+      alignmentTarget.current = { area, xs, ys };
+    }
+    const bounds = area.getBoundingClientRect();
+    const x = builderGuide(clientX - bounds.left - source.x, source.width, alignmentTarget.current.xs);
+    const y = builderGuide(clientY - bounds.top - source.y, source.height, alignmentTarget.current.ys);
+    return { x, y };
+  };
+
+  const finishDrag = () => {
+    setDragTarget(null);
+    clearAlignment();
+    alignmentSource.current = null;
+  };
+
   const handleDragOverCanvas = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     const box = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-builder-dropbox]') : null;
     setDragTarget(box ?? event.currentTarget);
+    if (!alignmentSource.current) return;
+    const area = box ?? event.currentTarget.querySelector<HTMLElement>('[data-builder-root]');
+    const match = alignment(area, event.clientX, event.clientY);
+    area?.toggleAttribute('data-builder-alignment', Boolean(!snap && (match?.x || match?.y)));
+    for (const axis of ['x', 'y'] as const) {
+      const guide = match?.[axis];
+      if (guide && !snap) area?.style.setProperty(`--builder-guide-${axis}`, `${guide.line}px`);
+      else area?.style.removeProperty(`--builder-guide-${axis}`);
+    }
   };
 
   const handleDragLeaveCanvas = (event: React.DragEvent<HTMLDivElement>) => {
-    if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDragTarget(null);
+    if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
+      setDragTarget(null);
+      clearAlignment();
+    }
   };
 
   function findBlockById(blocks: PageBlock[], id: string): PageBlock | undefined {
@@ -872,14 +936,17 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   };
 
   const handleDrop = (e: React.DragEvent, parentId: string | null = null) => {
-    e.preventDefault(); e.stopPropagation(); 
-    setDragTarget(null);
+    e.preventDefault(); e.stopPropagation();
+    const destination = parentId && e.currentTarget instanceof HTMLElement ? e.currentTarget
+      : canvas.current?.querySelector<HTMLElement>('[data-builder-root]') ?? null;
+    const aligned = alignmentSource.current && !snap ? alignment(destination, e.clientX, e.clientY) : undefined;
+    finishDrag();
     if (!activePageLoaded || saving.current) return;
     const blockType = e.dataTransfer.getData('blockType');
     const existingBlockId = e.dataTransfer.getData('existingBlockId');
 
     if (groupIds.length > 1 && groupIds.includes(existingBlockId)) {
-      moveGroup(e, existingBlockId, parentId ? e.currentTarget : canvas.current?.querySelector('[data-builder-root]') ?? null);
+      moveGroup(e, existingBlockId, destination);
       return;
     }
     const syncedBlocks = syncBlockDimensions(pageBlocks, readBlockDimensions);
@@ -897,8 +964,8 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         const sameParent = findBlockById(syncedBlocks, parentId)?.children?.some(item => item.id === existingBlockId);
         const area = e.currentTarget.getBoundingClientRect();
         const offset = (axis: string) => Number(e.dataTransfer.getData(axis)) || 0;
-        const left = `${Math.max(0, snapped(e.clientX - area.left - offset('offsetX')))}px`;
-        const top = `${Math.max(0, snapped(e.clientY - area.top - offset('offsetY')))}px`;
+        const left = `${Math.max(0, aligned?.x?.position ?? snapped(e.clientX - area.left - offset('offsetX')))}px`;
+        const top = `${Math.max(0, aligned?.y?.position ?? snapped(e.clientY - area.top - offset('offsetY')))}px`;
         if (free && viewport !== 'desktop') {
           if (!sameParent) return;
           const responsive = block.styles.responsive ?? {};
@@ -928,11 +995,11 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
       } else {
         if (free) {
           if (!atRoot && viewport !== 'desktop') return;
-          const root = canvas.current?.querySelector('[data-builder-root]')?.getBoundingClientRect();
+          const root = destination?.getBoundingClientRect();
           if (!root) return;
           const offset = (axis: string) => Number(e.dataTransfer.getData(axis)) || 0;
-          const left = Math.max(0, snapped(e.clientX - root.left - offset('offsetX')));
-          const top = Math.max(0, snapped(e.clientY - root.top - offset('offsetY')));
+          const left = Math.max(0, aligned?.x?.position ?? snapped(e.clientX - root.left - offset('offsetX')));
+          const top = Math.max(0, aligned?.y?.position ?? snapped(e.clientY - root.top - offset('offsetY')));
           const styles = { ...block.styles, position: 'absolute' as const, left: `${left}px`, top: `${top}px`, margin: '0' };
           if (atRoot) {
             const responsive = block.styles.responsive ?? {};
@@ -1308,7 +1375,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   const accentText = contrastingText(config.primaryColor);
 
   return (
-    <div onDragEnd={() => setDragTarget(null)} className="flex min-h-[65dvh] xl:h-[calc(100dvh-7.5rem)] flex-col xl:grid xl:grid-cols-[13rem_minmax(0,1fr)_15rem] 2xl:grid-cols-[15rem_minmax(0,1fr)_18rem] bg-[#000b1a] text-white xl:overflow-hidden rounded-xl border border-blue-900/30 relative">
+    <div onDragEnd={finishDrag} className="flex min-h-[65dvh] xl:h-[calc(100dvh-7.5rem)] flex-col xl:grid xl:grid-cols-[13rem_minmax(0,1fr)_15rem] 2xl:grid-cols-[15rem_minmax(0,1fr)_18rem] bg-[#000b1a] text-white xl:overflow-hidden rounded-xl border border-blue-900/30 relative">
       
       {toastState && (
         <div role={toastState.type === 'error' ? 'alert' : 'status'} className={`absolute top-6 left-1/2 -translate-x-1/2 z-[200] backdrop-blur-md text-white px-6 py-3 rounded-full shadow-2xl font-bold animate-in slide-in-from-top-4 flex items-center gap-2 border ${toastState.type === 'success' ? 'bg-green-600/90 shadow-green-500/20 border-green-400/30' : 'bg-red-600/90 shadow-red-500/20 border-red-400/30'}`}>
@@ -1473,6 +1540,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
                 draft.status === 'error' ? 'A helyi vázlat mentése sikertelen.' : 'Mentetlen módosítások.'
               : lastPublished ? `Szerverre mentve ${new Date(lastPublished).toLocaleTimeString('hu-HU')}` : 'Nincs mentetlen módosítás.'}
           </p>
+          {dirty && !isSaving && !draft.hasPending && <p className="mb-2 text-xs text-amber-100">Szerverre mentésre vár.</p>}
           {dirty && draft.status === 'error' && (
             <div className="mb-2 flex flex-wrap gap-2 text-xs">
               <button type="button" className="min-h-10 underline" onClick={() => void draft.flush()}>Vázlatmentés újra</button>
@@ -1542,12 +1610,15 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
           </label>
           <label className="flex items-center gap-1"><input type="checkbox" checked={snap} onChange={event => setSnap(event.target.checked)} /> Rácshoz igazítás</label>
           <label className="flex items-center gap-1"><input type="checkbox" checked={guides} onChange={event => setGuides(event.target.checked)} /> Segédrács</label>
+          <label className="flex items-center gap-1"><input type="checkbox" checked={alignmentGuides}
+            onChange={event => setAlignmentGuides(event.target.checked)} /> Igazítási segédvonalak</label>
           {groupIds.length > 1 && <span role="status">{groupIds.length} blokk kijelölve</span>}
         </div>
         <div data-builder-scroll className="min-h-0 flex-1 overflow-y-auto">
         <div ref={canvas} tabIndex={-1} aria-label="Oldal tartalma" aria-describedby={pageBlocks.length > 0 ? "builder-canvas-help" : undefined}
           className="flex-1 min-w-0 p-3 sm:p-6 max-w-7xl mx-auto w-full transition-all duration-300 pb-8 border-4 border-transparent data-[drag-over]:bg-blue-500/10 data-[drag-over]:border-dashed data-[drag-over]:border-blue-500/50"
           onKeyDown={handleCanvasDelete}
+          onDragStartCapture={startAlignment}
           onDragOver={handleDragOverCanvas}
           onDragLeave={handleDragLeaveCanvas}
           onDrop={(e) => handleDrop(e, null)}

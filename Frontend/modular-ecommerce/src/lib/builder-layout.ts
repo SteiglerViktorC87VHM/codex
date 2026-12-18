@@ -12,6 +12,20 @@ export function builderPixels(value: unknown): number {
   return Math.max(0, Number.parseFloat(value));
 }
 
+export function builderGuide(position: number, size: number, lines: readonly number[]) {
+  let nearest: { line: number; position: number } | undefined;
+  let distance = 6;
+  for (const edge of [0, size / 2, size]) {
+    for (const line of lines) {
+      const delta = Math.abs(line - position - edge);
+      if (delta > distance || (nearest && delta === distance)) continue;
+      distance = delta;
+      nearest = { line, position: Math.round(line - edge) };
+    }
+  }
+  return nearest;
+}
+
 export function layerOf(block: PageBlock): number {
   return Number.isSafeInteger(block.styles.zIndex) ? Number(block.styles.zIndex) : 0;
 }
@@ -49,7 +63,7 @@ export const builderBoxClass = 'relative isolate h-full w-full rounded-[2rem] p-
 export function builderBoxSurface(block: PageBlock, device: BuilderDevice): CSSProperties {
   const { columnWidth, gap } = block.styles.design ?? {};
   return {
-    minHeight: managedCanvasHeight(block.children ?? [], device),
+    minHeight: managedCanvasHeight(block.children ?? [], device, true),
     ...(columnWidth !== undefined ? {
       display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${columnWidth}px), 1fr))`, gap,
     } : gap !== undefined ? { display: 'flex', flexDirection: 'column', gap } : {}),
@@ -61,12 +75,12 @@ export function resolveBlockDevice(block: PageBlock, device: BuilderDevice): Pag
   return override ? { ...block, styles: { ...block.styles, ...override } } : block;
 }
 
-export function managedCanvasHeight(blocks: readonly PageBlock[], device: BuilderDevice = 'desktop'): number | undefined {
+export function managedCanvasHeight(blocks: readonly PageBlock[], device: BuilderDevice = 'desktop', nested = false): number | undefined {
   let height: number | undefined;
   for (const source of blocks) {
     const block = resolveBlockDevice(source, device);
     if (block.styles.layoutMode !== 'free' || block.styles.hidden) continue;
-    const minimum = block.styles.design?.minHeight ?? 50;
+    const minimum = block.styles.design?.minHeight ?? (nested ? 50 : 100);
     const maximum = block.styles.design?.maxHeight ?? Infinity;
     const bottom = builderPixels(block.styles.top) + Math.max(minimum, Math.min(maximum, builderPixels(block.styles.height)));
     height = Math.max(height ?? 0, bottom);

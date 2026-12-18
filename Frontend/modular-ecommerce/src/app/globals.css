@@ -58,3 +58,19 @@ body {
 [data-builder-surface] :where([data-builder-gap]) {
   gap: var(--builder-gap, revert-layer);
 }
+
+[data-builder-alignment]::before,
+[data-builder-alignment]::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: 2147483647;
+}
+[data-builder-alignment]::before {
+  inset: 0 auto 0 var(--builder-guide-x, -10000px);
+  border-left: 1px solid #22d3ee;
+}
+[data-builder-alignment]::after {
+  inset: var(--builder-guide-y, -10000px) 0 auto;
+  border-top: 1px solid #22d3ee;
+}

@@ -10,7 +10,7 @@ MAN-002.03,"A pozíció, méret, igazítás, margó, padding és térköz egyezz
 MAN-002.04,A közvetlenül elhelyezett és a konténerbe ágyazott komponensek egyaránt megfelelően jelenjenek meg.,VERIFIED,"browser-builder-acceptance.cjs, minden gyökér- és dobozblokk."
 MAN-002.05,Az üres és termékekkel feltöltött termékrácsokat is ellenőrizd.,VERIFIED,"browser-builder-layout-parity.cjs, MAN-002 jelentéssor"
 MAN-002.06,"Ne csak a termékrácsot, hanem az összes komponens vizuális egyezőségét vizsgáld meg.",IN_PROGRESS,"Mind a 20 típus gyökérben és dobozban, hat szélességen Chromiumban. A kibővített Firefox és WebKit ellenőrzése folyamatban."
-MAN-002.07,"Azonos tartalom és viewport mellett automatizált koordináta- és méretellenőrzéssel, valamint képernyőképes összehasonlítással igazold az eredményt.",VERIFIED,20/20 desktop és mobil koordinátapróba. A célzott termékrácsról nyolc előtte–utána képernyőkép.
+MAN-002.07,"Azonos tartalom és viewport mellett automatizált koordináta- és méretellenőrzéssel, valamint képernyőképes összehasonlítással igazold az eredményt.",VERIFIED,"Hat szélesség, 20 blokk gyökérben és dobozban, 12 képernyőkép és automatizált termékrács-képpontpróba Chromiumban."
 MAN-002.08,A szándékosan eltérő reszponzív beállításokat őrizd meg.,VERIFIED,"browser-builder-layout-parity.cjs, MAN-002 jelentéssor"
 MAN-003.01,Legyen „Vissza az adminfelületre” gomb a boltokat felsoroló főoldalon.,VERIFIED,browser-builder-interactions.cjs és 8448f60
 MAN-003.02,A közös Store Layoutban is jelenjen meg.,VERIFIED,browser-builder-interactions.cjs és 8448f60
@@ -244,8 +244,8 @@ MAN-012.14,A komponensek egymást átfedhessék.,VERIFIED,"Chromium: átfedő do
 MAN-012.15,Legyen állítható X és Y koordináta.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
 MAN-012.16,Legyen állítható szélesség és magasság.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
 MAN-012.17,Legyen rétegkezelés.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
-MAN-012.18,Legyen opcionális rácshoz igazítás.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
-MAN-012.19,Legyenek opcionális segédvonalak.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.18,Legyen opcionális rácshoz igazítás.,VERIFIED,"Chromium: a bekapcsolt nyolcpixeles rács X és Y koordinátán érvényesül."
+MAN-012.19,Legyenek opcionális segédvonalak.,VERIFIED,"Chromium: szomszédos él kijelzése, ráigazítás, céljelzés törlése a dobás után."
 MAN-012.20,Legyen pozíció- és méretzárolás.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
 MAN-012.21,Legyen képarányzárolás.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
 MAN-012.22,A szabad komponenseket lehessen konténerbe helyezni és onnan kiemelni.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"

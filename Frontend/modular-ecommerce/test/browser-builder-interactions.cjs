@@ -639,6 +639,37 @@ async function run() {
     assert.deepEqual(await position(second), movedSecond);
     await page.keyboard.press('Escape');
     await group.first().waitFor({ state: 'detached' });
+    await page.keyboard.press('Control+z');
+    await page.waitForFunction(() => document.getElementById('group-b')?.offsetLeft === 195);
+
+    const toggleAlignment = page.getByRole('checkbox', { name: 'Igazítási segédvonalak' });
+    const toggleSnap = page.getByRole('checkbox', { name: 'Rácshoz igazítás' });
+    await toggleAlignment.check();
+    const dragPosition = async (left, top, checkGuide) => {
+      await first.evaluate((node, { left, top, checkGuide }) => {
+        const area = node.parentElement;
+        const bounds = area.getBoundingClientRect();
+        const source = node.getBoundingClientRect();
+        const transfer = new DataTransfer();
+        const dispatch = (target, type, clientX, clientY) =>
+          target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transfer, clientX, clientY }));
+        dispatch(node, 'dragstart', source.left + 20, source.top + 20);
+        dispatch(area, 'dragover', bounds.left + left + 20, bounds.top + top + 20);
+        if (checkGuide && area.style.getPropertyValue('--builder-guide-x') !== '195px') {
+          throw new Error('Expected the neighboring block edge to be highlighted');
+        }
+        dispatch(area, 'drop', bounds.left + left + 20, bounds.top + top + 20);
+        if (area.hasAttribute('data-builder-alignment')) throw new Error('Expected guide cleanup after drop');
+      }, { left, top, checkGuide });
+    };
+    await dragPosition(191, 176, true);
+    await page.waitForFunction(() => document.getElementById('group-a')?.offsetLeft === 195);
+    await toggleSnap.check();
+    await dragPosition(191, 179, false);
+    await page.waitForFunction(() => document.getElementById('group-a')?.offsetLeft === 192);
+    assert.equal((await position(first)).top, 176);
+    await toggleAlignment.uncheck();
+    await toggleSnap.uncheck();
 
     rows = Array.from({ length: 60 }, (_, index) => ({
       id: `long-${index}`, type: 'TEXT', config: { content: { text: `Hosszú oldal ${index}` } },
@@ -660,7 +691,7 @@ async function run() {
       assert.ok(Math.abs(bounds.after - bounds.before) <= 1, 'Scrolling keeps the footer fixed in the editor');
       assert.ok(bounds.end <= bounds.after + 1, 'The footer and scrolling canvas do not overlap');
     }
-    console.log('PASS: Builder keyboard deletion/undo, real images, mouse reorder/resize, mock publication, responsive rendering, admin/order links, reviews, and checkout profile');
+    console.log('PASS: Builder keyboard/history, group drag, alignment/grid snapping, real images, resize, publication, responsive rendering, admin/order links, reviews, and checkout profile');
   } finally { await browser.close(); }
 }
 

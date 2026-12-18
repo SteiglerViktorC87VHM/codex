@@ -10,8 +10,14 @@ A valódi API-val futtatott Chromium-próba mind a 20 komponens gyökér- és do
 
 A kiinduló Chromium-profil helyi produkciós builden, izolált PostgreSQL- és Redis-környezettel, szintetikus adatokkal, 50, 200 és 500 blokkra három mintát tartalmaz. Egy blokk szerkesztése mintánként egy blokkot renderelt újra, húzáskor nem volt React-commit. A záró mérés azonos eljárással készül.
 
-A kibővített Firefox- és WebKit-próba, a vizuális képpont-összehasonlítás, a csoportos szerkesztés és az igazítási segédvonalak ellenőrzése nyitott. A komponensmátrixban a típusonként külön nem vizsgált kombinációk korábbi státusza maradt érvényben.
+A kibővített Firefox- és WebKit-próba, valamint a záró teljesítmény- és regressziós ellenőrzés nyitott. A komponensmátrixban a típusonként külön nem vizsgált kombinációk korábbi státusza maradt érvényben.
 
 ## Csoportos mozgatás
 
 Asztali nézetben ugyanannak a vászonnak vagy doboznak a látható, feloldott, szabad blokkjai Shift+kattintással vagy Shift+Enterrel adhatók a kijelöléshez. A csoport drag-and-drop mozgatásakor közös eltolás érvényesül, a vízszintes határolást a teljes csoport alapján számítja a Builder. Egy visszavonás vagy újraalkalmazás az egész mozgatást érinti. A Chromium-próba valódi egérhúzással ellenőrizte a gyökérszintű csoport mozgását, relatív távolságát, a zárolt elem helyben maradását, a történetet és az Escape billentyűt. A TypeScript-ellenőrzés és a frontend produkciós build sikerült.
+
+## Igazítás és mentési állapot
+
+Az opcionális segédvonalak a szabad blokk széleit és középvonalait a szomszédos blokkokhoz és a vászonhoz igazítják. Az aktív dobási terület mérési adatai a húzás idejére tárolhatók, a jelzés React-frissítés nélkül jelenik meg és törlődik. A bekapcsolt nyolcpixeles rács elsőbbséget élvez. A státuszpanel külön jelzi a helyi vázlatot és a szerverre mentésre váró állapotot. A vászon a gyökérszintű és a beágyazott blokkok eltérő alapmagasságát egyaránt figyelembe veszi.
+
+A hat nézetméretes termékrácspróba a három rács geometriai összehasonlítása mellett az emblémaszínű jelölő belső képpontjait automatizáltan összeveti. A Chromium-próba és a teljes 42 tesztes frontend egységcsomag sikerült.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { builderImagePresentation, blockPlacement, builderPixels, layerOf, managedBlockStyle, managedCanvasHeight, productGridLayout, reorderLayers } from '../src/lib/builder-layout.ts';
+import { builderImagePresentation, blockPlacement, builderGuide, builderPixels, layerOf, managedBlockStyle, managedCanvasHeight, productGridLayout, reorderLayers } from '../src/lib/builder-layout.ts';
 
 function block(styles) { return { id: 'a', type: 'TEXT', content: {}, styles }; }
 
@@ -20,7 +20,8 @@ test('explicit free placement retains pixel coordinates and clamps the horizonta
     position: 'absolute', left: 'min(67px, max(0px, calc(100% - 350px)))', top: 92,
     margin: 0, zIndex: -1, maxWidth: 'calc(100% - min(67px, max(0px, calc(100% - 350px))))',
   });
-  assert.equal(managedCanvasHeight([free]), 172);
+  assert.equal(managedCanvasHeight([free]), 192);
+  assert.equal(managedCanvasHeight([free], 'desktop', true), 172);
 });
 
 test('product-grid headings and markers use a centered default and container-width breakpoints', () => {
@@ -34,7 +35,7 @@ test('hidden free layers occupy no canvas height and can still be reordered with
   const visible = { ...block({ layoutMode: 'free', top: '50px', height: '50px', zIndex: 1 }), id: 'visible' };
   const flow = { ...block({ layoutMode: 'flow' }), id: 'flow' };
   assert.deepEqual(managedBlockStyle(hidden), { display: 'none' });
-  assert.equal(managedCanvasHeight([hidden, visible, flow]), 100);
+  assert.equal(managedCanvasHeight([hidden, visible, flow]), 150);
   const ordered = reorderLayers([hidden, visible, flow], hidden.id, 'up');
   assert.ok(layerOf(ordered[0]) > layerOf(ordered[1]));
   assert.equal(ordered[2], flow);
@@ -57,4 +58,11 @@ test('free placement honors the configured maximum width while clamping to the c
   const style = managedBlockStyle(block);
   assert.equal(style.left, 'min(100px, max(0px, calc(100% - 180px)))');
   assert.equal(style.maxWidth, `min(180px, 100% - ${style.left})`);
+});
+
+test('alignment chooses the nearest edge or center within six pixels', () => {
+  assert.deepEqual(builderGuide(48, 30, [14, 50, 60]), { line: 50, position: 50 });
+  assert.deepEqual(builderGuide(48, 30, [64, 82]), { line: 64, position: 49 });
+  assert.deepEqual(builderGuide(48, 30, [84]), { line: 84, position: 54 });
+  assert.equal(builderGuide(48, 30, [85, 100]), undefined);
 });
