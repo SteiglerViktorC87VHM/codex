@@ -716,10 +716,13 @@ async function run() {
     await details.getByText('Háttér, keret és hatások', { exact: true }).click();
     await details.getByLabel('Átlátszatlanság (%)', { exact: true }).fill('75');
     await details.getByLabel('Színátmenet végszíne', { exact: true }).fill('#996633');
-    assert.deepEqual(await first.evaluate(node => {
+    await page.waitForFunction(() => {
+      const node = document.getElementById('group-a');
+      if (!node) return false;
       const css = getComputedStyle(node);
-      return [css.opacity, css.backgroundImage.includes('linear-gradient')];
-    }), ['0.75', true]);
+      return css.opacity === '0.75' && css.backgroundImage.includes('linear-gradient') &&
+        css.backgroundImage.includes('rgb(153, 102, 51)');
+    });
 
     rows = [{ id: 'legacy-box', type: 'EMPTY_BOX', config: { content: {}, styles: { height: '255px' },
       children: [{ id: 'legacy-child', type: 'TEXT', content: { text: 'Régi szabad blokk' },
