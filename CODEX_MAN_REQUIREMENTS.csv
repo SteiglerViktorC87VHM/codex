@@ -140,7 +140,7 @@ MAN-009.17,GYIK – lenyitható kérdések és válaszok.,VERIFIED,CODEX_BUILDER
 MAN-009.18,Hírlevél-feliratkozás.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.19,Kapcsolati információk és kapcsolatfelvételi űrlap.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.20,Közösségi média hivatkozások.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
-MAN-009.21,Szélesség és magasság.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.21,Szélesség és magasság.,VERIFIED,"Mind a 20 blokktípus beállított szélessége és egérrel változtatott magassága mentés után visszatöltődött Chromiumban."
 MAN-009.22,Minimum- és maximumméretek.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.23,Automatikus méretezés.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.24,Pozíció és igazítás.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
@@ -148,8 +148,8 @@ MAN-009.25,Margin és padding oldalanként.,FIXED,Oldalankénti mezők és szerv
 MAN-009.26,Komponensek közötti távolság.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.27,Háttérszín.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.28,Háttérkép.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
-MAN-009.29,Színátmenet.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
-MAN-009.30,Átlátszóság.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.29,Színátmenet.,VERIFIED,"Chromium: a színátmenet beállítása és a renderelt háttér ellenőrzése szabad blokkban."
+MAN-009.30,Átlátszóság.,VERIFIED,"Chromium: a százalékos mezőből beállított 75%-os átlátszóság ellenőrzése a renderelt blokkon."
 MAN-009.31,Keretszín.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.32,Keretvastagság.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.33,Lekerekítés.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
@@ -164,24 +164,24 @@ MAN-009.41,Hover állapot.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv é
 MAN-009.42,Opcionális animáció.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.43,Eszközönkénti megjelenés.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.44,Strukturált vagy szabad pozicionálás.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
-MAN-009.45,Rétegsorrend.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.45,Rétegsorrend.,VERIFIED,"Chromium: az egymásra helyezett dobozblokkok festési sorrendje mindkét felületen és az egyréteges mozgatás mindkét irányban."
 MAN-009.46,Zárolás.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.47,Láthatóság.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.48,Drag-and-drop.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.49,Egérrel átméretezés.,VERIFIED,A Chromium Builder-mátrix mind a 20 blokknál tényleges egérátméretezést és visszatöltést ellenőrzött.
-MAN-009.50,Strukturált és szabad mód.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.50,Strukturált és szabad mód.,VERIFIED,"Chromium: mind a 20 gyökérblokk váltása mindkét irányban és a strukturált méret visszatöltése."
 MAN-009.51,Rétegkezelés.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.52,Billentyűzetes vezérlés.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
-MAN-009.53,Másolás.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
-MAN-009.54,Beillesztés.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.53,Másolás.,VERIFIED,"Chromium: billentyűs másolás és másik oldalra beillesztés egy bolton belül."
+MAN-009.54,Beillesztés.,VERIFIED,"Chromium: a másik oldalra másolt blokk új azonosítóval és önálló szerkeszthetőséggel jelenik meg."
 MAN-009.55,Duplikálás.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.56,Törlés.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.57,Beágyazás.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
-MAN-009.58,Undo/Redo.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
-MAN-009.59,Automatikus helyi piszkozatmentés.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.58,Undo/Redo.,VERIFIED,"Chromium: egyes szerkesztések és a csoportos húzás visszavonása és újraalkalmazása."
+MAN-009.59,Automatikus helyi piszkozatmentés.,VERIFIED,"builder-drafts.cjs: a helyi vázlat helyreállítása, újranyitás, izoláció és ütközés két szerkesztővel."
 MAN-009.60,Mentés és publikálás.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.61,Újratöltés utáni adatmegőrzés.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
-MAN-009.62,Reszponzív megjelenítés.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
+MAN-009.62,Reszponzív megjelenítés.,VERIFIED,"Hat szélesség, 20 blokk gyökérben és dobozban, valamint mobil- és táblagép-felülírás Chromiumban."
 MAN-009.63,Builder és Storefront vizuális egyezőség.,IN_PROGRESS,"Mind a 20 típus gyökérben és dobozban, hat szélességen Chromiumban. A kibővített Firefox és WebKit ellenőrzése folyamatban."
 MAN-009.64,A közös panel csak az adott blokknál értelmes beállításokat mutassa.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.65,"Rendezett, összecsukható szakaszok és működő alapértékek.",VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
@@ -218,10 +218,10 @@ MAN-011.03,A meglévő nyílbillentyűs navigáció és Enteres kiválasztás me
 MAN-011.04,Ctrl/Cmd+Z: visszavonás.,VERIFIED,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
 MAN-011.05,Ctrl+Y és Ctrl/Cmd+Shift+Z: újra végrehajtás.,VERIFIED,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
 MAN-011.06,Ctrl/Cmd+D: duplikálás.,VERIFIED,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
-MAN-011.07,Ctrl/Cmd+C: komponens másolása.,VERIFIED,"Ctrl+C, Ctrl+V és Undo Chromiumban."
-MAN-011.08,Ctrl/Cmd+V: komponens beillesztése.,VERIFIED,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
+MAN-011.07,Ctrl/Cmd+C: komponens másolása.,VERIFIED,"Chromium: a Ctrl+C billentyűs másolás szerkesztési oldalon belül és ugyanazon bolt másik oldalára."
+MAN-011.08,Ctrl/Cmd+V: komponens beillesztése.,VERIFIED,"Chromium: a Ctrl+V új azonosítójú blokkot hoz létre az aktuális oldalon vagy a másik oldalon."
 MAN-011.09,Ctrl/Cmd+X: kivágás.,VERIFIED,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
-MAN-011.10,Ctrl/Cmd+S: mentés.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
+MAN-011.10,Ctrl/Cmd+S: mentés.,VERIFIED,"Chromium: Ctrl+S publikálása után a módosított másolat látszik az áruházban."
 MAN-011.11,"Natív Delete és vágólap szöveginputon, textarea-n és contenteditable elemen.",VERIFIED,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
 MAN-011.12,Beágyazott gyermekek törlésének visszavonása.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
 MAN-011.13,"Nagy fák megerősítése, ha a törlés nem fér az Undo keretébe.",VERIFIED,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
@@ -247,14 +247,14 @@ MAN-012.17,Legyen rétegkezelés.,VERIFIED,"browser-builder-interactions.cjs, br
 MAN-012.18,Legyen opcionális rácshoz igazítás.,VERIFIED,"Chromium: a bekapcsolt nyolcpixeles rács X és Y koordinátán érvényesül."
 MAN-012.19,Legyenek opcionális segédvonalak.,VERIFIED,"Chromium: szomszédos él kijelzése, ráigazítás, céljelzés törlése a dobás után."
 MAN-012.20,Legyen pozíció- és méretzárolás.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
-MAN-012.21,Legyen képarányzárolás.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
-MAN-012.22,A szabad komponenseket lehessen konténerbe helyezni és onnan kiemelni.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
-MAN-012.23,A befogadó terület magassága kezelje megfelelően a szabad komponenseket.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.21,Legyen képarányzárolás.,VERIFIED,"Chromium: vízszintes és függőleges egérmozgás egy szabad blokkon, változatlan képarány."
+MAN-012.22,A szabad komponenseket lehessen konténerbe helyezni és onnan kiemelni.,VERIFIED,"Chromium: régi beágyazott abszolút blokk kiemelése és visszahelyezése szabad módban; mobil előnézetben a reparentálás elutasítva."
+MAN-012.23,A befogadó terület magassága kezelje megfelelően a szabad komponenseket.,VERIFIED,"Chromium: egyedüli alsó szabad blokk teljes magassága és gyökérmagassága; egységteszt a doboz és gyökér eltérő minimummagasságára."
 MAN-012.24,Legelőre hozás.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
-MAN-012.25,Egy réteggel előrébb.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
-MAN-012.26,Egy réteggel hátrébb.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.25,Egy réteggel előrébb.,VERIFIED,"Chromium: egyréteges előre mozgatás a z-index alapján."
+MAN-012.26,Egy réteggel hátrébb.,VERIFIED,"Chromium: egyréteges hátra mozgatás a z-index alapján."
 MAN-012.27,Leghátra küldés.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
-MAN-012.28,Állítható rétegsorrend.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.28,Állítható rétegsorrend.,VERIFIED,"Chromium: egyréteges és szélsőértékes vezérlők, tényleges festési sorrend."
 MAN-012.29,Hierarchikus rétegek panel.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
 MAN-012.30,Rétegek elnevezése.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
 MAN-012.31,Rétegek zárolása.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
@@ -262,7 +262,7 @@ MAN-012.32,Rétegek láthatóságának kezelése.,VERIFIED,"browser-builder-inte
 MAN-012.33,Egyetlen oldalon belül vegyesen lehessen strukturált és szabad komponenseket használni.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
 MAN-012.34,A mód komponensenként legyen választható.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
 MAN-012.35,A módváltás ne okozzon indokolatlan pozícióugrást vagy adatvesztést.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
-MAN-012.36,Az eredeti strukturált elrendezési információk lehetőség szerint legyenek visszaállíthatók.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.36,Az eredeti strukturált elrendezési információk lehetőség szerint legyenek visszaállíthatók.,VERIFIED,"Chromium: 20 blokkon kétirányú váltás, eredeti mentett szélesség és magasság ellenőrzése a visszatöltés után."
 MAN-012.37,"Minden elrendezés, pozíció, méret és rétegsorrend legyen menthető.",VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
 MAN-012.38,Minden művelet integrálódjon az Undo/Redo és IndexedDB piszkozatkezelésbe.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
 MAN-012.39,A meglévő Builder-revíziós és párhuzamos szerkesztés elleni védelem maradjon működőképes.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"

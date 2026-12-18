@@ -21,3 +21,23 @@ Asztali nézetben ugyanannak a vászonnak vagy doboznak a látható, feloldott, 
 Az opcionális segédvonalak a szabad blokk széleit és középvonalait a szomszédos blokkokhoz és a vászonhoz igazítják. Az aktív dobási terület mérési adatai a húzás idejére tárolhatók, a jelzés React-frissítés nélkül jelenik meg és törlődik. A bekapcsolt nyolcpixeles rács elsőbbséget élvez. A státuszpanel külön jelzi a helyi vázlatot és a szerverre mentésre váró állapotot. A vászon a gyökérszintű és a beágyazott blokkok eltérő alapmagasságát egyaránt figyelembe veszi.
 
 A hat nézetméretes termékrácspróba a három rács geometriai összehasonlítása mellett az emblémaszínű jelölő belső képpontjait automatizáltan összeveti. A Chromium-próba és a teljes 42 tesztes frontend egységcsomag sikerült.
+
+## Záró összehasonlítás
+
+A `Frontend/modular-ecommerce/test/builder-performance.cjs` helyi Chromiumot, produkciós Next buildet, külön PostgreSQL-adatbázist, külön Redis-logikai adatbázist és szintetikus tartalmat használt. Mindkét mérésben blokkszámonként három azonos szerkesztési, drag-and-drop, átméretezési, vázlatmentési és oldalváltási ciklus futott. Az igazítási segédvonalak alapértelmezett állásban voltak.
+
+| Blokkok | Húzási képkockaidő p95 előtte → utána | Átméretezés medián előtte → utána | Builder JS heap medián előtte → utána | Heap üresjáratban előtte → utána |
+| --- | ---: | ---: | ---: | ---: |
+| 50 | 16,7 → 16,7 ms | 21,9 → 25,3 ms | 6,3 → 6,3 MiB | 6,1 → 6,1 MiB |
+| 200 | 16,7 → 16,7 ms | 33,6 → 29,7 ms | 6,9 → 6,9 MiB | 6,3 → 6,3 MiB |
+| 500 | 16,7 → 16,7 ms | 59,3 → 40,3 ms | 7,9 → 7,9 MiB | 6,4 → 6,4 MiB |
+
+Minden mintában egy blokkfrissítés jutott egy szerkesztésre, húzás alatt nulla React-commit volt. Üresjáratban nulla aktív kérés, nulla megtartott mentési időzítő és nulla levált DOM-gyökér maradt. Az 50 blokkos mintában mért átméretezési medián 3,4 ms-mal nőtt. A hárommintás futás alapján az eltérés és a nagyobb oldalakon mért csökkenés sem általánosítható. A képpontpróba hat nézetméretben a termékrács-jelölőkre terjed ki. Teljes oldalas képernyőképek készültek kézi összehasonlításhoz.
+
+## Elfogadás és regresszió
+
+A valódi API-val futtatott Builder-csomag 4/4 esetben sikerült. A 20 blokk mindegyike végigment a gyökérszintű egérátméretezésen, a kétirányú elrendezési módváltáson, a duplikáláson, törlésen, a dobozba ágyazott létrehozáson, a publikáláson és az újbóli betöltésen. A külön interakciós próba igazolta az egyréteges mozgatás mindkét irányát, a képaránytartó méretezést, az átlátszóságot, a színátmenetet és a régi abszolút blokk kiemelését, majd visszahelyezését. Az oldalak közötti másolás és a Ctrl+S publikálás a valódi API-s próbában is sikerült. A vázlatpróba ellenőrizte a helyreállítást, a párhuzamos szerkesztést, a konfliktust, valamint a bolt- és fiókhatárokat. A Chromium akadálymentességi csomag sikerült.
+
+A helyi teljes regresszióban a backend 78 egységtesztcsomagjának 1774 tesztje, az 56 PostgreSQL HTTP-próba és a 42 frontend egységteszt sikerült. Mindkét produkciós build és a TypeScript-ellenőrzés sikerült. Az új szintetikus PostgreSQL-adatbázison az első és a megismételt migráció, majd a sémaellenőrzés is sikerült. A fázis nem igényel új migrációt vagy környezeti változót.
+
+A MAN-mátrix a tételes bizonyítékokat, a komponensmátrix a 20 típuson elvégzett próbákat mutatja. Külön típusonkénti húzási, réteg- és billentyűtesztek továbbra is részben fedettek. A teljes oldalas pixel-összehasonlítás, a vizuális elrendezésváltozások műszeres mérése és a nagy képes, mélyen beágyazott tartalom hosszú memóriaprofilja nyitott. Jelenleg a csoportos húzás az asztali nézetben azonos szülőhöz tartozó szabad blokkokra, a segédvonalak egy szabad blokk húzására érvényesek.

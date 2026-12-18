@@ -671,6 +671,74 @@ async function run() {
     await toggleAlignment.uncheck();
     await toggleSnap.uncheck();
 
+    await first.press('Enter');
+    const oneLayer = direction => page.getByRole('button', { name: `Egy réteggel ${direction}`, exact: true }).click();
+    const higherLayer = id => Number(getComputedStyle(document.getElementById(id)).zIndex) >
+      Number(getComputedStyle(document.getElementById(id === 'group-a' ? 'group-b' : 'group-a')).zIndex);
+    await oneLayer('előrébb');
+    await page.waitForFunction(higherLayer, 'group-a');
+    await oneLayer('hátrébb');
+    await page.waitForFunction(higherLayer, 'group-b');
+
+    await page.getByRole('spinbutton', { name: 'X (px)', exact: true }).fill('24');
+    await page.getByRole('spinbutton', { name: 'Y (px)', exact: true }).fill('45');
+    await page.waitForFunction(() => document.getElementById('group-a')?.offsetTop === 45);
+    const details = page.locator('[data-builder-design-for="group-a"]');
+    await details.getByText('Méretek és térközök', { exact: true }).click();
+    await details.getByRole('checkbox', { name: 'Képarány megtartása' }).check();
+    const ratio = await first.evaluate(node => node.offsetWidth / node.offsetHeight);
+    const resizeHandle = first.locator(':scope > [data-builder-resize-handle]');
+    await resizeHandle.scrollIntoViewIfNeeded();
+    const ratioGrip = await resizeHandle.boundingBox();
+    assert.ok(ratioGrip);
+    await page.mouse.move(ratioGrip.x + ratioGrip.width / 2, ratioGrip.y + ratioGrip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(ratioGrip.x + ratioGrip.width / 2 + 65, ratioGrip.y + ratioGrip.height / 2 + 14, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForFunction(() => {
+      const node = document.getElementById('group-a');
+      return node.offsetWidth > 130 && node.offsetHeight > 100;
+    });
+    assert.ok(Math.abs(await first.evaluate(node => node.offsetWidth / node.offsetHeight) - ratio) < 0.02);
+    await details.getByLabel('Maximum szélesség', { exact: true }).fill('165');
+    await page.waitForFunction(() => document.getElementById('group-a')?.offsetWidth === 165);
+    await details.getByText('Háttér, keret és hatások', { exact: true }).click();
+    await details.getByLabel('Átlátszatlanság (%)', { exact: true }).fill('75');
+    await details.getByLabel('Színátmenet végszíne', { exact: true }).fill('#996633');
+    assert.deepEqual(await first.evaluate(node => {
+      const css = getComputedStyle(node);
+      return [css.opacity, css.backgroundImage.includes('linear-gradient')];
+    }), ['0.75', true]);
+
+    rows = [{ id: 'legacy-box', type: 'EMPTY_BOX', config: { content: {}, styles: { height: '255px' },
+      children: [{ id: 'legacy-child', type: 'TEXT', content: { text: 'Régi szabad blokk' },
+        styles: { position: 'absolute', top: '35px', left: '25px', height: '80px', width: '160px' } }],
+    } }];
+    await editor();
+    const child = canvas.locator('#legacy-child');
+    await child.waitFor();
+    assert.equal(await child.getAttribute('data-nested'), 'true');
+    const reparent = (id, x, y) => child.evaluate((node, { id, x, y }) => {
+      const target = id ? document.querySelector(id) : node.closest('[data-builder-root]');
+      const bounds = target.getBoundingClientRect();
+      const transfer = new DataTransfer();
+      transfer.setData('existingBlockId', node.id);
+      target.dispatchEvent(new DragEvent('drop', {
+        dataTransfer: transfer, bubbles: true, cancelable: true, clientX: bounds.left + x, clientY: bounds.top + y,
+      }));
+    }, { id, x, y });
+    await page.getByLabel('Eszköz előnézete', { exact: true }).selectOption('mobile');
+    await reparent(null, 25, 30);
+    assert.equal(await child.getAttribute('data-nested'), 'true');
+    await page.getByLabel('Eszköz előnézete', { exact: true }).selectOption('desktop');
+    await reparent(null, 45, 275);
+    await child.locator('xpath=self::*[@data-nested="false"]').waitFor();
+    assert.equal(await child.evaluate(node => getComputedStyle(node).position), 'absolute');
+    assert.ok(await child.evaluate(node => node.offsetTop + node.offsetHeight <= node.parentElement.offsetHeight));
+    await reparent('#legacy-box > [data-builder-dropbox]', 95, 55);
+    await child.locator('xpath=self::*[@data-nested="true"]').waitFor();
+    assert.equal(await child.evaluate(node => getComputedStyle(node).position), 'absolute');
+
     rows = Array.from({ length: 60 }, (_, index) => ({
       id: `long-${index}`, type: 'TEXT', config: { content: { text: `Hosszú oldal ${index}` } },
     }));

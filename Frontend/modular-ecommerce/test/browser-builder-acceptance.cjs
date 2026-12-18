@@ -447,7 +447,20 @@ async function run() {
       await panel(page).getByLabel('Oldal Egyedi Háttérszíne').fill('#24415c');
       await palette(page).click();
       await panel(page).getByLabel('SZÖVEG TARTALMA').fill('Publikált aloldali szöveg');
+      const original = canvas(page).locator('[data-block-type=TEXT]');
+      const originalId = await original.getAttribute('id');
+      await original.focus();
+      await page.keyboard.press('Control+c');
       await tabs.getByRole('button', { name: homeName, exact: true }).click();
+      await canvas(page).getByRole('heading', { name: /üres|Építse fel/ }).waitFor();
+      await page.keyboard.press('Control+v');
+      const copy = canvas(page).locator('[data-block-type=TEXT]');
+      await copy.getByText('Publikált aloldali szöveg', { exact: true }).waitFor();
+      assert.notEqual(await copy.getAttribute('id'), originalId);
+      await panel(page).getByLabel('SZÖVEG TARTALMA').fill('Főoldali másolat');
+      await copy.focus();
+      await page.keyboard.press('Control+s');
+      await page.getByRole('status').filter({ hasText: 'sikeresen mentve' }).waitFor();
       await controls(page).getByRole('button', { name: /Menü Linkek/ }).click();
       const firstLink = panel(page).locator('input[value="Főoldal"]');
       await firstLink.fill('Elfogadási menühivatkozás');
@@ -457,6 +470,7 @@ async function run() {
       await controls(page).getByRole('button', { name: /Elfogadási aloldal/ }).click();
       await publish(page);
       await go(page, `/shop/${shop.slug}`);
+      await page.getByText('Főoldali másolat', { exact: true }).waitFor();
       await page.getByRole('button', { name: 'Elfogadási menühivatkozás', exact: true }).click();
       await page.getByText('Publikált aloldali szöveg', { exact: true }).waitFor();
       await page.waitForFunction(() => {
