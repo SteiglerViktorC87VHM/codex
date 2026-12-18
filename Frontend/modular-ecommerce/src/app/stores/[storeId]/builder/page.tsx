@@ -840,10 +840,11 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     if (existingBlockId) {
       const block = findBlockById(syncedBlocks, existingBlockId);
       if (!block || block.styles.positionLocked) return;
+      const atRoot = syncedBlocks.some(item => item.id === existingBlockId);
+      const free = blockPlacement(block, !atRoot) === 'free';
       const remaining = editSiblings(syncedBlocks, existingBlockId, (items, index) =>
         items.filter((_, position) => position !== index));
       if (parentId) {
-        if (findBlockById(remaining, parentId)?.type !== 'EMPTY_BOX') return;
         const target = findBlockById(remaining, parentId);
         if (!target || target.type !== 'EMPTY_BOX') return;
         const sameParent = findBlockById(syncedBlocks, parentId)?.children?.some(item => item.id === existingBlockId);
@@ -851,7 +852,6 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
         const offset = (axis: string) => Number(e.dataTransfer.getData(axis)) || 0;
         const left = `${Math.max(0, snapped(e.clientX - area.left - offset('offsetX')))}px`;
         const top = `${Math.max(0, snapped(e.clientY - area.top - offset('offsetY')))}px`;
-        const free = blockPlacement(block, !syncedBlocks.some(item => item.id === block.id)) === 'free';
         if (free && viewport !== 'desktop') {
           if (!sameParent) return;
           const responsive = block.styles.responsive ?? {};
@@ -879,21 +879,22 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
           : undefined;
         setPageBlocks(insertInContainer(remaining, parentId, { ...block, styles }, before));
       } else {
-        if (block.styles.layoutMode === 'free') {
+        if (free) {
+          if (!atRoot && viewport !== 'desktop') return;
           const root = canvas.current?.querySelector('[data-builder-root]')?.getBoundingClientRect();
           if (!root) return;
           const offset = (axis: string) => Number(e.dataTransfer.getData(axis)) || 0;
           const left = Math.max(0, snapped(e.clientX - root.left - offset('offsetX')));
           const top = Math.max(0, snapped(e.clientY - root.top - offset('offsetY')));
           const styles = { ...block.styles, position: 'absolute' as const, left: `${left}px`, top: `${top}px`, margin: '0' };
-          if (pageBlocks.some(item => item.id === existingBlockId)) {
+          if (atRoot) {
             const responsive = block.styles.responsive ?? {};
             const placement = viewport === 'desktop' ? styles : { ...block.styles,
               responsive: { ...responsive, [viewport]: { ...responsive[viewport], left: styles.left, top: styles.top } },
             };
             setPageBlocks(editSiblings(syncedBlocks, existingBlockId, (items, index) => items.with(index, { ...block, styles: placement })));
           } else {
-            setPageBlocks([...remaining, { ...block, styles }]);
+            setPageBlocks([...remaining, { ...block, styles: { ...styles, layoutMode: 'free' } }]);
           }
           return;
         }

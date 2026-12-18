@@ -69,12 +69,16 @@ async function run() {
       else return route.fulfill({ status: 404, headers, json: {} });
       return route.fulfill({ status: 200, headers, json });
     });
-    for (const width of [1440, 390]) {
+    for (const width of [360, 390, 768, 1024, 1440, 1920]) {
       await page.setViewportSize({ width, height: 900 });
       const measurements = {};
       for (const [view, route] of [['builder', '/stores/parity-shop/builder'], ['storefront', '/shop/parity-shop']]) {
         await page.goto(new URL(route, web).href);
         await page.getByText(item.name, { exact: true }).nth(1).waitFor({ state: stage === 'before' ? 'attached' : 'visible' });
+        if (stage === 'after') {
+          const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+          assert.ok(overflow <= 1, `${view} overflows horizontally at ${width}px`);
+        }
         measurements[view] = await Promise.all(titles.map(title => geometry(page, title)));
         if (reportDir) {
           await page.screenshot({ path: join(reportDir, `${stage}-${view}-${width}.png`), fullPage: true });

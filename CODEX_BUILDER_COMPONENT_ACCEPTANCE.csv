@@ -1,21 +1,21 @@
 component,implemented,creation,mouse_move_resize,structured_free,layer_visibility,nesting,keyboard_history,draft_publish_reload,storefront_geometry,evidence
-HERO,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-ui.cjs
-TEXT,YES,VERIFIED,VERIFIED,VERIFIED,VERIFIED,VERIFIED,VERIFIED,VERIFIED,PARTIAL,browser-builder-acceptance.cjs and browser-ui.cjs and browser-builder-interactions.cjs
-BUTTON,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-ui.cjs
-IMAGE,YES,VERIFIED,VERIFIED,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-builder-interactions.cjs
-LOGO,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-ui.cjs
-NAV,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-ui.cjs
-PRODUCT_GRID,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-ui.cjs and browser-builder-layout-parity.cjs
-EMPTY_BOX,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-ui.cjs
-REVIEWS,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-builder-interactions.cjs
-VIDEO,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-builder-interactions.cjs
-GALLERY,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-builder-interactions.cjs
-CAROUSEL,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-builder-interactions.cjs
-CATEGORY_GRID,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-builder-interactions.cjs
-DIVIDER,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-builder-interactions.cjs
-PROMOTION,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-builder-interactions.cjs
-COUNTDOWN,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-builder-interactions.cjs
-FAQ,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-builder-interactions.cjs
-NEWSLETTER,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-builder-interactions.cjs
-CONTACT,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-builder-interactions.cjs
-SOCIAL_LINKS,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-builder-interactions.cjs
+HERO,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-ui.cjs; root and nested geometry at six widths in Chromium
+TEXT,YES,VERIFIED,VERIFIED,VERIFIED,VERIFIED,VERIFIED,VERIFIED,VERIFIED,PARTIAL,browser-builder-acceptance.cjs and browser-ui.cjs and browser-builder-interactions.cjs; root and nested geometry at six widths in Chromium
+BUTTON,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-ui.cjs; root and nested geometry at six widths in Chromium
+IMAGE,YES,VERIFIED,VERIFIED,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-builder-interactions.cjs; root and nested geometry at six widths in Chromium
+LOGO,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-ui.cjs; root and nested geometry at six widths in Chromium
+NAV,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-ui.cjs; root and nested geometry at six widths in Chromium
+PRODUCT_GRID,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-ui.cjs and browser-builder-layout-parity.cjs; root and nested geometry at six widths in Chromium
+EMPTY_BOX,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-ui.cjs; root and nested geometry at six widths in Chromium
+REVIEWS,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-builder-interactions.cjs; root and nested geometry at six widths in Chromium
+VIDEO,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-builder-interactions.cjs; root and nested geometry at six widths in Chromium
+GALLERY,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-builder-interactions.cjs; root and nested geometry at six widths in Chromium
+CAROUSEL,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-builder-interactions.cjs; root and nested geometry at six widths in Chromium
+CATEGORY_GRID,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-builder-interactions.cjs; root and nested geometry at six widths in Chromium
+DIVIDER,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-builder-interactions.cjs; root and nested geometry at six widths in Chromium
+PROMOTION,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-builder-interactions.cjs; root and nested geometry at six widths in Chromium
+COUNTDOWN,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-builder-interactions.cjs; root and nested geometry at six widths in Chromium
+FAQ,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-builder-interactions.cjs; root and nested geometry at six widths in Chromium
+NEWSLETTER,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-builder-interactions.cjs; root and nested geometry at six widths in Chromium
+CONTACT,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-builder-interactions.cjs; root and nested geometry at six widths in Chromium
+SOCIAL_LINKS,YES,VERIFIED,PARTIAL,VERIFIED,NOT_TESTED,VERIFIED,PARTIAL,PARTIAL,PARTIAL,browser-builder-acceptance.cjs and browser-builder-interactions.cjs; root and nested geometry at six widths in Chromium

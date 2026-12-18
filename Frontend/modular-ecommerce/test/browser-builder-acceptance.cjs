@@ -427,9 +427,11 @@ async function run() {
         assert.ok(publicStyles.some(style => style.color === `rgb(${32 + index}, 64, 86)` &&
           style.height === expected.get(type).styles.height), `${type} public dimensions and color`);
       }
-      await go(page, builderPath(shop));
-      await canvas(page).getByText('Mátrix beágyazott blokk').waitFor();
-      await compareBlocks(390);
+      for (const width of [360, 390, 768, 1024, 1920]) {
+        await go(page, builderPath(shop));
+        await canvas(page).getByText('Mátrix beágyazott blokk').waitFor();
+        await compareBlocks(width);
+      }
     });
 
     await scenario('H-BUILDER-PAGES', async page => {

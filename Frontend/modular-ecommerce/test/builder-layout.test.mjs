@@ -49,3 +49,12 @@ test('image fitting caps small originals and admits only known fit and crop posi
     { objectFit: 'cover', objectPosition: 'left', maxWidth: '100%' });
   assert.equal(builderImagePresentation({ ...image, styles: { imageFit: 'invalid' } }).objectFit, 'contain');
 });
+
+test('free placement honors the configured maximum width while clamping to the canvas', () => {
+  const block = { id: 'limited', type: 'TEXT', content: {}, styles: {
+    layoutMode: 'free', width: '420px', left: '100px', design: { minWidth: 75, maxWidth: 180 },
+  } };
+  const style = managedBlockStyle(block);
+  assert.equal(style.left, 'min(100px, max(0px, calc(100% - 180px)))');
+  assert.equal(style.maxWidth, `min(180px, 100% - ${style.left})`);
+});

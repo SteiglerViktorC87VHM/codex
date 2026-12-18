@@ -20,11 +20,13 @@ export function managedBlockStyle(block: PageBlock) {
   if (block.styles.hidden) return { display: 'none' as const };
   if (block.styles.layoutMode === 'flow') return { position: 'relative' as const };
   if (block.styles.layoutMode !== 'free') return {};
-  const width = Math.max(24, builderPixels(block.styles.width));
+  const { minWidth, maxWidth } = block.styles.design ?? {};
+  const width = Math.max(minWidth ?? 0, Math.min(maxWidth ?? Infinity, Math.max(24, builderPixels(block.styles.width))));
   const horizontal = `min(${builderPixels(block.styles.left)}px, max(0px, calc(100% - ${width}px)))`;
   return {
     position: 'absolute' as const, left: horizontal, top: builderPixels(block.styles.top),
-    margin: 0, zIndex: layerOf(block), maxWidth: `calc(100% - ${horizontal})`,
+    margin: 0, zIndex: layerOf(block),
+    maxWidth: maxWidth === undefined ? `calc(100% - ${horizontal})` : `min(${maxWidth}px, 100% - ${horizontal})`,
   };
 }
 

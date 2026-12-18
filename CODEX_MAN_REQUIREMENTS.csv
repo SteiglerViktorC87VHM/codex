@@ -9,7 +9,7 @@ MAN-002.02,Egységesítsd a komponensek elrendezési szabályait.,VERIFIED,"brow
 MAN-002.03,"A pozíció, méret, igazítás, margó, padding és térköz egyezzen meg.",VERIFIED,"7 geometriai mező mind a 20 gyökér- és 20 beágyazott blokknál, 1440 és 390 px."
 MAN-002.04,A közvetlenül elhelyezett és a konténerbe ágyazott komponensek egyaránt megfelelően jelenjenek meg.,VERIFIED,"browser-builder-acceptance.cjs, minden gyökér- és dobozblokk."
 MAN-002.05,Az üres és termékekkel feltöltött termékrácsokat is ellenőrizd.,VERIFIED,"browser-builder-layout-parity.cjs, MAN-002 jelentéssor"
-MAN-002.06,"Ne csak a termékrácsot, hanem az összes komponens vizuális egyezőségét vizsgáld meg.",IN_PROGRESS,20 gyökér- és beágyazott blokk Chromiumban és Firefoxban. A WebKitben talált értékelési geometriahiba javítása CI-ellenőrzés alatt.
+MAN-002.06,"Ne csak a termékrácsot, hanem az összes komponens vizuális egyezőségét vizsgáld meg.",IN_PROGRESS,"Mind a 20 típus gyökérben és dobozban, hat szélességen Chromiumban. A kibővített Firefox és WebKit ellenőrzése folyamatban."
 MAN-002.07,"Azonos tartalom és viewport mellett automatizált koordináta- és méretellenőrzéssel, valamint képernyőképes összehasonlítással igazold az eredményt.",VERIFIED,20/20 desktop és mobil koordinátapróba. A célzott termékrácsról nyolc előtte–utána képernyőkép.
 MAN-002.08,A szándékosan eltérő reszponzív beállításokat őrizd meg.,VERIFIED,"browser-builder-layout-parity.cjs, MAN-002 jelentéssor"
 MAN-003.01,Legyen „Vissza az adminfelületre” gomb a boltokat felsoroló főoldalon.,VERIFIED,browser-builder-interactions.cjs és 8448f60
@@ -182,7 +182,7 @@ MAN-009.59,Automatikus helyi piszkozatmentés.,IN_PROGRESS,CODEX_BUILDER_COMPONE
 MAN-009.60,Mentés és publikálás.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.61,Újratöltés utáni adatmegőrzés.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.62,Reszponzív megjelenítés.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
-MAN-009.63,Builder és Storefront vizuális egyezőség.,IN_PROGRESS,20 gyökér- és dobozblokk Chromiumban 1440 és 390 px-en. A WebKit javított geometriai próbáját a CI ellenőrzi.
+MAN-009.63,Builder és Storefront vizuális egyezőség.,IN_PROGRESS,"Mind a 20 típus gyökérben és dobozban, hat szélességen Chromiumban. A kibővített Firefox és WebKit ellenőrzése folyamatban."
 MAN-009.64,A közös panel csak az adott blokknál értelmes beállításokat mutassa.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.65,"Rendezett, összecsukható szakaszok és működő alapértékek.",VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.66,"Új végpontok validációja, jogosultsága és tenantizolációja.",VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
