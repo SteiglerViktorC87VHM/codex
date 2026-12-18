@@ -9,7 +9,7 @@ MAN-002.02,Egységesítsd a komponensek elrendezési szabályait.,VERIFIED,"brow
 MAN-002.03,"A pozíció, méret, igazítás, margó, padding és térköz egyezzen meg.",VERIFIED,"7 geometriai mező mind a 20 gyökér- és 20 beágyazott blokknál, 1440 és 390 px."
 MAN-002.04,A közvetlenül elhelyezett és a konténerbe ágyazott komponensek egyaránt megfelelően jelenjenek meg.,VERIFIED,"browser-builder-acceptance.cjs, minden gyökér- és dobozblokk."
 MAN-002.05,Az üres és termékekkel feltöltött termékrácsokat is ellenőrizd.,VERIFIED,"browser-builder-layout-parity.cjs, MAN-002 jelentéssor"
-MAN-002.06,"Ne csak a termékrácsot, hanem az összes komponens vizuális egyezőségét vizsgáld meg.",IN_PROGRESS,"Mind a 20 típus gyökérben és dobozban, hat szélességen Chromiumban. A kibővített Firefox és WebKit ellenőrzése folyamatban."
+MAN-002.06,"Ne csak a termékrácsot, hanem az összes komponens vizuális egyezőségét vizsgáld meg.",IN_PROGRESS,"Mind a 20 típus méret- és pozíciópróbája gyökérben és dobozban, hat szélességen Chromiumban, Firefoxban és WebKitben. A képpontpróba a termékrács-jelölőket fedi."
 MAN-002.07,"Azonos tartalom és viewport mellett automatizált koordináta- és méretellenőrzéssel, valamint képernyőképes összehasonlítással igazold az eredményt.",VERIFIED,"Hat szélesség, 20 blokk gyökérben és dobozban, 12 képernyőkép és automatizált termékrács-képpontpróba Chromiumban."
 MAN-002.08,A szándékosan eltérő reszponzív beállításokat őrizd meg.,VERIFIED,"browser-builder-layout-parity.cjs, MAN-002 jelentéssor"
 MAN-003.01,Legyen „Vissza az adminfelületre” gomb a boltokat felsoroló főoldalon.,VERIFIED,browser-builder-interactions.cjs és 8448f60
@@ -182,7 +182,7 @@ MAN-009.59,Automatikus helyi piszkozatmentés.,VERIFIED,"builder-drafts.cjs: a h
 MAN-009.60,Mentés és publikálás.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.61,Újratöltés utáni adatmegőrzés.,VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.62,Reszponzív megjelenítés.,VERIFIED,"Hat szélesség, 20 blokk gyökérben és dobozban, valamint mobil- és táblagép-felülírás Chromiumban."
-MAN-009.63,Builder és Storefront vizuális egyezőség.,IN_PROGRESS,"Mind a 20 típus gyökérben és dobozban, hat szélességen Chromiumban. A kibővített Firefox és WebKit ellenőrzése folyamatban."
+MAN-009.63,Builder és Storefront vizuális egyezőség.,IN_PROGRESS,"Hatméretes geometriai próba mind a 20 típuson három böngészőmotorral. A teljes komponensenkénti képpontpróba nyitott."
 MAN-009.64,A közös panel csak az adott blokknál értelmes beállításokat mutassa.,IN_PROGRESS,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.65,"Rendezett, összecsukható szakaszok és működő alapértékek.",VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
 MAN-009.66,"Új végpontok validációja, jogosultsága és tenantizolációja.",VERIFIED,CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv és browser-builder-interactions.cjs
@@ -223,7 +223,7 @@ MAN-011.08,Ctrl/Cmd+V: komponens beillesztése.,VERIFIED,"Chromium: a Ctrl+V új
 MAN-011.09,Ctrl/Cmd+X: kivágás.,VERIFIED,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
 MAN-011.10,Ctrl/Cmd+S: mentés.,VERIFIED,"Chromium: Ctrl+S publikálása után a módosított másolat látszik az áruházban."
 MAN-011.11,"Natív Delete és vágólap szöveginputon, textarea-n és contenteditable elemen.",VERIFIED,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
-MAN-011.12,Beágyazott gyermekek törlésének visszavonása.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
+MAN-011.12,Beágyazott gyermekek törlésének visszavonása.,VERIFIED,"Chromium: a beágyazott blokk Delete billentyűs törlése és eredeti szülő alá visszaállítása Ctrl+Z-vel."
 MAN-011.13,"Nagy fák megerősítése, ha a törlés nem fér az Undo keretébe.",VERIFIED,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
 MAN-011.14,Teljes oldal törlésének megerősítése.,VERIFIED,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
 MAN-011.15,Gyorsbillentyű-súgó a Builderben.,VERIFIED,"browser-builder-interactions.cjs, browser-ui.cjs és builder history limit"
@@ -270,11 +270,11 @@ MAN-012.40,A meglévő webáruházak elrendezése maradjon kompatibilis.,VERIFIE
 MAN-012.41,"Asztali, tablet- és mobil-előnézet.",VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
 MAN-012.42,Eszközönként felülbírálható pozíció és méret.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
 MAN-012.43,Eszközönként választható láthatóság.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
-MAN-012.44,Eszközönként állítható igazítás.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.44,Eszközönként állítható igazítás.,VERIFIED,"Chromium: eltérő mobiligazítás beállítása és kiolvasása a Builderben, mentés után a Storefronton is."
 MAN-012.45,A szabadon elhelyezett elemek ne lógjanak ki véletlenül a mobilos viewportból.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
 MAN-012.46,A szándékosan kialakított átfedések maradjanak meg.,VERIFIED,Az átfedő gyermekek z-sorrendje a mintában egyezett 1440 és 390 px-en.
 MAN-012.47,"Az eszközspecifikus beállítás hiányában legyen meghatározott, következetes alapértelmezett viselkedés.",VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
-MAN-012.48,A teljesen takart elemek kiválasztása a rétegpanelen.,IN_PROGRESS,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
+MAN-012.48,A teljesen takart elemek kiválasztása a rétegpanelen.,VERIFIED,"Chromium: az egyező koordinátájú blokkok közül a teljesen takart blokk a rétegpanelen kiválasztható."
 MAN-012.49,Rétegsorrend a beágyazott stacking contexten belül is egyezzen.,VERIFIED,Két azonos koordinátájú gyermek rétegsorrendje egyezik a storefronton 1440 és 390 px-en.
 MAN-012.50,A Builder és a storefront közös elrendezési és stílusmodellje.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"
 MAN-012.51,A korábban elveszett natív egérmozgatás és átméretezés visszaállítása.,VERIFIED,"browser-builder-interactions.cjs, browser-builder-acceptance.cjs és builder-drafts.cjs"

@@ -6,12 +6,6 @@ A kiinduló állapot a `bddb640c3c3467dfe0fca2b13ca8602ee8264a76` commit. A rég
 
 A valódi API-val futtatott Chromium-próba mind a 20 komponens gyökér- és dobozváltozatának geometriáját ellenőrizte 360, 390, 768, 1024, 1440 és 1920 px-en. A külön termékrácspróba az üres, feltöltött és beágyazott rácsot hasonlította össze, mindkét felületen vizsgálta a vízszintes túlcsordulást, és 12 képernyőképet készített. A célzott elhelyezési tesztek 6/6 arányban, a Builder böngészős elfogadási esetek 4/4 arányban sikerültek. A frontend produkciós build sikerült.
 
-## Mérés és nyitott ellenőrzések
-
-A kiinduló Chromium-profil helyi produkciós builden, izolált PostgreSQL- és Redis-környezettel, szintetikus adatokkal, 50, 200 és 500 blokkra három mintát tartalmaz. Egy blokk szerkesztése mintánként egy blokkot renderelt újra, húzáskor nem volt React-commit. A záró mérés azonos eljárással készül.
-
-A kibővített Firefox- és WebKit-próba, valamint a záró teljesítmény- és regressziós ellenőrzés nyitott. A komponensmátrixban a típusonként külön nem vizsgált kombinációk korábbi státusza maradt érvényben.
-
 ## Csoportos mozgatás
 
 Asztali nézetben ugyanannak a vászonnak vagy doboznak a látható, feloldott, szabad blokkjai Shift+kattintással vagy Shift+Enterrel adhatók a kijelöléshez. A csoport drag-and-drop mozgatásakor közös eltolás érvényesül, a vízszintes határolást a teljes csoport alapján számítja a Builder. Egy visszavonás vagy újraalkalmazás az egész mozgatást érinti. A Chromium-próba valódi egérhúzással ellenőrizte a gyökérszintű csoport mozgását, relatív távolságát, a zárolt elem helyben maradását, a történetet és az Escape billentyűt. A TypeScript-ellenőrzés és a frontend produkciós build sikerült.
@@ -34,10 +28,16 @@ A `Frontend/modular-ecommerce/test/builder-performance.cjs` helyi Chromiumot, pr
 
 Minden mintában egy blokkfrissítés jutott egy szerkesztésre, húzás alatt nulla React-commit volt. Üresjáratban nulla aktív kérés, nulla megtartott mentési időzítő és nulla levált DOM-gyökér maradt. Az 50 blokkos mintában mért átméretezési medián 3,4 ms-mal nőtt. A hárommintás futás alapján az eltérés és a nagyobb oldalakon mért csökkenés sem általánosítható. A képpontpróba hat nézetméretben a termékrács-jelölőkre terjed ki. Teljes oldalas képernyőképek készültek kézi összehasonlításhoz.
 
+A külön 500 blokkos hosszabb próbában 12 ciklus futott ugyanabban a böngésződokumentumban. A 40,9 és 40,4 másodperces futásokban a kényszerített szemétgyűjtés utáni üresjárati heap mindkét változatnál 6,0-ról 7,4 MiB-ra nőtt. Az utolsó három minta a kiinduló builden 7,3–7,4 MiB, a javított builden 7,3–7,4 MiB volt. Mindkét futásban nulla levált DOM-gyökér, megtartott mentési időzítő és üresjáratban függő kérés maradt. Ez a próba az azonos terhelés melletti változást fedi le, az órás vagy napos használat nyitott.
+
+A célzott Chromium-fixture-ben a termékadatok betöltéséig mért legnagyobb elrendezésváltozási érték a Builderben 0,0146, a Storefronton mind a hat méreten 0 volt. A mérés az első megjelenítésre vonatkozik. A 2400×600 és 600×2400 képek vágását, illesztését és beágyazását külön böngészős próba ellenőrizte.
+
 ## Elfogadás és regresszió
 
 A valódi API-val futtatott Builder-csomag 4/4 esetben sikerült. A 20 blokk mindegyike végigment a gyökérszintű egérátméretezésen, a kétirányú elrendezési módváltáson, a duplikáláson, törlésen, a dobozba ágyazott létrehozáson, a publikáláson és az újbóli betöltésen. A külön interakciós próba igazolta az egyréteges mozgatás mindkét irányát, a képaránytartó méretezést, az átlátszóságot, a színátmenetet és a régi abszolút blokk kiemelését, majd visszahelyezését. Az oldalak közötti másolás és a Ctrl+S publikálás a valódi API-s próbában is sikerült. A vázlatpróba ellenőrizte a helyreállítást, a párhuzamos szerkesztést, a konfliktust, valamint a bolt- és fiókhatárokat. A Chromium akadálymentességi csomag sikerült.
 
 A helyi teljes regresszióban a backend 78 egységtesztcsomagjának 1774 tesztje, az 56 PostgreSQL HTTP-próba és a 42 frontend egységteszt sikerült. Mindkét produkciós build és a TypeScript-ellenőrzés sikerült. Az új szintetikus PostgreSQL-adatbázison az első és a megismételt migráció, majd a sémaellenőrzés is sikerült. A fázis nem igényel új migrációt vagy környezeti változót.
 
-A MAN-mátrix a tételes bizonyítékokat, a komponensmátrix a 20 típuson elvégzett próbákat mutatja. Külön típusonkénti húzási, réteg- és billentyűtesztek továbbra is részben fedettek. A teljes oldalas pixel-összehasonlítás, a vizuális elrendezésváltozások műszeres mérése és a nagy képes, mélyen beágyazott tartalom hosszú memóriaprofilja nyitott. Jelenleg a csoportos húzás az asztali nézetben azonos szülőhöz tartozó szabad blokkokra, a segédvonalak egy szabad blokk húzására érvényesek.
+A MAN-mátrix a tételes bizonyítékokat, a komponensmátrix a 20 típuson elvégzett próbákat mutatja. Külön típusonkénti húzási, réteg- és billentyűtesztek továbbra is részben fedettek. A teljes oldalas pixel-összehasonlítás és a nagy képes, mélyen beágyazott tartalom hosszú memóriaprofilja nyitott. Jelenleg a csoportos húzás az asztali nézetben azonos szülőhöz tartozó szabad blokkokra, a segédvonalak egy szabad blokk húzására érvényesek.
+
+A Firefox és WebKit hatméretes geometriai tesztje a `b18e635` Builder-kódon sikerült. A változatlan Builder-kódhoz a lezáró commit további Chromium-próbákat tartalmaz. [Firefox és WebKit CI](https://github.com/SteiglerViktorC87VHM/codex/actions/runs/50210143800)

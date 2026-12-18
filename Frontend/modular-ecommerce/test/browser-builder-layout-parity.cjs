@@ -68,6 +68,15 @@ async function run() {
   try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
     const page = await context.newPage();
+    await context.addInitScript(() => {
+      if (!globalThis.PerformanceObserver?.supportedEntryTypes.includes('layout-shift')) return;
+      window.builderParityShifts = [];
+      new PerformanceObserver(list => {
+        for (const entry of list.getEntries()) {
+          if (!entry.hadRecentInput) window.builderParityShifts.push([entry.startTime, entry.value]);
+        }
+      }).observe({ type: 'layout-shift', buffered: true });
+    });
     const token = `fixture.${Buffer.from(JSON.stringify({ role: 'store_owner', sub: 'fixture-owner' })).toString('base64url')}.fixture`;
     await context.addInitScript(value => localStorage.setItem('token', value), token);
     await context.route(url => url.origin !== web.origin, async route => {
@@ -91,6 +100,7 @@ async function run() {
       await page.setViewportSize({ width, height: 900 });
       const measurements = {};
       const markerColors = {};
+      const loadLayoutShift = {};
       for (const [view, route] of [['builder', '/stores/parity-shop/builder'], ['storefront', '/shop/parity-shop']]) {
         await page.goto(new URL(route, web).href);
         await page.getByText(item.name, { exact: true }).nth(1).waitFor({ state: stage === 'before' ? 'attached' : 'visible' });
@@ -99,6 +109,24 @@ async function run() {
           assert.ok(overflow <= 1, `${view} overflows horizontally at ${width}px`);
         }
         measurements[view] = await Promise.all(titles.map(title => geometry(page, title)));
+        loadLayoutShift[view] = await page.evaluate(async () => {
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          if (!window.builderParityShifts) return null;
+          let max = 0;
+          let sum = 0;
+          let first = -Infinity;
+          let previous = -Infinity;
+          for (const [time, value] of window.builderParityShifts) {
+            if (time - previous >= 1000 || time - first >= 5000) {
+              first = time;
+              sum = 0;
+            }
+            previous = time;
+            sum += value;
+            max = Math.max(max, sum);
+          }
+          return +max.toFixed(4);
+        });
         if (stage === 'after') {
           markerColors[view] = [];
           for (const title of titles) markerColors[view].push(await markerPixels(page, title));
@@ -107,7 +135,7 @@ async function run() {
           await page.screenshot({ path: join(reportDir, `${stage}-${view}-${width}.png`), fullPage: true });
         }
       }
-      console.log(JSON.stringify({ stage, width, ...measurements }));
+      console.log(JSON.stringify({ stage, width, loadLayoutShift, ...measurements }));
       if (stage === 'after' && process.env.SMOKE_PARITY_MEASURE_ONLY !== 'yes') {
         assert.deepEqual(markerColors.builder, markerColors.storefront, `Grid accent pixels differ at ${width}px`);
         assert.deepEqual(markerColors.builder[0].slice(0, 4), [222, 64, 128, 255], 'Fixture brand color is visible');

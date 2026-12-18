@@ -268,9 +268,10 @@ async function run() {
     await device.selectOption('mobile');
     await page.getByRole('spinbutton', { name: 'Eszköz X koordinátája' }).fill('24');
     await page.getByRole('spinbutton', { name: 'Eszköz szélessége' }).fill('180');
+    await page.getByRole('combobox', { name: 'Eszköz igazítása' }).selectOption('left');
     await page.waitForFunction(id => {
       const node = document.getElementById(id);
-      return node?.offsetLeft === 24 && node.offsetWidth === 180;
+      return node?.offsetLeft === 24 && node.offsetWidth === 180 && getComputedStyle(node).textAlign === 'left';
     }, movedTextId);
     await device.selectOption('tablet');
     await page.getByLabel('Eszköz láthatósága', { exact: true }).selectOption('true');
@@ -285,7 +286,7 @@ async function run() {
     const free = rows.find(row => row.type === 'TEXT').config.styles;
     assert.equal(free.layoutMode, 'free');
     assert.equal(free.zIndex, 1);
-    assert.deepEqual(free.responsive, { mobile: { left: '24px', width: '180px' }, tablet: { hidden: true } });
+    assert.deepEqual(free.responsive, { mobile: { left: '24px', width: '180px', textAlign: 'left' }, tablet: { hidden: true } });
     await page.reload();
     await text.waitFor();
     assert.deepEqual(await order(), ['IMAGE', 'TEXT', 'IMAGE', 'IMAGE']);
@@ -300,7 +301,7 @@ async function run() {
     await page.setViewportSize({ width: 390, height: 900 });
     await page.waitForFunction(() => {
       const node = document.querySelector('[data-storefront-block="TEXT"]');
-      return node?.offsetLeft === 24 && node.offsetWidth === 180;
+      return node?.offsetLeft === 24 && node.offsetWidth === 180 && getComputedStyle(node).textAlign === 'left';
     });
     await page.setViewportSize({ width: 820, height: 900 });
     await publicText.waitFor({ state: 'hidden' });
@@ -390,6 +391,11 @@ async function run() {
       const title = getComputedStyle(node.querySelector('h2, p'));
       return [surface.maxWidth, surface.paddingTop, surface.borderRadius, surface.borderTopWidth, title.fontSize, title.lineHeight];
     });
+    const reviewId = await reviewBlock.getAttribute('id');
+    await page.waitForFunction(id => {
+      const node = document.getElementById(id);
+      return node?.style.maxWidth.includes('300px') && getComputedStyle(node).maxWidth === node.style.maxWidth;
+    }, reviewId);
     const design = await readDesign(reviewBlock);
     assert.deepEqual(design.slice(1), ['14px', '13px', '2px', '19px', '28px']);
 
@@ -559,7 +565,7 @@ async function run() {
 
     const nestedLayer = (id, label, zIndex) => ({
       id, type: 'TEXT', content: { text: label },
-      styles: { layoutMode: 'free', left: '28px', top: '26px', width: '110px', height: '65px', zIndex },
+      styles: { layoutMode: 'free', left: '28px', top: '26px', width: '110px', height: '65px', zIndex, layerName: label },
     });
     rows = [{
       id: 'layer-box', type: 'EMPTY_BOX', config: { styles: { width: '230px', height: '200px' }, children: [
@@ -584,6 +590,11 @@ async function run() {
             .find(element => element.matches('[data-block-type=TEXT], [data-storefront-block=TEXT]'))?.textContent;
         });
         assert.equal(topLayer, 'Elülső próbaréteg');
+        if (view === editor) {
+          await page.getByRole('button', { name: 'Rétegek', exact: true }).click();
+          await page.getByRole('button', { name: 'Hátsó próbaréteg', exact: true }).click();
+          assert.equal(await page.getByLabel('SZÖVEG TARTALMA').inputValue(), 'Hátsó próbaréteg');
+        }
         const image = box.getByRole('img', { name: 'Beágyazott kép', exact: true });
         await image.evaluate(img => img.decode());
         const natural = await image.evaluate(img => [img.naturalWidth, img.naturalHeight, getComputedStyle(img).objectFit]);
@@ -738,6 +749,11 @@ async function run() {
     await reparent('#legacy-box > [data-builder-dropbox]', 95, 55);
     await child.locator('xpath=self::*[@data-nested="true"]').waitFor();
     assert.equal(await child.evaluate(node => getComputedStyle(node).position), 'absolute');
+    await child.press('Enter');
+    await child.press('Delete');
+    await child.waitFor({ state: 'detached' });
+    await page.keyboard.press('Control+z');
+    await child.locator('xpath=self::*[@data-nested="true"]').waitFor();
 
     rows = Array.from({ length: 60 }, (_, index) => ({
       id: `long-${index}`, type: 'TEXT', config: { content: { text: `Hosszú oldal ${index}` } },
