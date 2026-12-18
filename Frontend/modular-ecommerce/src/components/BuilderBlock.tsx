@@ -24,7 +24,7 @@ export interface BuilderPreviewProduct {
 
 export interface BuilderBlockActions {
   keyDown(event: KeyboardEvent<HTMLElement>, block: PageBlock): void;
-  select(id: string, focusSettings: boolean): void;
+  select(id: string, focusSettings: boolean, extend?: boolean): void;
   resizeEnd(id: string): void;
   drop(event: DragEvent, parentId: string): void;
 }
@@ -67,6 +67,7 @@ export const BuilderBlock = memo(function BuilderBlockView({
       id={block.id}
       data-block-type={block.type}
       data-nested={isNested}
+      data-builder-groupable={block.styles.layoutMode === 'free' && !block.styles.hidden && !block.styles.positionLocked ? true : undefined}
       role="group" aria-label={`Blokk: ${builderBlockLabel(block.type)}`}
       tabIndex={isTabStop ? 0 : -1}
       onKeyDown={event => actions.keyDown(event, block)}
@@ -84,12 +85,12 @@ export const BuilderBlock = memo(function BuilderBlockView({
         event.stopPropagation();
         const touch = window.matchMedia('(pointer: coarse)').matches;
         if (!touch) event.currentTarget.focus({ preventScroll: true });
-        actions.select(block.id, touch);
+        actions.select(block.id, touch, event.shiftKey);
       }}
       data-builder-surface={block.styles.design ? true : undefined}
       data-builder-hover={block.styles.design?.hover}
       data-builder-animation={block.styles.design?.animation}
-      className={`${isNested ? 'm-1 rounded-xl bg-white/5' : 'rounded-[2rem] w-full'} group cursor-pointer relative flex flex-col ${isSelected ? 'ring-4 ring-blue-500' : 'hover:outline hover:outline-1 hover:-outline-offset-1 hover:outline-white/20'}`}
+      className={`${isNested ? 'm-1 rounded-xl bg-white/5' : 'rounded-[2rem] w-full'} group cursor-pointer relative flex flex-col data-[builder-group-selected]:outline-2 data-[builder-group-selected]:outline-cyan-400 ${isSelected ? 'ring-4 ring-blue-500' : 'hover:outline hover:outline-1 hover:-outline-offset-1 hover:outline-white/20'}`}
       style={builderBlockSurface(block, isNested, automaticText)}
     >
       {block.type === 'HERO' && (

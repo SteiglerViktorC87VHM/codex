@@ -601,6 +601,45 @@ async function run() {
       }
     }
 
+    const freeText = (id, left, top, styles = {}) => ({
+      id, type: 'TEXT', config: { content: { text: id },
+        styles: { layoutMode: 'free', left: `${left}px`, top: `${top}px`, width: '130px', height: '100px', ...styles } },
+    });
+    rows = [freeText('group-a', 20, 45), freeText('group-b', 195, 205),
+      freeText('group-locked', 350, 45, { positionLocked: true })];
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await editor();
+    const first = canvas.locator('#group-a');
+    const second = canvas.locator('#group-b');
+    const group = canvas.locator('[data-builder-group-selected]');
+    const position = locator => locator.evaluate(node => ({ left: node.offsetLeft, top: node.offsetTop }));
+    await first.click({ position: { x: 25, y: 25 } });
+    await second.press('Shift+Enter');
+    await page.getByText('2 blokk kijelölve', { exact: true }).waitFor();
+    await canvas.locator('#group-locked').click({ modifiers: ['Shift'] });
+    assert.equal(await group.count(), 2);
+    assert.deepEqual(await position(first), { left: 20, top: 45 });
+    const origin = await first.boundingBox();
+    assert.ok(origin);
+    await page.mouse.move(origin.x + 25, origin.y + 25);
+    await page.mouse.down();
+    await page.mouse.move(origin.x + 91, origin.y + 55, { steps: 10 });
+    await page.mouse.move(origin.x + 92, origin.y + 55);
+    await page.mouse.up();
+    await page.waitForFunction(() => document.getElementById('group-a')?.offsetLeft > 20);
+    const moved = await position(first);
+    const movedSecond = await position(second);
+    assert.deepEqual([movedSecond.left - moved.left, movedSecond.top - moved.top], [175, 160]);
+    assert.deepEqual(await position(canvas.locator('#group-locked')), { left: 350, top: 45 });
+    await page.keyboard.press('Control+z');
+    await page.waitForFunction(() => document.getElementById('group-a')?.offsetLeft === 20);
+    assert.deepEqual(await position(second), { left: 195, top: 205 });
+    await page.keyboard.press('Control+Shift+z');
+    await page.waitForFunction(left => document.getElementById('group-a')?.offsetLeft === left, moved.left);
+    assert.deepEqual(await position(second), movedSecond);
+    await page.keyboard.press('Escape');
+    await group.first().waitFor({ state: 'detached' });
+
     rows = Array.from({ length: 60 }, (_, index) => ({
       id: `long-${index}`, type: 'TEXT', config: { content: { text: `Hosszú oldal ${index}` } },
     }));

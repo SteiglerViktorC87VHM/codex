@@ -121,6 +121,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   const [guides, setGuides] = useState(false);
   const [showLayers, setShowLayers] = useState(false);
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
+  const [groupSelection, setGroupSelection] = useState<{ pageId: string; anchor: string; ids: string[] } | null>(null);
   const dragTarget = useRef<HTMLElement | null>(null);
   const saving = useRef(false);
   const focusBlockSettings = useRef(false);
@@ -140,6 +141,18 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   const pageBlocks = currentPage?.blocks || [];
   const activePageId = currentPage?.id;
   const activePageLoaded = currentPage?.isLoaded;
+  const groupIds = viewport === 'desktop' && groupSelection?.pageId === activePageId &&
+    groupSelection?.anchor === selectedBlockId ? groupSelection.ids : noBuilderSelection;
+
+  useLayoutEffect(() => {
+    if (groupIds.length < 2) return;
+    const elements = groupIds.map(id => document.getElementById(id))
+      .filter(element => element && canvas.current?.contains(element));
+    for (const element of elements) element?.setAttribute('data-builder-group-selected', '');
+    return () => {
+      for (const element of elements) element?.removeAttribute('data-builder-group-selected');
+    };
+  }, [groupIds, pageBlocks]);
   const previewKey = useMemo(() => catalogCardIds(currentPage?.blocks ?? []).sort().join(','), [currentPage?.blocks]);
 
   useEffect(() => {
@@ -260,6 +273,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
       if (key === 'escape' && selectedBlockId) {
         event.preventDefault();
         setSelectedBlockId(null);
+        setGroupSelection(null);
         setContainerTarget(null);
         canvas.current?.focus();
         return;
@@ -827,7 +841,36 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
 
   const snapped = (position: number) => Math.round(position / (snap ? 8 : 1)) * (snap ? 8 : 1);
 
-  // --- DROP LOGIKA BEÉPÍTETT DOM SZKENNERREL ---
+  const moveGroup = (event: React.DragEvent, id: string, area: Element | null) => {
+    if (!(area instanceof HTMLElement)) return;
+    const positions = new Map<string, { left: number; top: number }>();
+    let minX = -Infinity;
+    let maxX = Infinity;
+    let minY = -Infinity;
+    for (const memberId of groupIds) {
+      const element = document.getElementById(memberId);
+      if (!element || element.parentElement !== area || !element.hasAttribute('data-builder-groupable')) return;
+      const { offsetLeft: left, offsetTop: top, offsetWidth: width } = element;
+      minX = Math.max(minX, -left);
+      maxX = Math.min(maxX, area.clientWidth - left - width);
+      minY = Math.max(minY, -top);
+      positions.set(memberId, { left, top });
+    }
+    const source = positions.get(id);
+    if (!source) return;
+    const { left, top } = area.getBoundingClientRect();
+    const x = snapped(event.clientX - left - (Number(event.dataTransfer.getData('offsetX')) || 0)) - source.left;
+    const y = snapped(event.clientY - top - (Number(event.dataTransfer.getData('offsetY')) || 0)) - source.top;
+    const dx = Math.max(minX, Math.min(Math.max(0, maxX), x));
+    const dy = Math.max(minY, y);
+    if (!dx && !dy) return;
+    setPageBlocks(previous => editSiblings(previous, id, siblings => siblings.map(block => {
+      const position = positions.get(block.id);
+      if (!position) return block;
+      return { ...block, styles: { ...block.styles, left: `${position.left + dx}px`, top: `${position.top + dy}px` } };
+    })));
+  };
+
   const handleDrop = (e: React.DragEvent, parentId: string | null = null) => {
     e.preventDefault(); e.stopPropagation(); 
     setDragTarget(null);
@@ -835,6 +878,10 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     const blockType = e.dataTransfer.getData('blockType');
     const existingBlockId = e.dataTransfer.getData('existingBlockId');
 
+    if (groupIds.length > 1 && groupIds.includes(existingBlockId)) {
+      moveGroup(e, existingBlockId, parentId ? e.currentTarget : canvas.current?.querySelector('[data-builder-root]') ?? null);
+      return;
+    }
     const syncedBlocks = syncBlockDimensions(pageBlocks, readBlockDimensions);
 
     if (existingBlockId) {
@@ -971,7 +1018,21 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     setContainerTarget(null);
   };
 
-  const selectBlock = (id: string, focusSettings = false) => {
+  const selectBlock = (id: string, focusSettings = false, extend = false) => {
+    if (extend && selectedBlockId && activePageId && viewport === 'desktop') {
+      const anchor = document.getElementById(selectedBlockId);
+      const member = document.getElementById(id);
+      if (anchor && member && canvas.current?.contains(anchor) && member.parentElement === anchor.parentElement &&
+        anchor.hasAttribute('data-builder-groupable') && member.hasAttribute('data-builder-groupable')) {
+        if (id === selectedBlockId) return;
+        const ids = groupIds.length ? groupIds : [selectedBlockId];
+        setGroupSelection({ pageId: activePageId, anchor: selectedBlockId,
+          ids: ids.includes(id) ? ids.filter(item => item !== id) : [...ids, id],
+        });
+      }
+      return;
+    }
+    setGroupSelection(null);
     setSelectedBlockId(id);
     setActiveTab('settings');
     if (focusSettings && settingsPanel.current) settingsPanel.current.focus();
@@ -983,7 +1044,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       event.stopPropagation();
-      selectBlock(block.id, true);
+      selectBlock(block.id, !event.shiftKey, event.shiftKey);
     } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
       event.preventDefault();
       event.stopPropagation();
@@ -992,7 +1053,10 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
       blocks[index + (event.key === 'ArrowUp' ? -1 : 1)]?.focus();
     }
   };
-  const deselectAll = () => setSelectedBlockId(null);
+  const deselectAll = () => {
+    setSelectedBlockId(null);
+    setGroupSelection(null);
+  };
 
   const editSiblings = (blocks: PageBlock[], id: string, edit: (items: PageBlock[], index: number) => PageBlock[]): PageBlock[] => {
     const index = blocks.findIndex(block => block.id === id);
@@ -1046,9 +1110,9 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   const layerTree = (blocks: PageBlock[]) => (
     <ul className="space-y-1">
       {blocks.map(block => <li key={block.id}>
-        <button type="button" aria-pressed={selectedBlockId === block.id}
+        <button type="button" aria-pressed={selectedBlockId === block.id || groupIds.includes(block.id)}
           className="min-h-8 w-full truncate rounded px-2 text-left text-xs hover:bg-blue-900/40 aria-pressed:bg-blue-900"
-          onClick={() => selectBlock(block.id)}>
+          onClick={event => selectBlock(block.id, false, event.shiftKey)}>
           {block.styles.layerName || builderBlockLabel(block.type)}
           {block.styles.hidden && ' · rejtett'}
           {block.styles.positionLocked && ' · rögzített'}
@@ -1225,7 +1289,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
   });
   const blockActions = useMemo<BuilderBlockActions>(() => ({
     keyDown: (event, block) => blockActionsRef.current.keyDown(event, block),
-    select: (id, focus) => blockActionsRef.current.select(id, focus),
+    select: (id, focus, extend) => blockActionsRef.current.select(id, focus, extend),
     resizeEnd: id => blockActionsRef.current.resizeEnd(id),
     drop: (event, parentId) => blockActionsRef.current.drop(event, parentId),
   }), []);
@@ -1420,6 +1484,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
             <p className="mt-2">Delete törlés, Escape kijelölés megszüntetése. Nyilak és Enter a blokkok kiválasztásához.</p>
             <p>Ctrl/Cmd+Z visszavonás, Ctrl+Y vagy Ctrl/Cmd+Shift+Z újra, Ctrl/Cmd+D duplikálás.</p>
             <p>Ctrl/Cmd+C másolás, V beillesztés, X kivágás, S mentés.</p>
+            <p>Asztali nézetben Shift+kattintás vagy Shift+Enter adhat szabad, feloldott szomszédos blokkot a kijelöléshez.</p>
           </details>
           <div className="mb-2 flex gap-2 text-xs">
             <button type="button" className="min-h-10 rounded px-2 bg-slate-800 disabled:opacity-50" onClick={() => moveHistory('undo')} disabled={isSaving || readingImage || !history.current.canUndo(activePageId)}>Visszavonás</button>
@@ -1477,6 +1542,7 @@ function StoreBuilderPageContent({ currentStoreId }: { currentStoreId: string })
           </label>
           <label className="flex items-center gap-1"><input type="checkbox" checked={snap} onChange={event => setSnap(event.target.checked)} /> Rácshoz igazítás</label>
           <label className="flex items-center gap-1"><input type="checkbox" checked={guides} onChange={event => setGuides(event.target.checked)} /> Segédrács</label>
+          {groupIds.length > 1 && <span role="status">{groupIds.length} blokk kijelölve</span>}
         </div>
         <div data-builder-scroll className="min-h-0 flex-1 overflow-y-auto">
         <div ref={canvas} tabIndex={-1} aria-label="Oldal tartalma" aria-describedby={pageBlocks.length > 0 ? "builder-canvas-help" : undefined}
