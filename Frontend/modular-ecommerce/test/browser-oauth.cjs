@@ -20,6 +20,15 @@ function annotate(error) {
 process.on('uncaughtExceptionMonitor', annotate);
 
 
+function redirectFixture(route, callback) {
+  // WebKit's interception API only supports fulfilling non-redirect responses.
+  const destination = JSON.stringify(callback.href).replaceAll('<', '\\u003c');
+  return route.fulfill({
+    contentType: 'text/html',
+    body: `<!doctype html><meta name="referrer" content="no-referrer"><script>location.replace(${destination});</script>`,
+  });
+}
+
 async function run() {
   const calls = await request.newContext({ baseURL: api.href });
   const ownerEmail = `oauth-browser-${randomUUID()}@example.test`;
@@ -61,7 +70,7 @@ async function run() {
         subject, email, nonce: current.searchParams.get('nonce'), callback: callback.origin + callback.pathname,
         challenge: current.searchParams.get('code_challenge'),
       })).toString('base64url'));
-      return route.fulfill({ status: 302, headers: { location: callback.href } });
+      return redirectFixture(route, callback);
     });
     const page = await context.newPage();
     checkpoint = 'load checkout';
@@ -110,7 +119,7 @@ async function run() {
             subject, email: account, nonce: authorization.searchParams.get('nonce'),
             callback: callback.origin + callback.pathname, challenge: authorization.searchParams.get('code_challenge'),
           })).toString('base64url'));
-          return route.fulfill({ status: 302, headers: { location: callback.href } });
+          return redirectFixture(route, callback);
         });
         const signup = await session.newPage();
         await signup.goto(new URL('/login?mode=register&returnTo=%2Fcustomer%2Fprofile', web).href);

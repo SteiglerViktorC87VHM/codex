@@ -45,4 +45,6 @@ A szintetikus HTTP-sorozat ellenőrzi a Google- és Microsoft-aláírást és a 
 
 ## Helyi regresszió
 
-A 1782 backend és 42 frontend egységteszt, mindkét build, valamint a backend és frontend TypeScript-ellenőrzése sikerült. A kilenc célzott PostgreSQL HTTP-próba és a három szintetikus Chromium szolgáltatói folyamat sikerült. A migrációt új adatbázison és a korábbi sémából készített külön másolatokon is lefuttattam. A feltöltött szintetikus régi másolat két eltérő írásmóddal létrehozott fiókot, egy meglévő üzletet és tulajdonosi kapcsolatot tartalmazott. A frissítés megőrizte ezeket, a következő azonos című beszúrást elutasította, a sémaellenőrzés pedig sikerült.
+A 1782 backend és 42 frontend egységteszt, a 65 PostgreSQL HTTP-próba, mindkét build, valamint a backend és frontend TypeScript-ellenőrzése sikerült. A kilenc célzott PostgreSQL HTTP-próba és a három szintetikus Chromium szolgáltatói folyamat sikerült. A migrációt új adatbázison és a korábbi sémából készített külön másolatokon is lefuttattam. A feltöltött szintetikus régi másolat két eltérő írásmóddal létrehozott fiókot, egy meglévő üzletet és tulajdonosi kapcsolatot tartalmazott. A frissítés megőrizte ezeket, a következő azonos című beszúrást elutasította, a sémaellenőrzés pedig sikerült.
+
+A böngészős fixture a szolgáltatói oldalról ugyanabba a lapfülbe navigál, így a Chrome, Firefox és WebKit eltérő hálózati elfogási képessége mellett is ugyanazt a callbacket használja.
