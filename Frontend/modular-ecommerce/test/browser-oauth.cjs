@@ -9,11 +9,23 @@ const mail = new URL(process.env.SMOKE_MAILPIT_URL);
 for (const url of [web, api, mail]) assert.ok(url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname));
 assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes');
 
+let checkpoint = 'setup';
+function annotate(error) {
+  if (process.env.GITHUB_ACTIONS !== 'true') return;
+  const summary = String(error).split('\n').slice(0, 7).join(' ')
+    .replace(/https?:\/\/[^\s)]+/g, '[URL]').slice(0, 500);
+  const escape = value => value.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
+  console.log(`::error title=OAuth browser checkpoint::${escape(`${process.env.SMOKE_BROWSER ?? 'chromium'} ${checkpoint}: ${summary}`)}`);
+}
+process.on('uncaughtExceptionMonitor', annotate);
+
+
 async function run() {
   const calls = await request.newContext({ baseURL: api.href });
   const ownerEmail = `oauth-browser-${randomUUID()}@example.test`;
   const email = `oauth-browser-${randomUUID()}@gmail.com`;
   const password = randomUUID();
+  checkpoint = 'create fixture owner';
   const response = await calls.post('/user', { data: { email: ownerEmail, password, role: 'store_owner' } });
   assert.equal(response.status(), 201);
   const owner = await response.json();
@@ -52,16 +64,20 @@ async function run() {
       return route.fulfill({ status: 302, headers: { location: callback.href } });
     });
     const page = await context.newPage();
+    checkpoint = 'load checkout';
     await page.goto(new URL(path, web).href);
     const connect = page.getByRole('button', { name: 'Folytatás Google-fiókkal' });
     await page.getByRole('textbox', { name: 'Név', exact: true }).fill('Próba Vevő');
     await page.getByRole('textbox', { name: 'Irányítószám' }).fill('1234');
+    checkpoint = 'cancel Google authorization';
     await connect.click();
     await page.getByRole('alert').filter({ hasText: 'megszakadt' }).waitFor();
     assert.equal(new URL(page.url()).search, '');
+    checkpoint = 'restore canceled checkout';
     await page.getByRole('link', { name: 'Vissza' }).click();
     await page.waitForURL(new URL(path, web).href);
     await page.waitForFunction(() => document.querySelector('input[name=name]')?.value === 'Próba Vevő');
+    checkpoint = 'complete Google checkout authorization';
     cancel = false;
     await connect.click();
     await page.waitForURL(new URL(path, web).href);
@@ -69,6 +85,7 @@ async function run() {
     buyerTokens.push(await page.evaluate(() => localStorage.getItem('token')));
     assert.equal(await page.evaluate(key => localStorage.getItem(key), cartKey), cart);
     assert.equal(await page.getByRole('textbox', { name: 'Név', exact: true }).inputValue(), 'Próba Vevő');
+    checkpoint = 'load Google profile';
     await page.goto(new URL('/customer/profile', web).href);
     await page.getByText('Google · Összekapcsolva').waitFor();
     await page.getByRole('button', { name: 'Google leválasztása' }).click();
@@ -79,6 +96,7 @@ async function run() {
       ['microsoft', 'Microsoft', 'https://login.microsoftonline.com/*/oauth2/v2.0/authorize?*'],
       ['facebook', 'Facebook', 'https://www.facebook.com/*/dialog/oauth?*'],
     ]) {
+      checkpoint = `register with ${provider}`;
       const account = `oauth-browser-${provider}-${randomUUID()}@example.test`;
       const subject = randomUUID();
       const session = await browser.newContext();
@@ -101,6 +119,7 @@ async function run() {
         await field.waitFor();
         assert.equal(await field.inputValue(), account);
         assert.equal(await signup.evaluate(() => localStorage.getItem('token')), null);
+        checkpoint = `send ${provider} confirmation email`;
         await signup.getByRole('button', { name: 'Kód küldése' }).click();
         const confirmation = signup.getByRole('textbox', { name: 'Megerősítő kód' });
         await confirmation.waitFor();
@@ -116,6 +135,7 @@ async function run() {
           if (!code) await new Promise(resolve => setTimeout(resolve, 150));
         }
         assert.ok(code, 'The fixture mailbox received the confirmation code');
+        checkpoint = `finish ${provider} mailbox confirmation`;
         await confirmation.fill(code);
         await signup.getByRole('button', { name: 'Megerősítés' }).click();
         await signup.waitForURL(new URL('/customer/profile', web).href);
@@ -137,4 +157,4 @@ async function run() {
   }
 }
 
-run().catch(error => { reportBrowserFailure('oauth', error); console.error(error); process.exitCode = 1; });
+run().catch(error => { annotate(error); reportBrowserFailure('oauth', error); console.error(error); process.exitCode = 1; });
