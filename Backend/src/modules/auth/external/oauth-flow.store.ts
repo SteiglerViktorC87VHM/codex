@@ -54,16 +54,36 @@ export class OAuthFlowStore implements OnModuleDestroy {
   async take<T extends BrowserFlow>(
     key: string,
     binding: string,
+    answer = '',
   ): Promise<T | undefined> {
     const value = await this.command(() =>
       this.redis.eval(
         `local raw = redis.call('GET', KEYS[1])
-       if not raw or cjson.decode(raw).binding ~= ARGV[1] then return false end
+       if not raw then return false end
+       local flow = cjson.decode(raw)
+       if flow.binding ~= ARGV[1] then return false end
+       if flow.answer and flow.answer ~= ARGV[2] then
+         flow.attempts = (flow.attempts or 0) + 1
+         if flow.attempts >= 5 then redis.call('DEL', KEYS[1])
+         else redis.call('SET', KEYS[1], cjson.encode(flow), 'KEEPTTL') end
+         return false
+       end
        redis.call('DEL', KEYS[1]); return raw`,
-        { keys: [`auth:oauth:${key}`], arguments: [binding] },
+        { keys: [`auth:oauth:${key}`], arguments: [binding, answer] },
       ),
     );
     return typeof value === 'string' ? (JSON.parse(value) as T) : undefined;
+  }
+
+  async allowEmail(emailKey: string) {
+    return (
+      (await this.command(() =>
+        this.redis.set(`auth:oauth:mail-limit:${emailKey}`, '1', {
+          condition: 'NX',
+          expiration: { type: 'EX', value: 60 },
+        }),
+      )) === 'OK'
+    );
   }
 
   onModuleDestroy() {

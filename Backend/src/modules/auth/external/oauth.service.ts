@@ -2,11 +2,16 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  ServiceUnavailableException,
+  HttpException,
+  HttpStatus,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { DataSource, type EntityManager, MoreThan } from 'typeorm';
+import { isEmail } from 'class-validator';
+import { MailService } from '../../mail/mail.service';
 import { User } from '../../user/entities/user.entity';
 import { Role } from '../../user/enum/role.enum';
 import { RevokedAccessToken } from '../entities/revoked-access-token.entity';
@@ -33,6 +38,12 @@ interface Flow {
   link?: string;
 }
 
+interface Enrollment {
+  binding: string;
+  identity: ProviderIdentity;
+  returnTo: string | null;
+}
+
 export function oauthReturnPath(value: unknown): string | null {
   if (
     typeof value !== 'string' ||
@@ -56,6 +67,7 @@ export class OAuthService {
     private readonly providers: OAuthProviders,
     private readonly state: OAuthFlowStore,
     private readonly data: DataSource,
+    private readonly mail: MailService,
   ) {}
 
   enabled() {
@@ -86,13 +98,17 @@ export class OAuthService {
     url.search = new URLSearchParams({
       client_id: config.id,
       response_type: 'code',
-      scope: 'openid email profile',
+      scope: config.scope,
       redirect_uri: config.callback,
       state,
-      nonce: flow.nonce,
-      code_challenge: digest(flow.verifier),
-      code_challenge_method: 'S256',
-      prompt: 'select_account',
+      ...(config.oidc
+        ? {
+            nonce: flow.nonce,
+            code_challenge: digest(flow.verifier),
+            code_challenge_method: 'S256',
+            prompt: 'select_account',
+          }
+        : {}),
     }).toString();
     return { authorizationUrl: url.href, state };
   }
@@ -130,7 +146,98 @@ export class OAuthService {
       flow.nonce,
     );
     const user = await this.resolveAccount(provider, identity, account);
-    return { user, returnTo: flow.returnTo };
+    if (user) return { user, returnTo: flow.returnTo };
+    const ticket = random();
+    const enrollment: Enrollment = {
+      binding: challenge,
+      identity,
+      returnTo: flow.returnTo,
+    };
+    await this.state.put(`enroll:${provider}:${ticket}`, enrollment);
+    return {
+      verification: { ticket, suggestedEmail: identity.email },
+      returnTo: flow.returnTo,
+    };
+  }
+
+  async sendEmail(provider: string, body: Record<string, unknown>) {
+    if (!this.providers.get(provider)) throw new NotFoundException();
+    const { ticket, proof, email } = body;
+    if (
+      !validSecret(ticket) ||
+      !validSecret(proof) ||
+      typeof email !== 'string' ||
+      email.length > 254 ||
+      !isEmail(email)
+    ) {
+      throw new BadRequestException(
+        'Érvényes e-mail-cím és böngészőmunkamenet szükséges.',
+      );
+    }
+    const normalized = email.toLowerCase();
+    const enrollment = await this.state.take<Enrollment>(
+      `enroll:${provider}:${ticket}`,
+      digest(proof),
+    );
+    if (!enrollment)
+      throw new UnauthorizedException('Az e-mail-ellenőrzés lejárt.');
+    const exists = await this.data
+      .getRepository(User)
+      .createQueryBuilder('account')
+      .where('lower(account.email) = :email', { email: normalized })
+      .getExists();
+    if (exists)
+      throw new ConflictException(
+        'Jelentkezz be a meglévő fiókodba, és kapcsold össze a profilodban.',
+      );
+    if (!(await this.state.allowEmail(digest(normalized)))) {
+      throw new HttpException(
+        'A megerősítő e-mail nemrég elküldésre került.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    const code = String(randomInt(100_000_000)).padStart(8, '0');
+    const emailTicket = random();
+    const verification = {
+      ...enrollment,
+      identity: { ...enrollment.identity, email: normalized },
+      answer: digest(`${emailTicket}:${code}`),
+    };
+    await this.state.put(`email:${provider}:${emailTicket}`, verification);
+    try {
+      await this.mail.sendExternalVerification(normalized, code);
+    } catch {
+      throw new ServiceUnavailableException(
+        'A megerősítő e-mail küldése sikertelen.',
+      );
+    }
+    return { ticket: emailTicket };
+  }
+
+  async verifyEmail(provider: string, body: Record<string, unknown>) {
+    if (!this.providers.get(provider)) throw new NotFoundException();
+    const { ticket, proof, code } = body;
+    if (
+      !validSecret(ticket) ||
+      !validSecret(proof) ||
+      typeof code !== 'string' ||
+      !/^\d{8}$/.test(code)
+    ) {
+      throw new UnauthorizedException('Érvénytelen megerősítő kód.');
+    }
+    const enrollment = await this.state.take<Enrollment>(
+      `email:${provider}:${ticket}`,
+      digest(proof),
+      digest(`${ticket}:${code}`),
+    );
+    if (!enrollment?.identity.email)
+      throw new UnauthorizedException('A megerősítő kód hibás vagy lejárt.');
+    const user = await this.resolveAccount(provider, {
+      ...enrollment.identity,
+      emailVerified: true,
+    });
+    if (!user) throw new UnauthorizedException('A regisztráció sikertelen.');
+    return { user, returnTo: enrollment.returnTo };
   }
 
   private async resolveAccount(
@@ -183,10 +290,7 @@ export class OAuthService {
             });
           return user;
         }
-        if (!identity.email || !identity.emailVerified)
-          throw new UnauthorizedException(
-            'A regisztrációhoz igazolt e-mail-cím szükséges.',
-          );
+        if (!identity.email || !identity.emailVerified) return;
         // Serialize registrations from different providers sharing this email.
         await manager.query(
           'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
@@ -236,7 +340,7 @@ export class OAuthService {
 
   async unlink(link: LinkAccount, provider: string) {
     const userId = link.id;
-    await this.data.transaction(async (manager) => {
+    return this.data.transaction(async (manager) => {
       const user = await manager
         .getRepository(User)
         .createQueryBuilder('account')
@@ -268,6 +372,7 @@ export class OAuthService {
         );
       }
       await identities.delete({ userId, provider });
+      return true;
     });
   }
   private async ensureCurrentSession(

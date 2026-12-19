@@ -112,7 +112,7 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: {
   const preserveExternalDraft = () => {
     const entered = Object.fromEntries([...touched.current].map(field => [field, shipping[field]]));
     sessionStorage.setItem(externalDraftKey, JSON.stringify({
-      shipping: entered, paymentMethod, couponInput, selectedCode, subscribeToNewsletter, expires: Date.now() + 600_000,
+      shipping: entered, paymentMethod, couponInput, selectedCode, subscribeToNewsletter, expires: Date.now() + 1_800_000,
     }));
   };
 

@@ -11,6 +11,7 @@ import { Role } from '../enum/role.enum';
 import { StoreMember } from '../../store-team/entities/store-member.entity';
 
 @Entity('users')
+@Index('IDX_users_email_folded', { synchronize: false })
 export class User {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

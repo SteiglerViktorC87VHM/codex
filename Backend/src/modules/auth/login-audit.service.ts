@@ -144,6 +144,10 @@ export class LoginAuditService {
     } | null;
     success: boolean;
     failureReason?: string | null;
+    external?: {
+      action: NonNullable<LoginAuditLog['externalAction']>;
+      provider: string;
+    };
   }): Promise<void> {
     try {
       const ipAddress = this.extractIp(params.req);
@@ -166,6 +170,16 @@ export class LoginAuditService {
         failureReason: params.success
           ? null
           : (params.failureReason ?? 'INVALID_CREDENTIALS'),
+        ...(params.external
+          ? {
+              externalAction: params.external.action,
+              externalProvider: ['google', 'microsoft', 'facebook'].includes(
+                params.external.provider,
+              )
+                ? params.external.provider
+                : null,
+            }
+          : {}),
         ipAddress,
         country: geo.country,
         region: geo.region,

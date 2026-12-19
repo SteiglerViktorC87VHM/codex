@@ -5,7 +5,9 @@ import { externalRequest, providerNames, startExternal } from '@/src/lib/externa
 
 const button = 'min-h-11 rounded-xl border border-blue-400/40 px-4 py-2 text-sm text-white hover:bg-blue-900/40 disabled:opacity-60';
 
-export function ExternalAuth({ returnTo, beforeRedirect }: { returnTo: string | null; beforeRedirect?: () => void }) {
+export function ExternalAuth({ returnTo, beforeRedirect, register }: {
+  returnTo: string | null; beforeRedirect?: () => void; register?: boolean;
+}) {
   const [providers, setProviders] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -20,6 +22,7 @@ export function ExternalAuth({ returnTo, beforeRedirect }: { returnTo: string | 
   }, []);
   if (!providers.length) return null;
   return <section aria-label="Külső bejelentkezés" className="my-4 space-y-2">
+    {register && <p className="text-sm text-slate-200">A külső regisztráció vásárlói fiókot hoz létre.</p>}
     <div className="flex flex-wrap gap-2">
       {providers.map(provider => <button key={provider} type="button" className={button} disabled={busy !== null}
         onClick={() => {

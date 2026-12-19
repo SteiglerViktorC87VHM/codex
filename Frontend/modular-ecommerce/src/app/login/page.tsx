@@ -94,7 +94,7 @@ function AuthForm() {
           </div>
         )}
 
-        <ExternalAuth returnTo={params.get('returnTo')} />
+        <ExternalAuth returnTo={params.get('returnTo')} register={!isLogin} />
         <form onSubmit={handleSubmit} className="space-y-4">
           {!isLogin && (
             <>

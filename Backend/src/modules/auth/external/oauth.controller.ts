@@ -54,21 +54,77 @@ export class OAuthController {
     @Req() req: AccessTokenRequest,
   ) {
     try {
-      const { user, returnTo } = await this.oauth.complete(
+      const result = await this.oauth.complete(provider, input(body));
+      if (!result.user)
+        return { verification: result.verification, returnTo: result.returnTo };
+      return await this.loginResult(
+        result.user,
+        result.returnTo,
+        req,
+        provider,
+      );
+    } catch (error) {
+      this.auditFailure(req, provider, 'login');
+      throw error;
+    }
+  }
+
+  @Post(':provider/email')
+  @UseGuards(AuthRateLimitGuard)
+  @Header('Cache-Control', 'no-store')
+  email(@Param('provider') provider: string, @Body() body: unknown) {
+    return this.oauth.sendEmail(provider, input(body));
+  }
+
+  @Post(':provider/email/verify')
+  @UseGuards(AuthRateLimitGuard)
+  @Header('Cache-Control', 'no-store')
+  async verifyEmail(
+    @Param('provider') provider: string,
+    @Body() body: unknown,
+    @Req() req: AccessTokenRequest,
+  ) {
+    try {
+      const { user, returnTo } = await this.oauth.verifyEmail(
         provider,
         input(body),
       );
-      const session = await this.auth.login(user);
-      void this.audit.recordLoginAttempt({ req, user, success: true });
-      return { ...session, returnTo };
+      return await this.loginResult(user, returnTo, req, provider);
     } catch (error) {
-      void this.audit.recordLoginAttempt({
-        req,
-        success: false,
-        failureReason: 'EXTERNAL_LOGIN_FAILED',
-      });
+      this.auditFailure(req, provider, 'login');
       throw error;
     }
+  }
+
+  private async loginResult(
+    user: Parameters<AuthService['login']>[0],
+    returnTo: string | null,
+    req: AccessTokenRequest,
+    provider: string,
+  ) {
+    const session = await this.auth.login(user);
+    void this.audit.recordLoginAttempt({
+      req,
+      user,
+      success: true,
+      external: { action: 'login', provider },
+    });
+    return { ...session, returnTo };
+  }
+
+  private auditFailure(
+    req: AccessTokenRequest,
+    provider: string,
+    action: 'login' | 'link' | 'unlink',
+    userId?: string,
+  ) {
+    void this.audit.recordLoginAttempt({
+      req,
+      user: userId ? { id: userId } : undefined,
+      success: false,
+      failureReason: 'EXTERNAL_AUTH_FAILED',
+      external: { action, provider },
+    });
   }
 
   @Get('connections')
@@ -97,12 +153,23 @@ export class OAuthController {
     @Body() body: unknown,
     @Req() req: AccountRequest,
   ) {
-    const { returnTo } = await this.oauth.complete(
-      provider,
-      input(body),
-      this.recent(req),
-    );
-    return { returnTo };
+    try {
+      const { returnTo, user } = await this.oauth.complete(
+        provider,
+        input(body),
+        this.recent(req),
+      );
+      void this.audit.recordLoginAttempt({
+        req,
+        user,
+        success: true,
+        external: { action: 'link', provider },
+      });
+      return { returnTo };
+    } catch (error) {
+      this.auditFailure(req, provider, 'link', req.user.userId);
+      throw error;
+    }
   }
 
   @Delete('connections/:provider')
@@ -113,7 +180,19 @@ export class OAuthController {
     @Param('provider') provider: string,
     @Req() req: AccountRequest,
   ) {
-    await this.oauth.unlink(this.recent(req), provider);
+    try {
+      const changed = await this.oauth.unlink(this.recent(req), provider);
+      if (changed)
+        void this.audit.recordLoginAttempt({
+          req,
+          user: { id: req.user.userId },
+          success: true,
+          external: { action: 'unlink', provider },
+        });
+    } catch (error) {
+      this.auditFailure(req, provider, 'unlink', req.user.userId);
+      throw error;
+    }
   }
 
   private recent(req: AccountRequest) {

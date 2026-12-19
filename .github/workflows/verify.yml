@@ -226,11 +226,12 @@ jobs:
             export STRIPE_WEBHOOK_SECRET
             docker exec "${{ job.services.postgres.id }}" createdb -U ci "$DATABASE_NAME"
             (cd ../../Backend && npm run db:migrate)
-            (cd ../../Backend && exec env PORT=3600 NODE_ENV=test SWAGGER_ENABLED=false node --require ./test/browser/providers.cjs dist/main.js) > "$RUNNER_TEMP/provider-backend.log" 2>&1 &
+            (cd ../../Backend && exec env PORT=3600 NODE_ENV=test SWAGGER_ENABLED=false OAUTH_BROWSER_FIXTURE=true node --require ./test/browser/providers.cjs --require ./test/browser/oauth-fixture.cjs dist/main.js) > "$RUNNER_TEMP/provider-backend.log" 2>&1 &
             api_pid=$!
             curl -fsS --retry 20 --retry-connrefused --retry-delay 1 "$SMOKE_API_URL/health/ready"
             run_browser_suite browser-minimal-admin | tee "$SMOKE_ACCEPTANCE_ARTIFACTS/browser-minimal-admin.jsonl"
             run_browser_suite browser-payment-acceptance | tee "$SMOKE_ACCEPTANCE_ARTIFACTS/browser-payment-acceptance.jsonl"
+            run_browser_suite browser-oauth | tee "$SMOKE_ACCEPTANCE_ARTIFACTS/browser-oauth.jsonl"
           fi
       - name: Cross-browser acceptance
         if: inputs.compatibility_browser != ''
@@ -295,11 +296,12 @@ jobs:
           export STRIPE_WEBHOOK_SECRET
           docker exec "${{ job.services.postgres.id }}" createdb -U ci "$DATABASE_NAME"
           (cd ../../Backend && npm run db:migrate)
-          (cd ../../Backend && exec env PORT=3600 NODE_ENV=test SWAGGER_ENABLED=false node --require ./test/browser/providers.cjs dist/main.js) > "$RUNNER_TEMP/provider-backend.log" 2>&1 &
+          (cd ../../Backend && exec env PORT=3600 NODE_ENV=test SWAGGER_ENABLED=false OAUTH_BROWSER_FIXTURE=true node --require ./test/browser/providers.cjs --require ./test/browser/oauth-fixture.cjs dist/main.js) > "$RUNNER_TEMP/provider-backend.log" 2>&1 &
           api_pid=$!
           curl -fsS --retry 20 --retry-connrefused --retry-delay 1 "$SMOKE_API_URL/health/ready"
           run_compatibility_suite browser-minimal-admin
           run_compatibility_suite browser-payment-acceptance
+          run_compatibility_suite browser-oauth
           exit "$status"
       - uses: actions/upload-artifact@v4
         if: always() && (inputs.browser_acceptance || inputs.compatibility_browser != '')

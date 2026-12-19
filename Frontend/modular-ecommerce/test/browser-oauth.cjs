@@ -1,11 +1,12 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { request } = require(process.env.PLAYWRIGHT_PACKAGE || 'playwright');
-const { launchBrowser } = require('./browser-engine.cjs');
+const { launchBrowser, reportBrowserFailure } = require('./browser-engine.cjs');
 
 const web = new URL(process.env.SMOKE_WEB_URL);
 const api = new URL(process.env.SMOKE_API_URL);
-for (const url of [web, api]) assert.ok(url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname));
+const mail = new URL(process.env.SMOKE_MAILPIT_URL);
+for (const url of [web, api, mail]) assert.ok(url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname));
 assert.equal(process.env.SMOKE_SYNTHETIC_DB, 'yes');
 
 async function run() {
@@ -27,7 +28,8 @@ async function run() {
   const cart = JSON.stringify([{ product: { id: randomUUID(), name: 'OAuth próbakosár', price: 1800 }, quantity: 2 }]);
   const subject = randomUUID();
   const browser = await launchBrowser();
-  let buyerToken;
+  const buyerTokens = [];
+  const mailbox = await request.newContext({ baseURL: mail.href });
   try {
     const context = await browser.newContext({ viewport: { width: 390, height: 900 } });
     await context.addInitScript(({ cartKey, cart }) => {
@@ -64,7 +66,7 @@ async function run() {
     await connect.click();
     await page.waitForURL(new URL(path, web).href);
     await page.waitForFunction(() => localStorage.getItem('token') && document.querySelector('input[name=zip]')?.value === '1234');
-    buyerToken = await page.evaluate(() => localStorage.getItem('token'));
+    buyerTokens.push(await page.evaluate(() => localStorage.getItem('token')));
     assert.equal(await page.evaluate(key => localStorage.getItem(key), cartKey), cart);
     assert.equal(await page.getByRole('textbox', { name: 'Név', exact: true }).inputValue(), 'Próba Vevő');
     await page.goto(new URL('/customer/profile', web).href);
@@ -72,16 +74,67 @@ async function run() {
     await page.getByRole('button', { name: 'Google leválasztása' }).click();
     await page.getByRole('alert').filter({ hasText: 'Legalább egy' }).waitFor();
     console.log('PASS: Google mock provider, cancellation, checkout/cart retention, buyer profile and last-method protection');
+
+    for (const [provider, providerLabel, pattern] of [
+      ['microsoft', 'Microsoft', 'https://login.microsoftonline.com/*/oauth2/v2.0/authorize?*'],
+      ['facebook', 'Facebook', 'https://www.facebook.com/*/dialog/oauth?*'],
+    ]) {
+      const account = `oauth-browser-${provider}-${randomUUID()}@example.test`;
+      const subject = randomUUID();
+      const session = await browser.newContext();
+      try {
+        await session.route(pattern, async route => {
+          const authorization = new URL(route.request().url());
+          const callback = new URL(authorization.searchParams.get('redirect_uri'));
+          assert.equal(callback.href, new URL(`/auth/external/callback/${provider}`, web).href);
+          callback.searchParams.set('state', authorization.searchParams.get('state'));
+          callback.searchParams.set('code', Buffer.from(JSON.stringify({
+            subject, email: account, nonce: authorization.searchParams.get('nonce'),
+            callback: callback.origin + callback.pathname, challenge: authorization.searchParams.get('code_challenge'),
+          })).toString('base64url'));
+          return route.fulfill({ status: 302, headers: { location: callback.href } });
+        });
+        const signup = await session.newPage();
+        await signup.goto(new URL('/login?mode=register&returnTo=%2Fcustomer%2Fprofile', web).href);
+        await signup.getByRole('button', { name: `Folytatás ${providerLabel}-fiókkal` }).click();
+        const field = signup.getByRole('textbox', { name: 'E-mail-cím megerősítése' });
+        await field.waitFor();
+        assert.equal(await field.inputValue(), account);
+        assert.equal(await signup.evaluate(() => localStorage.getItem('token')), null);
+        await signup.getByRole('button', { name: 'Kód küldése' }).click();
+        const confirmation = signup.getByRole('textbox', { name: 'Megerősítő kód' });
+        await confirmation.waitFor();
+        let code;
+        const deadline = Date.now() + 8000;
+        while (!code && Date.now() < deadline) {
+          const { messages } = await (await mailbox.get('/api/v1/messages')).json();
+          const item = messages.find(message => message.To.some(to => to.Address === account));
+          if (item) {
+            const { Text } = await (await mailbox.get('/api/v1/message/' + item.ID)).json();
+            code = Text.match(/\b[0-9]{8}\b/)?.[0];
+          }
+          if (!code) await new Promise(resolve => setTimeout(resolve, 150));
+        }
+        assert.ok(code, 'The fixture mailbox received the confirmation code');
+        await confirmation.fill(code);
+        await signup.getByRole('button', { name: 'Megerősítés' }).click();
+        await signup.waitForURL(new URL('/customer/profile', web).href);
+        buyerTokens.push(await signup.evaluate(() => localStorage.getItem('token')));
+        await signup.getByText(`${providerLabel} · Összekapcsolva`).waitFor();
+        console.log(`PASS: ${providerLabel} mock provider and SMTP-confirmed account creation`);
+      } finally { await session.close(); }
+    }
   } finally {
     await browser.close();
-    if (buyerToken) {
+    for (const buyerToken of buyerTokens.filter(Boolean)) {
       const claims = JSON.parse(Buffer.from(buyerToken.split('.')[1], 'base64url').toString());
       await calls.delete(`/user/${claims.sub}`, { headers: { Authorization: `Bearer ${buyerToken}` } });
     }
     await calls.delete(`/store/${store.id}`, { headers });
     await calls.delete(`/user/${owner.id}`, { headers });
     await calls.dispose();
+    await mailbox.dispose();
   }
 }
 
-run().catch(error => { console.error(error); process.exitCode = 1; });
+run().catch(error => { reportBrowserFailure('oauth', error); console.error(error); process.exitCode = 1; });

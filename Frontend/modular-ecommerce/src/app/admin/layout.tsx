@@ -247,6 +247,10 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
           >
             🚪 Boltjaim nézet
           </button>
+          <Link href="/customer/profile#external-connections"
+            className="flex min-h-11 w-full items-center gap-3 rounded-xl p-3 text-xs font-semibold text-blue-200 hover:bg-blue-900/40">
+            Kapcsolt bejelentkezések
+          </Link>
           <button
             type="button"
             onClick={handleLogout}

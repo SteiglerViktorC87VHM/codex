@@ -9,14 +9,19 @@ import { AppModule } from '../src/app.module';
 import { ExternalIdentity } from '../src/modules/auth/entities/external-identity.entity';
 import { digest } from '../src/modules/auth/external/oauth.service';
 import { User } from '../src/modules/user/entities/user.entity';
+import { MailService } from '../src/modules/mail/mail.service';
 import { Role } from '../src/modules/user/enum/role.enum';
 
-const { installGoogleFixture } =
-  require('./browser/oauth-google-fixture.cjs') as {
-    installGoogleFixture(): () => void;
-  };
+import { Store } from '../src/modules/store/entities/store.entity';
+import { StoreRole } from '../src/modules/store-team/entities/store-role.entity';
+import { StoreMember } from '../src/modules/store-team/entities/store-member.entity';
+import { LoginAuditLog } from '../src/modules/auth/entities/login-audit-log.entity';
 
-describe('Google OAuth HTTP and local account persistence', () => {
+const { installOAuthFixture } = require('./browser/oauth-fixture.cjs') as {
+  installOAuthFixture(): () => void;
+};
+
+describe('External OAuth HTTP and local account persistence', () => {
   let app: INestApplication;
   let database: DataSource;
   let stopFixture: () => void;
@@ -25,16 +30,30 @@ describe('Google OAuth HTTP and local account persistence', () => {
   const email = (label: string) => `${prefix}-${label}@gmail.com`;
   const password = 'Synthetic-password-42';
   const base = '/auth/external';
+  const sendExternalVerification = jest
+    .fn<Promise<void>, [string, string]>()
+    .mockResolvedValue(undefined);
   const server = () => app.getHttpServer();
 
   beforeAll(async () => {
     process.env.OAUTH_GOOGLE_ENABLED = 'true';
     process.env.OAUTH_GOOGLE_CLIENT_ID = 'fixture-client';
     process.env.OAUTH_GOOGLE_CLIENT_SECRET = 'fixture-secret';
-    stopFixture = installGoogleFixture();
+    process.env.OAUTH_MICROSOFT_ENABLED = 'true';
+    process.env.OAUTH_MICROSOFT_CLIENT_ID = 'fixture-ms';
+    process.env.OAUTH_MICROSOFT_CLIENT_SECRET = 'fixture-ms-secret';
+    process.env.OAUTH_MICROSOFT_TENANT_ID =
+      'a4d469a6-a7db-46da-99b7-b74b503cc38c';
+    process.env.OAUTH_FACEBOOK_ENABLED = 'true';
+    process.env.OAUTH_FACEBOOK_CLIENT_ID = '1234567';
+    process.env.OAUTH_FACEBOOK_CLIENT_SECRET = 'fixture-meta-secret';
+    stopFixture = installOAuthFixture();
     const module = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(MailService)
+      .useValue({ sendExternalVerification })
+      .compile();
     app = module.createNestApplication();
     app.use((req: Request, _res: Response, next: NextFunction) => {
       Object.defineProperty(req, 'ip', { value: address });
@@ -51,6 +70,13 @@ describe('Google OAuth HTTP and local account persistence', () => {
   afterAll(async () => {
     if (database)
       await database
+        .getRepository(Store)
+        .createQueryBuilder()
+        .delete()
+        .where('slug LIKE :prefix', { prefix: `${prefix}%` })
+        .execute();
+    if (database)
+      await database
         .getRepository(User)
         .createQueryBuilder()
         .delete()
@@ -64,6 +90,7 @@ describe('Google OAuth HTTP and local account persistence', () => {
     subject: string,
     address: string,
     options: {
+      provider?: string;
       token?: string;
       claims?: Record<string, unknown>;
       invalidSignature?: boolean;
@@ -71,8 +98,9 @@ describe('Google OAuth HTTP and local account persistence', () => {
     } = {},
   ) {
     const proof = randomBytes(32).toString('base64url');
+    const provider = options.provider ?? 'google';
     const endpoint = request(server()).post(
-      `${base}/google/${options.token ? 'link' : 'start'}`,
+      `${base}/${provider}/${options.token ? 'link' : 'start'}`,
     );
     if (options.token) endpoint.set('Authorization', `Bearer ${options.token}`);
     const { body } = await endpoint
@@ -90,9 +118,11 @@ describe('Google OAuth HTTP and local account persistence', () => {
         invalidSignature: options.invalidSignature,
       }),
     ).toString('base64url');
-    expect(url.searchParams.get('code_challenge_method')).toBe('S256');
+    expect(url.searchParams.get('code_challenge_method')).toBe(
+      provider === 'facebook' ? null : 'S256',
+    );
     expect(url.searchParams.get('state')).toBe(body.state);
-    return { state: body.state as string, code, proof };
+    return { provider, state: body.state as string, code, proof };
   }
 
   const complete = (
@@ -100,7 +130,7 @@ describe('Google OAuth HTTP and local account persistence', () => {
     token?: string,
   ) => {
     const call = request(server()).post(
-      `${base}/google/${token ? 'link/' : ''}complete`,
+      `${base}/${input.provider}/${token ? 'link/' : ''}complete`,
     );
     return (token ? call.set('Authorization', `Bearer ${token}`) : call).send(
       input,
@@ -142,13 +172,11 @@ describe('Google OAuth HTTP and local account persistence', () => {
 
   it('requires an authenticated local session to link an existing account and leaves password login usable', async () => {
     const address = email('owner');
-    const local = await database
-      .getRepository(User)
-      .save({
-        email: address,
-        password: await bcrypt.hash(password, 4),
-        role: Role.STORE_OWNER,
-      });
+    const local = await database.getRepository(User).save({
+      email: address,
+      password: await bcrypt.hash(password, 4),
+      role: Role.STORE_OWNER,
+    });
     const subject = `${prefix}-owner`;
     await complete(await begin(subject, address.toUpperCase())).expect(409);
     const signIn = () =>
@@ -208,5 +236,195 @@ describe('Google OAuth HTTP and local account persistence', () => {
     ).expect(401);
     const { body } = await complete(pending).expect(201);
     expect(body.returnTo).toBeNull();
+  });
+  it.each(['microsoft', 'facebook'])(
+    'requires mailbox confirmation for the first %s login and accepts the linked identity later',
+    async (provider) => {
+      const subject = `${prefix}-${provider}`;
+      const address = email(provider);
+      const attempt = await begin(subject, address, { provider });
+      const registration = await complete(attempt).expect(201);
+      expect(registration.body.access_token).toBeUndefined();
+      expect(registration.body.verification.suggestedEmail).toBe(address);
+      expect(
+        await database.getRepository(User).existsBy({ email: address }),
+      ).toBe(false);
+      const mail = await request(server())
+        .post(`${base}/${provider}/email`)
+        .send({
+          ticket: registration.body.verification.ticket,
+          email: address,
+          proof: attempt.proof,
+        })
+        .expect(201);
+      const received = sendExternalVerification.mock.calls.findLast(
+        ([recipient]) => recipient === address,
+      );
+      expect(received).toBeDefined();
+      const code = received?.[1] ?? '';
+      expect(code).toMatch(/^\d{8}$/);
+      const confirm = (entered: string, proof = attempt.proof) =>
+        request(server())
+          .post(`${base}/${provider}/email/verify`)
+          .send({ ticket: mail.body.ticket, code: entered, proof });
+      await confirm(code, randomBytes(32).toString('base64url')).expect(401);
+      await confirm((code[0] === '0' ? '1' : '0') + code.slice(1)).expect(401);
+      const registered = await confirm(code).expect(201);
+      expect(typeof registered.body.access_token).toBe('string');
+      await confirm(code).expect(401);
+      const next = await complete(
+        await begin(subject, 'different@example.test', { provider }),
+      ).expect(201);
+      expect(typeof next.body.access_token).toBe('string');
+      const users = await database
+        .getRepository(User)
+        .findBy({ email: address });
+      expect(users.map((user) => user.role)).toEqual([Role.USER]);
+    },
+  );
+
+  it('pins the Microsoft directory and checks Facebook app, user and expiry', async () => {
+    const identity = `${prefix}-invalid-provider`;
+    await complete(
+      await begin(identity, email('invalid-tenant'), {
+        provider: 'microsoft',
+        claims: { tid: 'bad-tenant' },
+      }),
+    ).expect(401);
+    for (const claims of [
+      { app_id: '999' },
+      { user_id: 'different' },
+      { expires_at: 1 },
+      { is_valid: false },
+    ]) {
+      await complete(
+        await begin(identity, email('invalid-meta'), {
+          provider: 'facebook',
+          claims,
+        }),
+      ).expect(401);
+    }
+  });
+
+  it('can link three providers to an existing administrator without using service role claims', async () => {
+    const address = email('admin');
+    const local = await database.getRepository(User).save({
+      email: address,
+      role: Role.ADMIN,
+      password: await bcrypt.hash(password, 4),
+    });
+    const { body } = await request(server())
+      .post('/auth/login')
+      .send({ email: address, password })
+      .expect(201);
+    const token = body.access_token as string;
+    for (const provider of ['google', 'microsoft', 'facebook']) {
+      const subject = `${prefix}-admin-${provider}`;
+      await complete(
+        await begin(subject, '', { provider, token }),
+        token,
+      ).expect(201);
+      const signedIn = await complete(
+        await begin(subject, '', { provider }),
+      ).expect(201);
+      const claims = JSON.parse(
+        Buffer.from(
+          signedIn.body.access_token.split('.')[1],
+          'base64url',
+        ).toString(),
+      );
+      expect(claims).toMatchObject({ sub: local.id, role: Role.ADMIN });
+    }
+    await request(server())
+      .get(`${base}/connections`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200, { connections: ['facebook', 'google', 'microsoft'] });
+  });
+  it('prevents case-variant duplicate accounts across concurrent password and OAuth sign-ups', async () => {
+    const address = email('mixed-race');
+    const flow = await begin(`${prefix}-mixed-race`, address);
+    const results = await Promise.all([
+      complete(flow),
+      request(server())
+        .post('/user')
+        .send({ email: address.toUpperCase(), password, role: Role.USER }),
+    ]);
+    expect(results.map((result) => result.status).sort()).toEqual([201, 409]);
+    expect(
+      await database
+        .getRepository(User)
+        .createQueryBuilder('account')
+        .where('lower(account.email) = :email', { email: address })
+        .getCount(),
+    ).toBe(1);
+  });
+
+  it('preserves delegated access to only the assigned store when signing in externally', async () => {
+    const users = database.getRepository(User);
+    const local = await users.save({
+      email: email('delegate'),
+      role: Role.USER,
+      password: await bcrypt.hash(password, 4),
+    });
+    const owner = await users.save({
+      email: email('delegate-owner'),
+      role: Role.STORE_OWNER,
+      password: await bcrypt.hash(password, 4),
+    });
+    const stores = database.getRepository(Store);
+    const assigned = await stores.save({
+      name: 'OAuth team fixture',
+      slug: `${prefix}-team`,
+      owner,
+    });
+    const foreign = await stores.save({
+      name: 'OAuth foreign fixture',
+      slug: `${prefix}-foreign`,
+      owner,
+    });
+    const role = await database
+      .getRepository(StoreRole)
+      .save({ store: assigned, name: 'Builder fixture', canEditBuilder: true });
+    const members = database.getRepository(StoreMember);
+    const grant = await members.save({ store: assigned, role, user: local });
+    const { body } = await request(server())
+      .post('/auth/login')
+      .send({ email: local.email, password })
+      .expect(201);
+    const session = body.access_token as string;
+    const subject = `${prefix}-delegate`;
+    await complete(
+      await begin(subject, local.email, { token: session }),
+      session,
+    ).expect(201);
+    const signedIn = await complete(await begin(subject, local.email)).expect(
+      201,
+    );
+    const token = signedIn.body.access_token as string;
+    const list = (storeId: string) =>
+      request(server())
+        .get(`/product/store/${storeId}/builder-options`)
+        .set('Authorization', `Bearer ${token}`);
+    await list(assigned.id).expect(200);
+    await list(foreign.id).expect(403);
+    await members.delete(grant.id);
+    await list(assigned.id).expect(403);
+    const audit = database.getRepository(LoginAuditLog);
+    expect(
+      await audit.existsBy({
+        userId: local.id,
+        externalAction: 'link',
+        externalProvider: 'google',
+        success: true,
+      }),
+    ).toBe(true);
+    expect(
+      await audit.existsBy({
+        userId: local.id,
+        externalAction: 'login',
+        externalProvider: 'google',
+        success: true,
+      }),
+    ).toBe(true);
   });
 });

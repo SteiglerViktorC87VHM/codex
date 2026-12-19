@@ -122,7 +122,10 @@ export class UserService implements OnModuleInit {
     const constraint = dbError?.driverError?.constraint ?? dbError?.constraint;
     if (code === '23505') {
       // A users entitás TypeORM alapértelmezett unique constraint nevei.
-      if (constraint === 'UQ_97672ac88f789774dd47f7c8be3') {
+      if (
+        constraint === 'UQ_97672ac88f789774dd47f7c8be3' ||
+        constraint === 'UQ_users_email_folded'
+      ) {
         throw new ConflictException('Ez az e-mail-cím már használatban van!');
       }
       if (constraint === 'UQ_fe0bb3f6520ee0469504521e710') {
@@ -146,7 +149,7 @@ export class UserService implements OnModuleInit {
         'Adminisztrátori fiókot nem lehet publikusan regisztrálni!',
       );
     }
-    // A meglévő, pontos egyezésen alapuló egyediségi szemantika megmarad.
+    // The database also serializes differently cased concurrent sign-ups.
     let emailTaken = false;
     let usernameTaken = false;
     try {

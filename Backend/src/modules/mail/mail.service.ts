@@ -14,6 +14,14 @@ export class MailService {
     });
   }
 
+  async sendExternalVerification(email: string, code: string) {
+    await this.mailerService.sendMail({
+      to: email,
+      subject: 'E-mail-cím megerősítése',
+      text: `A böngészőben megkezdett regisztráció megerősítő kódja: ${code}. A kód tíz percig használható.`,
+    });
+  }
+
   async sendStoreContact(
     recipient: string,
     storeName: string,

@@ -49,6 +49,12 @@ export class LoginAuditLog {
   @Column({ type: 'text', nullable: true })
   userAgent!: string | null;
 
+  @Column({ type: 'varchar', length: 16, nullable: true })
+  externalAction!: 'login' | 'link' | 'unlink' | null;
+
+  @Column({ type: 'varchar', length: 24, nullable: true })
+  externalProvider!: string | null;
+
   @CreateDateColumn()
   createdAt!: Date;
 }

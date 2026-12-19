@@ -125,6 +125,10 @@ export default function StoresLayout({ children }: { children: React.ReactNode }
             className="flex min-h-11 w-full items-center gap-3 rounded-xl p-3 text-xs font-semibold text-blue-200 hover:bg-blue-900/40">
             Vissza az adminfelületre
           </Link>}
+          <Link href="/customer/profile#external-connections"
+            className="flex min-h-11 w-full items-center gap-3 rounded-xl p-3 text-xs font-semibold text-blue-200 hover:bg-blue-900/40">
+            Kapcsolt bejelentkezések
+          </Link>
           <button
             type="button"
             onClick={handleLogout}
