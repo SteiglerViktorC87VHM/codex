@@ -206,7 +206,8 @@ describe('User and team response security (mock persistence)', () => {
   it('USR-18: internal login lookup still returns hash', async () => {
     const result = await service.findOneByEmail(user.email);
     expect(result?.password).toBe(hash);
-    expect(await bcrypt.compare('Original123!', result!.password)).toBe(true);
+    expect(result?.password).toEqual(expect.any(String));
+    expect(await bcrypt.compare('Original123!', result?.password ?? '')).toBe(true);
   });
   it('USR-19: team listing does not expose nested user hash', async () => {
     const result = await team.getMembers('store-a');

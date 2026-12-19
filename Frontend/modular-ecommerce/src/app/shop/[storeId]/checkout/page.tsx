@@ -1,4 +1,5 @@
 'use client';
+import { ExternalAuth } from '@/src/components/ExternalAuth';
 import { API_URL } from "../../../../lib/api-base";
 import { cartStorageKey, readCart, type CartItem } from '@/src/lib/cart-storage';
 import { jwtDecode } from 'jwt-decode';
@@ -82,6 +83,39 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: {
 
   // --- HÍRLEVÉL / BOLTI PROMÓCIÓ FELIRATKOZÁS CHECKBOX ---
   const [subscribeToNewsletter, setSubscribeToNewsletter] = useState(false);
+  const externalDraftKey = `checkout:external:${resolvedStoreId}`;
+  const externalDraftRestored = useRef<string | null>(null);
+  useEffect(() => {
+    if (externalDraftRestored.current === externalDraftKey) return;
+    externalDraftRestored.current = externalDraftKey;
+    try {
+      const raw = sessionStorage.getItem(externalDraftKey);
+      sessionStorage.removeItem(externalDraftKey);
+      if (!raw) return;
+      const draft = JSON.parse(raw);
+      if (typeof draft.expires !== 'number' || draft.expires < Date.now()) return;
+      const fields: Partial<typeof emptyCheckoutShipping> = {};
+      for (const field of Object.keys(emptyCheckoutShipping) as (keyof typeof emptyCheckoutShipping)[]) {
+        const value = draft.shipping?.[field];
+        if (typeof value !== 'string' || value.length > 500) continue;
+        touched.current.add(field);
+        fields[field] = value;
+      }
+      setShipping(previous => ({ ...previous, ...fields }));
+      if (draft.paymentMethod === 'card') setPaymentMethod('card');
+      if (typeof draft.couponInput === 'string') setCouponInput(draft.couponInput.slice(0, 100));
+      if (typeof draft.selectedCode === 'string') setSelectedCode(draft.selectedCode.slice(0, 100));
+      if (draft.subscribeToNewsletter === true) setSubscribeToNewsletter(true);
+    } catch { /* The cart and checkout identifier already use their own storage. */ }
+  }, [externalDraftKey]);
+
+  const preserveExternalDraft = () => {
+    const entered = Object.fromEntries([...touched.current].map(field => [field, shipping[field]]));
+    sessionStorage.setItem(externalDraftKey, JSON.stringify({
+      shipping: entered, paymentMethod, couponInput, selectedCode, subscribeToNewsletter, expires: Date.now() + 600_000,
+    }));
+  };
+
 
   const cartItems = cart.map(item => ({
     productId: item.product.id,
@@ -316,6 +350,8 @@ function CheckoutForm({ storeData, cart, cartTotal, userId, updatePrices }: {
     <div className="max-w-4xl mx-auto px-3 py-6 sm:p-8 text-white">
       <form onSubmit={handleCheckout} className="space-y-8">
         <h1 className="text-3xl sm:text-4xl font-black">Pénztár</h1>
+        {!userId && !isSubmitting && !resumeOnly && !resumeAvailable && <ExternalAuth
+          returnTo={`/shop/${encodeURIComponent(storeId)}/checkout`} beforeRedirect={preserveExternalDraft} />}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-[#001529] p-4 sm:p-6 rounded-2xl border border-blue-900/20">
           <label className="block min-w-0">

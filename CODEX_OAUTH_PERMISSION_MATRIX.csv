@@ -1,0 +1,7 @@
+id,actor,operation,expected,status,evidence
+OAUTH-RBAC-01,vendég,Első Google-belépés admin szerepet tartalmazó szolgáltatói fixture-rel,USER,VERIFIED,oauth.e2e-spec.ts
+OAUTH-RBAC-02,bolttulajdonos,Hitelesített összekapcsolás után külső belépés,Az eredeti STORE_OWNER fiók,VERIFIED,oauth.e2e-spec.ts
+OAUTH-RBAC-03,vendég,Azonos e-mail-cím egy létező fiókkal,409 összekapcsolás nélkül,VERIFIED,oauth.e2e-spec.ts
+OAUTH-RBAC-04,letiltott vásárló,Külső belépés és meglévő JWT használata,401,VERIFIED,oauth.e2e-spec.ts
+OAUTH-RBAC-05,kizárólag Google-belépésű vásárló,Utolsó használható szolgáltató leválasztása,409,VERIFIED,oauth.e2e-spec.ts és browser-oauth.cjs
+OAUTH-RBAC-06,vendég,Külső fiókkapcsolás véglegesítése hitelesített munkamenet nélkül,401,VERIFIED,oauth.e2e-spec.ts

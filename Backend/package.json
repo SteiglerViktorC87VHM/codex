@@ -49,6 +49,7 @@
     "handlebars": "^4.7.10",
     "keyv": "^5.6.0",
     "nodemailer": "^10.6.1",
+    "jose": "^6.3.1",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
     "passport-local": "^1.0.0",
@@ -126,7 +127,7 @@
     ]
   },
   "transformIgnorePatterns": [
-    "node_modules/(?!(@nestjs/cache-manager|cache-manager|keyv|@keyv/[^/]+)/)"
+    "node_modules/(?!(@nestjs/cache-manager|cache-manager|keyv|@keyv/[^/]+|jose)/)"
   ],
   "collectCoverageFrom": [
     "**/*.(t|j)s"

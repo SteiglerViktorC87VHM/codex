@@ -433,3 +433,7 @@ Az AUD-174–180 a záró típusbiztonsági javításokat, az aktuális lint- é
 ## 30–33. fázis
 
 A MAN-001–012 javításai, a dot Builder-ág megőrzött commitjai, a migrációs frissítési próba és a komponensenkénti bizonyítékok állapota a fázis jelentésében követhető. [Kézi elfogadási jelentés](CODEX_MANUAL_ACCEPTANCE_AND_BUILDER_FINALIZATION.md) · [Komponensmátrix](CODEX_BUILDER_COMPONENT_ACCEPTANCE.csv) · [Tételes MAN-mátrix](CODEX_MAN_REQUIREMENTS.csv)
+
+## Külső hitelesítés
+
+Az AUD-181 a Google-hitelesítés, a helyi fiókhoz kötött kapcsolás, a checkout-visszaállítás és a verziózott adatbázis-migráció bizonyítékait követi. [Külső hitelesítési jelentés](CODEX_OAUTH_AUTHENTICATION_INTEGRATION.md)

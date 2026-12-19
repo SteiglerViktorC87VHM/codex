@@ -24,8 +24,11 @@ export class User {
   @Column({ type: 'varchar', length: 120, nullable: true, select: false })
   fullName!: string | null;
 
-  @Column({ select: false })
-  password!: string;
+  @Column({ type: 'character varying', nullable: true, select: false })
+  password!: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true, select: false })
+  disabledAt!: Date | null;
 
   @Column({ default: 0, select: false })
   passwordVersion!: number;

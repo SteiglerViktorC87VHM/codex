@@ -29,7 +29,13 @@ export class AccountJwtStrategy extends PassportStrategy(Strategy) {
 
   async validate(
     req: AccessTokenRequest,
-    payload: { sub?: string; role?: string; pv?: number; exp?: number },
+    payload: {
+      sub?: string;
+      role?: string;
+      pv?: number;
+      exp?: number;
+      iat?: number;
+    },
   ) {
     const bearer = extractBearer(req);
     if (
@@ -58,6 +64,7 @@ export class AccountJwtStrategy extends PassportStrategy(Strategy) {
         'account.passwordVersion',
       ])
       .where('account.id = :accountId', { accountId: payload.sub })
+      .andWhere('account.disabledAt IS NULL')
       .andWhere(
         `NOT EXISTS (
         SELECT 1 FROM revoked_access_tokens WHERE token_hash = :tokenHash AND expires_at > CURRENT_TIMESTAMP
@@ -75,6 +82,10 @@ export class AccountJwtStrategy extends PassportStrategy(Strategy) {
     req.accessTokenSession = {
       tokenHash,
       expiresAt: new Date(payload.exp * 1000),
+      accountVersion: account.passwordVersion,
+      ...(Number.isSafeInteger(payload.iat)
+        ? { authenticatedAt: payload.iat }
+        : {}),
     };
     return { userId: account.id, email: account.email, role: account.role };
   }

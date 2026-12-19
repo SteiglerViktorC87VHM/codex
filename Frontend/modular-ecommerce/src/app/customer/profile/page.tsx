@@ -1,4 +1,6 @@
 'use client';
+
+import { ExternalConnections } from '@/src/components/ExternalAuth';
 import { fetchWithAuth } from "../../../lib/api";
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -142,6 +144,7 @@ export default function CustomerProfile() {
              <button type="submit" disabled={!userId} className="px-10 py-3 bg-blue-600 rounded-full text-[10px] font-black uppercase hover:bg-blue-500 transition-all shadow-lg shadow-blue-600/20">Változtatások mentése</button>
           </div>
         </form>
+        {userId && <ExternalConnections returnTo="/customer/profile" />}
       </main>
     </div>
   );

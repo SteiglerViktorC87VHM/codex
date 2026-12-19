@@ -102,7 +102,7 @@ export class UserService implements OnModuleInit {
   async findOneByEmail(email: string): Promise<User | null> {
     return this.userRepository
       .createQueryBuilder('user')
-      .addSelect(['user.password', 'user.passwordVersion'])
+      .addSelect(['user.password', 'user.passwordVersion', 'user.disabledAt'])
       .where('user.email = :email', { email })
       .getOne();
   }
@@ -377,7 +377,11 @@ export class UserService implements OnModuleInit {
     return this.withoutPassword(await this.userRepository.remove(user));
   }
 
-  async update(id: string, updateUserDto: UpdateUserDto, currentUser: StoreActor) {
+  async update(
+    id: string,
+    updateUserDto: UpdateUserDto,
+    currentUser: StoreActor,
+  ) {
     if (currentUser.userId !== id) {
       throw new ForbiddenException('Csak a saját profilodat módosíthatod!');
     }
@@ -500,11 +504,9 @@ export class UserService implements OnModuleInit {
     if (!user) throw new NotFoundException('A felhasználó nem található!');
 
     // Ellenőrizzük, hogy a megadott jelenlegi jelszó helyes-e
-    const isPasswordValid = await bcrypt.compare(
-      currentPassword,
-      user.password,
-    );
-    if (!isPasswordValid) {
+    const isPasswordValid =
+      user.password && (await bcrypt.compare(currentPassword, user.password));
+    if (!user.password || !isPasswordValid) {
       throw new BadRequestException('A megadott jelenlegi jelszó helytelen!');
     }
 

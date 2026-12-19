@@ -14,6 +14,8 @@ import { ProductOptionsIndex1764100000007 } from './migrations/1764100000007-pro
 
 import { CustomerProfileFullName1764100000008 } from './migrations/1764100000008-customer-profile-full-name';
 
+import { ExternalIdentities1764100000009 } from './migrations/1764100000009-external-identities';
+
 export const databaseMigrations = [
   InitialSchema1764100000000,
   PasswordReset1764100000001,
@@ -24,6 +26,7 @@ export const databaseMigrations = [
   BuilderRevisions1764100000006,
   ProductOptionsIndex1764100000007,
   CustomerProfileFullName1764100000008,
+  ExternalIdentities1764100000009,
 ];
 
 export function databaseOptions(

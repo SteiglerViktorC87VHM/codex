@@ -59,7 +59,13 @@ const nextConfig: NextConfig = {
         ].join('; '),
       });
     }
-    return [{ source: '/:path*', headers }];
+    return [
+      { source: '/:path*', headers },
+      { source: '/auth/external/callback/:provider', headers: [
+        { key: 'Referrer-Policy', value: 'no-referrer' },
+        { key: 'Cache-Control', value: 'no-store' },
+      ] },
+    ];
   },
   turbopack: { root: __dirname },
 };

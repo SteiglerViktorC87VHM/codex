@@ -4,6 +4,7 @@ import { getLocalReturnPath } from "../../lib/local-return-path";
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { ExternalAuth } from '@/src/components/ExternalAuth';
 
 export default function AuthPage() {
   return <Suspense fallback={<p role="status">Betöltés…</p>}><AuthForm /></Suspense>;
@@ -93,6 +94,7 @@ function AuthForm() {
           </div>
         )}
 
+        <ExternalAuth returnTo={params.get('returnTo')} />
         <form onSubmit={handleSubmit} className="space-y-4">
           {!isLogin && (
             <>

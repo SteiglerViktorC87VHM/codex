@@ -23,13 +23,17 @@ export class PasswordResetService {
       return;
     try {
       const user = await this.users.findOne({
-        where: { email: email.trim() },
+        where: { email: email.trim(), disabledAt: IsNull() },
         select: { id: true, email: true, passwordVersion: true },
       });
       if (!user) return;
       const token = randomBytes(32).toString('hex');
       const expires = new Date(Date.now() + 30 * 60_000);
-      const account = { id: user.id, passwordVersion: user.passwordVersion };
+      const account = {
+        id: user.id,
+        passwordVersion: user.passwordVersion,
+        disabledAt: IsNull(),
+      };
       const result = await this.users.update(
         [
           { ...account, passwordResetExpiresAt: IsNull() },
@@ -72,6 +76,7 @@ export class PasswordResetService {
     const hash = resetHash(token);
     const account = await this.users.findOne({
       where: {
+        disabledAt: IsNull(),
         passwordResetHash: hash,
         passwordResetExpiresAt: MoreThan(new Date()),
       },
@@ -86,6 +91,7 @@ export class PasswordResetService {
     const result = await this.users.update(
       {
         id: account.id,
+        disabledAt: IsNull(),
         passwordResetHash: hash,
         passwordResetExpiresAt: MoreThan(new Date()),
       },

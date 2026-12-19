@@ -1,3 +1,8 @@
+import { ExternalIdentity } from './entities/external-identity.entity';
+import { OAuthController } from './external/oauth.controller';
+import { OAuthService } from './external/oauth.service';
+import { OAuthFlowStore } from './external/oauth-flow.store';
+import { OAuthProviders } from './external/oauth-provider';
 import { Module } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
@@ -19,7 +24,12 @@ import { LoginAuditService } from './login-audit.service';
   imports: [
     UserModule, // <--- Ettől fog működni a UserService a konstruktorban!
     PassportModule,
-    TypeOrmModule.forFeature([LoginAuditLog, RevokedAccessToken, User]),
+    TypeOrmModule.forFeature([
+      LoginAuditLog,
+      RevokedAccessToken,
+      User,
+      ExternalIdentity,
+    ]),
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -31,7 +41,10 @@ import { LoginAuditService } from './login-audit.service';
     AccountJwtStrategy,
     LoginAuditService,
     PasswordResetService,
+    OAuthService,
+    OAuthFlowStore,
+    OAuthProviders,
   ],
-  controllers: [AuthController, PasswordResetController],
+  controllers: [AuthController, PasswordResetController, OAuthController],
 })
 export class AuthModule {}
