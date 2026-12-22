@@ -465,3 +465,7 @@ Az NFK-11 próbája során a REVIEWS blokk null terméklistája az egész oldalt
 ## AUD-188
 
 A GHSA-rfgr-cjwv-66j6 jelzéshez tartozó közvetett semver függőség 7.7.4 helyett 7.8.6, a két fejlesztési példány 6.3.2. A futásidejű backend npm audit nulla találatot adott. A szerepváltozás és törlés utáni JWT-visszavonás adatbázisos regressziója és a fordítás sikeres.
+
+## AUD-189
+
+Az új függőségvizsgálat a Recharts által használt es-toolkit 1.52.0 verzióra magas kockázatú GHSA-mc5p-3gj7-h877 találatot adott. Csak a zárolt példány frissült 1.54.0-ra. A futásidejű npm audit tiszta, 46 próba és a build sikeres. Chromium alatt egy szintetikus 7900 Ft-os rendelés napja és kategóriája mindkét diagramon a megfelelő tengelyen jelent meg.
