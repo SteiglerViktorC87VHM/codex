@@ -2395,9 +2395,25 @@ describe('Store and authentication HTTP contracts', () => {
       expect(
         await audits.countBy({ entityId: id, action: 'ORDER_STATUS_CHANGED' }),
       ).toBe(1);
+
+      // A verified return is a separate stock edit. A stale replay must fail.
+      const returnToStock = () =>
+        http
+          .patch(`/product/${product.id}`)
+          .query({ storeId: store.id })
+          .auth(token, { type: 'bearer' })
+          .send({ stock: 5, expectedStock: 4 });
+      await returnToStock().expect(200);
+      await returnToStock().expect(409);
+      expect(await products.findOneByOrFail({ id: product.id })).toMatchObject({
+        stock: 5,
+      });
+      expect(await coupons.findOneByOrFail({ id: coupon.id })).toMatchObject({
+        usedCount: 0,
+      });
     } finally {
       await lock.release();
-      await audits.delete({ entityId: id });
+      await audits.delete([{ entityId: id }, { entityId: product.id }]);
       await dataSource.getRepository(CheckoutAttempt).delete({ orderId: id });
       await orders.delete(id);
       await coupons.delete(coupon.id);

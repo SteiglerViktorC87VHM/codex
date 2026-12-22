@@ -445,3 +445,7 @@ Az ár és az összehasonlító ár változása csak a naplóval együtt végleg
 ## AUD-183
 
 Az időpontok tárolása és a napi csoportosítás egységes UTC-határt használ. A 12. migráció üres és feltöltött PostgreSQL-adatbázison is lefutott, az öt időbélyeg UTC-értéke változatlan. A nyári időszámítás határával bővített E2E-próba UTC, Europe/Budapest és America/New_York folyamatidőzónában, Asia/Tokyo adatbázissal sikeres. A régi adatok UTC-feltételezését átállás előtt ellenőrizni kell.
+
+## AUD-184
+
+Utánvétes lemondásnál a fizikai visszavétel külön döntés marad. A versenyeztetett PostgreSQL-próba a kupon egyszeri felszabadítását, a változatlan négy darabot, a kézi korrekció utáni öt darabot és az elavult ismétlés 409-es válaszát is igazolta.
