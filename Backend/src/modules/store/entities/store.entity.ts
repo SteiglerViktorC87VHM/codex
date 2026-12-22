@@ -30,7 +30,7 @@ export class Store {
   @Column({ unique: true })
   slug!: string;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 
   @Column({ nullable: true })

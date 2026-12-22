@@ -17,6 +17,7 @@ import { CustomerProfileFullName1764100000008 } from './migrations/1764100000008
 import { ExternalIdentities1764100000009 } from './migrations/1764100000009-external-identities';
 
 import { OAuthAccountProtection1764100000010 } from './migrations/1764100000010-oauth-account-protection';
+import { AnalyticsUtc1764100000011 } from './migrations/1764100000011-analytics-utc';
 
 export const databaseMigrations = [
   InitialSchema1764100000000,
@@ -30,6 +31,7 @@ export const databaseMigrations = [
   CustomerProfileFullName1764100000008,
   ExternalIdentities1764100000009,
   OAuthAccountProtection1764100000010,
+  AnalyticsUtc1764100000011,
 ];
 
 export function databaseOptions(

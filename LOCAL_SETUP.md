@@ -60,7 +60,9 @@ npm run db:migrate
 npm run start:prod
 ```
 
-Az üres adatbázison nyolc migráció alkalmazása, majd a sémaegyezés és az ismételt futásnál nulla új migráció a várt eredmény. A PostgreSQL-szerepnek létre kell tudnia hozni az `uuid-ossp` bővítményt, vagy egy adatbázis-adminisztrátor készítse elő. A `start:prod` a lefordított backendet a helyi `.env` beállításaival futtatja. Forrásmódosítás közbeni automatikus újraindításhoz használható az `npm run start:dev`.
+Az üres adatbázison tizenkét migráció alkalmazása, majd a sémaegyezés és az ismételt futásnál nulla új migráció a várt eredmény. A PostgreSQL-szerepnek létre kell tudnia hozni az `uuid-ossp` bővítményt, vagy egy adatbázis-adminisztrátor készítse elő. A `start:prod` a lefordított backendet a helyi `.env` beállításaival futtatja. Forrásmódosítás közbeni automatikus újraindításhoz használható az `npm run start:dev`.
+
+Az AnalyticsUtc migráció a korábbi időbélyegeket UTC-ként értelmezi. Átállás előtt mentésen ellenőrizd a korábbi időzónát, különösen a napváltásoknál. Eltérő vagy vegyes forrás esetén külön adategyeztetés szükséges, az elveszett eltolást a migráció nem tudja kitalálni. A három tábla zárolása miatt tervezz karbantartási ablakot.
 
 A pluginkonfiguráció titkosításához használj egyedi kulcsazonosítót és 32 véletlen bájtot. Bash és PowerShell alatt egyaránt fut:
 

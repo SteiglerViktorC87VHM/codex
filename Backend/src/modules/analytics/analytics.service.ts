@@ -52,10 +52,10 @@ export class AnalyticsService {
       orders().andWhere('orders.status <> :cancelled', {
         cancelled: 'CANCELLED',
       });
-    // These columns store UTC wall-clock timestamps without a timezone.
+    // Group instants by UTC day, independently of the database session.
     const day = fullCalendar
-      ? "TO_CHAR(orders.created_at, 'YYYY-MM-DD')"
-      : "TO_CHAR(orders.created_at, 'MM.DD')";
+      ? "TO_CHAR(orders.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD')"
+      : "TO_CHAR(orders.created_at AT TIME ZONE 'UTC', 'MM.DD')";
     const category = "COALESCE(NULLIF(category.name, ''), 'Általános')";
 
     const [totals, productsCount, sales, categories] = await Promise.all([
@@ -224,7 +224,7 @@ export class AnalyticsService {
     return repository
       .createQueryBuilder('record')
       .select(
-        `TO_CHAR(record."createdAt", '${fullCalendar ? 'YYYY-MM-DD' : 'MM.DD'}')`,
+        `TO_CHAR(record."createdAt" AT TIME ZONE 'UTC', '${fullCalendar ? 'YYYY-MM-DD' : 'MM.DD'}')`,
         'date',
       )
       .addSelect('COUNT(*)', 'count')

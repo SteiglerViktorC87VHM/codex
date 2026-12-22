@@ -67,7 +67,7 @@ export class User {
   @Column({ type: 'jsonb', default: {} })
   preferences?: Record<string, any>;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 
   @OneToMany(() => StoreMember, (member) => member.user)

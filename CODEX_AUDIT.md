@@ -441,3 +441,7 @@ Az AUD-181 a Google-hitelesítés, a helyi fiókhoz kötött kapcsolás, a check
 ## AUD-182
 
 Az ár és az összehasonlító ár változása csak a naplóval együtt véglegesül. Az új kategória ugyanabba a tranzakcióba kerül. A többi termékfrissítés naplózása változatlan. A 73 célzott Jest-eset és a build sikeres. A PostgreSQL beszúrási hibánál 123 maradt az ár, a kontroll 177-re módosított egyetlen eseménnyel.
+
+## AUD-183
+
+Az időpontok tárolása és a napi csoportosítás egységes UTC-határt használ. A 12. migráció üres és feltöltött PostgreSQL-adatbázison is lefutott, az öt időbélyeg UTC-értéke változatlan. A nyári időszámítás határával bővített E2E-próba UTC, Europe/Budapest és America/New_York folyamatidőzónában, Asia/Tokyo adatbázissal sikeres. A régi adatok UTC-feltételezését átállás előtt ellenőrizni kell.

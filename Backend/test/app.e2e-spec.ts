@@ -1776,6 +1776,7 @@ describe('Store and authentication HTTP contracts', () => {
       ['2023-02-28T23:59:59Z', 11, 'PROCESSING'],
       ['2024-02-28T00:00:00Z', 13, 'PENDING'],
       ['2024-02-29T12:00:00Z', 17, 'DELIVERED'],
+      ['2024-03-31T22:30:00Z', 7, 'DELIVERED'],
       ['2024-12-31T23:59:59Z', 19, 'PROCESSING'],
       ['2025-01-01T00:00:00Z', 23, 'PROCESSING'],
       ['2025-01-02T00:00:00Z', 99, 'CANCELLED'],
@@ -1809,7 +1810,7 @@ describe('Store and authentication HTTP contracts', () => {
       );
       expect(
         current.body.stats.map((row: { value: string }) => row.value),
-      ).toEqual(['83 Ft', '4 db', '0 db', '6 db']);
+      ).toEqual(['90 Ft', '4 db', '0 db', '7 db']);
       const legacy = await http
         .get(path)
         .auth(token, { type: 'bearer' })
