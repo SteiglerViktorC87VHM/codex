@@ -1,6 +1,10 @@
-import { Injectable, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  ForbiddenException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In } from 'typeorm';
+import { Repository, In, EntityManager } from 'typeorm';
 import { AuditLog } from './entities/audit-log.entity';
 import { User } from '../user/entities/user.entity';
 import { Store } from '../store/entities/store.entity';
@@ -45,7 +49,10 @@ export class AuditLogService {
     );
   }
 
-  async record(input: RecordAuditLogInput): Promise<void> {
+  async record(
+    input: RecordAuditLogInput,
+    requiredTx?: EntityManager,
+  ): Promise<void> {
     try {
       const actorUserId =
         input.user?.userId || input.user?.sub || input.user?.id || null;
@@ -56,7 +63,10 @@ export class AuditLogService {
       const actorRole =
         typeof primaryRole === 'string' && primaryRole ? primaryRole : null;
 
-      const entry = this.auditLogRepository.create({
+      const repo = requiredTx
+        ? requiredTx.getRepository(AuditLog)
+        : this.auditLogRepository;
+      const entry = repo.create({
         actorUserId,
         actorRole,
         storeId: input.storeId ?? null,
@@ -67,8 +77,12 @@ export class AuditLogService {
         ipAddress: input.ipAddress ?? null,
       });
 
-      await this.auditLogRepository.save(entry);
+      await repo.save(entry);
     } catch {
+      if (requiredTx)
+        throw new ServiceUnavailableException(
+          'A kötelező naplóbejegyzés nem menthető.',
+        );
       console.error('Az auditnapló mentése sikertelen.');
     }
   }

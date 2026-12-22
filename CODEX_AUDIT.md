@@ -437,3 +437,7 @@ A MAN-001–012 javításai, a dot Builder-ág megőrzött commitjai, a migráci
 ## Külső hitelesítés
 
 Az AUD-181 a Google-hitelesítés, a helyi fiókhoz kötött kapcsolás, a checkout-visszaállítás és a verziózott adatbázis-migráció bizonyítékait követi. [Külső hitelesítési jelentés](CODEX_OAUTH_AUTHENTICATION_INTEGRATION.md)
+
+## AUD-182
+
+Az ár és az összehasonlító ár változása csak a naplóval együtt véglegesül. Az új kategória ugyanabba a tranzakcióba kerül. A többi termékfrissítés naplózása változatlan. A 73 célzott Jest-eset és a build sikeres. A PostgreSQL beszúrási hibánál 123 maradt az ár, a kontroll 177-re módosított egyetlen eseménnyel.

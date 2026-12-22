@@ -1,3 +1,4 @@
+import type { EntityManager } from 'typeorm';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { ForbiddenException } from '@nestjs/common';
@@ -187,6 +188,19 @@ describe('AuditLogService', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+
+  it('propagates required audit failure through the supplied transaction only', async () => {
+    const repo = {
+      create: jest.fn(),
+      save: jest.fn().mockRejectedValue(new Error('reject')),
+    };
+    const tx = { getRepository: jest.fn().mockReturnValue(repo) };
+    await expect(
+      service.record(input, tx as unknown as EntityManager),
+    ).rejects.toMatchObject({ status: 503 });
+    expect(tx.getRepository).toHaveBeenCalledWith(AuditLog);
+    expect(logRepo.save).not.toHaveBeenCalled();
   });
 
   it('UT-AUD-06: should reject unauthorized store access before querying logs', async () => {

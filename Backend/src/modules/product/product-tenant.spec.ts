@@ -229,6 +229,7 @@ describe('Product tenant isolation over HTTP (mock persistence)', () => {
         action: 'PRODUCT_UPDATED',
         entityId: productA,
       }),
+      txManager,
     );
     expect(cache.del).toHaveBeenCalledWith(`/product/store/${storeA}`);
   });

@@ -5,7 +5,13 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, ILike, FindOptionsWhere, QueryFailedError } from 'typeorm';
+import {
+  Repository,
+  EntityManager,
+  ILike,
+  FindOptionsWhere,
+  QueryFailedError,
+} from 'typeorm';
 import { Category } from './entities/category.entity';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
@@ -52,7 +58,8 @@ export class CategoryService {
       .replace(/-+$/, '');
   }
 
-  async create(createCategoryDto: CreateCategoryDto) {
+  async create(createCategoryDto: CreateCategoryDto, tx?: EntityManager) {
+    const repo = tx ? tx.getRepository(Category) : this.categoryRepository;
     const { name, storeId } = createCategoryDto;
 
     let slug = createCategoryDto.slug;
@@ -61,27 +68,29 @@ export class CategoryService {
     }
 
     const where = { slug, store: { id: storeId } };
-    const existingCategory = await this.categoryRepository.findOne({ where });
+    const existingCategory = await repo.findOne({ where });
 
     if (existingCategory) {
       return existingCategory;
     }
 
-    const newCategory = this.categoryRepository.create({
+    const newCategory = repo.create({
       ...createCategoryDto,
       slug,
       store: { id: storeId },
     });
 
     try {
-      return await this.categoryRepository.save(newCategory);
+      // Keep a concurrent unique-key conflict recoverable inside a product transaction.
+      if (tx) return await tx.transaction((inner) => inner.save(newCategory));
+      return await repo.save(newCategory);
     } catch (error) {
       if (
         error instanceof QueryFailedError &&
         'code' in error.driverError &&
         error.driverError.code === '23505'
       ) {
-        const concurrentCategory = await this.categoryRepository.findOne({
+        const concurrentCategory = await repo.findOne({
           where,
         });
         if (concurrentCategory) return concurrentCategory;

@@ -494,7 +494,7 @@ export class ProductService {
     user: ProductActor | undefined,
     authorizedStoreId?: string,
   ) {
-    const { updatedProduct, changes, storeId } =
+    const { updatedProduct, optionalAudit, storeId } =
       await this.productRepository.manager.transaction(async (manager) => {
         const product = await this.lockProduct(
           manager,
@@ -529,10 +529,13 @@ export class ProductService {
         }
         const beforeSnapshot = this.extractProductSnapshot(product);
         if (updateProductDto.categoryName) {
-          const category = await this.categoryService.create({
-            name: updateProductDto.categoryName,
-            storeId,
-          });
+          const category = await this.categoryService.create(
+            {
+              name: updateProductDto.categoryName,
+              storeId,
+            },
+            manager,
+          );
           product.category = category;
           product.categoryId = category.id;
         }
@@ -586,24 +589,31 @@ export class ProductService {
           beforeSnapshot,
           this.extractProductSnapshot(updatedProduct),
         );
-        return { updatedProduct, changes, storeId };
+        const audit = {
+          user,
+          storeId,
+          action: 'PRODUCT_UPDATED',
+          entityType: 'PRODUCT',
+          entityId: updatedProduct.id,
+          metadata: {
+            productName: updatedProduct.name,
+            changes: changes ?? {},
+          },
+        };
+        const critical = !!(changes?.price || changes?.compareAtPrice);
+        if (critical) await this.auditLogService.record(audit, manager);
+        return {
+          updatedProduct,
+          optionalAudit: critical ? null : audit,
+          storeId,
+        };
       });
 
     await this.cacheManager.del(`/product/store/${storeId}`);
     await this.cacheManager.del(`/product/${id}`);
     await this.cacheManager.del('/product');
 
-    await this.auditLogService.record({
-      user,
-      storeId,
-      action: 'PRODUCT_UPDATED',
-      entityType: 'PRODUCT',
-      entityId: updatedProduct.id,
-      metadata: {
-        productName: updatedProduct.name,
-        changes: changes ?? {},
-      },
-    });
+    if (optionalAudit) await this.auditLogService.record(optionalAudit);
 
     return updatedProduct;
   }

@@ -381,13 +381,32 @@ describe('Merchant stock mutations (mock persistence)', () => {
     expect(row.id).toBe(id);
     expect(manager.remove).not.toHaveBeenCalled();
   });
+  it.each([{ price: 2500 }, { compareAtPrice: 3000 }])(
+    'MS-24 rollback on required audit failure %j',
+    async (patch) => {
+      audit.record.mockImplementationOnce((_event, tx) => {
+        expect(tx).toBe(manager);
+        expect(inTx).toBe(true);
+        return Promise.reject(new Error('audit rejected'));
+      });
+      await expect(update({ ...patch, name: 'Pending' })).rejects.toThrow(
+        'audit rejected',
+      );
+      expect(row).toMatchObject({ name: 'Product A', price: 2000 });
+      expect(cache.del).not.toHaveBeenCalled();
+      expect(audit.record).toHaveBeenCalledTimes(1);
+    },
+  );
   it('MS-23 category reassignment within store and other edits still work', async () => {
     const updated = await update({
       categoryName: 'New category',
       price: 3000,
       description: 'Description',
     });
-    expect(cats.create).toHaveBeenCalledWith({ name: 'New category', storeId });
+    expect(cats.create).toHaveBeenCalledWith(
+      { name: 'New category', storeId },
+      manager,
+    );
     expect(updated).toMatchObject({
       price: 3000,
       description: 'Description',
