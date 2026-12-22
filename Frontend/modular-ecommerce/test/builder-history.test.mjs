@@ -24,3 +24,27 @@ test('Builder history bounds snapshots and protects an oversized edit from being
   history.reset();
   assert.equal(history.canRedo('one'),false);
 });
+
+test('large pictures survive undo, redo, literal markers and repeated edits', () => {
+  const history = new BuilderHistory();
+  const url = 'data:image/png;base64,' + 'A'.repeat(6 * 1024 * 1024);
+  const page = i => [...blocks(url), ...blocks(url), ...blocks('~0'), ...blocks('~~' + i)];
+  assert.equal(history.canRecord(page(0)), true);
+  for (let i=0; i<5; i++) history.record('one',page(i));
+  for (let i=5; i>0; i--) assert.deepEqual(history.undo('one',page(i)),page(i-1));
+  assert.deepEqual(history.redo('one',page(0)),page(1));
+});
+
+test('distinct images evict the oldest snapshot and oversized redo stays safe', () => {
+  const history = new BuilderHistory();
+  const picture = (letter, size=6) => 'data:image/png;base64,' + letter.repeat(size * 1024 * 1024);
+  for (const key of ['A','B','C']) history.record(key,blocks(picture(key)));
+  assert.equal(history.canUndo('A'),false);
+  assert.equal(history.canUndo('B'),true);
+  assert.equal(history.canRecord(blocks(picture('D',17))),false);
+  assert.equal(history.undo('C',blocks(picture('D',17))),undefined);
+  assert.deepEqual(history.undo('C',blocks('removed')),blocks(picture('C')));
+  assert.deepEqual(history.redo('C',blocks(picture('C'))),blocks('removed'));
+  history.reset();
+  assert.equal(history.canUndo('B'),false);
+});

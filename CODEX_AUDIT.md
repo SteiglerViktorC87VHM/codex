@@ -449,3 +449,7 @@ Az időpontok tárolása és a napi csoportosítás egységes UTC-határt haszn�
 ## AUD-184
 
 Utánvétes lemondásnál a fizikai visszavétel külön döntés marad. A versenyeztetett PostgreSQL-próba a kupon egyszeri felszabadítását, a változatlan négy darabot, a kézi korrekció utáni öt darabot és az elavult ismétlés 409-es válaszát is igazolta.
+
+## AUD-185
+
+A legalább 1 MiB-os base64 képhivatkozások az előzményeken belül megoszthatók, külön 16 MiB-os korláttal. A húsz bejegyzés és 2 MiB szerkezeti keret megmaradt. Négy egységpróba, a fordítás és két 1280 × 1024 képpontos PNG-vel végzett Chromium-ciklus sikeres, a visszavonást, újraalkalmazást és visszaolvasást is beleértve.
