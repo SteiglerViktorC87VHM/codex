@@ -461,3 +461,7 @@ A geometriai próba külön kapcsolja az igazítást és összeveti a várt hely
 ## AUD-187
 
 Az NFK-11 próbája során a REVIEWS blokk null terméklistája az egész oldalt leállította. A normalizáló most mindkét hibás listát elhagyja. A 46 kliensoldali próba és a build sikeres. Chromium alatt 20 típus kétféle hibás konfigurációja mellett a szomszédos fejléc és termékrács 40 esetből 40-ben megjelent. A próba az API-válaszban helyettesítette a középső elemet.
+
+## AUD-188
+
+A GHSA-rfgr-cjwv-66j6 jelzéshez tartozó közvetett semver függőség 7.7.4 helyett 7.8.6, a két fejlesztési példány 6.3.2. A futásidejű backend npm audit nulla találatot adott. A szerepváltozás és törlés utáni JWT-visszavonás adatbázisos regressziója és a fordítás sikeres.
