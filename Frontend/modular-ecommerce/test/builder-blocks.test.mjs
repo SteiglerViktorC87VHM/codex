@@ -69,3 +69,22 @@ test('video accepts direct HTTPS media, not credentialed URLs, insecure HTTP or 
   for (const url of ['http://example.test/a.mp4', 'https://u@example.test/a.mp4', 'https://example.test/embed', 'javascript:alert(1)'])
     assert.equal(builderVideoUrl(url), undefined);
 });
+
+test('malformed review filters cannot break rendering of neighbouring blocks', () => {
+  for (const invalid of [null, 4, 'broken', {}]) {
+    const config = { content: { productIds: invalid, reviewIds: invalid } };
+    const blocks = [
+      { id:'before',type:'TEXT',config:{content:{text:'A'}} },
+      { id:'reviews',type:'REVIEWS',config },
+      { id:'after',type:'TEXT',config:{content:{text:'B'}} },
+    ].map(componentToBlock);
+    assert.deepEqual(blocks.map(b => b.content.text), ['A',undefined,'B']);
+    assert.equal(blocks[1].content.productIds,undefined);
+    assert.equal(blocks[1].content.reviewIds,undefined);
+    assert.equal(config.content.productIds,invalid);
+  }
+  const config = { content: { productIds: [null,'product'], reviewIds: ['review',1] } };
+  const clean = componentToBlock({id:'r',type:'REVIEWS',config});
+  assert.deepEqual(clean.content.productIds,['product']);
+  assert.deepEqual(clean.content.reviewIds,['review']);
+});

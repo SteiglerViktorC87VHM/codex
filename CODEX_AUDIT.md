@@ -457,3 +457,7 @@ A legalább 1 MiB-os base64 képhivatkozások az előzményeken belül megosztha
 ## AUD-186
 
 A geometriai próba külön kapcsolja az igazítást és összeveti a várt helyet a megjelenített és az elküldött koordinátával. Kikapcsolt segédvonal esetén a CSS is korlátozza a látható helyet. A 45 klienspróba és az 500 blokkos sorozat mind a 15 szabad és 15 igazított lépése sikerült, a 30. lépésben 63 helyett helyesen 59 képponttal.
+
+## AUD-187
+
+Az NFK-11 próbája során a REVIEWS blokk null terméklistája az egész oldalt leállította. A normalizáló most mindkét hibás listát elhagyja. A 46 kliensoldali próba és a build sikeres. Chromium alatt 20 típus kétféle hibás konfigurációja mellett a szomszédos fejléc és termékrács 40 esetből 40-ben megjelent. A próba az API-válaszban helyettesítette a középső elemet.

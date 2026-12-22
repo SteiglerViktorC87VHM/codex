@@ -167,6 +167,7 @@ function normalizeBlock(id: string, type: string, config: unknown, depth: number
   if (type === 'REVIEWS') {
     for (const field of ['productIds', 'reviewIds'] as const) {
       if (Array.isArray(content[field])) content[field] = content[field].filter(id => typeof id === 'string').slice(0, 40);
+      else delete content[field];
     }
     if (!['grid', 'featured', 'interactive'].includes(String(content.reviewMode))) delete content.reviewMode;
     if (![1, 2, 3].includes(Number(content.columns))) delete content.columns;
