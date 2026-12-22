@@ -214,11 +214,18 @@ async function run() {
       } finally { cdp.off('Tracing.dataCollected', collect); }
     } : undefined;
     const measureGeometry = async (canvas, round) => {
-      const { id, dropMs, offset } = await canvas.getByLabel('Oldal tartalma').evaluate(async (target, round) => {
+      const guides = page.getByRole('checkbox', { name: 'Igazítási segédvonalak' });
+      await guides.setChecked(round % 2 === 1);
+      assert.equal(await guides.isChecked(), round % 2 === 1);
+      const { id, dropMs, offset, requested, guided, actual } = await canvas.getByLabel('Oldal tartalma').evaluate(async (target, round) => {
         const box = target.querySelector('[data-block-type="EMPTY_BOX"] > [data-builder-dropbox]');
         const source = box?.querySelector('[data-nested=true]');
         if (!box || !source) throw new Error('Missing nested geometry fixture');
-        const offset = 34 + round;
+        // Alternate an unobstructed drop and an overshoot inside the 6px guide.
+        // Measure the box before dispatch, independently of the placement code.
+        const guided = round % 2 === 1;
+        const offset = guided ? box.clientWidth - source.offsetWidth : 18 + (round % 3);
+        const requested = guided ? offset + 4 : offset;
         const position = source.getBoundingClientRect();
         const destination = box.getBoundingClientRect();
         const dataTransfer = new DataTransfer();
@@ -227,7 +234,7 @@ async function run() {
         }));
         const dropStarted = performance.now();
         box.dispatchEvent(new DragEvent('drop', {
-          bubbles: true, cancelable: true, dataTransfer, clientX: destination.x + offset + 8, clientY: destination.y + 32,
+          bubbles: true, cancelable: true, dataTransfer, clientX: destination.x + requested + 8, clientY: destination.y + 32,
         }));
         let updated;
         for (let frame = 0; frame < 12; frame++) {
@@ -238,7 +245,7 @@ async function run() {
         if (!updated || !(Math.abs(updated.offsetLeft - offset) <= 2)) {
           throw new Error(`Nested drop applied ${updated?.offsetLeft ?? 'no position'} instead of ${offset}px (source ${dataTransfer.getData('existingBlockId') === source.id})`);
         }
-        return { id: updated.id, dropMs: performance.now() - dropStarted, offset };
+        return { id: updated.id, dropMs: performance.now() - dropStarted, offset, requested, guided, actual: updated.offsetLeft };
       }, round);
       const resized = canvas.locator(`[id="${id}"]`);
       const grip = resized.locator(':scope > [data-builder-resize-handle]');
@@ -259,7 +266,7 @@ async function run() {
       await page.mouse.up();
       const width = `${133 + round}px`;
       assert.equal(await resized.evaluate(el => el.style.width), width);
-      return { dropMs, resizeMs: performance.now() - resizeStarted, width, offset };
+      return { dropMs, resizeMs: performance.now() - resizeStarted, width, offset, requested, guided, actual };
     };
     const measureMemory = async (target = page, session = cdp) => {
       await session.send('HeapProfiler.collectGarbage');
@@ -464,7 +471,7 @@ async function run() {
             .flatMap(row => row.components).find(row => row.type === 'EMPTY_BOX').config.children[0];
           assert.equal(nested.styles.width, geometry.width);
           assert.equal(nested.styles.height, '76px');
-          assert.ok(Math.abs(parseFloat(nested.styles.left) - geometry.offset) <= 2);
+          assert.ok(Math.abs(parseFloat(nested.styles.left) - geometry.offset) <= 2, JSON.stringify({round, geometry, savedLeft:nested.styles.left}));
         }
         const saved = performance.now();
         let lifecycle;

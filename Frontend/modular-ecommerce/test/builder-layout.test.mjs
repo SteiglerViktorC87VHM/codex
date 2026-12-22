@@ -66,3 +66,12 @@ test('alignment chooses the nearest edge or center within six pixels', () => {
   assert.deepEqual(builderGuide(48, 30, [84]), { line: 84, position: 54 });
   assert.equal(builderGuide(48, 30, [85, 100]), undefined);
 });
+
+test('the same pointer is free on a wide canvas and guided in a narrow box', () => {
+  assert.deepEqual(builderGuide(63, 161, [0,110,220]), {line:220, position:59});
+  assert.equal(builderGuide(63, 161, [0,130,260]), undefined);
+  assert.deepEqual(builderGuide(53, 161, [220]), {line:220, position:59});
+  assert.equal(builderGuide(52, 161, [220]), undefined);
+  assert.deepEqual(builderGuide(30, 160, [0,110,220]), {line:110, position:30});
+  assert.deepEqual(builderGuide(4, 100, [0,5]), {line:5, position:5});
+});

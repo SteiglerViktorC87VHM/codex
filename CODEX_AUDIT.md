@@ -453,3 +453,7 @@ Utánvétes lemondásnál a fizikai visszavétel külön döntés marad. A verse
 ## AUD-185
 
 A legalább 1 MiB-os base64 képhivatkozások az előzményeken belül megoszthatók, külön 16 MiB-os korláttal. A húsz bejegyzés és 2 MiB szerkezeti keret megmaradt. Négy egységpróba, a fordítás és két 1280 × 1024 képpontos PNG-vel végzett Chromium-ciklus sikeres, a visszavonást, újraalkalmazást és visszaolvasást is beleértve.
+
+## AUD-186
+
+A geometriai próba külön kapcsolja az igazítást és összeveti a várt helyet a megjelenített és az elküldött koordinátával. Kikapcsolt segédvonal esetén a CSS is korlátozza a látható helyet. A 45 klienspróba és az 500 blokkos sorozat mind a 15 szabad és 15 igazított lépése sikerült, a 30. lépésben 63 helyett helyesen 59 képponttal.
