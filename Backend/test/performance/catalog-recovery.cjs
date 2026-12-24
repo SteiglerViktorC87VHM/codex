@@ -8,6 +8,7 @@ const { createClient } = require('@keyv/redis');
 const jwt = require('jsonwebtoken');
 
 assert.equal(process.env.PERF_SYNTHETIC, 'yes');
+if (process.env.PERF_CATALOG_DIAGNOSTIC === 'yes') assert.equal(process.env.REDIS_PORT, '26429');
 assert.match(process.env.DATABASE_NAME || '', /^codex_.*perf$/);
 for (const name of ['DATABASE_HOST', 'REDIS_HOST']) {
   assert.ok(['127.0.0.1', 'localhost'].includes(process.env[name]));
@@ -72,7 +73,11 @@ async function run() {
     };
     const cold = await Promise.all(Array.from({length: 12}, (_, i) => read(i % 2)));
     assert.ok(cold.every(r => r.items[0].config.content.text === 'first-1'));
-    assert.equal(cold.filter(r => r.cache === 'MISS').length, 1);
+    const misses = cold.filter(r => r.cache === 'MISS').length;
+    console.log(JSON.stringify({ coldReaders: cold.length, misses, hits: cold.filter(r => r.cache === 'HIT').length }));
+    // In diagnostic mode keep the original criterion, but collect the other outcomes before asserting.
+    const diagnostic = process.env.PERF_CATALOG_DIAGNOSTIC === 'yes';
+    if (!diagnostic) assert.equal(misses, 1);
     assert.equal((await read(1, `/component/page/${otherPage}`)).items[0].config.content.text, 'other');
 
     const oldKeys = await redis.keys(`catalog:v2:*:${scope}:*`);
@@ -226,6 +231,23 @@ async function run() {
     assert.equal((await logout(0, adminToken)).status, 204);
     assert.equal((await clearCache(1, adminToken)).status, 401);
 
+    if (diagnostic) {
+      assert.equal(process.env.REDIS_PORT, '26429');
+      await read(0);
+      assert.equal((await read(0)).cache, 'HIT');
+      await sleep(3200);
+      const localExpiry = (await read(0)).cache;
+      assert.equal(localExpiry, 'HIT');
+      const started = Date.now();
+      await sleep(61000);
+      const expired = await read(1);
+      const repeat = await read(0);
+      console.log(JSON.stringify({localExpiry, elapsed: Date.now()-started, expired:expired.cache, repeat:repeat.cache, content:expired.items.length}));
+      assert.equal(expired.cache, 'MISS');
+      assert.equal(repeat.cache, 'HIT');
+      assert.deepEqual(expired.items, repeat.items);
+      assert.equal(misses, 1);
+    }
     console.log('Two replicas: one cold fill, tenant isolation, rollback, outage write with retained keys, overlapping fill, uncached cards, stock and settings, protected invalidation, and token revocation.');
   } finally {
     for (const [replica] of replicas) replica.kill('SIGTERM');

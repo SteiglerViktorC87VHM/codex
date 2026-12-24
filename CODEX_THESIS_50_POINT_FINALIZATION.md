@@ -95,3 +95,7 @@ Folytatás a fbebddf8c4cd67bd3534e10a2797cd96c9d5516b változatról. A 21 előz�
 ## AUD-212
 
 Az újraindítás előtti és utáni méréseket külön kell értelmezni. A P1 rövid kalibrációt követően 6, 10 és 16 kapcsolat vizsgálható, rotált sorrendben. Csak az elkülönített tesztfolyamat kap más poolméretet, az 5 másodperces kapcsolati korlát változatlan. A készletversenyben az üzleti elutasítástól eltérő hibák külön sikertelennek számítanak. A lokális biztonsági kapuk és a korábbi negatív próbák sikeresek.
+
+## AUD-213
+
+A párhuzamos hideg feltöltés egyetlen MISS feltétele változatlan. Az elkülönített diagnosztikai módban a többi utófeltételt is ellenőrzi a program, majd a hideg próba eltérésével hibát jelez. A helyi és Redis-lejárat 3,2 és további 61 másodperc valódi várakozással vizsgálható. Szintaxis ellenőrizve.
