@@ -585,3 +585,7 @@ Második időszak, közös gép. Ötperces elfogadott stabil szakaszok A 50 VU 1
 ## AUD-218
 
 Párhuzamos ismétlésben 12 kérésből egy MISS és 11 HIT, 3,2 s után HIT, további 61,137 s után MISS, majd HIT. Az eredeti hét MISS eredmény továbbra is sikertelen. Három LRU-próba és 27 valós olvasási terv mentve. A listázás 50, 500 és 1500 terméknél egyaránt két SELECT, a legnagyobb törzs 990 394 bájt volt.
+
+## AUD-219
+
+Ötven egyidejű kártyás foglalás egyetlen darabra, három ismétlés minden méretnél. Egy nyertes mellett 6 kapcsolattal 45, 10 kapcsolattal 41, 16 kapcsolattal 35 kapcsolatfelvételi időtúllépés volt mindhárom körben. A termék zárolása után a globális beállításlekérdezés második kapcsolatot kért. Az alkalmazáskód ebben a mérésben a dff2fd7 fordítása. A naplóban szereplő HEAD eltérései a mérési jegyzőkönyvek mentései.
