@@ -529,3 +529,7 @@ P3 tartósság. A 93ec2a135acc8ca322cbbe0edace65cbcaefff3b mérőprogrammal 3600
 ## AUD-204
 
 A stresszlépcső előtt a három P1 futás, utána az előző szint a döntés alapja. Megállás többek között 1,70 CPU-mag, 0,80 generátormag, 6,8 GB gépmemória, legalább három mintában 80% feletti kapcsolati várakozás, p95 legalább 1 s vagy 1% feletti hiba mellett. A három kizáró okot külön negatív egységpróba ellenőrizte.
+
+## AUD-205
+
+Külön, mérésen kívüli profilozás. A PostgreSQL a tesztbolt valódi API-hívásai során kiadott SELECT utasítások terveit írásvédett tranzakcióban adja vissza. A program nem ment kéréshitelesítést. Az újraszerializálási részpróba nem azonos a szerver teljes idejével. Szintaxis ellenőrizve.
