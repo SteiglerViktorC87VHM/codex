@@ -505,3 +505,7 @@ P6 tesztprogram. A böngészős próbát a kiindulási forrásból állítja el�
 ## AUD-198
 
 P2/P4 és skálázási mérőprogram. 2, 10, 50 és 100 bolt, 50–1500 termék, idegen bolti jogosultság és válaszban keresett bérlői jelölő. Öt ellenőrzés a válaszvizsgálón sikeres, a mérési adatok később következnek. A futó P1 változatlanul a 7bf0b3b indításkori programját használja.
+
+## AUD-199
+
+P5 és hibainjektálás. Szintetikus versenypróbák, együttes kapcsolathiba és azonos kulcsú ismétlés utáni adatbázis-ellenőrzés. A Redis szüneteltetése csak elkülönített 26429-es helyi példányon engedett. Szintaxis ellenőrizve, a futási eredmények még nyitottak.
