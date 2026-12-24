@@ -127,3 +127,7 @@ Párhuzamos ismétlésben 12 kérésből egy MISS és 11 HIT, 3,2 s után HIT, t
 ## AUD-220
 
 A készletfoglalás a tranzakcióhoz tartozó adattáron olvassa a beállítást. Hiányzó sor létrehozása is ugyanitt történik, a tranzakción kívüli lekérdezés változatlan. Az időtartam, a sorzár és a készletszabály maradt. Build és séma rendben, 1809 egységteszt és 65 E2E sikeres, a statikus keret teljesült. A javítás az élő foglalási ágat érinti, a P1–P4 olvasási és a közvetlenül szimulált fizetésindítási méréseket nem írjuk át az új verzióra.
+
+## AUD-221
+
+8df822cf51ab91527ce3e28fa4903d779cf13b3b. A javítás után kilenc sikeres ellenpróba, 450 kísérletből 9 nyertes, 441 készlethiány miatti szabályos elutasítás, nulla váratlan hiba. Korábban 363 kapcsolati timeout történt. Minden próba végén 53 rendelés, 53 kulcs, 53 tétel, egy kuponhasználat, nulla maradt foglalás. A többi mérésben nem használt foglalási ágat külön újramértük.
