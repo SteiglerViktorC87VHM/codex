@@ -557,3 +557,7 @@ Az A és a C mód 500 kliensnél 1,86 és 1,92 magot használt, ezért nem nőtt
 ## AUD-211
 
 Folytatás a fbebddf8c4cd67bd3534e10a2797cd96c9d5516b változatról. A 21 előző commit és 207 fájl lenyomata egyezett. A gép újraindult, a korábbi adatok megmaradtak. A tartalék hitelesítési védelem Redis-hibánál 503-at adott. Együttes kiesésnél a pénztár 500-at jelzett, azonos kulccsal két 201-es ismétlés után egy rendelés és egy levonás maradt. Az ötven kártyás foglalásból egy nyert, 41 kapcsolati timeout történt, nyolc üzleti elutasítás. A hideg párhuzamos próba hét MISS miatt sikertelen, az eredeti elvárás egy. A további vizsgálat ezeket megőrzi.
+
+## AUD-212
+
+Az újraindítás előtti és utáni méréseket külön kell értelmezni. A P1 rövid kalibrációt követően 6, 10 és 16 kapcsolat vizsgálható, rotált sorrendben. Csak az elkülönített tesztfolyamat kap más poolméretet, az 5 másodperces kapcsolati korlát változatlan. A készletversenyben az üzleti elutasítástól eltérő hibák külön sikertelennek számítanak. A lokális biztonsági kapuk és a korábbi negatív próbák sikeresek.

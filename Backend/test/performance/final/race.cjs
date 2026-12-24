@@ -1,8 +1,9 @@
+require('./pool.cjs');
 // Backend working directory, new migrated perf26_race test database only
 const mod = require('module').createRequire(process.cwd() + '/package.json'),
   assert = require('node:assert/strict');
 const { setTimeout: sleep } = require('node:timers/promises');
-assert.equal(process.env.DATABASE_NAME, 'perf26_race');
+assert.match(process.env.DATABASE_NAME, /^perf26_race(_[a-z0-9]+)?$/);
 assert.equal(process.env.DATABASE_PORT, '25432');
 assert.equal(process.env.DATABASE_HOST, '127.0.0.1');
 assert(!process.env.DATABASE_URL);
@@ -136,7 +137,34 @@ async function run() {
     );
     const pay = (id) =>
       orders.createPaymentIntent(123, id, shop, undefined, undefined, actor);
+    const began = performance.now();
     const results = await Promise.allSettled(ab.map((t) => pay(t.id)));
+    const timeouts = results.filter(
+      (r) => r.status === 'rejected' && r.reason?.message?.includes('timeout'),
+    ).length;
+    console.log(
+      JSON.stringify({
+        phase: 'pay',
+        ms: performance.now() - began,
+        pool: db.driver.master.options.max,
+        timeouts,
+        success: results.filter((r) => r.status === 'fulfilled').length,
+        unexpected: results.filter(
+          (r) => r.status === 'rejected' && r.reason?.getStatus?.() !== 400,
+        ).length,
+      }),
+    );
+    if (timeouts)
+      console.log(
+        results
+          .find(
+            (r) =>
+              r.status === 'rejected' && r.reason?.message?.includes('timeout'),
+          )
+          .reason.stack.split('\n')
+          .slice(0, 10),
+      );
+
     console.log(
       results.map((r) => (r.status === 'fulfilled' ? 'ok' : r.reason.message)),
     );
@@ -295,6 +323,12 @@ async function run() {
     console.log(
       'K7 warm component list -> committed SQL update -> refreshed cache matches direct DB read',
     );
+    if (
+      results.some(
+        (r) => r.status === 'rejected' && r.reason?.getStatus?.() !== 400,
+      )
+    )
+      throw new Error('Unexpected payment reservation failure');
   } finally {
     await app.close();
   }

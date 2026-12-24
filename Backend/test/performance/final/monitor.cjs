@@ -1,3 +1,4 @@
+require('./pool.cjs');
 // Loaded only inside a dedicated benchmark process. No parameter or SQL logging.
 const {
   monitorEventLoopDelay,

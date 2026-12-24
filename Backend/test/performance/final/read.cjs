@@ -366,7 +366,23 @@ async function main() {
   await redis.connect();
   if (stores) await multi(db, targets, stores);
   else await seed();
-  if (env.SERIES === 'p2' && stores === 10) {
+  if (env.SERIES === 'calibration' && !stores) {
+    const v = Number(env.LEVEL);
+    assert(
+      [10, 50, 100, 250].includes(v) && ['A', 'B', 'C'].includes(env.MODE),
+    );
+    assert(!env.BENCH_POOL);
+    await run('cal' + v + env.MODE, env.MODE, v, 5, 15);
+  } else if (env.SERIES === 'tune' && !stores) {
+    const v = Number(env.LEVEL),
+      size = Number(env.BENCH_POOL);
+    assert(
+      [10, 50, 100].includes(v) &&
+        [6, 10, 16].includes(size) &&
+        [1, 2, 3].includes(+env.REP),
+    );
+    await run('tune' + v + '-' + env.REP + '-p' + size + 'A', 'A', v, 5, 15);
+  } else if (env.SERIES === 'p2' && stores === 10) {
     for (const [i, modes] of ['ABC', 'BCA', 'CAB'].entries())
       for (const m of modes) await run('P2-' + (i + 1) + m, m, 50, 5, 15);
   } else if (env.SERIES === 'p4' && stores) {
