@@ -107,3 +107,7 @@ Az első gépidőszakban öt perc alatt 250 klienssel A és C tartalékkal telje
 ## AUD-215
 
 A második gépidőszak 10, 50 és 100 klienses kalibrációi közül kizárólag érvényes rövid próba után indulhat új 30 + 300 s ablak. Ha a hosszabb mérés nem teljesít, az alacsonyabb, már ellenőrzött lépcső következik. Ismételt futtatás megőrzi a lezárt mérést. Üres engedélyező naplóval nem indul kérés.
+
+## AUD-216
+
+A 6, 10 és 16 kapcsolatos, háromszor ismételt 50 klienses A-próba mediánja 109,2, 112,2 és 107,9 kérés/s. A csúcsban várakozók száma 44, 40 és 34. A 16-os készlet nem hozott következetes gyorsulást. A tízes alapérték változatlan. Az új időszakban a 100 A 1,70082 maggal a küszöb fölött volt, ezért csak az 50 A, 100 B és 100 C ellenőrizhető elsőként öt percig.
