@@ -521,3 +521,7 @@ P1. dff2fd78985fd3778a68e4e2ad11011125c5a008 alkalmazás, 7bf0b3b33f91d29922d007
 ## AUD-202
 
 P3 kilenc rövid futása. 17 778 stabil HTTP-kérés, nulla váratlan hiba. A három mód p95 értéke rendre 23,061, 22,856 és 22,327 ms. Az eltérést az ismétlések szórásával együtt kell értelmezni. Mindegyik próbán egyezett az új rendelések, a kulcsok és a készletlevonások száma. A két példányon párhuzamosan megismételt aláírt fizetési eseményeknél az ellenőrzött számlázási hívásszám is egyezett. A számlázó helyi helyettesítő volt.
+
+## AUD-203
+
+P3 tartósság. A 93ec2a135acc8ca322cbbe0edace65cbcaefff3b mérőprogrammal 3600 s alatt 285 922 HTTP-kérés, 79,42 kérés/s, p95 18,085 ms, nulla váratlan hiba. Az 50 klienses csúcs után 10 kliens mellett a p95 18,308 ms. A teljes próbában 14 157 új rendelés és készletlevonás, 2831 ismétlés, 1573 duplán küldött tesztfizetés, 1573 számlázóhívás, nulla maradt foglalás. A külső szolgáltatások helyettesítettek.
