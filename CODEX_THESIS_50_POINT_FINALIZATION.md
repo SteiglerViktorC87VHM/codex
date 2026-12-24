@@ -99,3 +99,7 @@ Az újraindítás előtti és utáni méréseket külön kell értelmezni. A P1 
 ## AUD-213
 
 A párhuzamos hideg feltöltés egyetlen MISS feltétele változatlan. Az elkülönített diagnosztikai módban a többi utófeltételt is ellenőrzi a program, majd a hideg próba eltérésével hibát jelez. A helyi és Redis-lejárat 3,2 és további 61 másodperc valódi várakozással vizsgálható. Szintaxis ellenőrizve.
+
+## AUD-214
+
+Az első gépidőszakban öt perc alatt 250 klienssel A és C tartalékkal teljesített. Az 500 B HTTP-feltétele teljesült, de az átlagos gépterhelés 1,747 mag volt. Az újraindítás után a kiegészítő 250 B mérés 1,805 mag és 1700,25 ms legmagasabb p95 mellett nem teljesített. Azonos névleges erőforrás mellett sem összevonható a két időszak. A közös terhelési szintet rövid kalibráció alapján külön kell megállapítani.
