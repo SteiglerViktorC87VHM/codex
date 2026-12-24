@@ -509,3 +509,7 @@ P2/P4 és skálázási mérőprogram. 2, 10, 50 és 100 bolt, 50–1500 termék,
 ## AUD-199
 
 P5 és hibainjektálás. Szintetikus versenypróbák, együttes kapcsolathiba és azonos kulcsú ismétlés utáni adatbázis-ellenőrzés. A Redis szüneteltetése csak elkülönített 26429-es helyi példányon engedett. Szintaxis ellenőrizve, a futási eredmények még nyitottak.
+
+## AUD-200
+
+Hosztolt előkészítés. A program egy érvényes helyi konfigurációt elfogadott és nyolc hibásat elutasított. A tranzakciós tesztadat-generátor helyi üres adatbázison két boltot hozott létre. Hosztolt terhelést nem indítottam. A dff2fd7 alkalmazásverzió GitHub Verify és Browser compatibility eredménye sikeres (51481592368, 51481592373).
