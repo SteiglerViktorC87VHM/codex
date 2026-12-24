@@ -59,3 +59,7 @@ P3 kilenc rövid futása. 17 778 stabil HTTP-kérés, nulla váratlan hiba. A h�
 ## AUD-203
 
 P3 tartósság. A 93ec2a135acc8ca322cbbe0edace65cbcaefff3b mérőprogrammal 3600 s alatt 285 922 HTTP-kérés, 79,42 kérés/s, p95 18,085 ms, nulla váratlan hiba. Az 50 klienses csúcs után 10 kliens mellett a p95 18,308 ms. A teljes próbában 14 157 új rendelés és készletlevonás, 2831 ismétlés, 1573 duplán küldött tesztfizetés, 1573 számlázóhívás, nulla maradt foglalás. A külső szolgáltatások helyettesítettek.
+
+## AUD-204
+
+A stresszlépcső előtt a három P1 futás, utána az előző szint a döntés alapja. Megállás többek között 1,70 CPU-mag, 0,80 generátormag, 6,8 GB gépmemória, legalább három mintában 80% feletti kapcsolati várakozás, p95 legalább 1 s vagy 1% feletti hiba mellett. A három kizáró okot külön negatív egységpróba ellenőrizte.
