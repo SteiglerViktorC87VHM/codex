@@ -35,3 +35,7 @@ P3 mérőprogram. A 27. fázis eredeti programja változatlan. Az új változat 
 ## AUD-197
 
 P6 tesztprogram. A böngészős próbát a kiindulási forrásból állítja elő. Külön méri a szerkesztő és a nyilvános oldal navigációját, a hosszú feladatokat, az előzménykezelést és a nagy PNG-t. A generálás és szintaxis ellenőrzött, az 1000 blokk feltételes próba.
+
+## AUD-198
+
+P2/P4 és skálázási mérőprogram. 2, 10, 50 és 100 bolt, 50–1500 termék, idegen bolti jogosultság és válaszban keresett bérlői jelölő. Öt ellenőrzés a válaszvizsgálón sikeres, a mérési adatok később következnek. A futó P1 változatlanul a 7bf0b3b indításkori programját használja.

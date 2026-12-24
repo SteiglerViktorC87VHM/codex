@@ -8,7 +8,10 @@ const env = process.env,
   dir = env.OUT;
 assert.equal(env.PERF_SYNTHETIC, 'yes');
 assert.equal(env.DATABASE_HOST, '127.0.0.1');
-assert.equal(env.DATABASE_NAME, 'perf26_p1');
+const stores = Number(env.STORES || 0);
+assert([0, 2, 10, 50, 100].includes(stores));
+assert.equal(env.DATABASE_NAME, stores ? 'perf26_multi' + stores : 'perf26_p1');
+const { multi, validate } = require('./multi.cjs');
 assert.equal(env.DATABASE_PORT, '25432');
 assert.equal(env.REDIS_HOST, '127.0.0.1');
 assert.equal(env.REDIS_PORT, '26379');
@@ -106,6 +109,8 @@ async function run(label, m, vu, warm, seconds, nodes = 1) {
     app,
     utc: new Date(),
     paths: targets.map((t) => t.paths),
+    stores,
+    distribution: label.includes('hot') ? 'hot' : 'even',
     thinkMs: 1000,
   };
   assert(!fs.existsSync(file + '.json'));
@@ -113,7 +118,7 @@ async function run(label, m, vu, warm, seconds, nodes = 1) {
   const children = [],
     data = fs.createWriteStream(file + '.csv', { flags: 'wx' });
   data.write(
-    'start_ms,vu,endpoint,ms,status,cache,bytes,count,node,inflight,bad,timeout,cycle\n',
+    'start_ms,vu,endpoint,ms,status,cache,bytes,count,node,inflight,bad,timeout,cycle,shop\n',
   );
   let start = 0,
     active = 0,
@@ -124,7 +129,7 @@ async function run(label, m, vu, warm, seconds, nodes = 1) {
     completed = 0,
     launched = 0,
     bytesIn = 0;
-  const latency = [[], [], []];
+  const latency = Array.from({ length: stores ? 12 : 3 }, () => []);
   console.log(new Date(), label);
   try {
     await db.query(
@@ -142,6 +147,8 @@ async function run(label, m, vu, warm, seconds, nodes = 1) {
         silent: true,
       });
       children.push(api);
+      if (label.includes('pin'))
+        execFileSync('taskset', ['-apc', '0', String(api.pid)]);
       api.stdout.resume();
       api.stderr.resume();
       for (let retry = 0; ; retry++) {
@@ -156,7 +163,15 @@ async function run(label, m, vu, warm, seconds, nodes = 1) {
     }
     let rr = 0;
     async function get(v, k, cycle, kind) {
-      const target = targets[v % 2],
+      const seq = v + Math.max(0, cycle) * vu;
+      const shop = stores
+        ? label.includes('hot') && seq % 10 < 8
+          ? Math.floor(seq / 10) % Math.max(1, Math.floor(stores / 10))
+          : label.includes('hot')
+            ? (Math.floor(seq / 10) * 2 + (seq % 2)) % stores
+            : seq % stores
+        : v % 2;
+      const target = targets[shop],
         idx = rr++ % nodes,
         a = now();
       let code = 0,
@@ -164,14 +179,21 @@ async function run(label, m, vu, warm, seconds, nodes = 1) {
         cache = '-',
         num = -1,
         dt,
-        timeout = 0;
+        timeout = 0,
+        valid = false;
       active++;
       peak = Math.max(peak, active);
       try {
         let resp = await fetch(
           'http://127.0.0.1:' + (3908 + idx) + target.paths[k],
           {
-            headers: k === 0 ? { Authorization: 'Bearer ' + target.token } : {},
+            headers: (stores ? [7, 8, 11].includes(k) : k === 0)
+              ? {
+                  Authorization:
+                    'Bearer ' +
+                    (k === 11 ? targets[(shop + 1) % stores] : target).token,
+                }
+              : {},
             signal: AbortSignal.timeout(10000),
           },
         );
@@ -180,11 +202,13 @@ async function run(label, m, vu, warm, seconds, nodes = 1) {
         code = resp.status;
         bytes = body.byteLength;
         cache = resp.headers.get('x-cache') || '-';
-        num = JSON.parse(Buffer.from(body)).length ?? -1;
+        const raw = Buffer.from(body).toString();
+        num = JSON.parse(raw).length ?? -1;
+        valid = stores ? validate(raw, k, target) : num === [100, 3, 10][k];
       } catch (err) {
         timeout = Number(err.name === 'TimeoutError');
       }
-      const failure = Number(code !== 200 || num !== [100, 3, 10][k]);
+      const failure = Number(code !== (k === 11 ? 403 : 200) || !valid);
       dt ??= now() - a;
       data.write(
         [
@@ -201,12 +225,15 @@ async function run(label, m, vu, warm, seconds, nodes = 1) {
           failure,
           timeout,
           cycle,
+          shop,
         ].join(',') + '\n',
       );
       active--;
       bytesIn += bytes;
       total++;
       bad += failure;
+      if (stores && failure && code === 200)
+        stopped = 'tenant or content invariant';
       if (kind) assert(!failure, 'cold check ' + [v, k, code, num]);
       else if (a - start >= warm * 1000) latency[k].push(dt);
       if (total >= 100 && bad / total > 0.02) stopped = 'errors';
@@ -279,7 +306,7 @@ async function run(label, m, vu, warm, seconds, nodes = 1) {
     };
     for (const kind of ['first', 'repeat'])
       for (let v = 0; v < 2; v++)
-        for (let k = 0; k < 3; k++) await get(v, k, -1, kind);
+        for (let k = 0; k < (stores ? 12 : 3); k++) await get(v, k, -1, kind);
     start = now();
     const end = (warm + seconds) * 1000;
     await Promise.all([
@@ -289,7 +316,7 @@ async function run(label, m, vu, warm, seconds, nodes = 1) {
           launched++;
           let k = 0;
           for (; k < 3 && !stopped && now() - start < end; k++)
-            await get(v, k, c);
+            await get(v, stores ? 3 * ((v + c) % 4) + k : k, c);
           if (k === 3) completed++;
           c++;
           await sleep(1000);
@@ -337,10 +364,39 @@ async function run(label, m, vu, warm, seconds, nodes = 1) {
 async function main() {
   await db.connect();
   await redis.connect();
-  await seed();
-  if (env.SERIES === 'check') {
+  if (stores) await multi(db, targets, stores);
+  else await seed();
+  if (env.SERIES === 'p2' && stores === 10) {
+    for (const [i, modes] of ['ABC', 'BCA', 'CAB'].entries())
+      for (const m of modes) await run('P2-' + (i + 1) + m, m, 50, 5, 15);
+  } else if (env.SERIES === 'p4' && stores) {
+    for (const shape of ['even', 'hot'])
+      await run('P4-' + stores + '-' + shape + 'C', 'C', 50, 5, 15, 2);
+  } else if (env.SERIES === 'scale' && !stores) {
+    for (const [i, config] of [
+      ['pin', '1', '2', '4'],
+      ['2', '4', 'pin', '1'],
+      ['4', '1', '2', 'pin'],
+    ].entries())
+      for (const n of config)
+        await run(
+          'scale-' + (i + 1) + '-' + n + 'C',
+          'C',
+          100,
+          5,
+          15,
+          n === 'pin' ? 1 : +n,
+        );
+  } else if (env.SERIES === 'stress' && !stores) {
+    const v = Number(env.LEVEL);
+    assert([250, 500, 1000, 2500, 5000, 10000].includes(v));
+    assert(['A', 'B', 'C'].includes(env.MODE) && env.HEADROOM === 'verified');
+    await run('stress' + v + env.MODE, env.MODE, v, 10, 30);
+  } else if (env.SERIES === 'pilot' && stores) {
+    await run('pilot' + stores, 'C', 10, 5, 5, 2);
+  } else if (env.SERIES === 'check' && !stores) {
     await run('check', 'C', 10, 5, 5);
-  } else if (env.SERIES === 'p1') {
+  } else if (env.SERIES === 'p1' && !stores) {
     for (const v of [10, 50])
       for (const m of v === 10 ? 'ABC' : 'BCA')
         await run('ramp' + v + m, m, v, 5, 15);
