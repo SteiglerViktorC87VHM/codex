@@ -47,3 +47,7 @@ P5 és hibainjektálás. Szintetikus versenypróbák, együttes kapcsolathiba é
 ## AUD-200
 
 Hosztolt előkészítés. A program egy érvényes helyi konfigurációt elfogadott és nyolc hibásat elutasított. A tranzakciós tesztadat-generátor helyi üres adatbázison két boltot hozott létre. Hosztolt terhelést nem indítottam. A dff2fd7 alkalmazásverzió GitHub Verify és Browser compatibility eredménye sikeres (51481592368, 51481592373).
+
+## AUD-201
+
+P1. dff2fd78985fd3778a68e4e2ad11011125c5a008 alkalmazás, 7bf0b3b33f91d29922d007c7aec7f36bc0440dd6 mérőprogram. Kilenc stabil ablak 750 070 HTTP-kérése, nulla váratlan hiba. A, B, C egyesített p95 rendre 52,380, 136,181 és 73,685 ms, a végpontok külön a p1.csv-ben. C második körében 9 Redis-hibajelzés és 142 közvetlen tartalék olvasás mellett sem volt hibás válasz. A külön átadott nyers fájlok lenyomata p1.sha256.
