@@ -115,3 +115,7 @@ A 6, 10 és 16 kapcsolatos, háromszor ismételt 50 klienses A-próba mediánja 
 ## AUD-217
 
 Második időszak, közös gép. Ötperces elfogadott stabil szakaszok A 50 VU 120,15 kérés/s, B 100 VU 193,56 kérés/s, C 100 VU 211,11 kérés/s. Az első rövid C 250 mérésbe fájlellenőrzés esett. Külön megőrizve. Elkülönítve a p95 maximum 870,58 ms, 1,857 mag miatt nincs továbblépés. Az eredmény lépcsőnkénti becslés. Az 1000 B első időszaki megállítása továbbra is érvényes.
+
+## AUD-218
+
+Párhuzamos ismétlésben 12 kérésből egy MISS és 11 HIT, 3,2 s után HIT, további 61,137 s után MISS, majd HIT. Az eredeti hét MISS eredmény továbbra is sikertelen. Három LRU-próba és 27 valós olvasási terv mentve. A listázás 50, 500 és 1500 terméknél egyaránt két SELECT, a legnagyobb törzs 990 394 bájt volt.
