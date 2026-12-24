@@ -51,3 +51,7 @@ Hosztolt előkészítés. A program egy érvényes helyi konfigurációt elfogad
 ## AUD-201
 
 P1. dff2fd78985fd3778a68e4e2ad11011125c5a008 alkalmazás, 7bf0b3b33f91d29922d007c7aec7f36bc0440dd6 mérőprogram. Kilenc stabil ablak 750 070 HTTP-kérése, nulla váratlan hiba. A, B, C egyesített p95 rendre 52,380, 136,181 és 73,685 ms, a végpontok külön a p1.csv-ben. C második körében 9 Redis-hibajelzés és 142 közvetlen tartalék olvasás mellett sem volt hibás válasz. A külön átadott nyers fájlok lenyomata p1.sha256.
+
+## AUD-202
+
+P3 kilenc rövid futása. 17 778 stabil HTTP-kérés, nulla váratlan hiba. A három mód p95 értéke rendre 23,061, 22,856 és 22,327 ms. Az eltérést az ismétlések szórásával együtt kell értelmezni. Mindegyik próbán egyezett az új rendelések, a kulcsok és a készletlevonások száma. A két példányon párhuzamosan megismételt aláírt fizetési eseményeknél az ellenőrzött számlázási hívásszám is egyezett. A számlázó helyi helyettesítő volt.
