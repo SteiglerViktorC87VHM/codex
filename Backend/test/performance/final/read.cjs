@@ -387,6 +387,26 @@ async function main() {
           15,
           n === 'pin' ? 1 : +n,
         );
+  } else if (env.SERIES === 'confirm' && !stores) {
+    const n = Number(env.LEVEL);
+    assert([250, 500].includes(n) && ['A', 'B', 'C'].includes(env.MODE));
+    const label = 'stress' + n + env.MODE;
+    const rows = fs
+      .readFileSync(env.GATE_LOG, 'utf8')
+      .trim()
+      .split('\n')
+      .filter((line) => line.startsWith('{"label":'))
+      .map((line) => JSON.parse(line));
+    const gate = rows.find((r) => r.label === label);
+    assert(
+      gate?.gates.normal && Object.values(gate.gates).every(Boolean),
+      'missing or failed short run',
+    );
+    const prior = JSON.parse(fs.readFileSync(dir + '/' + label + '.json'));
+    assert(
+      prior.src === src && !prior.stopped && prior.finished && prior.vu === n,
+    );
+    await run('confirm' + n + env.MODE, env.MODE, n, 30, 300);
   } else if (env.SERIES === 'stress' && !stores) {
     const v = Number(env.LEVEL);
     assert([250, 500, 1000, 2500, 5000, 10000].includes(v));

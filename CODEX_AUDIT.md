@@ -549,3 +549,7 @@ Tizenkét rövid futás, 100 kliens, azonos 1 s szünet és C mód. Az 1, 2 és 
 ## AUD-209
 
 Az 1000 B lépcső 5168 ms mintáján 10 foglalt kapcsolat és 754 várakozó miatt leállt. Nem keletkezett stabil szakasz. Az összesítő először üres lista miatt hibázott. A javítás ezt sikertelen kapunak tekinti, továbblépést nem enged. A hibás naplót megőriztem. A leállási feltételek változatlanok, a negatív regressziós próbák sikeresek.
+
+## AUD-210
+
+Az A és a C mód 500 kliensnél 1,86 és 1,92 magot használt, ezért nem nőtt tovább a terhelés. A B az 1000 fős bemelegítéskor állt meg. A legutolsó elfogadott lépcsőn 30 + 300 s ellenőrzés következhet. A hibás 500 A kapu negatív tesztje megakadályozta az indítást.
