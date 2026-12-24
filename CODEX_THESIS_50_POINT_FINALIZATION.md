@@ -103,3 +103,7 @@ A párhuzamos hideg feltöltés egyetlen MISS feltétele változatlan. Az elkül
 ## AUD-214
 
 Az első gépidőszakban öt perc alatt 250 klienssel A és C tartalékkal teljesített. Az 500 B HTTP-feltétele teljesült, de az átlagos gépterhelés 1,747 mag volt. Az újraindítás után a kiegészítő 250 B mérés 1,805 mag és 1700,25 ms legmagasabb p95 mellett nem teljesített. Azonos névleges erőforrás mellett sem összevonható a két időszak. A közös terhelési szintet rövid kalibráció alapján külön kell megállapítani.
+
+## AUD-215
+
+A második gépidőszak 10, 50 és 100 klienses kalibrációi közül kizárólag érvényes rövid próba után indulhat új 30 + 300 s ablak. Ha a hosszabb mérés nem teljesít, az alacsonyabb, már ellenőrzött lépcső következik. Ismételt futtatás megőrzi a lezárt mérést. Üres engedélyező naplóval nem indul kérés.

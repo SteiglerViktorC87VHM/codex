@@ -366,7 +366,15 @@ async function main() {
   await redis.connect();
   if (stores) await multi(db, targets, stores);
   else await seed();
-  if (env.SERIES === 'calibration' && !stores) {
+  if(env.SERIES==='sustain'&&!stores){
+    const v=Number(env.LEVEL);
+    assert([10,50,100].includes(v)&&['A','B','C'].includes(env.MODE)&&!env.BENCH_POOL);
+    const label='cal'+v+env.MODE;
+    const gate=fs.readFileSync(env.GATE_LOG,'utf8').trim().split('\n').filter(l=>l.startsWith('{"label":')).map(l=>JSON.parse(l)).find(g=>g.label===label);
+    const prior=JSON.parse(fs.readFileSync(dir+'/'+label+'.json'));
+    assert(gate?.passed && prior.finished && !prior.stopped && prior.src===src && prior.vu===v,'unverified calibration');
+    await run('sustain'+v+env.MODE,env.MODE,v,30,300);
+  }else if (env.SERIES === 'calibration' && !stores) {
     const v = Number(env.LEVEL);
     assert(
       [10, 50, 100, 250].includes(v) && ['A', 'B', 'C'].includes(env.MODE),
