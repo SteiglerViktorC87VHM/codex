@@ -19,6 +19,7 @@ import { ExternalIdentities1764100000009 } from './migrations/1764100000009-exte
 import { OAuthAccountProtection1764100000010 } from './migrations/1764100000010-oauth-account-protection';
 import { AnalyticsUtc1764100000011 } from './migrations/1764100000011-analytics-utc';
 import { AuditRecovery1764100000012 } from './migrations/1764100000012-audit-recovery';
+import { PaymentBinding1764100000013 } from './migrations/1764100000013-payment-binding';
 
 export const databaseMigrations = [
   InitialSchema1764100000000,
@@ -34,6 +35,7 @@ export const databaseMigrations = [
   OAuthAccountProtection1764100000010,
   AnalyticsUtc1764100000011,
   AuditRecovery1764100000012,
+  PaymentBinding1764100000013,
 ];
 
 export function databaseOptions(

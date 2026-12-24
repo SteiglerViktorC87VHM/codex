@@ -159,6 +159,7 @@ describe('Payment idempotency for an existing order (mock persistence)', () => {
     });
     expect(manager.update).toHaveBeenCalledWith(Order, orderId, {
       paymentAttemptExpiresAt: expect.any(Date),
+      paymentProviderKey: 'stripe-payment',
     });
     expect(row.paymentAttemptExpiresAt.getTime()).toBe(
       reservations[0].expires_at.getTime(),

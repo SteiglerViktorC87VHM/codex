@@ -160,6 +160,7 @@ export class OrderService {
       activePaymentPlugin.plugin.identifier,
     );
 
+    const providerKey = activePaymentPlugin.plugin.identifier.toLowerCase();
     // Az azonos rendeléshez tartozó fizetésindításokat adatbázissor-zár sorosítja.
     // A külső API-hívás csak a foglalások és a határidő commitja után történik.
     const expiresAt = await this.dataSource.transaction(async (manager) => {
@@ -231,6 +232,16 @@ export class OrderService {
         }
         return deadline;
       };
+      if (
+        (locked.paymentAttemptExpiresAt ||
+          locked.stripePaymentIntentId ||
+          locked.paymentProviderKey) &&
+        (locked.paymentProviderKey ?? PaymentFactory.legacy) !== providerKey
+      ) {
+        throw new ConflictException(
+          'A fizetési kísérlet szolgáltatója nem módosítható!',
+        );
+      }
       const existing = await readReservations();
       if (locked.paymentAttemptExpiresAt != null) {
         const savedDeadline = new Date(
@@ -282,6 +293,7 @@ export class OrderService {
         throw new ConflictException('A fizetési foglalás lejárt!');
       await manager.update(Order, order.id, {
         paymentAttemptExpiresAt: new Date(deadline),
+        paymentProviderKey: providerKey,
       });
       return deadline;
     });
@@ -299,8 +311,7 @@ export class OrderService {
       activePaymentPlugin.config,
     );
     if (
-      typeof result.paymentIntentId !== 'string' ||
-      !/^pi_[A-Za-z0-9_]{1,252}$/.test(result.paymentIntentId) ||
+      !PaymentFactory.validIntent(providerKey, result.paymentIntentId) ||
       typeof result.clientSecret !== 'string' ||
       !result.clientSecret
     ) {
@@ -1071,10 +1082,8 @@ export class OrderService {
     if (order.status !== 'PENDING')
       return { orderId: id, state: 'ALREADY_PROCESSED' };
     const intentId = order.stripePaymentIntentId;
-    if (
-      typeof intentId !== 'string' ||
-      !/^pi_[A-Za-z0-9_]{1,252}$/.test(intentId)
-    ) {
+    const providerKey = order.paymentProviderKey ?? PaymentFactory.legacy;
+    if (!PaymentFactory.validIntent(providerKey, intentId)) {
       // Korábbi vagy bizonytalan kísérlet: a hiányzó azonosító NEM bizonyítja,
       // hogy nem történt fizetés. Kézi szolgáltatói egyeztetés szükséges.
       throw new ConflictException(
@@ -1085,7 +1094,7 @@ export class OrderService {
     if (!Number.isSafeInteger(amount) || amount <= 0) {
       throw new ConflictException('A rendelés fizetési összege érvénytelen!');
     }
-    const provider = PaymentFactory.getProvider('stripe-payment');
+    const provider = PaymentFactory.getProvider(providerKey);
     if (!provider.retrievePaymentIntent || !provider.cancelPaymentIntent) {
       throw new ServiceUnavailableException(
         'A fizetési szolgáltató nem támogatja az egyeztetést!',
@@ -1149,6 +1158,7 @@ export class OrderService {
         locked.user_id !== order.user_id ||
         locked.paymentMethod !== 'card' ||
         locked.stripePaymentIntentId !== intentId ||
+        (locked.paymentProviderKey ?? PaymentFactory.legacy) !== providerKey ||
         Number(locked.total) * 100 !== amount
       ) {
         throw new ConflictException('A rendelés időközben megváltozott!');
@@ -1182,7 +1192,7 @@ export class OrderService {
           metadata: {
             previousStatus: 'PENDING',
             newStatus: 'CANCELLED',
-            source: 'stripe_reconciliation',
+            source: providerKey.replace(/-payment$/, '_reconciliation'),
             paymentIntentId: intentId,
           },
         });

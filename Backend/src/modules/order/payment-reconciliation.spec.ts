@@ -153,6 +153,63 @@ describe('Stripe reconciliation for a known order (mock persistence)', () => {
   function activePayment() {
     row.paymentAttemptExpiresAt = new Date(Date.now() + 60000);
   }
+  it('binds a second local adapter, refuses switching and reconciles without an installed plugin lookup', async () => {
+    jest.restoreAllMocks();
+    const key = 'fixture-payment';
+    PaymentFactory.register(key, {
+      create: () => provider,
+      validIntent: (v) => /^fixture_[0-9]+$/.test(v),
+      evidence: () => undefined,
+    });
+    expect(() =>
+      PaymentFactory.register(key, {
+        create: () => provider,
+        validIntent: () => true,
+        evidence: () => undefined,
+      }),
+    ).toThrow();
+    activePayment();
+    row.paymentProviderKey = key;
+    row.stripePaymentIntentId = null;
+    plugins.findAllByStore.mockResolvedValue([
+      {
+        enabled: true,
+        plugin: { category: 'payment', identifier: key },
+        config: {},
+      },
+    ]);
+    provider.createPaymentIntent.mockResolvedValue({
+      paymentIntentId: 'fixture_1',
+      clientSecret: 'fixture-token',
+    });
+    await expect(pay()).resolves.toEqual({ clientSecret: 'fixture-token' });
+    await expect(pay()).resolves.toEqual({ clientSecret: 'fixture-token' });
+    expect(row.stripePaymentIntentId).toBe('fixture_1');
+    plugins.findAllByStore.mockResolvedValue([
+      {
+        enabled: true,
+        plugin: { category: 'payment', identifier: 'stripe-payment' },
+        config: {},
+      },
+    ]);
+    jest.spyOn(PaymentFactory, 'getProvider').mockReturnValueOnce(provider);
+    await expect(pay()).rejects.toBeInstanceOf(ConflictException);
+    expect(provider.createPaymentIntent).toHaveBeenCalledTimes(2);
+    row.paymentAttemptExpiresAt = new Date(Date.now() - 1000);
+    provider.retrievePaymentIntent.mockRejectedValueOnce(new Error('timeout'));
+    await expect(reconcile()).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
+    expect(reservations).toHaveLength(1);
+    provider.retrievePaymentIntent.mockResolvedValue(
+      remote({ id: 'fixture_1', status: 'canceled' }),
+    );
+    await expect(reconcile()).resolves.toEqual({
+      orderId: id,
+      state: 'CANCELLED',
+    });
+    expect(reservations).toHaveLength(0);
+  });
   it('PR-01 persists provider ID conditionally and exposes only client secret', async () => {
     activePayment();
     row.stripePaymentIntentId = null;
@@ -565,6 +622,51 @@ describe('Known PaymentIntent webhook binding (mock persistence)', () => {
       expect(manager.update).not.toHaveBeenCalled();
     },
   );
+  it('requires provider, order and amount binding on a second adapter before applying a payment once', async () => {
+    jest.restoreAllMocks();
+    order.paymentProviderKey = 'local-payment';
+    order.stripePaymentIntentId = 'local_1';
+    const state = {
+      id: 'local_1',
+      orderId: order.id,
+      sessionId: order.id,
+      currency: 'huf',
+      amount: 400000,
+      amountReceived: 1,
+      status: 'succeeded',
+    };
+    PaymentFactory.register('local-payment', {
+      create: () => provider,
+      validIntent: (v) => /^local_[0-9]+$/.test(v),
+      evidence: () => state,
+    });
+    provider.mapWebhookEvent.mockReturnValue({
+      status: 'SUCCEEDED',
+      orderId: order.id,
+      sessionId: order.id,
+      rawPayload: {},
+    });
+    const apply = () =>
+      service.processPaymentWebhook('local', { type: 'paid' });
+    await expect(apply()).rejects.toBeInstanceOf(BadRequestException);
+    expect(product.stock).toBe(10);
+    state.amountReceived = 400000;
+    state.orderId = 'other';
+    await expect(apply()).rejects.toBeInstanceOf(ConflictException);
+    state.orderId = order.id;
+    await apply();
+    await apply();
+    expect(product.stock).toBe(8);
+    expect(order.status).toBe('PROCESSING');
+    expect(invoice.processInvoicingForOrder).toHaveBeenCalledTimes(1);
+  });
+  it('blocks a cross-provider event even for a matching external id', async () => {
+    order.paymentProviderKey = 'other-payment';
+    await expect(event('SUCCEEDED', 'pi_correct')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(product.stock).toBe(10);
+  });
   it('PR-28 correct intent still settles payment', async () => {
     await event('SUCCEEDED', 'pi_correct');
     expect(order.status).toBe('PROCESSING');

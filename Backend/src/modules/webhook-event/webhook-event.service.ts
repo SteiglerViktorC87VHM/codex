@@ -17,6 +17,7 @@ import { Product } from '../product/entities/product.entity';
 import { InvoiceService } from '../billing/invoice.service';
 import { InvoiceAttemptError } from '../billing/invoice.interface';
 import { webhookAuditPayload, webhookAuditView } from './webhook-audit';
+import { assertMatchingPaymentIntent } from '../order/payment-intent-contract';
 import { PaymentFactory } from '../payment/payment.factory';
 import { NotificationService } from '../notification/notification.service';
 import { releaseOrderCoupon } from '../coupon/coupon-release';
@@ -172,36 +173,64 @@ export class WebhookEventService {
         ) {
           return null;
         }
-        if (
-          lockedOrder.stripePaymentIntentId &&
-          (event.provider !== 'STRIPE' ||
-            stripeObject?.id !== lockedOrder.stripePaymentIntentId)
-        ) {
-          throw new BadRequestException(
-            'A fizetési esemény azonosítója eltér a mentett fizetéstől!',
-          );
+        const providerKey =
+          lockedOrder.paymentProviderKey ?? PaymentFactory.legacy;
+        if (providerKey !== providerName.toLowerCase() + '-payment') {
+          throw new BadRequestException('Eltérő fizetési szolgáltató!');
         }
-        if (
-          !succeeded &&
-          lockedOrder.couponId != null &&
-          (!lockedOrder.stripePaymentIntentId ||
-            !/^pi_[A-Za-z0-9_]{1,252}$/.test(lockedOrder.stripePaymentIntentId))
-        ) {
-          throw new BadRequestException(
-            'A kuponnal foglalt fizetés megszakítása nem igazolt!',
-          );
-        }
-        if (lockedOrder.stripePaymentIntentId && event.status === 'CANCELLED') {
-          const intent = stripeObject;
+        if (providerKey !== PaymentFactory.legacy) {
+          const intentId = lockedOrder.stripePaymentIntentId;
+          if (!PaymentFactory.validIntent(providerKey, intentId))
+            throw new BadRequestException('Ismeretlen fizetési kísérlet!');
+          const state = PaymentFactory.evidence(providerKey, event.rawPayload);
+          const amount = Math.round(Number(lockedOrder.total) * 100);
+          if (!Number.isSafeInteger(amount) || amount <= 0)
+            throw new BadRequestException('Hibás összeg!');
+          assertMatchingPaymentIntent(state, intentId, orderId, amount);
           if (
-            intent?.currency !== 'huf' ||
-            intent?.amount !== Math.round(Number(lockedOrder.total) * 100) ||
-            intent?.amount_received !== 0 ||
-            intent?.status !== 'canceled'
+            state.status !== (succeeded ? 'succeeded' : 'canceled') ||
+            state.amountReceived !== (succeeded ? amount : 0)
+          )
+            throw new BadRequestException(
+              'A szolgáltatói esemény nem igazolt!',
+            );
+        } else {
+          if (
+            lockedOrder.stripePaymentIntentId &&
+            (event.provider !== 'STRIPE' ||
+              stripeObject?.id !== lockedOrder.stripePaymentIntentId)
           ) {
             throw new BadRequestException(
-              'A fizetés végleges megszakítása nem igazolt!',
+              'A fizetési esemény azonosítója eltér a mentett fizetéstől!',
             );
+          }
+          if (
+            !succeeded &&
+            lockedOrder.couponId != null &&
+            (!lockedOrder.stripePaymentIntentId ||
+              !/^pi_[A-Za-z0-9_]{1,252}$/.test(
+                lockedOrder.stripePaymentIntentId,
+              ))
+          ) {
+            throw new BadRequestException(
+              'A kuponnal foglalt fizetés megszakítása nem igazolt!',
+            );
+          }
+          if (
+            lockedOrder.stripePaymentIntentId &&
+            event.status === 'CANCELLED'
+          ) {
+            const intent = stripeObject;
+            if (
+              intent?.currency !== 'huf' ||
+              intent?.amount !== Math.round(Number(lockedOrder.total) * 100) ||
+              intent?.amount_received !== 0 ||
+              intent?.status !== 'canceled'
+            ) {
+              throw new BadRequestException(
+                'A fizetés végleges megszakítása nem igazolt!',
+              );
+            }
           }
         }
         const order = await manager.findOne(Order, {
@@ -213,7 +242,10 @@ export class WebhookEventService {
         const lowStockProducts: Product[] = [];
         if (succeeded) {
           // A Stripe-adapter HUF összeget a legkisebb egységben küld.
-          if (event.provider === 'STRIPE') {
+          if (
+            providerKey === PaymentFactory.legacy &&
+            event.provider === 'STRIPE'
+          ) {
             const intent = stripeObject;
             const expected = Math.round(Number(order.total) * 100);
             if (

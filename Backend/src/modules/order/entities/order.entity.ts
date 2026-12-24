@@ -48,6 +48,14 @@ export class Order {
   })
   paymentAttemptExpiresAt?: Date | null;
 
+  @Column({
+    name: 'payment_provider_key',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+  })
+  paymentProviderKey?: string | null;
+
   // A külső fizetés tartós azonosítója, nem a kliens fizetési titka.
   @Index('UQ_orders_stripe_payment_intent_id', { unique: true })
   @Column({

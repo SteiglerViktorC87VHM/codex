@@ -242,3 +242,6 @@ Egy tranzakció legfeljebb 500 sort vesz át. Ismételd nulla függő sorig. A k
 ### Naplóadatok minimalizálása
 
 A LOGIN_GEO_LOOKUP csak kifejezett true értékkel engedélyezi a külső IP-helymeghatározást. Ehhez külön adatkezelési döntés szükséges. A nyers User-Agent helyett az eszköz összefoglalója marad. A történeti maszkolás pluginAudit mezője a parancssori kompatibilitás miatt megtartotta nevét, de már minden audit_logs típus módosítandó sorait számolja. Futtatás előtt rendezd a függő auditokat. A mezőalapú maszkolás nem azonosít minden szabad szövegben szereplő személyes adatot. A szerepkörhöz kötött biztonsági naplóban használt azonosítókhoz, IP-címhez és bejelentkezési adatokhoz külön megőrzési döntés kell.
+
+### Payment binding (migration 1764100000013)
+An attempt is bound to the registered adapter at reservation. Legacy attempts without a key resolve to Stripe. The historical intent column is retained. Register additional adapters in trusted startup code only, with an ID predicate and a mapper from authenticated payload to payment evidence. Public ingress still requires its own signature validation. The local second adapter in payment-reconciliation.spec.ts is a contract test, never a settlement service. Apply migrations before serving traffic.

@@ -477,3 +477,7 @@ FK-07. Az AU1 belépés naplóhiba esetén 503-at ad, a kontroll sikeres. A kül
 ## AUD-191
 
 NFK-14. Külső helymeghatározás csak külön engedéllyel, nyers böngészőazonosító nélkül. Beágyazott titkok és rendelési személyes mezők maszkolása beíráskor, visszaolvasáskor és a történeti eszközben. Build, 132 próba és a három szintetikus rekord előnézete, hibás darabszám miatti visszagörgetése, maszkolása és ismételt ellenőrzése sikeres. Valós mentések és megőrzési szabályok vizsgálata külön szükséges. Következik a szolgáltatói szerződés.
+
+## AUD-192
+
+NFK-13. A foglalás a szolgáltatóhoz kötött. Második helyi adapterrel az egyeztetés, téves összeg és rendelés, szolgáltatócsere, időtúllépés és ismételt esemény vizsgált. Az első negatív teszt 409-et várt a helyes 400 helyett, javítva. 501/501 célzott teszt, build és migráció rendben. Új nyilvános belépéshez továbbra is aláírás-ellenőrzés kell.
