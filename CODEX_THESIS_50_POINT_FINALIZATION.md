@@ -71,3 +71,7 @@ Külön, mérésen kívüli profilozás. A PostgreSQL a tesztbolt valódi API-h�
 ## AUD-206
 
 P2. Kilenc 50 klienses mérés stabil szakaszában összesen 20 250 kérés és 1692 elvárt, idegen bolti 403, váratlan hiba nélkül. A szűrt listák, lapozás, kategória, értékelés, nyilvános lapok és bolti tartalom tesztje a szintetikus névjelölőket is ellenőrizte.
+
+## AUD-207
+
+P4 nyolc feltáró mérés, két példány, Redis és LRU, 50 kliens. A stabil ablakokban 17 985 kérés, mindegyik bolt kapott forgalmat. 1504 jogosultsági próba várt 403 eredménnyel, nulla hibás válasz a vizsgált jelölők alapján. A nyolc cella egyedi mérése nem igazol tartós teljesítménykülönbséget.
