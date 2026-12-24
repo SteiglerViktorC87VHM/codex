@@ -31,3 +31,7 @@ P1 mérőprogram. A helyi próba 10 VU mellett 312 kérésnél nem jelzett hibá
 ## AUD-196
 
 P3 mérőprogram. A 27. fázis eredeti programja változatlan. Az új változat saját adatbázist igényel, külön írja a HTTP- és műveleti időket, helyettesíti a külső szolgáltatásokat. A szintaktikai próbák sikeresek. Az érdemi futtatás a P1 után következik az erőforrások megosztásának elkerülésére.
+
+## AUD-197
+
+P6 tesztprogram. A böngészős próbát a kiindulási forrásból állítja elő. Külön méri a szerkesztő és a nyilvános oldal navigációját, a hosszú feladatokat, az előzménykezelést és a nagy PNG-t. A generálás és szintaxis ellenőrzött, az 1000 blokk feltételes próba.
