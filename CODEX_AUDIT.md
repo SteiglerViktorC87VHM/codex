@@ -541,3 +541,7 @@ P2. Kilenc 50 klienses mérés stabil szakaszában összesen 20 250 kérés és 
 ## AUD-207
 
 P4 nyolc feltáró mérés, két példány, Redis és LRU, 50 kliens. A stabil ablakokban 17 985 kérés, mindegyik bolt kapott forgalmat. 1504 jogosultsági próba várt 403 eredménnyel, nulla hibás válasz a vizsgált jelölők alapján. A nyolc cella egyedi mérése nem igazol tartós teljesítménykülönbséget.
+
+## AUD-208
+
+Tizenkét rövid futás, 100 kliens, azonos 1 s szünet és C mód. Az 1, 2 és 4 példány medián átbocsátása 281,4, 292,0 és 294,7 kérés/s körüli. A zárt terhelés elméleti üteme 300 kérés/s, ebből telítési kapacitás nem számítható. Az egy magra rögzítés a CPU-hozzárendelést változtatta, a teljes gép keretét nem.
