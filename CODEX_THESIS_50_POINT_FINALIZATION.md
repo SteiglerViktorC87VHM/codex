@@ -23,3 +23,7 @@ FK-02 és NFK-12. Aktív EasyPost-telepítés és a tényleges bolt jogosultság
 ## AUD-194
 
 A két migráció visszagörgetése hibás alakú válasznál is leáll. A 46/44-es lint túllépés javítása után 44/44, a keret változatlan. Sikeres backend build, 14 migráció üres és 13-ról meglévő szintetikus adatokkal, sémaegyezés, 1806 egységteszt és 65 E2E ismételve, frontend 46 teszt és Next build, mindkét npm audit --omit=dev nulla találat. Az öt követelmény helyi módosításai elkészültek. Külső minősítés külön marad. A helyi mérésekhez rögzített alkalmazásfa innen változatlan.
+
+## AUD-195
+
+P1 mérőprogram. A helyi próba 10 VU mellett 312 kérésnél nem jelzett hibát, az első és ismételt oldallekérés MISS, majd HIT. A 10/50 lépcsők után 100 VU, két bolt, 60+300 s, ABC BCA CAB, új folyamat és új katalógusverzió futásonként. A teljes sorozat eredménye még nyitott.
