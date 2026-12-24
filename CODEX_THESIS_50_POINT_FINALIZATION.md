@@ -27,3 +27,7 @@ A két migráció visszagörgetése hibás alakú válasznál is leáll. A 46/44
 ## AUD-195
 
 P1 mérőprogram. A helyi próba 10 VU mellett 312 kérésnél nem jelzett hibát, az első és ismételt oldallekérés MISS, majd HIT. A 10/50 lépcsők után 100 VU, két bolt, 60+300 s, ABC BCA CAB, új folyamat és új katalógusverzió futásonként. A teljes sorozat eredménye még nyitott.
+
+## AUD-196
+
+P3 mérőprogram. A 27. fázis eredeti programja változatlan. Az új változat saját adatbázist igényel, külön írja a HTTP- és műveleti időket, helyettesíti a külső szolgáltatásokat. A szintaktikai próbák sikeresek. Az érdemi futtatás a P1 után következik az erőforrások megosztásának elkerülésére.
