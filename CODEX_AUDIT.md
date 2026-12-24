@@ -485,3 +485,7 @@ NFK-13. A foglalás a szolgáltatóhoz kötött. Második helyi adapterrel az eg
 ## AUD-193
 
 FK-02 és NFK-12. Aktív EasyPost-telepítés és a tényleges bolt jogosultsága kell. Öt másodperces megszakítás, nincs automatikus ismétlés vagy külső válasz továbbítása. 109 célzott és 1806 egységteszt sikeres, köztük tíz egyidejű elakadás melletti független olvasás szimulált idővel. Külső összeköttetés, feladás, pénzügyi eredmény nem igazolt. A két új migráció statikus ellenőrzését még javítani kell.
+
+## AUD-194
+
+A két migráció visszagörgetése hibás alakú válasznál is leáll. A 46/44-es lint túllépés javítása után 44/44, a keret változatlan. Sikeres backend build, 14 migráció üres és 13-ról meglévő szintetikus adatokkal, sémaegyezés, 1806 egységteszt és 65 E2E ismételve, frontend 46 teszt és Next build, mindkét npm audit --omit=dev nulla találat. Az öt követelmény helyi módosításai elkészültek. Külső minősítés külön marad. A helyi mérésekhez rögzített alkalmazásfa innen változatlan.
