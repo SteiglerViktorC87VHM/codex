@@ -597,3 +597,7 @@ A készletfoglalás a tranzakcióhoz tartozó adattáron olvassa a beállítást
 ## AUD-221
 
 8df822cf51ab91527ce3e28fa4903d779cf13b3b. A javítás után kilenc sikeres ellenpróba, 450 kísérletből 9 nyertes, 441 készlethiány miatti szabályos elutasítás, nulla váratlan hiba. Korábban 363 kapcsolati timeout történt. Minden próba végén 53 rendelés, 53 kulcs, 53 tétel, egy kuponhasználat, nulla maradt foglalás. A többi mérésben nem használt foglalási ágat külön újramértük.
+
+## AUD-222
+
+A 8df822c helyi buildjén 50, 200, 500 és 1000 blokkot, továbbá 4,51 MB-os PNG-t vizsgáltunk Chromium alatt. Mind a 15 ciklusban 0 px volt a mért pozícióhiba. A képes mentés maximuma 2256 ms. Az egy munkameneten belüli ciklusokból nem becsülhető böngészők közötti megbízhatóság.
