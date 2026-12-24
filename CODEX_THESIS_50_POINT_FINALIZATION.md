@@ -87,3 +87,7 @@ Az 1000 B lépcső 5168 ms mintáján 10 foglalt kapcsolat és 754 várakozó mi
 ## AUD-210
 
 Az A és a C mód 500 kliensnél 1,86 és 1,92 magot használt, ezért nem nőtt tovább a terhelés. A B az 1000 fős bemelegítéskor állt meg. A legutolsó elfogadott lépcsőn 30 + 300 s ellenőrzés következhet. A hibás 500 A kapu negatív tesztje megakadályozta az indítást.
+
+## AUD-211
+
+Folytatás a fbebddf8c4cd67bd3534e10a2797cd96c9d5516b változatról. A 21 előző commit és 207 fájl lenyomata egyezett. A gép újraindult, a korábbi adatok megmaradtak. A tartalék hitelesítési védelem Redis-hibánál 503-at adott. Együttes kiesésnél a pénztár 500-at jelzett, azonos kulccsal két 201-es ismétlés után egy rendelés és egy levonás maradt. Az ötven kártyás foglalásból egy nyert, 41 kapcsolati timeout történt, nyolc üzleti elutasítás. A hideg párhuzamos próba hét MISS miatt sikertelen, az eredeti elvárás egy. A további vizsgálat ezeket megőrzi.
