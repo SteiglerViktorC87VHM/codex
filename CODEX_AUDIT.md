@@ -605,3 +605,7 @@ A 8df822c helyi buildjén 50, 200, 500 és 1000 blokkot, továbbá 4,51 MB-os PN
 ## AUD-223
 
 A hosztolt útmutató elkülöníti a helyi P1 és a javított alkalmazás telepítési azonosítóját. A minta minden engedélye kikapcsolt, a konfigurációs teszt sikeres. Külső futás nem történt.
+
+## AUD-224
+
+A nyers adatokból külön könyvtárban újraszámolt CSV- és JSON-táblák bájtra egyeznek, a PNG-ábrák lenyomata egyezik. A confirm500B a CPU és három túl hosszú sor miatt, a confirm250B a p95, CPU és 21 hosszú sor miatt sem fogadható el. A mérőprogram három Node-próbája és a stressz negatív regressziója sikeres. A 8df822c Verify sikeres. A WebKit két kezdeti hibája után mindkét eset ugyanazon kódon sikerült, a hiba oka nyitott.
