@@ -57,3 +57,29 @@ describe('successful session requires durable login audit', () => {
     },
   );
 });
+
+it('avoids forwarding public IP by default and discards raw user agent', async () => {
+  const original = process.env.LOGIN_GEO_LOOKUP;
+  delete process.env.LOGIN_GEO_LOOKUP;
+  const create = jest.fn();
+  const svc = new LoginAuditService({
+    create,
+    save: jest.fn(),
+  } as unknown as Repository<LoginAuditLog>);
+  const resolve = jest.spyOn(svc, 'resolveGeoLocation');
+  try {
+    await svc.recordLoginAttempt({
+      req: {
+        ip: '192.0.2.1',
+        headers: { 'user-agent': 'Mozilla/5.0 private' },
+      },
+      success: true,
+    });
+    expect(resolve).not.toHaveBeenCalled();
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ userAgent: null }),
+    );
+  } finally {
+    if (original !== undefined) process.env.LOGIN_GEO_LOOKUP = original;
+  }
+});

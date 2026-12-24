@@ -5,7 +5,11 @@ import { webhookAuditPayload } from '../modules/webhook-event/webhook-audit';
 import source from './migration-data-source';
 
 type Counts = { pluginAudit: number; webhook: number };
-type Row = { id: string; contents: Record<string, unknown> };
+type Row = {
+  id: string;
+  entityType: string;
+  contents: Record<string, unknown>;
+};
 
 async function scan(
   manager: EntityManager,
@@ -14,20 +18,20 @@ async function scan(
 ): Promise<number> {
   const audit = table === 'audit_logs';
   const column = audit ? 'metadata' : 'payload';
-  const selector = audit ? `AND upper("entityType") = 'INSTALLED_PLUGIN'` : '';
+  const kind = audit ? '"entityType"' : "''";
   let cursor: string | null = null;
   let changed = 0;
   while (true) {
     const rows: Row[] = await manager.query(
-      `SELECT id, ${column} AS contents FROM ${table}
-       WHERE ($1::uuid IS NULL OR id > $1) ${selector}
+      `SELECT id, ${kind} AS "entityType", ${column} AS contents FROM ${table}
+       WHERE ($1::uuid IS NULL OR id > $1)
        ORDER BY id LIMIT 500`,
       [cursor],
     );
     if (rows.length === 0) return changed;
     for (const row of rows) {
       const replacement = audit
-        ? auditMetadata('INSTALLED_PLUGIN', row.contents)
+        ? auditMetadata(row.entityType, row.contents)
         : webhookAuditPayload(row.contents);
       if (isDeepStrictEqual(row.contents, replacement)) continue;
       changed += 1;

@@ -156,7 +156,10 @@ export class LoginAuditService {
           ? params.req.headers['user-agent']
           : null;
       const deviceSummary = this.summarizeUserAgent(userAgent);
-      const geo = await this.resolveGeoLocation(ipAddress);
+      const geo =
+        process.env.LOGIN_GEO_LOOKUP === 'true'
+          ? await this.resolveGeoLocation(ipAddress)
+          : { country: null, region: null, city: null };
 
       const entry = this.loginAuditRepo.create({
         userId: params.user?.id ?? null,
@@ -185,7 +188,7 @@ export class LoginAuditService {
         region: geo.region,
         city: geo.city,
         deviceSummary,
-        userAgent,
+        userAgent: null,
       });
 
       await this.loginAuditRepo.save(entry);
@@ -249,6 +252,6 @@ export class LoginAuditService {
       );
     }
 
-    return await qb.getMany();
+    return (await qb.getMany()).map((row) => ({ ...row, userAgent: null }));
   }
 }

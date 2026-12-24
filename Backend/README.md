@@ -238,3 +238,7 @@ Sikeres jelszavas vagy külső bejelentkezés munkamenete naplóhiba esetén nem
     psql -v ON_ERROR_STOP=1 -f src/database/replay-audits.sql
 
 Egy tranzakció legfeljebb 500 sort vesz át. Ismételd nulla függő sorig. A közös eseményazonosító kiszűri az ismétlést. A függő táblára ugyanazokat a hozzáférési és adatmegőrzési korlátokat alkalmazd, mint az audit_logs táblára. Teljes adatbázis-kiesés vagy a külön mentés előtti folyamatleállás esetén ez nem biztosít atomosságot. A migráció visszavonása előtt az összes függő sort át kell venni.
+
+### Naplóadatok minimalizálása
+
+A LOGIN_GEO_LOOKUP csak kifejezett true értékkel engedélyezi a külső IP-helymeghatározást. Ehhez külön adatkezelési döntés szükséges. A nyers User-Agent helyett az eszköz összefoglalója marad. A történeti maszkolás pluginAudit mezője a parancssori kompatibilitás miatt megtartotta nevét, de már minden audit_logs típus módosítandó sorait számolja. Futtatás előtt rendezd a függő auditokat. A mezőalapú maszkolás nem azonosít minden szabad szövegben szereplő személyes adatot. A szerepkörhöz kötött biztonsági naplóban használt azonosítókhoz, IP-címhez és bejelentkezési adatokhoz külön megőrzési döntés kell.

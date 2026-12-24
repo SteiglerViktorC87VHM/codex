@@ -473,3 +473,7 @@ Az új függőségvizsgálat a Recharts által használt es-toolkit 1.52.0 verzi
 ## AUD-190
 
 FK-07. Az AU1 belépés naplóhiba esetén 503-at ad, a kontroll sikeres. A külön mentett üzleti esemény tartalék táblába kerülhet, az AU12 kettős helyreállítás után egy rekordot igazolt. A 13. migráció üres és frissített adatbázison, a build, 21 célzott teszt és AU1–AU12 sikeres. Az adatbázissal együtt kieső tartalék és a külön írás előtti leállás határ marad. Következik az adatminimalizálás.
+
+## AUD-191
+
+NFK-14. Külső helymeghatározás csak külön engedéllyel, nyers böngészőazonosító nélkül. Beágyazott titkok és rendelési személyes mezők maszkolása beíráskor, visszaolvasáskor és a történeti eszközben. Build, 132 próba és a három szintetikus rekord előnézete, hibás darabszám miatti visszagörgetése, maszkolása és ismételt ellenőrzése sikeres. Valós mentések és megőrzési szabályok vizsgálata külön szükséges. Következik a szolgáltatói szerződés.
