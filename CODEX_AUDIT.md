@@ -577,3 +577,7 @@ A második gépidőszak 10, 50 és 100 klienses kalibrációi közül kizáróla
 ## AUD-216
 
 A 6, 10 és 16 kapcsolatos, háromszor ismételt 50 klienses A-próba mediánja 109,2, 112,2 és 107,9 kérés/s. A csúcsban várakozók száma 44, 40 és 34. A 16-os készlet nem hozott következetes gyorsulást. A tízes alapérték változatlan. Az új időszakban a 100 A 1,70082 maggal a küszöb fölött volt, ezért csak az 50 A, 100 B és 100 C ellenőrizhető elsőként öt percig.
+
+## AUD-217
+
+Második időszak, közös gép. Ötperces elfogadott stabil szakaszok A 50 VU 120,15 kérés/s, B 100 VU 193,56 kérés/s, C 100 VU 211,11 kérés/s. Az első rövid C 250 mérésbe fájlellenőrzés esett. Külön megőrizve. Elkülönítve a p95 maximum 870,58 ms, 1,857 mag miatt nincs továbblépés. Az eredmény lépcsőnkénti becslés. Az 1000 B első időszaki megállítása továbbra is érvényes.
