@@ -533,3 +533,7 @@ A stresszlépcső előtt a három P1 futás, utána az előző szint a döntés 
 ## AUD-205
 
 Külön, mérésen kívüli profilozás. A PostgreSQL a tesztbolt valódi API-hívásai során kiadott SELECT utasítások terveit írásvédett tranzakcióban adja vissza. A program nem ment kéréshitelesítést. Az újraszerializálási részpróba nem azonos a szerver teljes idejével. Szintaxis ellenőrizve.
+
+## AUD-206
+
+P2. Kilenc 50 klienses mérés stabil szakaszában összesen 20 250 kérés és 1692 elvárt, idegen bolti 403, váratlan hiba nélkül. A szűrt listák, lapozás, kategória, értékelés, nyilvános lapok és bolti tartalom tesztje a szintetikus névjelölőket is ellenőrizte.
