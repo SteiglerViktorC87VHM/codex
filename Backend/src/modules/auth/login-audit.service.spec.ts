@@ -42,3 +42,18 @@ describe('LoginAuditService geolocation responses', () => {
     });
   });
 });
+
+describe('successful session requires durable login audit', () => {
+  it.each([undefined, { action: 'login' as const, provider: 'google' }])(
+    'blocks session issuance on database failure (%j)',
+    async (external) => {
+      const service = new LoginAuditService({
+        create: jest.fn(),
+        save: jest.fn().mockRejectedValue(new Error('db')),
+      } as unknown as Repository<LoginAuditLog>);
+      await expect(
+        service.recordLoginAttempt({ req: {}, success: true, external }),
+      ).rejects.toMatchObject({ status: 503 });
+    },
+  );
+});

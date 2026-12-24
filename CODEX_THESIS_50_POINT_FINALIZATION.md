@@ -1,0 +1,9 @@
+# A végleges mérés munkanaplója
+
+Kiindulás 548057c5f0f04fa863cd20e9e7e98859e153dcfb, codex/audit-phase-3. A hivatkozott napló nem szerepelt az ellenőrzött ágban, itt indul a követés. A 27. fázis és az e270e627 történeti adatai külön maradnak.
+
+A kapacitásmérés feltétele az FK-02, FK-07, NFK-12, NFK-13, NFK-14 helyi implementációs ellenőrzése és a teljes regresszió. A külső igazolások nem helyettesíthetők szimulációval. Az izolált helyi próbákhoz nincs szükség szolgáltatói kulcsra. Aktív hosztolt cél, költségkeret és terhelési engedély hiányában hosztolt terhelés nem indul.
+
+## AUD-190
+
+FK-07. Az AU1 belépés naplóhiba esetén 503-at ad, a kontroll sikeres. A külön mentett üzleti esemény tartalék táblába kerülhet, az AU12 kettős helyreállítás után egy rekordot igazolt. A 13. migráció üres és frissített adatbázison, a build, 21 célzott teszt és AU1–AU12 sikeres. Az adatbázissal együtt kieső tartalék és a külön írás előtti leállás határ marad. Következik az adatminimalizálás.

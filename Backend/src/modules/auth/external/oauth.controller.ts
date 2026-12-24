@@ -103,7 +103,7 @@ export class OAuthController {
     provider: string,
   ) {
     const session = await this.auth.login(user);
-    void this.audit.recordLoginAttempt({
+    await this.audit.recordLoginAttempt({
       req,
       user,
       success: true,

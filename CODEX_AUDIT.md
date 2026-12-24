@@ -469,3 +469,7 @@ A GHSA-rfgr-cjwv-66j6 jelzéshez tartozó közvetett semver függőség 7.7.4 he
 ## AUD-189
 
 Az új függőségvizsgálat a Recharts által használt es-toolkit 1.52.0 verzióra magas kockázatú GHSA-mc5p-3gj7-h877 találatot adott. Csak a zárolt példány frissült 1.54.0-ra. A futásidejű npm audit tiszta, 46 próba és a build sikeres. Chromium alatt egy szintetikus 7900 Ft-os rendelés napja és kategóriája mindkét diagramon a megfelelő tengelyen jelent meg.
+
+## AUD-190
+
+FK-07. Az AU1 belépés naplóhiba esetén 503-at ad, a kontroll sikeres. A külön mentett üzleti esemény tartalék táblába kerülhet, az AU12 kettős helyreállítás után egy rekordot igazolt. A 13. migráció üres és frissített adatbázison, a build, 21 célzott teszt és AU1–AU12 sikeres. Az adatbázissal együtt kieső tartalék és a külön írás előtti leállás határ marad. Következik az adatminimalizálás.

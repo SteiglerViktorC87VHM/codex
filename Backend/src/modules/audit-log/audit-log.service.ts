@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   Injectable,
   ForbiddenException,
@@ -77,7 +78,30 @@ export class AuditLogService {
         ipAddress: input.ipAddress ?? null,
       });
 
-      await repo.save(entry);
+      entry.id = randomUUID();
+      try {
+        await repo.save(entry);
+      } catch (error) {
+        if (requiredTx) throw error;
+        // An ambiguous commit can be replayed safely with the same event id.
+        await repo.query(
+          `INSERT INTO audit_pending
+          (id, "actorUserId", "actorRole", "storeId", action, "entityType", "entityId", metadata, "ipAddress")
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (id) DO NOTHING`,
+          [
+            entry.id,
+            entry.actorUserId,
+            entry.actorRole,
+            entry.storeId,
+            entry.action,
+            entry.entityType,
+            entry.entityId,
+            entry.metadata,
+            entry.ipAddress,
+          ],
+        );
+        console.warn('Az auditnapló helyreállításra vár.');
+      }
     } catch {
       if (requiredTx)
         throw new ServiceUnavailableException(

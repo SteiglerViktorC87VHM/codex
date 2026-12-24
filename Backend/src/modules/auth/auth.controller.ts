@@ -71,7 +71,7 @@ export class AuthController {
       throw new UnauthorizedException('Sajnos rossz az email vagy a jelszó!');
     }
 
-    void this.loginAuditService.recordLoginAttempt({
+    await this.loginAuditService.recordLoginAttempt({
       req,
       attemptedEmail: user.email || email,
       user,

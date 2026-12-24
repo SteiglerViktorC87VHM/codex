@@ -230,3 +230,11 @@ A migrált adatbázison az `npm run db:prune-expired-auth` parancs megszámolja 
 A `GET /product/store/:storeId/builder-options` lapozott `id` és `name` projekciót ad. A Builder-jogot az URL boltjára ellenőrzi. Az eredeti termékkezelő `/options` a termékkezelési jogosultságot használja. A `POST /store/:id/catalog-cards?includeCategory=true` kérés a kiválasztott termékekhez a kategória nevét is visszaadja. A korábbi alapválasz és teljes terméklista továbbra is rendelkezésre áll.
 
 A 8. migráció a termékek boltonkénti névsorrendjét indexeli. A tranzakciós indexépítés a terméktábla írásaival ütközhet, ezért nagy adatbázison az alkalmazás és az adatbázis állapotához igazított karbantartási ablakban futtasd. Sikeres futás után ellenőrizd a sémát, majd a termékválasztó első és késői lapját. [Mérési eredmény](../CODEX_REMAINING_IMPROVEMENTS_AUDIT.md#aud-107--builder-és-postgresql-terméklistázás)
+
+### Audit-helyreállítás a 13. migrációtól
+
+Sikeres jelszavas vagy külső bejelentkezés munkamenete naplóhiba esetén nem adható ki. A kötelező tranzakciós események hibája továbbra is visszagörgetést okoz. A külön mentett üzleti események elsődleges írási hibájakor az audit_pending tábla őrzi az eseményt. Felügyeld a SELECT count(*) FROM audit_pending eredményét és a hibajelzéseket. Az elsődleges hiba javítása után az üzemeltető a Backend könyvtárban, a megfelelő adatbázisra állított psql klienssel futtathatja a következő parancsot.
+
+    psql -v ON_ERROR_STOP=1 -f src/database/replay-audits.sql
+
+Egy tranzakció legfeljebb 500 sort vesz át. Ismételd nulla függő sorig. A közös eseményazonosító kiszűri az ismétlést. A függő táblára ugyanazokat a hozzáférési és adatmegőrzési korlátokat alkalmazd, mint az audit_logs táblára. Teljes adatbázis-kiesés vagy a külön mentés előtti folyamatleállás esetén ez nem biztosít atomosságot. A migráció visszavonása előtt az összes függő sort át kell venni.

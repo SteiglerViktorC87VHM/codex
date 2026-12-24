@@ -20,6 +20,7 @@ describe('AuditLogService', () => {
     entityType: 'order',
   };
   const logRepo = {
+    query: jest.fn(),
     create: jest.fn(),
     save: jest.fn(),
     createQueryBuilder: jest.fn(),
@@ -108,9 +109,15 @@ describe('AuditLogService', () => {
       metadata,
       ipAddress: '192.0.2.1',
     };
-    expect(logRepo.create).toHaveBeenCalledWith(expected);
+    expect(logRepo.create).toHaveBeenCalledWith({
+      ...expected,
+      id: expect.any(String),
+    });
     expect(logRepo.save).toHaveBeenCalledTimes(1);
-    expect(logRepo.save).toHaveBeenCalledWith(expected);
+    expect(logRepo.save).toHaveBeenCalledWith({
+      ...expected,
+      id: expect.any(String),
+    });
   });
 
   it('redacts plugin configuration at ingestion and on both legacy log views', async () => {
@@ -157,6 +164,7 @@ describe('AuditLogService', () => {
     await service.record(input);
     expect(logRepo.save).toHaveBeenCalledWith({
       ...input,
+      id: expect.any(String),
       actorUserId: null,
       actorRole: null,
       storeId: null,
@@ -179,6 +187,7 @@ describe('AuditLogService', () => {
   it('UT-AUD-05: should report a persistence error under the current best-effort policy', async () => {
     const error = new Error('Audit database unavailable');
     logRepo.save.mockRejectedValue(error);
+    logRepo.query.mockRejectedValueOnce(error);
     const spy = jest
       .spyOn(console, 'error')
       .mockImplementation(() => undefined);
@@ -188,6 +197,17 @@ describe('AuditLogService', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+
+  it('retains the original event id in the recovery queue', async () => {
+    logRepo.save.mockRejectedValueOnce(new Error('insert'));
+    await service.record(input);
+    const saved = logRepo.save.mock.calls[0][0] as AuditLog;
+    expect(saved.id).toMatch(/^[a-f0-9-]{36}$/);
+    expect(logRepo.query).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO audit_pending'),
+      expect.arrayContaining([saved.id, input.action]),
+    );
   });
 
   it('propagates required audit failure through the supplied transaction only', async () => {

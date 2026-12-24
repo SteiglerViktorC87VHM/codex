@@ -1,6 +1,6 @@
 import type { Request } from 'express';
 import { isIP } from 'node:net';
-import { Injectable } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { LoginAuditLog } from './entities/login-audit-log.entity';
@@ -191,6 +191,14 @@ export class LoginAuditService {
       await this.loginAuditRepo.save(entry);
     } catch {
       console.error('A bejelentkezési auditnapló mentése sikertelen.');
+      if (
+        params.success &&
+        (!params.external || params.external.action === 'login')
+      ) {
+        throw new ServiceUnavailableException(
+          'A sikeres belépés nem naplózható.',
+        );
+      }
     }
   }
 
