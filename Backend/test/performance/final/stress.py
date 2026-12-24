@@ -6,6 +6,9 @@ raw=Path(os.environ['OUT'])
 def check(label):
  m=json.load((raw/(label+'.json')).open())
  assert m.get('finished')
+ if m['stopped'] or any(p is None for p in m['p95']):
+  print(json.dumps(dict(label=label,stopped=m['stopped'],gates={'normal':False})),flush=True)
+  return False
  t=[json.loads(line) for line in (raw/(label+'.jsonl')).open()]
  t=t[m['warm']//5:-1]
  cores=(t[-1]['cpu']-t[0]['cpu'])/(t[-1]['ms']-t[0]['ms'])/1000

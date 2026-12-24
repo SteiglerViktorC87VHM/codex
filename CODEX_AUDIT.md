@@ -545,3 +545,7 @@ P4 nyolc feltáró mérés, két példány, Redis és LRU, 50 kliens. A stabil a
 ## AUD-208
 
 Tizenkét rövid futás, 100 kliens, azonos 1 s szünet és C mód. Az 1, 2 és 4 példány medián átbocsátása 281,4, 292,0 és 294,7 kérés/s körüli. A zárt terhelés elméleti üteme 300 kérés/s, ebből telítési kapacitás nem számítható. Az egy magra rögzítés a CPU-hozzárendelést változtatta, a teljes gép keretét nem.
+
+## AUD-209
+
+Az 1000 B lépcső 5168 ms mintáján 10 foglalt kapcsolat és 754 várakozó miatt leállt. Nem keletkezett stabil szakasz. Az összesítő először üres lista miatt hibázott. A javítás ezt sikertelen kapunak tekinti, továbblépést nem enged. A hibás naplót megőriztem. A leállási feltételek változatlanok, a negatív regressziós próbák sikeresek.
