@@ -71,6 +71,15 @@ export class InstalledPluginController {
     return this.installedPluginService.findOne(id, req.user);
   }
 
+  @Post(':id/check-shipping')
+  @Header('Cache-Control', 'no-store')
+  checkShipping(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Request() req: { user: StoreActor },
+  ) {
+    return this.installedPluginService.checkShipping(id, req.user);
+  }
+
   @Patch(':id')
   @Header('Cache-Control', 'no-store')
   update(

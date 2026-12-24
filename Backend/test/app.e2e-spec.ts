@@ -3215,6 +3215,10 @@ describe('Store and authentication HTTP contracts', () => {
         .expect(201);
       const { id } = created.body as { id: string };
       const runtime = app.get(InstalledPluginService);
+      const check = `/installed-plugins/${id}/check-shipping`;
+      await http.post(check).expect(401);
+      await http.post(check).auth(actor(foreignOwner), bearer).expect(403);
+      await http.post(check).auth(actor(delegate), bearer).expect(400);
       const verifyStorage = async (config: unknown) => {
         const stored = (await installations.findOneByOrFail({ id })).config;
         expect(stored).toMatchObject({

@@ -1,3 +1,4 @@
+import { ShippingFactory } from '../shipping/shipping.factory';
 import {
   Injectable,
   NotFoundException,
@@ -489,6 +490,23 @@ export class InstalledPluginService {
     return installed.filter(
       (ip) => ip.plugin && ip.plugin.is_active && !ip.plugin.is_archived,
     );
+  }
+
+  async checkShipping(id: string, user: PluginActor) {
+    const row = await this.getAuthorizedInstallation(id, user);
+    if (
+      !row.enabled ||
+      !row.plugin?.is_active ||
+      row.plugin.is_archived ||
+      row.plugin.category !== 'shipping' ||
+      row.plugin.identifier !== 'easypost-shipping'
+    )
+      throw new BadRequestException('Nincs aktív EasyPost-telepítés.');
+    const config = this.runtimeView(row).config;
+    await ShippingFactory.getProvider('EASYPOST').verifyConfiguration(
+      config?.apiKey,
+    );
+    return { verified: true };
   }
 
   // 4. Egy konkrét telepítés adatai

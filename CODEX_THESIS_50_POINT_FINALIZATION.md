@@ -15,3 +15,7 @@ NFK-14. Külső helymeghatározás csak külön engedéllyel, nyers böngészőa
 ## AUD-192
 
 NFK-13. A foglalás a szolgáltatóhoz kötött. Második helyi adapterrel az egyeztetés, téves összeg és rendelés, szolgáltatócsere, időtúllépés és ismételt esemény vizsgált. Az első negatív teszt 409-et várt a helyes 400 helyett, javítva. 501/501 célzott teszt, build és migráció rendben. Új nyilvános belépéshez továbbra is aláírás-ellenőrzés kell.
+
+## AUD-193
+
+FK-02 és NFK-12. Aktív EasyPost-telepítés és a tényleges bolt jogosultsága kell. Öt másodperces megszakítás, nincs automatikus ismétlés vagy külső válasz továbbítása. 109 célzott és 1806 egységteszt sikeres, köztük tíz egyidejű elakadás melletti független olvasás szimulált idővel. Külső összeköttetés, feladás, pénzügyi eredmény nem igazolt. A két új migráció statikus ellenőrzését még javítani kell.

@@ -97,6 +97,88 @@ describe('InstalledPluginService', () => {
     service = module.get(InstalledPluginService);
   });
 
+  describe('shipping credentials', () => {
+    const row = installation({
+      plugin: {
+        ...plugin,
+        category: 'shipping',
+        identifier: 'easypost-shipping',
+      },
+      config: { apiKey: 'local_fixture_only' },
+    });
+    beforeEach(() => {
+      repo.findOne.mockResolvedValue(row);
+      jest
+        .spyOn(global, 'fetch')
+        .mockResolvedValue(
+          Response.json({ trackers: [{ private: 'redacted' }] }),
+        );
+    });
+    afterEach(() => {
+      jest.restoreAllMocks();
+      jest.useRealTimers();
+    });
+    it('can only verify the active installation in the authorized store', async () => {
+      await expect(service.checkShipping(row.id, foreignUser)).rejects.toThrow(
+        ForbiddenException,
+      );
+      repo.findOne.mockResolvedValueOnce({ ...row, enabled: false });
+      await expect(service.checkShipping(row.id, user)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(fetch).not.toHaveBeenCalled();
+      await expect(service.checkShipping(row.id, user)).resolves.toEqual({
+        verified: true,
+      });
+      expect(fetch).toHaveBeenCalledWith(
+        'https://api.easypost.com/v2/trackers?page_size=1',
+        expect.objectContaining({ redirect: 'error' }),
+      );
+    });
+    it.each([401, 429, 503, 200])(
+      'fails closed on HTTP %i with invalid evidence',
+      async (status) => {
+        jest
+          .mocked(fetch)
+          .mockResolvedValueOnce(
+            Response.json({ error: 'sensitive' }, { status }),
+          );
+        await expect(service.checkShipping(row.id, user)).rejects.toMatchObject(
+          { status: 503, message: 'A szállítási kapcsolat nem igazolható.' },
+        );
+        expect(fetch).toHaveBeenCalledTimes(1);
+      },
+    );
+    it('bounds concurrent stalls without blocking independent management reads', async () => {
+      jest.useFakeTimers();
+      jest
+        .mocked(fetch)
+        .mockImplementation(
+          (_url, opts) =>
+            new Promise((_r, reject) =>
+              opts?.signal?.addEventListener('abort', () =>
+                reject(new Error('private')),
+              ),
+            ),
+        );
+      const pending = Promise.allSettled(
+        Array.from({ length: 10 }, () => service.checkShipping(row.id, user)),
+      );
+      await jest.advanceTimersByTimeAsync(1);
+      expect(fetch).toHaveBeenCalledTimes(10);
+      await expect(service.findOne(row.id, user)).resolves.toMatchObject({
+        id: row.id,
+      });
+      await jest.advanceTimersByTimeAsync(4999);
+      for (const value of await pending)
+        expect(value).toMatchObject({
+          status: 'rejected',
+          reason: { status: 503 },
+        });
+      expect(fetch).toHaveBeenCalledTimes(10);
+      expect(repo.save).not.toHaveBeenCalled();
+    });
+  });
   it('UT-PLG-01: installs a plugin and records the installation', async () => {
     const result = await service.create(dto, user);
     expect(repo.findOne).toHaveBeenCalledWith({
