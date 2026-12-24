@@ -14,7 +14,7 @@ for (const key of ['DATABASE_URL', 'REDIS_URL', 'DATABASE_MIGRATION_URL'])
   assert.equal(process.env[key], undefined);
 assert.equal(process.env.STRIPE_SECRET_KEY, 'sk_test_local_placeholder');
 
-assert.equal(process.env.DATABASE_NAME, 'codex_phase15v26perf');
+assert.match(process.env.DATABASE_NAME, /^codex_phase15v26(?:r[0-9]+)?perf$/);
 assert.equal(process.env.REDIS_PORT, '26429');
 async function run() {
   let mode = 'normal';
@@ -271,6 +271,9 @@ async function run() {
         checkout(1).catch(() => ({ status: 0 })),
       ]);
       assert.equal(both.status, 503);
+      assert.equal(interrupted.status, 503);
+      assert.equal(interrupted.body.code, 'DEPENDENCY_UNAVAILABLE');
+      assert.deepEqual(Object.keys(interrupted.body).sort(), ['code', 'message', 'statusCode']);
       switchProxy('normal');
       await redis.sendCommand(['CLIENT', 'UNPAUSE']);
       const afterBoth = await Promise.all([waitReady(0), waitReady(1)]);
@@ -322,6 +325,7 @@ async function run() {
           afterBoth,
           business,
           interrupted: interrupted.status,
+          interruptedCode: interrupted.body.code,
           retry: retry.status,
           repeated: repeat.status,
           liveStatuses,

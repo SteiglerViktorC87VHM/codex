@@ -613,3 +613,7 @@ A nyers adatokból külön könyvtárban újraszámolt CSV- és JSON-táblák b�
 ## AUD-225
 
 Helyi zárás. A 25 elfogadási feltétel változatlan. Az NFK-13 és NFK-14 a vizsgált határokon teljesült, az FK-02, FK-07 és NFK-12 részleges. A 83 oldalas kiadás 92 jegyzékbejegyzése, 39 forrása és a követelménymátrix egyezik. A 385 mérési és ellenőrzési lenyomat ellenőrizve. A személyes dokumentumok a külön átadott csomagban maradnak. Hosztolt próbához a program és az útmutató elkészült, a külső eredmény, a hiteles iratok, hét forrás és a natív Word-ellenőrzés nyitott.
+
+## AUD-226
+
+Az e797e1e mentés 1414 fájlját újra kibontva is ellenőriztem. NFK-12. Az ismert kapcsolatszakadásokat az API szabályozott 503-as válaszra képezi, az alkalmazáshibák és a 4xx válaszok változatlanok. A két függőség együttes hibájánál 503, két ismétlés után egyetlen rendelés maradt. 1816 egységteszt, 65 HTTP-próba, 46 klienspróba, build és lintkeret sikeres. A korábbi WebKit-hiba a lezáró commiton is visszatért, célzott vizsgálata következik.

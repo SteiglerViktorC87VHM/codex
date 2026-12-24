@@ -1,3 +1,4 @@
+import { DependencyErrorFilter } from './dependency-error.filter';
 import { NestFactory } from '@nestjs/core';
 import type { IncomingMessage } from 'node:http';
 import { randomUUID } from 'node:crypto';
@@ -17,6 +18,7 @@ async function bootstrap() {
     rawBody: true, // Stripe verifies the original webhook body.
   });
 
+  app.useGlobalFilters(new DependencyErrorFilter(app.getHttpAdapter()));
   app.enableShutdownHooks(['SIGINT', 'SIGTERM']);
   if (trustedProxyHops > 0) app.set('trust proxy', trustedProxyHops);
   app.disable('x-powered-by');
