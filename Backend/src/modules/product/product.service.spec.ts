@@ -226,6 +226,7 @@ describe('ProductService - stock management', () => {
       sessionId,
     );
 
+    expect(settingsMock.getSettings).toHaveBeenCalledWith(entityManager);
     const expectedReservation = {
       product,
       quantity: 2,

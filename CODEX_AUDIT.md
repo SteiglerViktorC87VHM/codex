@@ -589,3 +589,7 @@ Párhuzamos ismétlésben 12 kérésből egy MISS és 11 HIT, 3,2 s után HIT, t
 ## AUD-219
 
 Ötven egyidejű kártyás foglalás egyetlen darabra, három ismétlés minden méretnél. Egy nyertes mellett 6 kapcsolattal 45, 10 kapcsolattal 41, 16 kapcsolattal 35 kapcsolatfelvételi időtúllépés volt mindhárom körben. A termék zárolása után a globális beállításlekérdezés második kapcsolatot kért. Az alkalmazáskód ebben a mérésben a dff2fd7 fordítása. A naplóban szereplő HEAD eltérései a mérési jegyzőkönyvek mentései.
+
+## AUD-220
+
+A készletfoglalás a tranzakcióhoz tartozó adattáron olvassa a beállítást. Hiányzó sor létrehozása is ugyanitt történik, a tranzakción kívüli lekérdezés változatlan. Az időtartam, a sorzár és a készletszabály maradt. Build és séma rendben, 1809 egységteszt és 65 E2E sikeres, a statikus keret teljesült. A javítás az élő foglalási ágat érinti, a P1–P4 olvasási és a közvetlenül szimulált fizetésindítási méréseket nem írjuk át az új verzióra.

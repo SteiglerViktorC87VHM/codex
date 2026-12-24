@@ -5,7 +5,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import type { Cache } from 'cache-manager';
 import { CatalogCache } from '../catalog-cache';
@@ -20,17 +20,21 @@ export class SystemSettingsService {
     @Optional() private readonly catalogCache?: CatalogCache,
   ) {}
 
-  async getSettings(): Promise<SystemSetting> {
-    let settings = await this.settingsRepository.findOne({ where: { id: 1 } });
+  async getSettings(manager?: EntityManager): Promise<SystemSetting> {
+    // A row-lock holder must not wait on another checkout from the same pool.
+    const repository = manager
+      ? manager.getRepository(SystemSetting)
+      : this.settingsRepository;
+    let settings = await repository.findOne({ where: { id: 1 } });
 
     if (!settings) {
-      await this.settingsRepository
+      await repository
         .createQueryBuilder()
         .insert()
         .values({ id: 1 })
         .orIgnore()
         .execute();
-      settings = await this.settingsRepository.findOneByOrFail({ id: 1 });
+      settings = await repository.findOneByOrFail({ id: 1 });
     }
 
     return settings;

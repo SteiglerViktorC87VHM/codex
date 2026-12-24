@@ -203,7 +203,7 @@ export class ProductService {
         else await send();
       }
     } else if (!isCash && sessionId) {
-      const settings = await this.systemSettingsService.getSettings();
+      const settings = await this.systemSettingsService.getSettings(manager);
       const reservationMinutes = settings.cart_reservation_minutes || 15;
 
       const expirationDate = new Date();
