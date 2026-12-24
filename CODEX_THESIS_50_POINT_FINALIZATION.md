@@ -135,3 +135,7 @@ A készletfoglalás a tranzakcióhoz tartozó adattáron olvassa a beállítást
 ## AUD-222
 
 A 8df822c helyi buildjén 50, 200, 500 és 1000 blokkot, továbbá 4,51 MB-os PNG-t vizsgáltunk Chromium alatt. Mind a 15 ciklusban 0 px volt a mért pozícióhiba. A képes mentés maximuma 2256 ms. Az egy munkameneten belüli ciklusokból nem becsülhető böngészők közötti megbízhatóság.
+
+## AUD-223
+
+A hosztolt útmutató elkülöníti a helyi P1 és a javított alkalmazás telepítési azonosítóját. A minta minden engedélye kikapcsolt, a konfigurációs teszt sikeres. Külső futás nem történt.
