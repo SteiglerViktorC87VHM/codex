@@ -609,3 +609,7 @@ A hosztolt útmutató elkülöníti a helyi P1 és a javított alkalmazás telep
 ## AUD-224
 
 A nyers adatokból külön könyvtárban újraszámolt CSV- és JSON-táblák bájtra egyeznek, a PNG-ábrák lenyomata egyezik. A confirm500B a CPU és három túl hosszú sor miatt, a confirm250B a p95, CPU és 21 hosszú sor miatt sem fogadható el. A mérőprogram három Node-próbája és a stressz negatív regressziója sikeres. A 8df822c Verify sikeres. A WebKit két kezdeti hibája után mindkét eset ugyanazon kódon sikerült, a hiba oka nyitott.
+
+## AUD-225
+
+Helyi zárás. A 25 elfogadási feltétel változatlan. Az NFK-13 és NFK-14 a vizsgált határokon teljesült, az FK-02, FK-07 és NFK-12 részleges. A 83 oldalas kiadás 92 jegyzékbejegyzése, 39 forrása és a követelménymátrix egyezik. A 385 mérési és ellenőrzési lenyomat ellenőrizve. A személyes dokumentumok a külön átadott csomagban maradnak. Hosztolt próbához a program és az útmutató elkészült, a külső eredmény, a hiteles iratok, hét forrás és a natív Word-ellenőrzés nyitott.
