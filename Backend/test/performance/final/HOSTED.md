@@ -1,6 +1,6 @@
 # Hosztolt próba elkülönített tesztpéldányon
 
-A mintafájlban a javított alkalmazás (8df822cf51ab91527ce3e28fa4903d779cf13b3b) szerepel. A helyi P1 közvetlen összehasonlításához külön sorozatban a dff2fd78985fd3778a68e4e2ad11011125c5a008 változatot telepítsd és add meg. Eltérő változatok mintáit külön értékeld.
+A mintafájlban a javított alkalmazás (d3ee7e0612376ee8390c3a761d88ffbdc3a5d8e7) szerepel. A helyi P1 közvetlen összehasonlításához külön sorozatban a dff2fd78985fd3778a68e4e2ad11011125c5a008 változatot telepítsd és add meg. Eltérő változatok mintáit külön értékeld.
 
 Ez a futtató a P1 olvasásait méri. A felhőben a többi profil helyi programját ne irányítsd át éles címre. A költség pénzügyi korlátját a szolgáltatónál kell beállítani. A kliens az indított kérések számát és a beérkezett választesteket korlátozza. A már folyamatban lévő kérések befejeződhetnek.
 
@@ -35,3 +35,13 @@ A harmadik lépésben a két fiók létrehozása után az üres tesztboltok és 
 ```bash
 PGAPPNAME=approved-synthetic-fixture psql -X -v alfa=alfa@example.test -v beta=beta@example.test -f hosted-seed.sql
 ```
+
+## Kiadás és lezárás
+
+A mintában a d3ee7e0 alkalmazásverzió szerepel, 15 migrációval. A tesztadatok betöltése előtt a kiszolgáló telepítési naplójából ellenőrizd a kódazonosítót és a sikeres sémaellenőrzést. A minta tiltott alapállapotú. A tesztfiókoknál csak rövid élettartamú tokent használj. Az első próba előtt a Backend/test/performance/final könyvtárban futtasd a helyi ellenőrzést.
+
+```bash
+node --test hosted.spec.cjs
+```
+
+A 100-as mérésnél a 300 másodperces stabil időszak előtt külön 60 másodperc a bemelegítés. A rövidebb lépcsők nem igazolnak ötperces kapacitást. A többpéldányos összevetéshez csak az API példányszámát változtasd, a terheléselosztó mögött egy, kettő és négy példánnyal, azonos teljes adatbázis-kapcsolati keret mellett. Ha bármelyik sorozatnál elfogy a tartalék, ne lépj tovább. A leállítás után érvénytelenítsd a próbafiókok tokenjeit, kapcsold le a tesztpéldányokat, ellenőrizd az utolsó költségkimutatást és a naplók titokmentességét. Kizárólag tisztított mérési adatokat archiválj.

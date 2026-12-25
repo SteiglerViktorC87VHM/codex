@@ -167,3 +167,7 @@ FK-07. Az üzleti változás és a szűrt esemény azonos tranzakcióban tartós
 ## AUD-230
 
 FK-02 és NFK-12. A nyomkövetés a bolt, telepítés és rendelés ellenőrzése után indul. A 15. migráció tartósan rögzíti a kísérletet, bizonytalan kimenetnél csak azonosító szerinti egyeztetés engedett. A Stripe Connect időkorlátja 15 másodperc, automatikus ismétlés nélkül. 194 célzott teszt és a PostgreSQL-alapú HTTP-próba, majd 1840 egységteszt, 66 HTTP-próba és 46 kliensoldali teszt, fordítások, séma és lintkeret sikeres. A szolgáltatói válasz helyettesített, a tényleges feladás és az elszámolás nincs igazolva.
+
+## AUD-231
+
+A d3ee7e0 CI a tesztben névtérként importált Stripe típusánál megállt. A teszt közvetlenül a példányt vizsgálja, mindkét határérték változatlan. A teljes típusellenőrzés mindkét oldalon, 85 célzott teszt, 1840 egységteszt, 66 HTTP-próba, 46 felületi teszt, séma, lintkeret és fordítás sikeres. A hosztolt minta a mért d3ee7e0 kiadáshoz kötött, az alapbeállítás megtagadja az indítást. A 15 794 új stabil P3-mintában nulla váratlan válasz mellett mindhárom p95 nagyobb lett. Az FK-07 lezárható, FK-02 és NFK-12 külső igazolásig részleges. 23 teljes, 2 részleges követelmény.

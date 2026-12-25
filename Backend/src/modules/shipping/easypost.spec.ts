@@ -4,7 +4,6 @@ import {
 } from './providers/easypost.provider';
 import { shipmentInput } from './shipping.interface';
 import { StripeController } from '../payment/stripe.controller';
-import type Stripe from 'stripe';
 const input = { trackingCode: 'EZ1000000001', carrier: 'USPS' };
 const key = 'local_test_only';
 const adapter = new EasyPostProvider();
@@ -120,7 +119,7 @@ it('limits Stripe Connect SDK requests like payments', () => {
       {} as never,
       {} as never,
     );
-    const client = (controller as unknown as { stripe: Stripe }).stripe;
+    const client = controller['stripe'];
     expect(client.getApiField('timeout')).toBe(15000);
     expect(client.getMaxNetworkRetries()).toBe(0);
   } finally {
