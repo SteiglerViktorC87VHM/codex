@@ -617,3 +617,7 @@ Helyi zárás. A 25 elfogadási feltétel változatlan. Az NFK-13 és NFK-14 a v
 ## AUD-226
 
 Az e797e1e mentés 1414 fájlját újra kibontva is ellenőriztem. NFK-12. Az ismert kapcsolatszakadásokat az API szabályozott 503-as válaszra képezi, az alkalmazáshibák és a 4xx válaszok változatlanok. A két függőség együttes hibájánál 503, két ismétlés után egyetlen rendelés maradt. 1816 egységteszt, 65 HTTP-próba, 46 klienspróba, build és lintkeret sikeres. A korábbi WebKit-hiba a lezáró commiton is visszatért, célzott vizsgálata következik.
+
+## AUD-227
+
+A WebKit hibája az újabb futásban is a rendelés válaszának megvárásakor jelentkezett, még a számlázói hiba előidézése előtt. A teszt ellenőrzi a profil megjelenését, az összes beírt mezőt, az érvényességi okot és a böngésző fókuszát. Az eredeti állítások és a 7500 ms határ megmaradtak. A kérés elküldését a válasz mellett külön figyeli. Helyben 1816 + 65 + 46 teszt és a két build sikeres. A WebKit ellenőrzés a távoli futás feladata.

@@ -113,10 +113,20 @@ async function run() {
     return page;
   }
   async function fill(page, email) {
-    for (const [label, value] of Object.entries({
+    // The signed-in profile may finish after the checkout form first becomes visible.
+    // Wait for React to apply that profile before testing native input and validity.
+    await page.waitForFunction(expected =>
+      document.querySelector('input[name="email"]')?.value === expected, email);
+    const values = {
       Név: 'Synthetic buyer', Email: email, Telefon: '0612345678',
       Irányítószám: '1234', Város: 'Budapest', Cím: 'Teszt utca 23.',
-    })) await page.getByLabel(label, { exact: true }).fill(value);
+    };
+    for (const [label, value] of Object.entries(values)) {
+      const field = page.getByLabel(label, { exact: true });
+      await field.fill(value);
+      await field.blur();
+      assert.equal(await field.inputValue(), value, 'Controlled checkout field: ' + label);
+    }
   }
   async function inspect(orderId, productId) {
     return (await db.query(`SELECT status, invoice_attempt_state AS invoice, stripe_payment_intent_id AS intent,
@@ -181,10 +191,16 @@ async function run() {
       return page;
     }
     async function submit(page) {
-      const order = page.waitForResponse(response => response.request().method() === 'POST' &&
-        response.url() === new URL('/order', apiURL).href);
-      await page.getByRole('button', { name: /^Fizetés/ }).click();
-      const response = await order;
+      const button = page.getByRole('button', { name: /^Fizetés/ });
+      const invalid = await button.evaluate(b => [...b.form.elements]
+        .filter(field => field.willValidate && !field.validity.valid).map(field => field.name));
+      assert.deepEqual(invalid, [], 'Native checkout validation blocked these fields: ' + invalid.join(','));
+      const url = new URL('/order', apiURL).href;
+      const [response] = await Promise.all([
+        page.waitForResponse(r => r.request().method() === 'POST' && r.url() === url),
+        page.waitForRequest(r => r.method() === 'POST' && r.url() === url),
+        button.click(),
+      ]);
       assert.equal(response.status(), 201);
       return response.json();
     }
@@ -217,10 +233,14 @@ async function run() {
         const input = page.getByLabel(label, { exact: true });
         const valid = await input.inputValue();
         await input.fill(value);
+        assert.equal(await input.inputValue(), value, label + ': test value');
         await submit.click();
-        assert.equal(await input.evaluate((element, reason) => element.validity[reason], reason), true);
+        assert.equal(await input.evaluate((element, reason) => element.validity[reason], reason), true, label + ': ' + reason);
+        // Browser-native focus transfer can finish after the click promise resolves.
+        await page.waitForFunction(field => document.activeElement === field, await input.elementHandle());
         assert.equal(await input.evaluate(element => document.activeElement === element), true);
         await input.fill(valid);
+        assert.equal(await input.evaluate(element => element.validity.valid), true, label + ': restored');
       }
       assert.equal(requests, 0);
       assert.equal((await db.query('SELECT count(*)::int AS count FROM orders WHERE store_id=$1', [store.id])).rows[0].count, 0);
