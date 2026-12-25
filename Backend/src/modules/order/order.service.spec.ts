@@ -85,6 +85,8 @@ describe('OrderService', () => {
   };
 
   const manager = {
+    query: jest.fn(),
+    getRepository: () => orderRepo,
     create: jest.fn(),
     save: jest.fn(),
     findOne: jest.fn(),

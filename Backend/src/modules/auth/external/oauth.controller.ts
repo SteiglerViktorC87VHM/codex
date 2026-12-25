@@ -1,3 +1,5 @@
+import type { EntityManager } from 'typeorm';
+import type { User } from '../../user/entities/user.entity';
 import {
   Body,
   Controller,
@@ -64,7 +66,7 @@ export class OAuthController {
         provider,
       );
     } catch (error) {
-      this.auditFailure(req, provider, 'login');
+      await this.auditFailure(req, provider, 'login');
       throw error;
     }
   }
@@ -91,7 +93,7 @@ export class OAuthController {
       );
       return await this.loginResult(user, returnTo, req, provider);
     } catch (error) {
-      this.auditFailure(req, provider, 'login');
+      await this.auditFailure(req, provider, 'login');
       throw error;
     }
   }
@@ -112,13 +114,13 @@ export class OAuthController {
     return { ...session, returnTo };
   }
 
-  private auditFailure(
+  private async auditFailure(
     req: AccessTokenRequest,
     provider: string,
     action: 'login' | 'link' | 'unlink',
     userId?: string,
   ) {
-    void this.audit.recordLoginAttempt({
+    await this.audit.recordLoginAttempt({
       req,
       user: userId ? { id: userId } : undefined,
       success: false,
@@ -154,20 +156,14 @@ export class OAuthController {
     @Req() req: AccountRequest,
   ) {
     try {
-      const { returnTo, user } = await this.oauth.complete(
+      const { returnTo } = await this.oauth.complete(
         provider,
         input(body),
         this.recent(req),
       );
-      void this.audit.recordLoginAttempt({
-        req,
-        user,
-        success: true,
-        external: { action: 'link', provider },
-      });
       return { returnTo };
     } catch (error) {
-      this.auditFailure(req, provider, 'link', req.user.userId);
+      await this.auditFailure(req, provider, 'link', req.user.userId);
       throw error;
     }
   }
@@ -181,16 +177,9 @@ export class OAuthController {
     @Req() req: AccountRequest,
   ) {
     try {
-      const changed = await this.oauth.unlink(this.recent(req), provider);
-      if (changed)
-        void this.audit.recordLoginAttempt({
-          req,
-          user: { id: req.user.userId },
-          success: true,
-          external: { action: 'unlink', provider },
-        });
+      await this.oauth.unlink(this.recent(req), provider);
     } catch (error) {
-      this.auditFailure(req, provider, 'unlink', req.user.userId);
+      await this.auditFailure(req, provider, 'unlink', req.user.userId);
       throw error;
     }
   }
@@ -211,6 +200,16 @@ export class OAuthController {
       id: req.user.userId,
       tokenHash: session.tokenHash,
       version: session.accountVersion,
+      log: (
+        manager: EntityManager,
+        action: 'link' | 'unlink',
+        provider: string,
+        user: User,
+      ) =>
+        this.audit.recordLoginAttempt(
+          { req, user, success: true, external: { action, provider } },
+          manager,
+        ),
     };
   }
 }

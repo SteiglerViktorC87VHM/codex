@@ -81,6 +81,7 @@ describe('Plugin lifecycle (real services; simulated transactions and rollback)'
     remove: jest.fn(),
   };
   const manager: any = {
+    query: jest.fn(),
     findOne: jest.fn(),
     count: jest.fn(),
     getRepository: jest.fn(),

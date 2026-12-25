@@ -2,7 +2,7 @@ import type { Request } from 'express';
 import { isIP } from 'node:net';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, type EntityManager } from 'typeorm';
 import { LoginAuditLog } from './entities/login-audit-log.entity';
 
 type LoginAuditRequest = Partial<Pick<Request, 'ip' | 'headers'>> & {
@@ -133,22 +133,25 @@ export class LoginAuditService {
     return `${browser} · ${os}`;
   }
 
-  async recordLoginAttempt(params: {
-    req: LoginAuditRequest;
-    attemptedEmail?: string | null;
-    user?: {
-      id?: string;
-      email?: string | null;
-      username?: string | null;
-      role?: string | null;
-    } | null;
-    success: boolean;
-    failureReason?: string | null;
-    external?: {
-      action: NonNullable<LoginAuditLog['externalAction']>;
-      provider: string;
-    };
-  }): Promise<void> {
+  async recordLoginAttempt(
+    params: {
+      req: LoginAuditRequest;
+      attemptedEmail?: string | null;
+      user?: {
+        id?: string;
+        email?: string | null;
+        username?: string | null;
+        role?: string | null;
+      } | null;
+      success: boolean;
+      failureReason?: string | null;
+      external?: {
+        action: NonNullable<LoginAuditLog['externalAction']>;
+        provider: string;
+      };
+    },
+    tx?: EntityManager,
+  ): Promise<void> {
     try {
       const ipAddress = this.extractIp(params.req);
       const userAgent =
@@ -157,7 +160,7 @@ export class LoginAuditService {
           : null;
       const deviceSummary = this.summarizeUserAgent(userAgent);
       const geo =
-        process.env.LOGIN_GEO_LOOKUP === 'true'
+        !tx && process.env.LOGIN_GEO_LOOKUP === 'true'
           ? await this.resolveGeoLocation(ipAddress)
           : { country: null, region: null, city: null };
 
@@ -191,12 +194,15 @@ export class LoginAuditService {
         userAgent: null,
       });
 
-      await this.loginAuditRepo.save(entry);
+      await (tx?.getRepository(LoginAuditLog) ?? this.loginAuditRepo).save(
+        entry,
+      );
     } catch {
       console.error('A bejelentkezési auditnapló mentése sikertelen.');
       if (
-        params.success &&
-        (!params.external || params.external.action === 'login')
+        tx ||
+        (params.success &&
+          (!params.external || params.external.action === 'login'))
       ) {
         throw new ServiceUnavailableException(
           'A sikeres belépés nem naplózható.',

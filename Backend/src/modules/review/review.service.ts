@@ -1,3 +1,4 @@
+import { auditedTransaction } from '../audit-log/audited-transaction';
 import { paginated, type ListPage } from '../../config/list-page';
 import {
   Injectable,
@@ -429,71 +430,74 @@ export class ReviewService {
   ) {
     const userId = this.extractUserId(user);
 
-    const saved = await this.dataSource.transaction(async (manager) => {
-      const product = await manager.findOne(Product, {
-        where: { id: productId },
-      });
-      if (
-        !product ||
-        (requireDeliveredForStore &&
-          product.storeId !== requireDeliveredForStore)
-      ) {
-        throw new NotFoundException('A termék nem található.');
-      }
+    const saved = await auditedTransaction(
+      this.dataSource,
+      this.auditLogService,
+      async (manager, emit) => {
+        const product = await manager.findOne(Product, {
+          where: { id: productId },
+        });
+        if (
+          !product ||
+          (requireDeliveredForStore &&
+            product.storeId !== requireDeliveredForStore)
+        ) {
+          throw new NotFoundException('A termék nem található.');
+        }
 
-      const existing = await manager.findOne(Review, {
-        where: { productId, userId },
-      });
-      if (existing) {
-        throw new ConflictException(
-          'Ehhez a termékhez már írtál értékelést (szerkeszteni tudod).',
+        const existing = await manager.findOne(Review, {
+          where: { productId, userId },
+        });
+        if (existing) {
+          throw new ConflictException(
+            'Ehhez a termékhez már írtál értékelést (szerkeszteni tudod).',
+          );
+        }
+
+        const isVerifiedPurchase = await this.hasVerifiedPurchase(
+          userId,
+          product.storeId,
+          product.id,
+          manager,
         );
-      }
 
-      const isVerifiedPurchase = await this.hasVerifiedPurchase(
-        userId,
-        product.storeId,
-        product.id,
-        manager,
-      );
+        if (requireDeliveredForStore && !isVerifiedPurchase) {
+          throw new ForbiddenException(
+            'Itt csak kézbesített, saját bolti rendelés terméke értékelhető.',
+          );
+        }
 
-      if (requireDeliveredForStore && !isVerifiedPurchase) {
-        throw new ForbiddenException(
-          'Itt csak kézbesített, saját bolti rendelés terméke értékelhető.',
-        );
-      }
+        const review = manager.create(Review, {
+          productId: product.id,
+          storeId: product.storeId,
+          userId,
+          rating: dto.rating,
+          title: dto.title?.trim() || null,
+          comment: dto.comment?.trim() || null,
+          isVerifiedPurchase,
+          isFlagged: false,
+        });
 
-      const review = manager.create(Review, {
-        productId: product.id,
-        storeId: product.storeId,
-        userId,
-        rating: dto.rating,
-        title: dto.title?.trim() || null,
-        comment: dto.comment?.trim() || null,
-        isVerifiedPurchase,
-        isFlagged: false,
-      });
+        const savedReview = await manager.save(review);
+        await this.recalculateProductRating(product.id, manager);
 
-      const savedReview = await manager.save(review);
-      await this.recalculateProductRating(product.id, manager);
-
-      return savedReview;
-    });
-
-    await this.auditLogService.record({
-      user,
-      storeId: saved.storeId ?? null,
-      action: 'REVIEW_CREATED',
-      entityType: 'REVIEW',
-      entityId: saved.id,
-      metadata: {
-        productId: saved.productId,
-        rating: saved.rating,
-        title: saved.title ?? null,
-        comment: saved.comment ?? null,
-        isVerifiedPurchase: Boolean(saved.isVerifiedPurchase),
+        emit({
+          user,
+          storeId: savedReview.storeId ?? null,
+          action: 'REVIEW_CREATED',
+          entityType: 'REVIEW',
+          entityId: savedReview.id,
+          metadata: {
+            productId: savedReview.productId,
+            rating: savedReview.rating,
+            title: savedReview.title ?? null,
+            comment: savedReview.comment ?? null,
+            isVerifiedPurchase: Boolean(savedReview.isVerifiedPurchase),
+          },
+        });
+        return savedReview;
       },
-    });
+    );
 
     return saved;
   }
@@ -505,8 +509,10 @@ export class ReviewService {
   ) {
     const userId = this.extractUserId(user);
 
-    const { saved, changes } = await this.dataSource.transaction(
-      async (manager) => {
+    const saved = await auditedTransaction(
+      this.dataSource,
+      this.auditLogService,
+      async (manager, emit) => {
         const review = await manager.findOne(Review, {
           where: { id: reviewId },
         });
@@ -538,79 +544,97 @@ export class ReviewService {
         await this.recalculateProductRating(review.productId, manager);
 
         const afterSnapshot = this.extractReviewSnapshot(savedReview);
-        return {
-          saved: savedReview,
-          changes: this.buildReviewDiff(beforeSnapshot, afterSnapshot),
-        };
+        emit({
+          user,
+          storeId: savedReview.storeId ?? null,
+          action: 'REVIEW_UPDATED',
+          entityType: 'REVIEW',
+          entityId: savedReview.id,
+          metadata: {
+            productId: savedReview.productId,
+            changes: this.buildReviewDiff(beforeSnapshot, afterSnapshot) ?? {},
+          },
+        });
+        return savedReview;
       },
     );
-
-    await this.auditLogService.record({
-      user,
-      storeId: saved.storeId ?? null,
-      action: 'REVIEW_UPDATED',
-      entityType: 'REVIEW',
-      entityId: saved.id,
-      metadata: {
-        productId: saved.productId,
-        changes: changes ?? {},
-      },
-    });
 
     return saved;
   }
 
-  async removeReview(reviewId: string, user: ReviewActor | undefined) {
+  async removeReview(
+    reviewId: string,
+    user: ReviewActor | undefined,
+    resolve = false,
+  ) {
     const userId = this.extractUserId(user);
     const admin = this.isAdmin(user);
 
-    const deletedMeta = await this.dataSource.transaction(async (manager) => {
-      const review = await manager.findOne(Review, { where: { id: reviewId } });
-      if (!review) {
-        throw new NotFoundException('Az értékelés nem található.');
-      }
+    await auditedTransaction(
+      this.dataSource,
+      this.auditLogService,
+      async (manager, emit) => {
+        const review = await manager.findOne(Review, {
+          where: { id: reviewId },
+        });
+        if (!review) {
+          throw new NotFoundException('Az értékelés nem található.');
+        }
 
-      const isAuthor = review.userId === userId;
-      if (!isAuthor && !admin) {
-        throw new ForbiddenException(
-          'A bolt csapata nem törölhet vevői értékelést — jelentheted moderációra az adminnak.',
-        );
-      }
+        const isAuthor = review.userId === userId;
+        if (!isAuthor && !admin) {
+          throw new ForbiddenException(
+            'A bolt csapata nem törölhet vevői értékelést — jelentheted moderációra az adminnak.',
+          );
+        }
 
-      const snapshot = {
-        id: review.id,
-        productId: review.productId,
-        storeId: review.storeId,
-        authorUserId: review.userId,
-        rating: review.rating,
-        title: review.title ?? null,
-        comment: review.comment ?? null,
-        isVerifiedPurchase: Boolean(review.isVerifiedPurchase),
-        wasFlagged: Boolean(review.isFlagged),
-        flagReason: review.flagReason ?? null,
-      };
+        const snapshot = {
+          id: review.id,
+          productId: review.productId,
+          storeId: review.storeId,
+          authorUserId: review.userId,
+          rating: review.rating,
+          title: review.title ?? null,
+          comment: review.comment ?? null,
+          isVerifiedPurchase: Boolean(review.isVerifiedPurchase),
+          wasFlagged: Boolean(review.isFlagged),
+          flagReason: review.flagReason ?? null,
+        };
 
-      review.deletedByUserId = userId;
-      review.isFlagged = false;
-      await manager.save(review);
-      await manager.softDelete(Review, review.id);
+        review.deletedByUserId = userId;
+        review.isFlagged = false;
+        await manager.save(review);
+        await manager.softDelete(Review, review.id);
 
-      await this.recalculateProductRating(review.productId, manager);
+        await this.recalculateProductRating(review.productId, manager);
 
-      return snapshot;
-    });
-
-    await this.auditLogService.record({
-      user,
-      storeId: deletedMeta.storeId ?? null,
-      action: 'REVIEW_DELETED',
-      entityType: 'REVIEW',
-      entityId: deletedMeta.id,
-      metadata: {
-        productId: deletedMeta.productId,
-        deletedSnapshot: deletedMeta,
+        emit({
+          user,
+          storeId: snapshot.storeId ?? null,
+          action: 'REVIEW_DELETED',
+          entityType: 'REVIEW',
+          entityId: snapshot.id,
+          metadata: {
+            productId: snapshot.productId,
+            deletedSnapshot: snapshot,
+          },
+        });
+        if (resolve) {
+          emit({
+            user,
+            storeId: review.storeId ?? null,
+            action: 'REVIEW_FLAG_RESOLVED',
+            entityType: 'REVIEW',
+            entityId: review.id,
+            metadata: {
+              productId: review.productId,
+              resolution: 'DELETED',
+              previousReason: review.flagReason ?? null,
+            },
+          });
+        }
       },
-    });
+    );
 
     return { message: 'Értékelés eltávolítva.' };
   }
@@ -645,20 +669,26 @@ export class ReviewService {
     review.storeReplyByUserId = userId;
     review.storeReplyAt = new Date();
 
-    const saved = await this.reviewRepository.save(review);
-
-    await this.auditLogService.record({
-      user,
-      storeId: saved.storeId ?? null,
-      action: 'REVIEW_STORE_REPLIED',
-      entityType: 'REVIEW',
-      entityId: saved.id,
-      metadata: {
-        productId: saved.productId,
-        previousReply,
-        storeReply: saved.storeReply,
+    const saved = await auditedTransaction(
+      this.dataSource,
+      this.auditLogService,
+      async (manager, emit) => {
+        const saved = await manager.save(review);
+        emit({
+          user,
+          storeId: saved.storeId ?? null,
+          action: 'REVIEW_STORE_REPLIED',
+          entityType: 'REVIEW',
+          entityId: saved.id,
+          metadata: {
+            productId: saved.productId,
+            previousReply,
+            storeReply: saved.storeReply,
+          },
+        });
+        return saved;
       },
-    });
+    );
 
     return saved;
   }
@@ -693,19 +723,25 @@ export class ReviewService {
     review.flaggedByUserId = userId;
     review.flaggedAt = new Date();
 
-    const saved = await this.reviewRepository.save(review);
-
-    await this.auditLogService.record({
-      user,
-      storeId: saved.storeId ?? null,
-      action: 'REVIEW_FLAGGED',
-      entityType: 'REVIEW',
-      entityId: saved.id,
-      metadata: {
-        productId: saved.productId,
-        reason: saved.flagReason,
+    const saved = await auditedTransaction(
+      this.dataSource,
+      this.auditLogService,
+      async (manager, emit) => {
+        const saved = await manager.save(review);
+        emit({
+          user,
+          storeId: saved.storeId ?? null,
+          action: 'REVIEW_FLAGGED',
+          entityType: 'REVIEW',
+          entityId: saved.id,
+          metadata: {
+            productId: saved.productId,
+            reason: saved.flagReason,
+          },
+        });
+        return saved;
       },
-    });
+    );
 
     return saved;
   }
@@ -725,19 +761,8 @@ export class ReviewService {
     const previousReason = review.flagReason ?? null;
 
     if (deleteReview) {
-      const result = await this.removeReview(reviewId, user);
-      await this.auditLogService.record({
-        user,
-        storeId: review.storeId ?? null,
-        action: 'REVIEW_FLAG_RESOLVED',
-        entityType: 'REVIEW',
-        entityId: review.id,
-        metadata: {
-          productId: review.productId,
-          resolution: 'DELETED',
-          previousReason,
-        },
-      });
+      const result = await this.removeReview(reviewId, user, true);
+
       return result;
     }
 
@@ -746,20 +771,26 @@ export class ReviewService {
     review.flaggedByUserId = null;
     review.flaggedAt = null;
 
-    const saved = await this.reviewRepository.save(review);
-
-    await this.auditLogService.record({
-      user,
-      storeId: saved.storeId ?? null,
-      action: 'REVIEW_FLAG_RESOLVED',
-      entityType: 'REVIEW',
-      entityId: saved.id,
-      metadata: {
-        productId: saved.productId,
-        resolution: 'DISMISSED',
-        previousReason,
+    const saved = await auditedTransaction(
+      this.dataSource,
+      this.auditLogService,
+      async (manager, emit) => {
+        const saved = await manager.save(review);
+        emit({
+          user,
+          storeId: saved.storeId ?? null,
+          action: 'REVIEW_FLAG_RESOLVED',
+          entityType: 'REVIEW',
+          entityId: saved.id,
+          metadata: {
+            productId: saved.productId,
+            resolution: 'DISMISSED',
+            previousReason,
+          },
+        });
+        return saved;
       },
-    });
+    );
 
     return saved;
   }

@@ -15,7 +15,13 @@ describe('Order field and status integrity (mock persistence)', () => {
   const notification = { sendToUser: jest.fn(), sendStoreAlert: jest.fn() };
   const mail = { sendOrderConfirmation: jest.fn() };
   const stock = { validateStockAndHandle: jest.fn() };
-  const manager = { findOne: jest.fn(), create: jest.fn(), save: jest.fn() };
+  const manager = {
+    query: jest.fn(),
+    getRepository: () => orders,
+    findOne: jest.fn(),
+    create: jest.fn(),
+    save: jest.fn(),
+  };
   const db = { transaction: jest.fn() };
   let service: OrderService;
   let row: any;

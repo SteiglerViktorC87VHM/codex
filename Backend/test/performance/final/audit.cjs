@@ -1,7 +1,7 @@
 // Backend working directory, new migrated perf26_audit test database only
 const mod=require('module').createRequire(process.cwd()+'/package.json'),assert=require('node:assert/strict')
 const {setTimeout:sleep}=require('node:timers/promises')
-assert.equal(process.env.DATABASE_NAME,'perf26_audit');assert.equal(process.env.DATABASE_PORT,'25432');assert.equal(process.env.DATABASE_HOST,'127.0.0.1');assert(!process.env.DATABASE_URL)
+assert.match(process.env.DATABASE_NAME,/^perf26_audit(?:r[0-9]+)?$/);assert.equal(process.env.DATABASE_PORT,'25432');assert.equal(process.env.DATABASE_HOST,'127.0.0.1');assert(!process.env.DATABASE_URL)
 async function run(){
  const app=await mod('@nestjs/core').NestFactory.createApplicationContext(mod('./dist/app.module').AppModule,{logger:false,abortOnError:false})
  const db=app.get(mod('typeorm').DataSource),q=(sql,p=[])=>db.query(sql,p),one=async(...args)=>(await q(...args))[0]
@@ -72,6 +72,31 @@ async function run(){
  assert.equal(await count('audit_pending'),0)
  assert.equal((await one("select count(*)::int as n from audit_logs where action='OPTIONAL_TEST'")).n,1)
  console.log('AU12 one login log, two replays, one optional event, no pending events')
+ const update=name=>read('ProductService','product/product.service').update(item,{name},actor,shop)
+ const name=async()=>(await one('select name from products where id=$1',[item])).name
+ const publish=audits.record.bind(audits)
+ audits.record=async()=>{throw new Error('simulated stop before publication')}
+ try{await update('durable')}finally{audits.record=publish}
+ assert.equal(await name(),'durable');assert.equal(await count('audit_pending'),1)
+ const pending=await one('select * from audit_pending')
+ assert.equal(pending.action,'PRODUCT_UPDATED');assert.equal(pending.entityId,item)
+ console.log('AU13 publication interrupted, product updated, one committed pending event')
+ await q('create trigger sv_fault before insert on audit_logs for each row execute function sv_error()')
+ await audits.onApplicationBootstrap()
+ assert.equal(await count('audit_pending'),1)
+ await q('drop trigger sv_fault on audit_logs')
+ await Promise.all([audits.onApplicationBootstrap(),audits.onApplicationBootstrap(),audits.record({pendingId:pending.id})])
+ assert.equal(await count('audit_pending'),0)
+ const saved=await q('select * from audit_logs where id=$1',[pending.id])
+ assert.deepEqual(saved,[pending])
+ console.log('AU14 failed replay retained the row, three competing deliveries, one identical event')
+ await q('create trigger sv_fault before insert on audit_pending for each row execute function sv_error()')
+ const old=await count('audit_logs')
+ await assert.rejects(update('will rollback'),e=>e.getStatus()===503)
+ assert.equal(await name(),'durable');assert.equal(await count('audit_logs'),old);assert.equal(await count('audit_pending'),0)
+ await q('create trigger sv_fault before insert on audit_logs for each row execute function sv_error()')
+ await assert.rejects(audits.record({action:'BLOCKED',entityType:'PRODUCT'}),e=>e.getStatus()===503)
+ console.log('AU15 pending insert failed, business change rolled back, direct double failure also 503')
  }finally{await app.close()}
 }
 run().then(()=>process.exit(0)).catch(e=>{console.error(e.message,e.stack?.split('\n').slice(1,5));process.exit(1)})

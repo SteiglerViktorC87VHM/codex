@@ -98,7 +98,10 @@ describe('Manual delivery and logistics replay (real services/controller/JWT; mo
     {} as any,
     {} as any,
     {} as any,
-    {} as any,
+    {
+      transaction: async (work: (tx: unknown) => Promise<unknown>) =>
+        work({ query: jest.fn(), getRepository: () => orders }),
+    } as any,
     {} as any,
     team as any,
     notify as any,

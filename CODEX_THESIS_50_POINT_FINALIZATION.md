@@ -159,3 +159,7 @@ A WebKit hibája az újabb futásban is a rendelés válaszának megvárásakor 
 ## AUD-228
 
 Az öt sikertelen zárkísérlet után a 110 ms-os kontrollban 12 olvasó 12 betöltést indított. Két további csak olvasó ellenőrzéssel a 180 ms-os határ változatlan. Az első javítás utáni sorozat egy ismétlése 11 betöltést adott, ezt is megőriztem. A következő három teljes sorozatban mind a hat 110 ms-os eset 1 betöltés és 11 találat. Mindkét valódi kétpéldányos próba is 1 MISS, 11 HIT. A 240 ms-os eset továbbra is közvetlenül olvas. 1817 egységteszt, 65 HTTP-próba és 46 klienspróba, build és lint rendben.
+
+## AUD-229
+
+FK-07. Az üzleti változás és a szűrt esemény azonos tranzakcióban tartós. Induláskor legfeljebb 500 várakozó tétel pótlása, a többi köteghez replay-audits.sql. A kötelező műveleteknél közvetlen naplózás maradt. A fiókkapcsolás és leválasztás is tranzakciós, az elutasított próbálkozások naplózása megvárt, teljes adatbáziskiesésnél nem garantálható. AU13–AU15 PostgreSQL-ben igazolták a megszakított közzétételt, a párhuzamos egyszeri pótlást és a visszagörgetést. 1819 egységteszt, 65 HTTP-próba és 46 felületi teszt, fordítások, séma és lintkeret sikeres.

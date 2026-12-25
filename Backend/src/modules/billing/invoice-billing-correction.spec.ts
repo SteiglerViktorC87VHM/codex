@@ -113,7 +113,10 @@ describe('Billing data corrections (real JWT/controller/services; mock persisten
       {} as any,
       {} as any,
       {} as any,
-      {} as any,
+      {
+        transaction: async (work: (tx: unknown) => Promise<unknown>) =>
+          work({ query: jest.fn(), getRepository: () => orders }),
+      } as any,
       {} as any,
       team as any,
       orderNotify as any,

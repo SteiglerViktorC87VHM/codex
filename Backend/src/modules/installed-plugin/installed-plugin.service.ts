@@ -1,3 +1,4 @@
+import { auditedTransaction } from '../audit-log/audited-transaction';
 import { ShippingFactory } from '../shipping/shipping.factory';
 import {
   Injectable,
@@ -382,8 +383,10 @@ export class InstalledPluginService {
       );
     const storeId = createDto.store_id,
       pluginId = createDto.plugin_id;
-    const { savedPlugin, plugin } =
-      await this.installedRepo.manager.transaction(async (manager) => {
+    const { savedPlugin, plugin } = await auditedTransaction(
+      this.installedRepo.manager,
+      this.auditLogService,
+      async (manager, emit) => {
         await this.lockStore(manager, storeId);
         await this.ensureStoreAccess(storeId, user, manager);
         const plugin = await this.lockPlugin(manager, { id: pluginId });
@@ -414,8 +417,23 @@ export class InstalledPluginService {
             createDto.config,
           );
         const savedPlugin = await this.persist(repo, installation);
+        emit({
+          user,
+          storeId,
+          action: 'PLUGIN_INSTALLED',
+          entityType: 'INSTALLED_PLUGIN',
+          entityId: savedPlugin.id,
+          metadata: {
+            pluginId,
+            pluginName: plugin.name,
+            pluginIdentifier: plugin.identifier,
+            enabled: savedPlugin.enabled ?? true,
+            config: savedPlugin.config ?? {},
+          },
+        });
         return { savedPlugin, plugin };
-      });
+      },
+    );
     const actionUser = user?.username || user?.email || 'Egy csapattag';
     await this.bestEffort(() =>
       this.notificationService.sendToStores(
@@ -424,22 +442,7 @@ export class InstalledPluginService {
         user?.userId,
       ),
     );
-    await this.bestEffort(() =>
-      this.auditLogService.record({
-        user,
-        storeId,
-        action: 'PLUGIN_INSTALLED',
-        entityType: 'INSTALLED_PLUGIN',
-        entityId: savedPlugin.id,
-        metadata: {
-          pluginId,
-          pluginName: plugin.name,
-          pluginIdentifier: plugin.identifier,
-          enabled: savedPlugin.enabled ?? true,
-          config: savedPlugin.config ?? {},
-        },
-      }),
-    );
+
     return this.managementView(
       savedPlugin,
       plugin.ui_manifest,
@@ -594,8 +597,10 @@ export class InstalledPluginService {
       throw new BadRequestException(
         'A destinationAccountId szerveroldali mező.',
       );
-    const { install, updated, changes } =
-      await this.installedRepo.manager.transaction(async (manager) => {
+    const { install, updated } = await auditedTransaction(
+      this.installedRepo.manager,
+      this.auditLogService,
+      async (manager, emit) => {
         const { repo, install, where } = await this.lockInstallation(
           manager,
           original,
@@ -657,15 +662,26 @@ export class InstalledPluginService {
           enabled: Boolean(updated.enabled),
           config: readPluginConfig(updated) ?? null,
         };
-        return {
-          install,
-          updated,
-          changes: this.buildPluginDiff(
-            before,
-            stripe ? { ...after, config: before.config } : after,
-          ),
-        };
-      });
+        const changes = this.buildPluginDiff(
+          before,
+          stripe ? { ...after, config: before.config } : after,
+        );
+        emit({
+          user,
+          storeId: install.store_id,
+          action: 'PLUGIN_UPDATED',
+          entityType: 'INSTALLED_PLUGIN',
+          entityId: install.id,
+          metadata: {
+            pluginId: install.plugin_id,
+            pluginName: install.plugin.name,
+            pluginIdentifier: install.plugin.identifier,
+            changes: changes ?? {},
+          },
+        });
+        return { install, updated };
+      },
+    );
     const actionUser = user?.username || user?.email || 'Egy csapattag';
     if (
       updateDto.enabled !== undefined &&
@@ -686,28 +702,16 @@ export class InstalledPluginService {
         ),
       );
     }
-    await this.bestEffort(() =>
-      this.auditLogService.record({
-        user,
-        storeId: install.store_id,
-        action: 'PLUGIN_UPDATED',
-        entityType: 'INSTALLED_PLUGIN',
-        entityId: install.id,
-        metadata: {
-          pluginId: install.plugin_id,
-          pluginName: install.plugin.name,
-          pluginIdentifier: install.plugin.identifier,
-          changes: changes ?? {},
-        },
-      }),
-    );
+
     return this.managementView(updated);
   }
 
   async remove(id: string, user: PluginActor) {
     const original = await this.getAuthorizedInstallation(id, user);
-    const install = await this.installedRepo.manager.transaction(
-      async (manager) => {
+    const install = await auditedTransaction(
+      this.installedRepo.manager,
+      this.auditLogService,
+      async (manager, emit) => {
         const { repo, install, store } = await this.lockInstallation(
           manager,
           original,
@@ -726,6 +730,22 @@ export class InstalledPluginService {
         // Preserve the snapshot for the post-commit audit (TypeORM remove may clear id).
         const snapshot = { ...install };
         await repo.remove(install);
+        emit({
+          user,
+          storeId: snapshot.store_id,
+          action: 'PLUGIN_UNINSTALLED',
+          entityType: 'INSTALLED_PLUGIN',
+          entityId: id,
+          metadata: {
+            pluginId: snapshot.plugin_id,
+            pluginName: snapshot.plugin.name,
+            pluginIdentifier: snapshot.plugin.identifier,
+            removedSnapshot: {
+              enabled: Boolean(snapshot.enabled),
+              config: snapshot.config ?? null,
+            },
+          },
+        });
         return snapshot;
       },
     );
@@ -736,24 +756,7 @@ export class InstalledPluginService {
         `🗑️ ${actionUser} eltávolította a(z) ${install.plugin.name} plugint a boltból.`,
       ),
     );
-    await this.bestEffort(() =>
-      this.auditLogService.record({
-        user,
-        storeId: install.store_id,
-        action: 'PLUGIN_UNINSTALLED',
-        entityType: 'INSTALLED_PLUGIN',
-        entityId: id,
-        metadata: {
-          pluginId: install.plugin_id,
-          pluginName: install.plugin.name,
-          pluginIdentifier: install.plugin.identifier,
-          removedSnapshot: {
-            enabled: Boolean(install.enabled),
-            config: install.config ?? null,
-          },
-        },
-      }),
-    );
+
     return { message: 'Sikeres eltávolítás' };
   }
 }

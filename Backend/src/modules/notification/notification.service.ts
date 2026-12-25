@@ -1,3 +1,4 @@
+import { auditedTransaction } from '../audit-log/audited-transaction';
 import { paginated, type ListPage } from '../../config/list-page';
 import { ILike } from 'typeorm';
 import {
@@ -347,8 +348,10 @@ export class NotificationService {
   ): Promise<{ success: boolean; count: number }> {
     const settings = await this.systemSettingsService.getSettings();
     const cooldownDays = settings.marketing_cooldown_days ?? 7;
-    const { storeName, count } = await this.storeRepository.manager.transaction(
-      async (manager) => {
+    const { count } = await auditedTransaction(
+      this.storeRepository.manager,
+      this.auditLogService,
+      async (manager, emit) => {
         const store = await manager.findOne(Store, {
           where: { id: storeId },
           lock: { mode: 'for_no_key_update' },
@@ -386,23 +389,23 @@ export class NotificationService {
         await manager.update(Store, storeId, {
           last_marketing_sent_at: new Date(),
         });
-        return { storeName: store.name, count: audience.delivered };
+        emit({
+          user: actor,
+          storeId,
+          action: 'STORE_MARKETING_SENT',
+          entityType: 'STORE_MARKETING',
+          entityId: storeId,
+          metadata: {
+            actorEmail: actor?.email ?? null,
+            storeName: store.name,
+            message,
+            recipientCount: audience.delivered,
+          },
+        });
+        return { count: audience.delivered };
       },
     );
 
-    await this.auditLogService.record({
-      user: actor,
-      storeId,
-      action: 'STORE_MARKETING_SENT',
-      entityType: 'STORE_MARKETING',
-      entityId: storeId,
-      metadata: {
-        actorEmail: actor?.email ?? null,
-        storeName,
-        message,
-        recipientCount: count,
-      },
-    });
     return { success: true, count };
   }
 

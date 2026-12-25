@@ -184,7 +184,7 @@ describe('AuditLogService', () => {
     );
   });
 
-  it('UT-AUD-05: should report a persistence error under the current best-effort policy', async () => {
+  it('UT-AUD-05: should log and reject a double persistence failure', async () => {
     const error = new Error('Audit database unavailable');
     logRepo.save.mockRejectedValue(error);
     logRepo.query.mockRejectedValueOnce(error);
@@ -192,7 +192,9 @@ describe('AuditLogService', () => {
       .spyOn(console, 'error')
       .mockImplementation(() => undefined);
     try {
-      await expect(service.record(input)).resolves.toBeUndefined();
+      await expect(service.record(input)).rejects.toMatchObject({
+        status: 503,
+      });
       expect(spy).toHaveBeenCalledWith('Az auditnapló mentése sikertelen.');
     } finally {
       spy.mockRestore();

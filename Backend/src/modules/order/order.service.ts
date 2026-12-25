@@ -1,3 +1,4 @@
+import { auditedTransaction } from '../audit-log/audited-transaction';
 import { ListPage, paginated } from '../../config/list-page';
 import { validateOrderUpdate } from './order-update';
 import {
@@ -972,73 +973,76 @@ export class OrderService {
         paymentMethod: order.paymentMethod,
       };
     }
-    if (
-      isStatusChanging &&
-      changesToSave.status === 'CANCELLED' &&
-      order.couponId != null
-    ) {
-      await this.dataSource.transaction(async (manager) => {
-        const locked = await manager.findOne(Order, {
-          where: { id },
-          lock: { mode: 'pessimistic_write' },
-        });
+    await auditedTransaction(
+      this.dataSource,
+      this.auditLogService,
+      async (manager, emit) => {
         if (
-          !locked ||
-          locked.store_id !== order.store_id ||
-          locked.status !== order.status ||
-          locked.paymentMethod !== order.paymentMethod ||
-          locked.couponId !== order.couponId
+          isStatusChanging &&
+          changesToSave.status === 'CANCELLED' &&
+          order.couponId != null
         ) {
-          throw new ConflictException('A rendelés időközben megváltozott.');
+          const locked = await manager.findOne(Order, {
+            where: { id },
+            lock: { mode: 'pessimistic_write' },
+          });
+          if (
+            !locked ||
+            locked.store_id !== order.store_id ||
+            locked.status !== order.status ||
+            locked.paymentMethod !== order.paymentMethod ||
+            locked.couponId !== order.couponId
+          ) {
+            throw new ConflictException('A rendelés időközben megváltozott.');
+          }
+          const couponReleaseState = await releaseOrderCoupon(
+            manager,
+            locked,
+            'cash-cancellation',
+          );
+          const updated = await manager.update(Order, conditional!, {
+            ...changesToSave,
+            couponReleaseState,
+          });
+          if (updated.affected !== 1)
+            throw new ConflictException('A rendelés időközben megváltozott.');
+        } else if (conditional) {
+          const updated = await manager
+            .getRepository(Order)
+            .update(conditional, changesToSave);
+          if (updated.affected !== 1)
+            throw new ConflictException('A rendelés időközben megváltozott.');
+        } else {
+          await manager.getRepository(Order).update(id, changesToSave);
         }
-        const couponReleaseState = await releaseOrderCoupon(
-          manager,
-          locked,
-          'cash-cancellation',
+        const updatedOrder = { ...order, ...changesToSave };
+        const afterSnapshot = this.extractOrderSnapshot(updatedOrder);
+        const changes = this.buildOrderDiff(
+          beforeSnapshot,
+          afterSnapshot,
+          Object.keys(changesToSave),
         );
-        const updated = await manager.update(Order, conditional!, {
-          ...changesToSave,
-          couponReleaseState,
+
+        const storeIdForAudit =
+          updatedOrder.store?.id || updatedOrder.store_id || null;
+
+        emit({
+          user,
+          storeId: storeIdForAudit,
+          action: isStatusChanging ? 'ORDER_STATUS_CHANGED' : 'ORDER_UPDATED',
+          entityType: 'order',
+          entityId: updatedOrder.id,
+          metadata: {
+            ...(isStatusChanging
+              ? { previousStatus, newStatus: changesToSave.status }
+              : {}),
+            updatedFields: Object.keys(changesToSave),
+            changes: changes ?? {},
+          },
         });
-        if (updated.affected !== 1)
-          throw new ConflictException('A rendelés időközben megváltozott.');
-      });
-    } else if (conditional) {
-      const updated = await this.orderRepository.update(
-        conditional,
-        changesToSave,
-      );
-      if (updated.affected !== 1)
-        throw new ConflictException('A rendelés időközben megváltozott.');
-    } else {
-      await this.orderRepository.update(id, changesToSave);
-    }
-    const updatedOrder = await this.findOne(id, user);
-    const afterSnapshot = this.extractOrderSnapshot(updatedOrder);
-    const changes = this.buildOrderDiff(
-      beforeSnapshot,
-      afterSnapshot,
-      Object.keys(changesToSave),
-    );
-
-    const storeIdForAudit =
-      updatedOrder.store?.id || updatedOrder.store_id || null;
-
-    await this.auditLogService.record({
-      user,
-      storeId: storeIdForAudit,
-      action: isStatusChanging ? 'ORDER_STATUS_CHANGED' : 'ORDER_UPDATED',
-      entityType: 'order',
-      entityId: updatedOrder.id,
-      metadata: {
-        ...(isStatusChanging
-          ? { previousStatus, newStatus: changesToSave.status }
-          : {}),
-        updatedFields: Object.keys(changesToSave),
-        changes: changes ?? {},
       },
-    });
-
+    );
+    const updatedOrder = await this.findOne(id, user);
     if (isStatusChanging && updatedOrder.user_id) {
       const storeIdForNotif = updatedOrder.store_id || updatedOrder.store?.id;
 
@@ -1147,43 +1151,42 @@ export class OrderService {
     }
     // A távoli hívás után, rövid adatbázis-tranzakcióban ellenőrizzük ismét az állapotot.
     // A webhook és az egyeztetés ugyanazt a rendelési sort zárolja.
-    const changed = await this.dataSource.transaction(async (manager) => {
-      const locked = await manager.findOne(Order, {
-        where: { id },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (
-        !locked ||
-        locked.store_id !== order.store_id ||
-        locked.user_id !== order.user_id ||
-        locked.paymentMethod !== 'card' ||
-        locked.stripePaymentIntentId !== intentId ||
-        (locked.paymentProviderKey ?? PaymentFactory.legacy) !== providerKey ||
-        Number(locked.total) * 100 !== amount
-      ) {
-        throw new ConflictException('A rendelés időközben megváltozott!');
-      }
-      if (locked.status === 'CANCELLED') return false;
-      if (locked.status !== 'PENDING')
-        throw new ConflictException('A rendelés már nem függőben lévő!');
-      await manager.delete(ProductReservation, { session_id: id });
-      const couponReleaseState = await releaseOrderCoupon(
-        manager,
-        locked,
-        'verified-card-cancellation',
-      );
-      const result = await manager.update(Order, id, {
-        status: 'CANCELLED',
-        ...(couponReleaseState ? { couponReleaseState } : {}),
-      });
-      if (result.affected !== 1)
-        throw new ConflictException('A rendelés nem frissíthető!');
-      return true;
-    });
-    if (changed) {
-      // Az üzleti tranzakció már commitolt. A külső mellékhatások nem vonhatják vissza.
-      try {
-        await this.auditLogService.record({
+    const changed = await auditedTransaction(
+      this.dataSource,
+      this.auditLogService,
+      async (manager, emit) => {
+        const locked = await manager.findOne(Order, {
+          where: { id },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (
+          !locked ||
+          locked.store_id !== order.store_id ||
+          locked.user_id !== order.user_id ||
+          locked.paymentMethod !== 'card' ||
+          locked.stripePaymentIntentId !== intentId ||
+          (locked.paymentProviderKey ?? PaymentFactory.legacy) !==
+            providerKey ||
+          Number(locked.total) * 100 !== amount
+        ) {
+          throw new ConflictException('A rendelés időközben megváltozott!');
+        }
+        if (locked.status === 'CANCELLED') return false;
+        if (locked.status !== 'PENDING')
+          throw new ConflictException('A rendelés már nem függőben lévő!');
+        await manager.delete(ProductReservation, { session_id: id });
+        const couponReleaseState = await releaseOrderCoupon(
+          manager,
+          locked,
+          'verified-card-cancellation',
+        );
+        const result = await manager.update(Order, id, {
+          status: 'CANCELLED',
+          ...(couponReleaseState ? { couponReleaseState } : {}),
+        });
+        if (result.affected !== 1)
+          throw new ConflictException('A rendelés nem frissíthető!');
+        emit({
           user,
           storeId: order.store_id,
           action: 'ORDER_STATUS_CHANGED',
@@ -1196,9 +1199,10 @@ export class OrderService {
             paymentIntentId: intentId,
           },
         });
-      } catch {
-        /* Külön outbox későbbi fejlesztés. */
-      }
+        return true;
+      },
+    );
+    if (changed) {
       if (order.user_id) {
         try {
           await this.notificationService.sendToUser(
@@ -1262,43 +1266,53 @@ export class OrderService {
     };
     // Completed/fulfilled orders keep historical consumption even if an admin
     // deletes them under the existing policy. Only pre-fulfillment deletion releases.
-    const deleteResult =
-      order.couponId != null && ['PENDING', 'PROCESSING'].includes(order.status)
-        ? await this.dataSource.transaction(async (manager) => {
-            const locked = await manager.findOne(Order, {
-              where: { id },
-              lock: { mode: 'pessimistic_write' },
-            });
-            if (
-              !locked ||
-              locked.store_id !== storeIdForAudit ||
-              locked.status !== order.status ||
-              locked.paymentMethod !== order.paymentMethod ||
-              locked.couponId !== order.couponId
-            ) {
-              throw new ConflictException('A rendelés időközben megváltozott!');
-            }
-            await releaseOrderCoupon(manager, locked, 'cash-cancellation');
-            const deleted = await manager.delete(Order, criteria);
-            if (deleted.affected !== 1)
-              throw new ConflictException('A rendelés időközben megváltozott!');
-            return deleted;
-          })
-        : await this.orderRepository.delete(criteria);
-    if (deleteResult.affected !== 1)
-      throw new ConflictException('A rendelés időközben megváltozott!');
+    return auditedTransaction(
+      this.dataSource,
+      this.auditLogService,
+      async (manager, emit) => {
+        const deleteResult =
+          order.couponId != null &&
+          ['PENDING', 'PROCESSING'].includes(order.status)
+            ? await (async () => {
+                const locked = await manager.findOne(Order, {
+                  where: { id },
+                  lock: { mode: 'pessimistic_write' },
+                });
+                if (
+                  !locked ||
+                  locked.store_id !== storeIdForAudit ||
+                  locked.status !== order.status ||
+                  locked.paymentMethod !== order.paymentMethod ||
+                  locked.couponId !== order.couponId
+                ) {
+                  throw new ConflictException(
+                    'A rendelés időközben megváltozott!',
+                  );
+                }
+                await releaseOrderCoupon(manager, locked, 'cash-cancellation');
+                const deleted = await manager.delete(Order, criteria);
+                if (deleted.affected !== 1)
+                  throw new ConflictException(
+                    'A rendelés időközben megváltozott!',
+                  );
+                return deleted;
+              })()
+            : await manager.getRepository(Order).delete(criteria);
+        if (deleteResult.affected !== 1)
+          throw new ConflictException('A rendelés időközben megváltozott!');
 
-    await this.auditLogService.record({
-      user,
-      storeId: storeIdForAudit,
-      action: 'ORDER_DELETED',
-      entityType: 'order',
-      entityId: order.id,
-      metadata: {
-        deletedSnapshot,
+        emit({
+          user,
+          storeId: storeIdForAudit,
+          action: 'ORDER_DELETED',
+          entityType: 'order',
+          entityId: order.id,
+          metadata: {
+            deletedSnapshot,
+          },
+        });
+        return deleteResult;
       },
-    });
-
-    return deleteResult;
+    );
   }
 }

@@ -66,6 +66,13 @@ describe('Team permission delegation (mock persistence)', () => {
     users = { findOne: jest.fn().mockResolvedValue(invitee) };
     notifications = { sendToStores: jest.fn().mockResolvedValue(undefined) };
     audit = { record: jest.fn().mockResolvedValue(undefined) };
+    for (const repo of [roles, members])
+      Object.assign(repo, {
+        manager: {
+          transaction: async (work: (tx: unknown) => Promise<unknown>) =>
+            work({ query: jest.fn(), getRepository: () => repo }),
+        },
+      });
     service = new StoreTeamService(
       roles,
       members,

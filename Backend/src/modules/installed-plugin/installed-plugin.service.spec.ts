@@ -42,7 +42,7 @@ describe('InstalledPluginService', () => {
     config: { mode: 'test' },
   };
   const repo: any = {
-    manager: { findOne: jest.fn() },
+    manager: { query: jest.fn(), findOne: jest.fn() },
     findOne: jest.fn(),
     find: jest.fn(),
     create: jest.fn(),

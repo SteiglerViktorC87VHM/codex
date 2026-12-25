@@ -1,3 +1,4 @@
+import { deliverPending } from './audited-transaction';
 import { randomUUID } from 'node:crypto';
 import {
   Injectable,
@@ -17,6 +18,7 @@ import { auditMetadata } from './audit-metadata';
 import { Role } from '../user/enum/role.enum';
 
 export interface RecordAuditLogInput {
+  pendingId?: string;
   user?: {
     userId?: string;
     sub?: string;
@@ -55,6 +57,10 @@ export class AuditLogService {
     requiredTx?: EntityManager,
   ): Promise<void> {
     try {
+      if (input.pendingId) {
+        await this.auditLogRepository.query(deliverPending, [input.pendingId]);
+        return;
+      }
       const actorUserId =
         input.user?.userId || input.user?.sub || input.user?.id || null;
       const rawRoles = input.user?.role || input.user?.roles;
@@ -107,7 +113,20 @@ export class AuditLogService {
         throw new ServiceUnavailableException(
           'A kötelező naplóbejegyzés nem menthető.',
         );
+      if (input.pendingId) {
+        console.warn('Az auditnapló helyreállításra vár.');
+        return;
+      }
       console.error('Az auditnapló mentése sikertelen.');
+      throw new ServiceUnavailableException('Az esemény nem rögzíthető.');
+    }
+  }
+
+  async onApplicationBootstrap() {
+    try {
+      await this.auditLogRepository.query(deliverPending, [null]);
+    } catch {
+      console.warn('Az auditnapló helyreállításra vár.');
     }
   }
 

@@ -26,6 +26,12 @@ const validSecret = (value: unknown): value is string =>
   typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value);
 
 interface LinkAccount {
+  log: (
+    manager: EntityManager,
+    action: 'link' | 'unlink',
+    provider: string,
+    user: User,
+  ) => Promise<void>;
   id: string;
   tokenHash: string;
   version: number;
@@ -288,6 +294,7 @@ export class OAuthService {
               subject: identity.subject,
               userId,
             });
+          if (link) await link.log(manager, 'link', provider, user);
           return user;
         }
         if (!identity.email || !identity.emailVerified) return;
@@ -372,6 +379,7 @@ export class OAuthService {
         );
       }
       await identities.delete({ userId, provider });
+      await link.log(manager, 'unlink', provider, user);
       return true;
     });
   }

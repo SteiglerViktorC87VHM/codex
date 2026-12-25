@@ -55,7 +55,7 @@ describe('Stripe Connect tenant binding (real controller/service; simulated pers
   };
   const ds: any = { manager, transaction: jest.fn() };
   const repo: any = {
-    manager: { findOne: jest.fn() },
+    manager: { findOne: jest.fn(), query: jest.fn() },
     findOne: jest.fn(),
     create: jest.fn(),
     save: jest.fn(),

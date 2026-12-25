@@ -1,3 +1,4 @@
+import { auditedTransaction } from '../audit-log/audited-transaction';
 import type { CreateProductDto } from './dto/create-product.dto';
 import type { UpdateProductDto } from './dto/update-product.dto';
 import { ListPage, paginated } from '../../config/list-page';
@@ -270,25 +271,31 @@ export class ProductService {
       category: category,
     });
 
-    const savedProduct = await this.productRepository.save(product);
+    const savedProduct = await auditedTransaction(
+      this.productRepository.manager,
+      this.auditLogService,
+      async (manager, emit) => {
+        const savedProduct = await manager.getRepository(Product).save(product);
+        emit({
+          user,
+          storeId,
+          action: 'PRODUCT_CREATED',
+          entityType: 'PRODUCT',
+          entityId: savedProduct.id,
+          metadata: {
+            productName: savedProduct.name,
+            price: Number(savedProduct.price),
+            stock: Number(savedProduct.stock),
+            categoryName: category.name,
+            sku: savedProduct.sku ?? null,
+          },
+        });
+        return savedProduct;
+      },
+    );
 
     await this.cacheManager.del(`/product/store/${storeId}`);
     await this.cacheManager.del('/product');
-
-    await this.auditLogService.record({
-      user,
-      storeId,
-      action: 'PRODUCT_CREATED',
-      entityType: 'PRODUCT',
-      entityId: savedProduct.id,
-      metadata: {
-        productName: savedProduct.name,
-        price: Number(savedProduct.price),
-        stock: Number(savedProduct.stock),
-        categoryName: category.name,
-        sku: savedProduct.sku ?? null,
-      },
-    });
 
     return savedProduct;
   }
@@ -494,8 +501,10 @@ export class ProductService {
     user: ProductActor | undefined,
     authorizedStoreId?: string,
   ) {
-    const { updatedProduct, optionalAudit, storeId } =
-      await this.productRepository.manager.transaction(async (manager) => {
+    const { updatedProduct, storeId } = await auditedTransaction(
+      this.productRepository.manager,
+      this.auditLogService,
+      async (manager, emit) => {
         const product = await this.lockProduct(
           manager,
           id,
@@ -602,18 +611,18 @@ export class ProductService {
         };
         const critical = !!(changes?.price || changes?.compareAtPrice);
         if (critical) await this.auditLogService.record(audit, manager);
+        else emit(audit);
         return {
           updatedProduct,
-          optionalAudit: critical ? null : audit,
+
           storeId,
         };
-      });
+      },
+    );
 
     await this.cacheManager.del(`/product/store/${storeId}`);
     await this.cacheManager.del(`/product/${id}`);
     await this.cacheManager.del('/product');
-
-    if (optionalAudit) await this.auditLogService.record(optionalAudit);
 
     return updatedProduct;
   }
@@ -623,8 +632,10 @@ export class ProductService {
     user: ProductActor | undefined,
     authorizedStoreId?: string,
   ) {
-    const { storeId, categoryId, deletedSnapshot } =
-      await this.productRepository.manager.transaction(async (manager) => {
+    const { storeId, categoryId } = await auditedTransaction(
+      this.productRepository.manager,
+      this.auditLogService,
+      async (manager, emit) => {
         const product = await this.lockProduct(
           manager,
           id,
@@ -657,8 +668,20 @@ export class ProductService {
           sku: product.sku ?? null,
         };
         await manager.remove(product);
-        return { storeId, categoryId, deletedSnapshot };
-      });
+        emit({
+          user,
+          storeId,
+          action: 'PRODUCT_DELETED',
+          entityType: 'PRODUCT',
+          entityId: deletedSnapshot.id,
+          metadata: {
+            productName: deletedSnapshot.name,
+            deletedSnapshot,
+          },
+        });
+        return { storeId, categoryId };
+      },
+    );
 
     // Category cleanup remains best effort after the product deletion commits.
     // A concurrent new product or a member without category permission must not
@@ -681,18 +704,6 @@ export class ProductService {
     await this.cacheManager.del(`/product/store/${storeId}`);
     await this.cacheManager.del(`/product/${id}`);
     await this.cacheManager.del('/product');
-
-    await this.auditLogService.record({
-      user,
-      storeId,
-      action: 'PRODUCT_DELETED',
-      entityType: 'PRODUCT',
-      entityId: deletedSnapshot.id,
-      metadata: {
-        productName: deletedSnapshot.name,
-        deletedSnapshot,
-      },
-    });
 
     return {
       message: 'Termék (és ha üres lett, a kategóriája is) sikeresen törölve',

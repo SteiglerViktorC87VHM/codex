@@ -1,3 +1,4 @@
+import { auditedTransaction } from '../audit-log/audited-transaction';
 import {
   Injectable,
   Logger,
@@ -122,22 +123,28 @@ export class StoreTeamService {
       ...permissions,
       store: { id: store.id },
     });
-    const savedRole = await this.roleRepo.save(newRole);
-
-    await this.auditLogService.record({
-      user: currentUser,
-      storeId,
-      action: 'STORE_ROLE_CREATED',
-      entityType: 'STORE_ROLE',
-      entityId: savedRole.id,
-      metadata: {
-        roleName: savedRole.name,
-        description: savedRole.description ?? null,
-        permissions: Object.fromEntries(
-          TEAM_PERMISSIONS.map((key) => [key, Boolean(savedRole[key])]),
-        ),
+    const savedRole = await auditedTransaction(
+      this.roleRepo.manager,
+      this.auditLogService,
+      async (manager, emit) => {
+        const savedRole = await manager.getRepository(StoreRole).save(newRole);
+        emit({
+          user: currentUser,
+          storeId,
+          action: 'STORE_ROLE_CREATED',
+          entityType: 'STORE_ROLE',
+          entityId: savedRole.id,
+          metadata: {
+            roleName: savedRole.name,
+            description: savedRole.description ?? null,
+            permissions: Object.fromEntries(
+              TEAM_PERMISSIONS.map((key) => [key, Boolean(savedRole[key])]),
+            ),
+          },
+        });
+        return savedRole;
       },
-    });
+    );
 
     return savedRole;
   }
@@ -157,19 +164,25 @@ export class StoreTeamService {
       ),
     };
 
-    const removedRole = await this.roleRepo.remove(role);
-
-    await this.auditLogService.record({
-      user: currentUser,
-      storeId,
-      action: 'STORE_ROLE_DELETED',
-      entityType: 'STORE_ROLE',
-      entityId: roleId,
-      metadata: {
-        roleName: deletedSnapshot.name,
-        deletedSnapshot,
+    const removedRole = await auditedTransaction(
+      this.roleRepo.manager,
+      this.auditLogService,
+      async (manager, emit) => {
+        const removedRole = await manager.getRepository(StoreRole).remove(role);
+        emit({
+          user: currentUser,
+          storeId,
+          action: 'STORE_ROLE_DELETED',
+          entityType: 'STORE_ROLE',
+          entityId: roleId,
+          metadata: {
+            roleName: deletedSnapshot.name,
+            deletedSnapshot,
+          },
+        });
+        return removedRole;
       },
-    });
+    );
 
     return removedRole;
   }
@@ -236,7 +249,30 @@ export class StoreTeamService {
       role: role ? { id: role.id } : undefined,
     });
 
-    const savedMember = await this.memberRepo.save(newMember);
+    const savedMember = await auditedTransaction(
+      this.memberRepo.manager,
+      this.auditLogService,
+      async (manager, emit) => {
+        const savedMember = await manager
+          .getRepository(StoreMember)
+          .save(newMember);
+        emit({
+          user: currentUser,
+          storeId,
+          action: 'STORE_MEMBER_INVITED',
+          entityType: 'STORE_MEMBER',
+          entityId: savedMember.id,
+          metadata: {
+            invitedUserId: userToInvite.id,
+            invitedEmail: userToInvite.email ?? null,
+            invitedUsername: userToInvite.username ?? null,
+            roleId: role?.id ?? null,
+            roleName: role?.name ?? null,
+          },
+        });
+        return savedMember;
+      },
+    );
 
     // --- ÚJ: ÉRTESÍTÉS A CSAPATNAK (Kivéve a meghívót) ---
     const invitedUserName =
@@ -257,21 +293,6 @@ export class StoreTeamService {
         'A csapattag mentése sikerült, a csapatértesítés küldése sikertelen.',
       );
     }
-
-    await this.auditLogService.record({
-      user: currentUser,
-      storeId,
-      action: 'STORE_MEMBER_INVITED',
-      entityType: 'STORE_MEMBER',
-      entityId: savedMember.id,
-      metadata: {
-        invitedUserId: userToInvite.id,
-        invitedEmail: userToInvite.email ?? null,
-        invitedUsername: userToInvite.username ?? null,
-        roleId: role?.id ?? null,
-        roleName: role?.name ?? null,
-      },
-    });
 
     return this.withoutMemberPassword(savedMember);
   }
@@ -296,23 +317,31 @@ export class StoreTeamService {
       roleName: member.role?.name ?? null,
     };
 
-    const removedMember = await this.memberRepo.remove(member);
-
-    await this.auditLogService.record({
-      user: currentUser,
-      storeId,
-      action: 'STORE_MEMBER_REMOVED',
-      entityType: 'STORE_MEMBER',
-      entityId: memberId,
-      metadata: {
-        removedUserId: removedSnapshot.userId,
-        removedEmail: removedSnapshot.email,
-        removedUsername: removedSnapshot.username,
-        roleId: removedSnapshot.roleId,
-        roleName: removedSnapshot.roleName,
-        removedSnapshot,
+    const removedMember = await auditedTransaction(
+      this.memberRepo.manager,
+      this.auditLogService,
+      async (manager, emit) => {
+        const removedMember = await manager
+          .getRepository(StoreMember)
+          .remove(member);
+        emit({
+          user: currentUser,
+          storeId,
+          action: 'STORE_MEMBER_REMOVED',
+          entityType: 'STORE_MEMBER',
+          entityId: memberId,
+          metadata: {
+            removedUserId: removedSnapshot.userId,
+            removedEmail: removedSnapshot.email,
+            removedUsername: removedSnapshot.username,
+            roleId: removedSnapshot.roleId,
+            roleName: removedSnapshot.roleName,
+            removedSnapshot,
+          },
+        });
+        return removedMember;
       },
-    });
+    );
 
     return this.withoutMemberPassword(removedMember);
   }

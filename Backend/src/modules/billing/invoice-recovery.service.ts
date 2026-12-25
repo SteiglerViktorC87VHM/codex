@@ -10,7 +10,6 @@ import {
   NotFoundException,
   ConflictException,
   ServiceUnavailableException,
-  Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -25,8 +24,6 @@ import { InvoiceAttemptError, canDispatchInvoice } from './invoice.interface';
 
 @Injectable()
 export class InvoiceRecoveryService {
-  private readonly logger = new Logger(InvoiceRecoveryService.name);
-
   constructor(
     @InjectRepository(Order) private readonly orders: Repository<Order>,
     private readonly team: StoreAccessService,
@@ -140,20 +137,16 @@ export class InvoiceRecoveryService {
         'Ebben a számlázási állapotban nem indítható új számlakiállítás.',
       );
     }
-    // AuditLogService jelenleg best-effort; ez a felhasználói kérés naplója,
+    // Az igazolt felhasználói kérés tartós naplója,
     // nem a számlakiállítás sikerét igazoló rekord.
-    try {
-      await this.audit.record({
-        user: actor,
-        storeId: order.store_id,
-        action: 'INVOICE_RETRY_REQUESTED',
-        entityType: 'order',
-        entityId: order.id,
-        metadata: { previousState: before.state },
-      });
-    } catch {
-      this.logger.warn('A számlázási újrapróbálkozás naplózása sikertelen.');
-    }
+    await this.audit.record({
+      user: actor,
+      storeId: order.store_id,
+      action: 'INVOICE_RETRY_REQUESTED',
+      entityType: 'order',
+      entityId: order.id,
+      metadata: { previousState: before.state },
+    });
     try {
       // A valódi szolgáltatás ismét ellenőrzi az állapotot és a boltot a sorzár alatt.
       // Nem továbbítunk a kérésből számlázási adatot vagy szolgáltatói konfigurációt.
@@ -179,18 +172,14 @@ export class InvoiceRecoveryService {
     documentId?: unknown,
   ) {
     const { order } = await this.authorizedOrder(id, actor);
-    try {
-      await this.audit.record({
-        user: actor,
-        storeId: order.store_id,
-        action: 'INVOICE_RECONCILIATION_REQUESTED',
-        entityType: 'order',
-        entityId: order.id,
-        metadata: { previousState: order.invoiceAttemptState },
-      });
-    } catch {
-      this.logger.warn('A számlázási egyeztetés naplózása sikertelen.');
-    }
+    await this.audit.record({
+      user: actor,
+      storeId: order.store_id,
+      action: 'INVOICE_RECONCILIATION_REQUESTED',
+      entityType: 'order',
+      entityId: order.id,
+      metadata: { previousState: order.invoiceAttemptState },
+    });
     await this.invoices.reconcileExistingInvoice(
       order.store_id,
       order.id,

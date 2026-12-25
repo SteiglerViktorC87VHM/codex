@@ -38,6 +38,7 @@ describe('Stripe reconciliation for a known order (mock persistence)', () => {
     controller: OrderController;
   const orders = { findOne: jest.fn(), update: jest.fn() };
   const manager = {
+    query: jest.fn(),
     findOne: jest.fn(),
     find: jest.fn(),
     update: jest.fn(),

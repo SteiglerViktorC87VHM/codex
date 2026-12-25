@@ -51,6 +51,13 @@ describe('User and team response security (mock persistence)', () => {
     };
     audit = { record: jest.fn().mockResolvedValue(undefined) };
     service = new UserService(users, {} as any);
+    for (const repo of [members])
+      Object.assign(repo, {
+        manager: {
+          transaction: async (work: (tx: unknown) => Promise<unknown>) =>
+            work({ query: jest.fn(), getRepository: () => repo }),
+        },
+      });
     team = new StoreTeamService(
       {} as any,
       members,
@@ -207,7 +214,9 @@ describe('User and team response security (mock persistence)', () => {
     const result = await service.findOneByEmail(user.email);
     expect(result?.password).toBe(hash);
     expect(result?.password).toEqual(expect.any(String));
-    expect(await bcrypt.compare('Original123!', result?.password ?? '')).toBe(true);
+    expect(await bcrypt.compare('Original123!', result?.password ?? '')).toBe(
+      true,
+    );
   });
   it('USR-19: team listing does not expose nested user hash', async () => {
     const result = await team.getMembers('store-a');

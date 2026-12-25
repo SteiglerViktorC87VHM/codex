@@ -62,7 +62,7 @@ export class AuthController {
     const user = await this.authService.validateUser(email, password);
 
     if (!user) {
-      void this.loginAuditService.recordLoginAttempt({
+      await this.loginAuditService.recordLoginAttempt({
         req,
         attemptedEmail: email,
         success: false,

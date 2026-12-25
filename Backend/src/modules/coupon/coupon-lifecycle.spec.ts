@@ -189,7 +189,15 @@ describe('Coupon lifecycle (real coupon/order/webhook services; mock provider, r
     const m = {
       queryRunner: runner,
       getRepository: (entity: any) =>
-        entity === Coupon ? couponRepo : prodRepo,
+        entity === Coupon
+          ? couponRepo
+          : entity === Order
+            ? {
+                update: (where: unknown, patch: unknown) =>
+                  m.update(Order, where, patch),
+                delete: (where: unknown) => m.delete(Order, where),
+              }
+            : prodRepo,
       increment: async (
         entity: any,
         where: any,

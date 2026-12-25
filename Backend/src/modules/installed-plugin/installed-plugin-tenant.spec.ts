@@ -277,6 +277,7 @@ describe('Installed plugin management tenant isolation (real JWT/controller/serv
       return r;
     });
     repo.manager = {
+      query: jest.fn(),
       transaction: async (fn: any) => fn(repo.manager),
       findOne: async (entity: any, { where }: any) =>
         entity.name === 'Store'

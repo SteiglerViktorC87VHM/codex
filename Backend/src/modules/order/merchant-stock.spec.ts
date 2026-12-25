@@ -116,6 +116,7 @@ describe('Merchant stock mutations (mock persistence)', () => {
       }
     });
     manager.query.mockImplementation(async (sql, params) => {
+      if (sql.includes('INSERT INTO audit_pending')) return [];
       if (sql.includes('FROM product_reservations')) {
         const protectedRows = holds.filter(
           (h) =>

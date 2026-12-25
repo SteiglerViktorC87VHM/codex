@@ -83,3 +83,25 @@ it('avoids forwarding public IP by default and discards raw user agent', async (
     if (original !== undefined) process.env.LOGIN_GEO_LOOKUP = original;
   }
 });
+
+it.each(['link', 'unlink'] as const)(
+  'rejects %s if the transaction cannot log the change',
+  async (action) => {
+    const save = jest.fn().mockRejectedValue(new Error('db'));
+    const fallback = jest.fn();
+    const service = new LoginAuditService({
+      create: jest.fn(),
+      save: fallback,
+    } as unknown as Repository<LoginAuditLog>);
+    await expect(
+      service.recordLoginAttempt(
+        { req: {}, success: true, external: { provider: 'google', action } },
+        {
+          getRepository: () => ({ save }),
+        } as unknown as import('typeorm').EntityManager,
+      ),
+    ).rejects.toMatchObject({ status: 503 });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(fallback).not.toHaveBeenCalled();
+  },
+);

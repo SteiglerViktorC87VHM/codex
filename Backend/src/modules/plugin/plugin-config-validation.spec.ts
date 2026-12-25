@@ -196,7 +196,7 @@ describe('Plugin configuration and UI manifest validation (real services; mock p
     save: jest.fn(),
     findOne: jest.fn(),
     update: jest.fn(),
-    manager: { findOne: jest.fn() },
+    manager: { query: jest.fn(), findOne: jest.fn() },
   };
   const notify: any = { sendToStores: jest.fn() };
   const audit: any = { record: jest.fn() };
