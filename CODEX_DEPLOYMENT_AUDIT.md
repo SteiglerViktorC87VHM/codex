@@ -11,7 +11,7 @@ Kiindulás `9c731dd17cda3c49042dacb921f99cd6f5bdc3c5`, ág `codex/audit-phase-3`
 | AUD-051 / AUD-015, 017, 019, 020 | A célzott naplók mellőzik a teljes szolgáltatói/DB hibákat. Kikerültek a katalógus olvasásonkénti debug sorai. Production HSTS, választható CSP Report-Only, tranzitív production javítások. | A backend production npm jelentés 3 magas és 6 közepes jelzésről nullára csökkent a futtatáskor. A teljes backend fa 16 magas, a frontend teljes fa 17 közepes jelzést adott. CSP enforce, történeti retenció és kulcsrotáció nyitott. |
 | AUD-052 | GitHub Actions a két lockfile, TypeScript, unit, HTTP E2E, build, migráció-egyezés, Chromium és production audit ellenőrzésére. | Nincs automatikus deploy vagy merge. A futás állapota a GitHub Actions nézetben követhető. [Workflow](.github/workflows/verify.yml) |
 | AUD-053 / AUD-032 | A személyes értesítési fejléc lapozott. A termékkatalógusra épül a storefront termékrácsa és a kupon űrlap választója. A rendeléslista teljes tömböt használ a szűréshez és az összesítéshez. Az admin felhasználólista kliensoldali feldolgozásra támaszkodik. A régi és bolti értesítési szerződés is külön fogyasztót igényel. | A kompatibilis kliensszerződések és mérések előtt nem változott a tömb értelmezése. A lista- és kampánykapacitás nyitott. |
-| AUD-054 | Stripe szerverkulcs és külön webhooktitok, Billingo bolti kulcs és dokumentumtömb, SMTP TLS és saját logisztikai callback. Az EasyPost tracker jelenleg szintetikus. | A helyi teszt és Mailpit igazolt. Szolgáltatói tesztfiók nem állt rendelkezésre. [Kiadási ellenőrzőlista](CODEX_RELEASE_CHECKLIST.md) |
+| AUD-054 | Stripe szerverkulcs és külön webhooktitok, Billingo bolti kulcs és dokumentumtömb, SMTP TLS és saját logisztikai callback. Az EasyPost nyomkövetést helyettesített válasszal ellenőriztük. | A helyi teszt és Mailpit igazolt. Szolgáltatói tesztfiók nem állt rendelkezésre. [Kiadási ellenőrzőlista](CODEX_RELEASE_CHECKLIST.md) |
 
 ## Migráció és üzemeltetési próbák
 
@@ -39,7 +39,7 @@ A health válasz csak az állapotot és a PostgreSQL/Redis elérhetőségét kö
 - A Stripe fizetési szolgáltató 15 másodperces klienshatárt és nulla automatikus hálózati újrapróbálkozást használ. A tesztek a meglévő idempotenciakulcsot, a helyi aláírásellenőrzést, az ismételt és késői eseményeket, valamint a helyreállítási állapotot ellenőrzik. A kártyás checkout, Connect és a Stripe oldali újraküldés tesztfiókot igényel.
 - A Billingo fix szolgáltatói URL-t, 15 másodperces határt és letiltott átirányítást használ. A tesztek mockolják a hibás konfigurációt, a bizonytalan kiállítást és a meglévő számla egyeztetését. Ezt tesztfiókban kell igazolni.
 - A helyi SMTP-próba a szintetikus rendelés visszaigazolását Mailpitben ellenőrizte. Productionben SMTP TLS vagy STARTTLS szükséges. Külső relay kézbesítés és hibás hitelesítés próbája külön feladat.
-- Az EasyPost néven bekötött kiszolgáló szimulált trackert ad. Az alkalmazás saját logisztikai callbackjének jogosultságát és állapotátmenetét a tesztek lefedik. Natív szállítási szolgáltatói hitelesítést és külső API-t a jelenlegi implementáció nem használ.
+- Az EasyPost API az aktív telepítés kulcsával regisztrál és egyeztet nyomkövetést. A saját HMAC-alapú logisztikai visszahívás külön útvonal. A külső igazolás és a tényleges feladás nyitott. Lásd a Backend README leírását.
 
 ## Regresszió és kapacitás
 

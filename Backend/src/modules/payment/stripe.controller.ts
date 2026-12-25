@@ -53,7 +53,11 @@ export class StripeController {
   ) {
     const secretKey = process.env.STRIPE_SECRET_KEY;
     if (!secretKey) throw new Error('A STRIPE_SECRET_KEY hiányzik!');
-    this.stripe = new Stripe(secretKey, { apiVersion: '2023-10-16' as any });
+    this.stripe = new Stripe(secretKey, {
+      apiVersion: '2023-10-16' as any,
+      timeout: 15000,
+      maxNetworkRetries: 0,
+    });
   }
 
   private baseUrl(name: 'FRONTEND_URL' | 'BACKEND_URL'): string {

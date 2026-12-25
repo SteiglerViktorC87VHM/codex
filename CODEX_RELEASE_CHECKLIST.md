@@ -22,7 +22,7 @@ A 21. fázis három helyi PostgreSQL–Redis futásán 45 teszt ment át, 138/13
 | AUD-015, AUD-017, AUD-051 | Alkalmazásoldali maszkolás és szintetikus másolaton igazolt AUD-056 eljárás. A célkörnyezetek, korábbi exportok és mentések kezelése manuális. | A korábbi titkok rotációja, hozzáférés- és retenciófelülvizsgálat, jóváhagyott maszkolási/törlési eljárás, próba elkülönített másolaton. |
 | AUD-069, AUD-076, AUD-105 | A maszkok mellett a nyugalmi AES-256-GCM titkosítás, rotáció és visszaállítás szintetikus PostgreSQL-en igazolt. | Az éles kulcstár és elkülönített kulcsmentés jóváhagyása, rollout, régi mentések retenciója, szokatlan legacy mezők leltára és a szolgáltatói tesztfiókok ellenőrzése. [Átállás](Backend/README.md#a-plugintelepítési-konfiguráció-titkosítása) |
 | AUD-016, AUD-047–049 | A helyi konténer, mentés/visszaállítás, TLS, CORS és readiness tesztelve. | Hosztolt tesztkörnyezetben igazolt Neon/Upstash hozzáférés, backup és restore ideje, Railway/Vercel proxy, IP-feloldás, CORS és a Builder platformoldali kérésméret-korlátja. Próbálni kell a forgalomból kivételt és visszaállást is. |
-| AUD-054 | A tracker szimuláció, a saját logisztikai webhook helyben ellenőrzött. | Ha a kiadás automatikus szállítást tartalmaz, teljes tesztfuvar a tényleges integrációban. Kézi kézbesítéses kiadáshoz igazolt kézi üzemeltetési folyamat. |
+| AUD-054 | A tracker API helyettesített válasszal ellenőrzött, a saját logisztikai webhook helyben ellenőrzött. | Ha a kiadás automatikus szállítást tartalmaz, teljes tesztfuvar a tényleges integrációban. Kézi kézbesítéses kiadáshoz igazolt kézi üzemeltetési folyamat. |
 
 ## Kiadás előtt erősen ajánlott
 
@@ -54,7 +54,7 @@ A 21. fázis három helyi PostgreSQL–Redis futásán 45 teszt ment át, 138/13
 | AUD-011, AUD-012, AUD-025, AUD-027, AUD-054 | Stripe tranzakciós és helyi aláírt HTTP teszt, Chromium szkripthiba és utánvét. | Stripe tesztfiókban Connect átirányítás, sikeres/hibás fizetés, webhook ismétlés és késői esemény, timeout utáni egyeztetés és kártyás CSP-próba. |
 | AUD-011, AUD-054 | Billingo mockok igazolják a korlátozott újrapróbálkozást és a dokumentumhoz kötött helyreállítást. | Tesztfiók megfelelő dokumentumtömbbel, hibás kulcs, timeout, szolgáltatói siker utáni helyi hiba és egyeztetés egyetlen számlával. |
 | AUD-006, AUD-026, AUD-054 | Helyi Mailpit fogadja a visszaállító és rendelési levelet. | Teszt SMTP-szolgáltatón STARTTLS vagy implicit TLS, hibás hitelesítés, szintetikus kézbesítés és DNS feladóazonosítás. |
-| AUD-017, AUD-054 | Saját logisztikai callback HMAC- és állapottesztje, EasyPost tracker szimuláció. | Ha a kiadás fuvarszolgáltatót kapcsol be, sandbox hitelesítés, ismételt webhook, sorrend és állapot-egyeztetés. |
+| AUD-017, AUD-054 | Saját logisztikai callback HMAC- és állapottesztje, EasyPost nyomkövetés és egyeztetés helyettesített válasszal. | Ha a kiadás fuvarszolgáltatót kapcsol be, sandbox hitelesítés, ismételt webhook, sorrend és állapot-egyeztetés. |
 | AUD-010, AUD-054 | Helyi tenantkötött piactéri XML. | Külső piactéri tesztimport, helyes ár, elérhetőség és termék-URL. |
 
 ## Opcionális későbbi fejlesztés

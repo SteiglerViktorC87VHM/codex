@@ -247,4 +247,18 @@ A LOGIN_GEO_LOOKUP csak kifejezett true értékkel engedélyezi a külső IP-hel
 An attempt is bound to the registered adapter at reservation. Legacy attempts without a key resolve to Stripe. The historical intent column is retained. Register additional adapters in trusted startup code only, with an ID predicate and a mapper from authenticated payload to payment evidence. Public ingress still requires its own signature validation. The local second adapter in payment-reconciliation.spec.ts is a contract test, never a settlement service. Apply migrations before serving traffic.
 
 ### Carrier configuration check
-For a trusted active plugin with identifier easypost-shipping and category shipping, declare apiKey as a secret in the manifest. Install and enable for the intended store. POST /installed-plugins/{installationUUID}/check-shipping with a JWT and canManagePlugins checks read access to EasyPost trackers, with a five-second timeout and no retry. It returns only verified=true on success. Use a test key in staging. The previous tracker creation stub is test-only. No parcel dispatch or charge is implemented by this check.
+For a trusted active plugin with identifier easypost-shipping and category shipping, declare apiKey as a secret in the manifest. Install and enable for the intended store. POST /installed-plugins/{installationUUID}/check-shipping with a JWT and canManagePlugins checks read access to EasyPost trackers, with a five-second timeout and no retry. It returns only verified=true on success. Use a test key in staging. This check creates no tracker.
+
+### EasyPost tracking (migration 1764100000014)
+
+Use only a dedicated test key and a synthetic order in staging. Activate a trusted shipping installation as above. The store owner or a member with both canManagePlugins and canManageOrders can call the authenticated endpoint below for a PROCESSING or SHIPPED order in the same store. Do not send customer details, store overrides, payment data or the provider key in this request.
+
+```http
+POST /installed-plugins/{installationUUID}/orders/{orderUUID}/tracking
+Authorization: Bearer <test-user-token>
+Content-Type: application/json
+
+{"carrier":"USPS","trackingCode":"EZ1000000001"}
+```
+
+Confirm the current test code in the provider sandbox before use. Verify the returned trackerId, trackingCode and orderId against the test dashboard. An identical completed request reads the stored result. A conflicting parcel returns 409. An explicit provider rejection (400, 401, 403, 422) releases the reservation and is reported as a generic 400. An uncertain registration stays pending. Check the carrier account first. Reconcile by sending the same body with an additional trackerId field from that account. The server reads the tracker by ID and requires an exact match. If no tracker exists, confirm absence with the carrier and register the same parcel in its sandbox before reconciling. Never buy a shipping label as part of this test. Issuing postage and physical dispatch are outside this tracking endpoint. The signed logistics callback remains separate. Stripe Connect calls now have the same 15-second SDK timeout and zero automatic retries as card payments.

@@ -1,3 +1,4 @@
+import { ShippingAttempts1764100000014 } from './migrations/1764100000014-shipping-attempts';
 import { environmentUrl, positivePort } from '../config/runtime-config';
 import { DataSourceOptions } from 'typeorm';
 import { InitialSchema1764100000000 } from './migrations/1764100000000-initial-schema';
@@ -36,6 +37,7 @@ export const databaseMigrations = [
   AnalyticsUtc1764100000011,
   AuditRecovery1764100000012,
   PaymentBinding1764100000013,
+  ShippingAttempts1764100000014,
 ];
 
 export function databaseOptions(

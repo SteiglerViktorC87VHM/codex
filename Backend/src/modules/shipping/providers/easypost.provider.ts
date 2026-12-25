@@ -2,39 +2,52 @@ import {
   BadRequestException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { IShippingProvider } from '../shipping.interface';
-
+import type { IShippingProvider, Shipment } from '../shipping.interface';
+export class TrackerRejected extends BadRequestException {
+  constructor() {
+    super('A szolgáltató elutasította a nyomkövetés regisztrációját.');
+  }
+}
+export function shippingKey(key: unknown) {
+  if (typeof key !== 'string' || !/^[a-zA-Z0-9_-]{10,256}$/.test(key))
+    throw new BadRequestException('Hiányzó vagy hibás szállítási kulcs.');
+  return key;
+}
 export class EasyPostProvider implements IShippingProvider {
-  // Read only. No package is created or purchased. No carrier data leaves the adapter.
-  async verifyConfiguration(key: unknown): Promise<void> {
-    if (typeof key !== 'string' || !/^[a-zA-Z0-9_-]{10,256}$/.test(key))
-      throw new BadRequestException('Hiányzó vagy hibás szállítási kulcs.');
+  private async request(
+    key: unknown,
+    path: string,
+    body?: string,
+  ): Promise<Record<string, unknown>> {
+    const authorization =
+      'Basic ' + Buffer.from(shippingKey(key) + ':').toString('base64');
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), 5000);
     try {
       const result = await fetch(
-        'https://api.easypost.com/v2/trackers?page_size=1',
+        'https://api.easypost.com/v2/trackers' + path,
         {
           headers: {
-            Authorization: 'Basic ' + Buffer.from(key + ':').toString('base64'),
+            Authorization: authorization,
+            ...(body ? { 'Content-Type': 'application/json' } : {}),
           },
+          ...(body ? { method: 'POST', body } : {}),
           redirect: 'error',
           signal: abort.signal,
         },
       );
       if (!result.ok) {
         await result.body?.cancel();
+        if (body && [400, 401, 403, 422].includes(result.status))
+          throw new TrackerRejected();
         throw new Error();
       }
-      const body: unknown = await result.json();
-      if (
-        !body ||
-        typeof body !== 'object' ||
-        !('trackers' in body) ||
-        !Array.isArray(body.trackers)
-      )
+      const value: unknown = await result.json();
+      if (!value || typeof value !== 'object' || Array.isArray(value))
         throw new Error();
-    } catch {
+      return value as Record<string, unknown>;
+    } catch (e) {
+      if (e instanceof TrackerRejected) throw e;
       throw new ServiceUnavailableException(
         'A szállítási kapcsolat nem igazolható.',
       );
@@ -42,12 +55,32 @@ export class EasyPostProvider implements IShippingProvider {
       clearTimeout(timer);
     }
   }
-
-  async createTracker(
-    _orderId: string,
-  ): Promise<{ trackingCode: string; trackerId: string }> {
-    if (process.env.NODE_ENV !== 'test')
-      throw new ServiceUnavailableException('A csomagfeladás nincs beállítva.');
-    return { trackingCode: 'MOCK-EZ-2026-TEST', trackerId: 'trk_mock_123456' };
+  async verifyConfiguration(key: unknown) {
+    const result = await this.request(key, '?page_size=1');
+    if (!Array.isArray(result.trackers))
+      throw new ServiceUnavailableException(
+        'A szállítási kapcsolat nem igazolható.',
+      );
+  }
+  async register(key: unknown, { trackingCode, carrier, trackerId }: Shipment) {
+    const result = trackerId
+      ? await this.request(key, '/' + encodeURIComponent(trackerId))
+      : await this.request(
+          key,
+          '',
+          JSON.stringify({ tracker: { tracking_code: trackingCode, carrier } }),
+        );
+    if (
+      typeof result.id !== 'string' ||
+      !/^trk_[a-zA-Z0-9]{6,80}$/.test(result.id) ||
+      (trackerId && trackerId !== result.id) ||
+      result.tracking_code !== trackingCode ||
+      typeof result.carrier !== 'string' ||
+      result.carrier.toLowerCase() !== carrier.toLowerCase()
+    )
+      throw new ServiceUnavailableException(
+        'A szállítási azonosító nem igazolható.',
+      );
+    return result.id;
   }
 }

@@ -163,3 +163,7 @@ Az öt sikertelen zárkísérlet után a 110 ms-os kontrollban 12 olvasó 12 bet
 ## AUD-229
 
 FK-07. Az üzleti változás és a szűrt esemény azonos tranzakcióban tartós. Induláskor legfeljebb 500 várakozó tétel pótlása, a többi köteghez replay-audits.sql. A kötelező műveleteknél közvetlen naplózás maradt. A fiókkapcsolás és leválasztás is tranzakciós, az elutasított próbálkozások naplózása megvárt, teljes adatbáziskiesésnél nem garantálható. AU13–AU15 PostgreSQL-ben igazolták a megszakított közzétételt, a párhuzamos egyszeri pótlást és a visszagörgetést. 1819 egységteszt, 65 HTTP-próba és 46 felületi teszt, fordítások, séma és lintkeret sikeres.
+
+## AUD-230
+
+FK-02 és NFK-12. A nyomkövetés a bolt, telepítés és rendelés ellenőrzése után indul. A 15. migráció tartósan rögzíti a kísérletet, bizonytalan kimenetnél csak azonosító szerinti egyeztetés engedett. A Stripe Connect időkorlátja 15 másodperc, automatikus ismétlés nélkül. 194 célzott teszt és a PostgreSQL-alapú HTTP-próba, majd 1840 egységteszt, 66 HTTP-próba és 46 kliensoldali teszt, fordítások, séma és lintkeret sikeres. A szolgáltatói válasz helyettesített, a tényleges feladás és az elszámolás nincs igazolva.

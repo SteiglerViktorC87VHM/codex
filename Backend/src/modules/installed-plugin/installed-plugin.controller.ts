@@ -80,6 +80,22 @@ export class InstalledPluginController {
     return this.installedPluginService.checkShipping(id, req.user);
   }
 
+  @Post(':id/orders/:orderId/tracking')
+  @Header('Cache-Control', 'no-store')
+  registerShipment(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
+    @Body() body: unknown,
+    @Request() req: { user: StoreActor },
+  ) {
+    return this.installedPluginService.registerShipment(
+      id,
+      orderId,
+      body,
+      req.user,
+    );
+  }
+
   @Patch(':id')
   @Header('Cache-Control', 'no-store')
   update(

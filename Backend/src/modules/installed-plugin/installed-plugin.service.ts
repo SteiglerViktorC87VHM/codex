@@ -1,3 +1,9 @@
+import { Order } from '../order/entities/order.entity';
+import { shipmentInput } from '../shipping/shipping.interface';
+import {
+  TrackerRejected,
+  shippingKey,
+} from '../shipping/providers/easypost.provider';
 import { auditedTransaction } from '../audit-log/audited-transaction';
 import { ShippingFactory } from '../shipping/shipping.factory';
 import {
@@ -495,8 +501,7 @@ export class InstalledPluginService {
     );
   }
 
-  async checkShipping(id: string, user: PluginActor) {
-    const row = await this.getAuthorizedInstallation(id, user);
+  private shippingCredential(row: InstalledPlugin) {
     if (
       !row.enabled ||
       !row.plugin?.is_active ||
@@ -505,11 +510,172 @@ export class InstalledPluginService {
       row.plugin.identifier !== 'easypost-shipping'
     )
       throw new BadRequestException('Nincs aktív EasyPost-telepítés.');
-    const config = this.runtimeView(row).config;
-    await ShippingFactory.getProvider('EASYPOST').verifyConfiguration(
-      config?.apiKey,
+    return shippingKey(this.runtimeView(row).config?.apiKey);
+  }
+  async checkShipping(id: string, user: PluginActor) {
+    const key = this.shippingCredential(
+      await this.getAuthorizedInstallation(id, user),
     );
+    await ShippingFactory.getProvider('EASYPOST').verifyConfiguration(key);
     return { verified: true };
+  }
+
+  async registerShipment(
+    id: string,
+    orderId: string,
+    body: unknown,
+    user: PluginActor,
+  ) {
+    this.requireUuid(orderId);
+    const input = shipmentInput(body);
+    const original = await this.getAuthorizedInstallation(id, user);
+    const storeId = original.store_id;
+    const carrier = input.carrier.toLowerCase();
+    const locked = async (manager: EntityManager) => {
+      const { install } = await this.lockInstallation(manager, original, user);
+      if (
+        (await this.storeAccess.validateStoreAccess(
+          storeId,
+          user,
+          'canManageOrders',
+          manager,
+        )) !== true
+      )
+        throw new ForbiddenException('Nincs rendeléskezelési jogosultságod.');
+      const key = this.shippingCredential(install);
+      const order = await manager.findOne(Order, {
+        where: { id: orderId, store_id: storeId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!order) throw new NotFoundException('A rendelés nem található.');
+      if (!['PROCESSING', 'SHIPPED'].includes(order.status))
+        throw new ConflictException('Nem szállítható rendelés.');
+      const [saved] = await manager.query<
+        Array<{
+          installation_id: string;
+          carrier: string;
+          tracking_code: string;
+          tracker_id: string | null;
+        }>
+      >('SELECT * FROM shipping_attempts WHERE order_id=$1 AND store_id=$2', [
+        orderId,
+        storeId,
+      ]);
+      if (
+        saved &&
+        (saved.tracking_code !== input.trackingCode ||
+          saved.carrier !== carrier ||
+          (input.trackerId &&
+            saved.tracker_id &&
+            saved.tracker_id !== input.trackerId))
+      )
+        throw new ConflictException('Másik küldemény tartozik a rendeléshez.');
+      if (
+        (order.tracker_id || order.tracking_code) &&
+        (!saved?.tracker_id ||
+          saved.tracker_id !== order.tracker_id ||
+          order.tracking_code !== input.trackingCode)
+      )
+        throw new ConflictException('A korábbi küldemény ellenőrzést igényel.');
+      return { saved, key };
+    };
+    const event = (action: string) => ({
+      action,
+      entityType: 'ORDER',
+      storeId,
+      entityId: orderId,
+      user,
+      metadata: { carrier },
+    });
+    const db = this.installedRepo.manager;
+    const reserved = await auditedTransaction(
+      db,
+      this.auditLogService,
+      async (manager, emit) => {
+        const { saved, key } = await locked(manager);
+        if (saved?.tracker_id) return { key, done: saved.tracker_id };
+        if (saved && !input.trackerId)
+          throw new ConflictException(
+            'Függő kísérlet. Az egyeztetéshez add meg a szolgáltatói azonosítót.',
+          );
+        if (!saved) {
+          if (input.trackerId)
+            throw new ConflictException('Nincs függő kísérlet.');
+          const inserted = await manager.query<unknown[]>(
+            'INSERT INTO shipping_attempts(order_id,store_id,installation_id,carrier,tracking_code) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING order_id',
+            [orderId, storeId, id, carrier, input.trackingCode],
+          );
+          if (!inserted.length)
+            throw new ConflictException('A küldeményt már hozzárendelték.');
+          emit(event('TRACKING_REQUESTED'));
+        }
+        return { key, done: null };
+      },
+    );
+    const response = (trackerId: string) => ({
+      orderId,
+      trackerId,
+      trackingCode: input.trackingCode,
+    });
+    if (reserved.done) return response(reserved.done);
+    // Do not hold a connection during remote I/O. Only an explicit rejection of
+    // the original POST allows a fresh POST. Ambiguous outcomes require a GET.
+    let trackerId: string;
+    try {
+      trackerId = await ShippingFactory.getProvider('EASYPOST').register(
+        reserved.key,
+        input,
+      );
+    } catch (error) {
+      if (error instanceof TrackerRejected)
+        await auditedTransaction(
+          db,
+          this.auditLogService,
+          async (manager, emit) => {
+            const { saved } = await locked(manager);
+            if (saved && !saved.tracker_id && saved.installation_id === id) {
+              await manager.query(
+                'DELETE FROM shipping_attempts WHERE order_id=$1 AND tracker_id IS NULL',
+                [orderId],
+              );
+              emit(event('TRACKING_REJECTED'));
+            }
+          },
+        );
+      throw error;
+    }
+    return auditedTransaction(
+      db,
+      this.auditLogService,
+      async (manager, emit) => {
+        const { saved, key } = await locked(manager);
+        if (
+          !saved ||
+          key !== reserved.key ||
+          (saved.tracker_id && saved.tracker_id !== trackerId)
+        )
+          throw new ConflictException('A szállítási kötés megváltozott.');
+        if (!saved.tracker_id) {
+          try {
+            await manager.query(
+              'UPDATE shipping_attempts SET tracker_id=$2, installation_id=$3 WHERE order_id=$1',
+              [orderId, trackerId, id],
+            );
+          } catch (e) {
+            if (e instanceof Error && 'code' in e && e.code === '23505')
+              throw new ConflictException('A nyomkövető már használatban van.');
+            throw e;
+          }
+          await manager.update(
+            Order,
+            { id: orderId, store_id: storeId },
+            { tracking_code: input.trackingCode, tracker_id: trackerId },
+          );
+          emit(event('TRACKING_REGISTERED'));
+        }
+        return response(trackerId);
+      },
+    );
   }
 
   // 4. Egy konkrét telepítés adatai

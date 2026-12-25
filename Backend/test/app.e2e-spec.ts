@@ -3145,6 +3145,153 @@ describe('Store and authentication HTTP contracts', () => {
     }
   });
 
+  it('binds tracking only after confirmed delivery of the provider response and recovers by GET', async () => {
+    const http = request(app.getHttpServer());
+    const plugins = dataSource.getRepository(Plugin);
+    const installs = dataSource.getRepository(InstalledPlugin);
+    const orders = dataSource.getRepository(Order);
+    const plugin = await plugins.save({
+      name: randomUUID(),
+      identifier: 'easypost-shipping',
+      category: 'shipping',
+      version: '1',
+      sdk_version: '1',
+    });
+    const installation = await installs.save({
+      store_id: store.id,
+      plugin_id: plugin.id,
+      enabled: true,
+      config: { apiKey: 'synthetic_only_key' },
+    });
+    const create = (store_id: string) =>
+      orders.save({ store_id, total: 123, status: 'PROCESSING' });
+    const a = await create(store.id),
+      b = await create(store.id),
+      foreign = await create(foreignStore.id);
+    const url = (id: string) =>
+      '/installed-plugins/' + installation.id + '/orders/' + id + '/tracking';
+    const submit = (id: string, body: unknown) =>
+      http
+        .post(url(id))
+        .auth(token, { type: 'bearer' })
+        .send(body as object);
+    const parcel = { trackingCode: 'EZ1000000001', carrier: 'USPS' };
+    const second = { ...parcel, trackingCode: 'EZ2000000002' };
+    const mock = jest
+      .spyOn(global, 'fetch')
+      .mockRejectedValue(new Error('synthetic_only_key'));
+    try {
+      await http.post(url(a.id)).send(parcel).expect(401);
+      const other = app
+        .get(JwtService)
+        .sign({ sub: foreignOwner.id, role: foreignOwner.role, pv: 0 });
+      await http
+        .post(url(a.id))
+        .auth(other, { type: 'bearer' })
+        .send(parcel)
+        .expect(403);
+      await submit(foreign.id, parcel).expect(404);
+      await submit(a.id, { ...parcel, trackerId: 'trk_123456' }).expect(409);
+      expect(mock).not.toHaveBeenCalled();
+      let release!: (r: globalThis.Response) => void;
+      let started!: () => void;
+      const seen = new Promise<void>((resolve) => {
+        started = resolve;
+      });
+      mock.mockImplementationOnce(
+        () =>
+          new Promise<globalThis.Response>((resolve) => {
+            release = resolve;
+            started();
+          }),
+      );
+      const first = submit(a.id, parcel)
+        .expect(201)
+        .then((r) => r);
+      await Promise.race([
+        seen,
+        first.then(() => {
+          throw new Error('registration skipped');
+        }),
+      ]);
+      await submit(a.id, parcel).expect(409);
+      await submit(b.id, parcel).expect(409);
+      await http
+        .get('/installed-plugins/' + installation.id)
+        .auth(token, { type: 'bearer' })
+        .expect(200);
+      expect(mock).toHaveBeenCalledTimes(1);
+      release(
+        globalThis.Response.json({
+          tracking_code: parcel.trackingCode,
+          carrier: parcel.carrier,
+          id: 'trk_123456',
+        }),
+      );
+      const result = await first;
+      expect(result.body).toEqual({
+        orderId: a.id,
+        trackingCode: parcel.trackingCode,
+        trackerId: 'trk_123456',
+      });
+      await submit(a.id, parcel).expect(201, result.body);
+      expect(mock).toHaveBeenCalledTimes(1);
+      expect(await orders.findOneByOrFail({ id: a.id })).toMatchObject({
+        status: 'PROCESSING',
+        tracker_id: 'trk_123456',
+        tracking_code: parcel.trackingCode,
+      });
+      mock.mockResolvedValueOnce(globalThis.Response.json({}, { status: 422 }));
+      await submit(b.id, second).expect(400);
+      const failed = await submit(b.id, second).expect(503);
+      expect(failed.text).not.toContain('synthetic_only_key');
+      await submit(b.id, second).expect(409);
+      expect(mock).toHaveBeenCalledTimes(3);
+      expect(
+        (await orders.findOneByOrFail({ id: b.id })).tracker_id,
+      ).toBeNull();
+      const recover = { ...second, trackerId: 'trk_456789' };
+      const receipt = () =>
+        globalThis.Response.json({
+          tracking_code: second.trackingCode,
+          carrier: second.carrier,
+          id: recover.trackerId,
+        });
+      mock.mockImplementationOnce(async () => {
+        await installs.update(installation.id, { enabled: false });
+        return receipt();
+      });
+      await submit(b.id, recover).expect(400);
+      expect(
+        (await orders.findOneByOrFail({ id: b.id })).tracker_id,
+      ).toBeNull();
+      await installs.update(installation.id, { enabled: true });
+      mock.mockResolvedValueOnce(receipt());
+      await submit(b.id, recover).expect(201);
+      expect(mock.mock.calls.at(-1)?.[0]).toBe(
+        'https://api.easypost.com/v2/trackers/trk_456789',
+      );
+      expect((await orders.findOneByOrFail({ id: b.id })).tracker_id).toBe(
+        recover.trackerId,
+      );
+      const logs = await dataSource.query(
+        'SELECT action FROM audit_logs WHERE "entityId"=$1 ORDER BY "createdAt"',
+        [b.id],
+      );
+      expect(logs.map((r: { action: string }) => r.action)).toEqual([
+        'TRACKING_REQUESTED',
+        'TRACKING_REJECTED',
+        'TRACKING_REQUESTED',
+        'TRACKING_REGISTERED',
+      ]);
+    } finally {
+      mock.mockRestore();
+      await orders.delete([a.id, b.id, foreign.id]);
+      await installs.delete(installation.id);
+      await plugins.delete(plugin.id);
+    }
+  });
+
   it('keeps plugin credentials write-only and checks the real installation tenant', async () => {
     const http = request(app.getHttpServer());
     const plugins = dataSource.getRepository(Plugin);
