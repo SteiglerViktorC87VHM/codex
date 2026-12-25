@@ -229,6 +229,14 @@ export class CatalogCache implements OnModuleDestroy {
       }
       if (attempt < 4) await delay(20, undefined, { signal });
     }
+    // A competing loader still owns the lease. Give it two read-only
+    // publication checks inside the existing 180 ms Redis deadline.
+    for (const ms of [30, 30]) {
+      await delay(ms, undefined, { signal });
+      signal.throwIfAborted();
+      const published = await this.client.get(key);
+      if (published !== null) return { value: published };
+    }
     return undefined;
   }
 

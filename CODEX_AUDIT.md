@@ -621,3 +621,7 @@ Az e797e1e mentés 1414 fájlját újra kibontva is ellenőriztem. NFK-12. Az is
 ## AUD-227
 
 A WebKit hibája az újabb futásban is a rendelés válaszának megvárásakor jelentkezett, még a számlázói hiba előidézése előtt. A teszt ellenőrzi a profil megjelenését, az összes beírt mezőt, az érvényességi okot és a böngésző fókuszát. Az eredeti állítások és a 7500 ms határ megmaradtak. A kérés elküldését a válasz mellett külön figyeli. Helyben 1816 + 65 + 46 teszt és a két build sikeres. A WebKit ellenőrzés a távoli futás feladata.
+
+## AUD-228
+
+Az öt sikertelen zárkísérlet után a 110 ms-os kontrollban 12 olvasó 12 betöltést indított. Két további csak olvasó ellenőrzéssel a 180 ms-os határ változatlan. Az első javítás utáni sorozat egy ismétlése 11 betöltést adott, ezt is megőriztem. A következő három teljes sorozatban mind a hat 110 ms-os eset 1 betöltés és 11 találat. Mindkét valódi kétpéldányos próba is 1 MISS, 11 HIT. A 240 ms-os eset továbbra is közvetlenül olvas. 1817 egységteszt, 65 HTTP-próba és 46 klienspróba, build és lint rendben.

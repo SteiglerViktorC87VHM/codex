@@ -4,6 +4,7 @@ import { CatalogCache } from './catalog-cache';
 
 const mockRedis = {
   get: jest.fn(),
+  set: jest.fn(),
   isReady: true,
   isOpen: false,
   on: jest.fn().mockReturnThis(),
@@ -33,6 +34,16 @@ describe('optional local catalog cache', () => {
   afterEach(() => {
     cache.onModuleDestroy();
     jest.restoreAllMocks();
+  });
+
+  it('rechecks publication after the fifth failed lease attempt without stealing it', async () => {
+    mockRedis.set.mockResolvedValue(null);
+    mockRedis.get.mockReset().mockResolvedValue('["published"]');
+    for (let i = 0; i < 5; i++) mockRedis.get.mockResolvedValueOnce(null);
+    expect(await cache.read(scope, load, markHit)).toEqual(['published']);
+    expect(mockRedis.set).toHaveBeenCalledTimes(5);
+    expect(load).not.toHaveBeenCalled();
+    expect(markHit).toHaveBeenCalledTimes(1);
   });
 
   it('only skips Redis when PostgreSQL confirms the same revision', async () => {
