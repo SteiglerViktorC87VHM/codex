@@ -171,3 +171,7 @@ FK-02 és NFK-12. A nyomkövetés a bolt, telepítés és rendelés ellenőrzés
 ## AUD-231
 
 A d3ee7e0 CI a tesztben névtérként importált Stripe típusánál megállt. A teszt közvetlenül a példányt vizsgálja, mindkét határérték változatlan. A teljes típusellenőrzés mindkét oldalon, 85 célzott teszt, 1840 egységteszt, 66 HTTP-próba, 46 felületi teszt, séma, lintkeret és fordítás sikeres. A hosztolt minta a mért d3ee7e0 kiadáshoz kötött, az alapbeállítás megtagadja az indítást. A 15 794 új stabil P3-mintában nulla váratlan válasz mellett mindhárom p95 nagyobb lett. Az FK-07 lezárható, FK-02 és NFK-12 külső igazolásig részleges. 23 teljes, 2 részleges követelmény.
+
+## AUD-232 · FK-02 / TR2
+
+Az adminisztrátori katalógus és a kezelőfelület a logistics értéket használja. Az EasyPost kizárólag shipping értéket fogadott el. Az adminisztrátori létrehozást és a tulajdonosi telepítést végigjáró tesztben a hitelesítőadat-ellenőrzés javítás előtt 400-at, utána 201-et adott. Az előző, közvetlenül felvett shipping rekord tesztje megmaradt. Más kategóriával még egyező azonosító esetén sem indulhat hívás. A szolgáltatói válasz helyettesített, a külső elfogadás nyitott. Az eredmény 195 célzott egységteszt és három célzott HTTP-próba, majd 1841 egységteszt, 67 adatbázisos teszt és 46 kliensoldali teszt. Mindkét build, típuselemzés, a séma és a lintküszöb ellenőrzése sikerült. A változás nem érinti a P1–P6 mérési útvonalakat.

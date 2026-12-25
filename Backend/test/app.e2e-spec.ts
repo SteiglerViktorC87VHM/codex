@@ -3145,6 +3145,76 @@ describe('Store and authentication HTTP contracts', () => {
     }
   });
 
+  it('TR2: verifies EasyPost from the admin logistics catalog through a merchant installation', async () => {
+    const http = request(app.getHttpServer());
+    const users = dataSource.getRepository(User);
+    const plugins = dataSource.getRepository(Plugin);
+    const installs = dataSource.getRepository(InstalledPlugin);
+    const admin = await users.save({
+      email: randomUUID() + '@example.test',
+      password: 'unused',
+      role: Role.ADMIN,
+    });
+    const bearer = { type: 'bearer' as const };
+    const previousKey = process.env.PLUGIN_CONFIG_ACTIVE_KEY;
+    const previousKeys = process.env.PLUGIN_CONFIG_KEYS;
+    process.env.PLUGIN_CONFIG_ACTIVE_KEY = 'e2e';
+    process.env.PLUGIN_CONFIG_KEYS = JSON.stringify({
+      e2e: randomBytes(32).toString('base64url'),
+    });
+    const mock = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(globalThis.Response.json({ trackers: [] }));
+    let pluginId: string | undefined;
+    try {
+      const created = await http
+        .post('/plugins')
+        .auth(signFixtureSession(app.get(JwtService), admin), bearer)
+        .send({
+          name: randomUUID(),
+          identifier: 'easypost-shipping',
+          category: 'logistics',
+          version: '1',
+          sdk_version: '1',
+          ui_manifest: {
+            authType: 'API_KEY',
+            fields: [{ name: 'apiKey', type: 'password', label: 'API key' }],
+          },
+        })
+        .expect(201);
+      pluginId = (created.body as Plugin).id;
+      const installed = await http
+        .post('/installed-plugins')
+        .auth(token, bearer)
+        .send({
+          store_id: store.id,
+          plugin_id: pluginId,
+          enabled: true,
+          config: { apiKey: 'synthetic_only_key' },
+        })
+        .expect(201);
+      expect(installed.text).not.toContain('synthetic_only_key');
+      const path =
+        '/installed-plugins/' +
+        (installed.body as InstalledPlugin).id +
+        '/check-shipping';
+      await http.post(path).auth(token, bearer).expect(201, { verified: true });
+      expect(mock).toHaveBeenCalledTimes(1);
+    } finally {
+      mock.mockRestore();
+      if (previousKey === undefined)
+        delete process.env.PLUGIN_CONFIG_ACTIVE_KEY;
+      else process.env.PLUGIN_CONFIG_ACTIVE_KEY = previousKey;
+      if (previousKeys === undefined) delete process.env.PLUGIN_CONFIG_KEYS;
+      else process.env.PLUGIN_CONFIG_KEYS = previousKeys;
+      if (pluginId) {
+        await installs.delete({ plugin_id: pluginId });
+        await plugins.delete(pluginId);
+      }
+      await users.delete(admin.id);
+    }
+  });
+
   it('binds tracking only after confirmed delivery of the provider response and recovers by GET', async () => {
     const http = request(app.getHttpServer());
     const plugins = dataSource.getRepository(Plugin);

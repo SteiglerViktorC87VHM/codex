@@ -118,6 +118,16 @@ describe('InstalledPluginService', () => {
       jest.restoreAllMocks();
       jest.useRealTimers();
     });
+    it('rejects a matching identifier in an unrelated category before contacting EasyPost', async () => {
+      repo.findOne.mockResolvedValueOnce({
+        ...row,
+        plugin: { ...row.plugin, category: 'payment' },
+      });
+      await expect(service.checkShipping(row.id, user)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(fetch).not.toHaveBeenCalled();
+    });
     it('can only verify the active installation in the authorized store', async () => {
       await expect(service.checkShipping(row.id, foreignUser)).rejects.toThrow(
         ForbiddenException,

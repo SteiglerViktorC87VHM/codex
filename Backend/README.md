@@ -247,7 +247,7 @@ A LOGIN_GEO_LOOKUP csak kifejezett true értékkel engedélyezi a külső IP-hel
 An attempt is bound to the registered adapter at reservation. Legacy attempts without a key resolve to Stripe. The historical intent column is retained. Register additional adapters in trusted startup code only, with an ID predicate and a mapper from authenticated payload to payment evidence. Public ingress still requires its own signature validation. The local second adapter in payment-reconciliation.spec.ts is a contract test, never a settlement service. Apply migrations before serving traffic.
 
 ### Carrier configuration check
-For a trusted active plugin with identifier easypost-shipping and category shipping, declare apiKey as a secret in the manifest. Install and enable for the intended store. POST /installed-plugins/{installationUUID}/check-shipping with a JWT and canManagePlugins checks read access to EasyPost trackers, with a five-second timeout and no retry. It returns only verified=true on success. Use a test key in staging. This check creates no tracker.
+For a trusted active plugin with identifier easypost-shipping and category logistics (existing shipping entries are also accepted), declare apiKey as a secret in the manifest. Install and enable for the intended store. POST /installed-plugins/{installationUUID}/check-shipping with a JWT and canManagePlugins checks read access to EasyPost trackers, with a five-second timeout and no retry. It returns only verified=true on success. Use a test key in staging. This check creates no tracker.
 
 ### EasyPost tracking (migration 1764100000014)
 

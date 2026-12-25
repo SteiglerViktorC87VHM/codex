@@ -506,7 +506,9 @@ export class InstalledPluginService {
       !row.enabled ||
       !row.plugin?.is_active ||
       row.plugin.is_archived ||
-      row.plugin.category !== 'shipping' ||
+      // The admin catalog uses logistics. Keep existing shipping installations working.
+      (row.plugin.category !== 'logistics' &&
+        row.plugin.category !== 'shipping') ||
       row.plugin.identifier !== 'easypost-shipping'
     )
       throw new BadRequestException('Nincs aktív EasyPost-telepítés.');
