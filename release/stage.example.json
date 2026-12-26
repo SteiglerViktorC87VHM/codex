@@ -1,0 +1,10 @@
+{
+ "api":"https://qa-api.example.invalid",
+ "web":"https://qa-web.example.invalid",
+ "authorized":false,
+ "isolatedDatabase":false,
+ "syntheticOnly":false,
+ "mailSink":false,
+ "externalWritesDisabled":false,
+ "writeApproval":""
+}
