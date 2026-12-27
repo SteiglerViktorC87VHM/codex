@@ -9,6 +9,7 @@ import { Plugin } from '../src/modules/plugin/entities/plugin.entity';
 import { WebhookEvent } from '../src/modules/webhook-event/entities/webhook-event.entity';
 import { StoreMember } from '../src/modules/store-team/entities/store-member.entity';
 import { StoreRole } from '../src/modules/store-team/entities/store-role.entity';
+import { StoreAccessService } from '../src/modules/store-team/store-access.service';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request, { type Test as HttpTest } from 'supertest';
@@ -31,6 +32,7 @@ import { UserService } from '../src/modules/user/user.service';
 import { User } from '../src/modules/user/entities/user.entity';
 import { Category } from '../src/modules/category/entities/category.entity';
 import { Product } from '../src/modules/product/entities/product.entity';
+import { ProductService } from '../src/modules/product/product.service';
 import { Review } from '../src/modules/review/entities/review.entity';
 import { Page } from '../src/modules/page/entities/page.entity';
 import { Component } from '../src/modules/component/entities/component.entity';
@@ -1545,6 +1547,300 @@ describe('Store and authentication HTTP contracts', () => {
       }
     });
   }, 20_000);
+
+  async function whileProductLocked<T>(
+    productId: string,
+    run: () => Promise<T>,
+  ): Promise<T> {
+    const blocker = dataSource.createQueryRunner();
+    await blocker.connect();
+    try {
+      await blocker.startTransaction();
+      await blocker.manager.findOneOrFail(Product, {
+        where: { id: productId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      const [{ pid }] = await blocker.query('SELECT pg_backend_pid() AS pid');
+      const pending = run();
+      void pending.catch(() => undefined);
+      try {
+        let waiting = 0;
+        const deadline = Date.now() + 4000;
+        while (waiting < 2 && Date.now() < deadline) {
+          const [{ count }] = await dataSource.query(
+            `WITH RECURSIVE blocked(pid) AS (
+               SELECT $1::int
+               UNION
+               SELECT a.pid FROM pg_stat_activity a
+                 JOIN blocked ON blocked.pid = ANY(pg_blocking_pids(a.pid))
+               WHERE a.datname = current_database() AND a.wait_event_type = 'Lock'
+             ) SELECT COUNT(*)::int - 1 AS count FROM blocked`,
+            [pid],
+          );
+          waiting = count;
+          if (waiting < 2)
+            await new Promise((resolve) => setTimeout(resolve, 25));
+        }
+        expect(waiting).toBe(2);
+      } finally {
+        await blocker.rollbackTransaction();
+        await pending;
+      }
+      return await pending;
+    } finally {
+      if (blocker.isTransactionActive) await blocker.rollbackTransaction();
+      await blocker.release();
+    }
+  }
+
+  it('serializes competing price updates and records both price transitions', async () => {
+    await withCheckoutModel(async ({ shop, product }) => {
+      const http = request(app.getHttpServer());
+      const updatePrice = (price: number) =>
+        http
+          .patch(`/product/${product.id}`)
+          .query({ storeId: shop.id })
+          .auth(token, { type: 'bearer' })
+          .send({ price })
+          .expect(200);
+      const responses = await whileProductLocked(product.id, () =>
+        Promise.all([updatePrice(1600), updatePrice(1700)]),
+      );
+      expect(responses.map(({ body }) => Number(body.price))).toEqual([
+        1600, 1700,
+      ]);
+      const audits = await dataSource.getRepository(AuditLog).findBy({
+        entityId: product.id,
+        action: 'PRODUCT_UPDATED',
+      });
+      const priceChanges = audits.map(({ metadata }) => ({
+        before: Number(metadata.changes.price.before),
+        after: Number(metadata.changes.price.after),
+      }));
+      expect(priceChanges).toHaveLength(2);
+      const first = priceChanges.find(({ before }) => before === 1500);
+      expect(first?.after).toBeDefined();
+      const last = priceChanges.find(({ before }) => before === first?.after);
+      expect([first?.after, last?.after].sort()).toEqual([1600, 1700]);
+      const saved = await dataSource.getRepository(Product).findOneByOrFail({
+        id: product.id,
+      });
+      expect(Number(saved.price)).toBe(last?.after);
+      expect(saved.stock).toBe(5);
+    });
+  }, 15_000);
+
+  it('preserves disjoint price, category and stock updates to a single product', async () => {
+    await withCheckoutModel(async ({ shop, product }) => {
+      const http = request(app.getHttpServer());
+      const categoryName = `New ${randomUUID()}`;
+      const patch = (body: {
+        price?: number;
+        categoryName?: string;
+        stock?: number;
+        expectedStock?: number;
+      }) =>
+        http
+          .patch(`/product/${product.id}`)
+          .query({ storeId: shop.id })
+          .auth(token, { type: 'bearer' })
+          .send(body)
+          .expect(200);
+      await whileProductLocked(product.id, () =>
+        Promise.all([
+          patch({ price: 1800, categoryName }),
+          patch({ stock: 7, expectedStock: 5 }),
+        ]),
+      );
+      const saved = await dataSource.getRepository(Product).findOneOrFail({
+        where: { id: product.id },
+        relations: { category: true },
+      });
+      expect(Number(saved.price)).toBe(1800);
+      expect(saved.stock).toBe(7);
+      expect(saved.category).toMatchObject({ name: categoryName });
+      const audits = await dataSource.getRepository(AuditLog).findBy({
+        entityId: product.id,
+        action: 'PRODUCT_UPDATED',
+      });
+      expect(audits).toHaveLength(2);
+      expect(
+        audits.map(({ metadata }) => Object.keys(metadata.changes).sort()),
+      ).toEqual(expect.arrayContaining([['categoryName', 'price'], ['stock']]));
+    });
+  }, 15_000);
+
+  it('keeps the checkout price snapshot authoritative during a concurrent price update', async () => {
+    await withCheckoutModel(async ({ shop, product, checkout }) => {
+      const http = request(app.getHttpServer());
+      const [response] = await whileProductLocked(product.id, () =>
+        Promise.all([
+          checkout(randomUUID(), 1).expect(201),
+          http
+            .patch(`/product/${product.id}`)
+            .query({ storeId: shop.id })
+            .auth(token, { type: 'bearer' })
+            .send({ price: 1800 })
+            .expect(200),
+        ]),
+      );
+      const order = await dataSource.getRepository(Order).findOneOrFail({
+        where: { id: response.body.id },
+        relations: { items: true },
+      });
+      expect(order.items).toHaveLength(1);
+      expect(order.items[0]).toMatchObject({
+        product_id: product.id,
+        quantity: 1,
+      });
+      const orderPrice = Number(order.items[0].unit_price);
+      expect([1500, 1800]).toContain(orderPrice);
+      expect(Number(order.total)).toBe(orderPrice - 200);
+      const saved = await dataSource.getRepository(Product).findOneByOrFail({
+        id: product.id,
+      });
+      expect(Number(saved.price)).toBe(1800);
+      expect(saved.stock).toBe(4);
+    });
+  }, 15_000);
+
+  it('leaves either a complete historical cash order or no order when the product is deleted concurrently', async () => {
+    await withCheckoutModel(async ({ shop, product, coupon, checkout }) => {
+      const http = request(app.getHttpServer());
+      const [response] = await whileProductLocked(product.id, () =>
+        Promise.all([
+          checkout(randomUUID(), 1).then((result) => result),
+          http
+            .delete(`/product/${product.id}`)
+            .query({ storeId: shop.id })
+            .auth(token, { type: 'bearer' })
+            .expect(200),
+        ]),
+      );
+      expect([201, 404]).toContain(response.status);
+      const orders = await dataSource.getRepository(Order).find({
+        where: { store_id: shop.id },
+        relations: { items: true },
+      });
+      expect(orders).toHaveLength(response.status === 201 ? 1 : 0);
+      if (response.status === 201) {
+        expect(orders[0].items).toHaveLength(1);
+        expect(orders[0].items[0]).toMatchObject({
+          product_id: null,
+          product_name: product.name,
+          quantity: 1,
+        });
+        expect(Number(orders[0].items[0].unit_price)).toBe(1500);
+        expect(Number(orders[0].total)).toBe(1300);
+      }
+      const savedCoupon = await dataSource
+        .getRepository(Coupon)
+        .findOneByOrFail({
+          id: coupon.id,
+        });
+      expect(savedCoupon.usedCount).toBe(orders.length);
+      expect(
+        await dataSource.getRepository(Product).existsBy({ id: product.id }),
+      ).toBe(false);
+      expect(
+        await dataSource.getRepository(AuditLog).countBy({
+          entityId: product.id,
+          action: 'PRODUCT_DELETED',
+        }),
+      ).toBe(1);
+    });
+  }, 15_000);
+
+  it('rejects a pending product write when membership is revoked before the permission read', async () => {
+    await withCheckoutModel(async ({ shop, product }) => {
+      const http = request(app.getHttpServer());
+      const users = dataSource.getRepository(User);
+      const roles = dataSource.getRepository(StoreRole);
+      const members = dataSource.getRepository(StoreMember);
+      const staff = await users.save({
+        email: `product-revocation-${randomUUID()}@example.test`,
+        role: Role.USER,
+        password: 'synthetic-only',
+      });
+      const role = await roles.save({
+        store: shop,
+        name: 'Temporary product editor',
+        canManageProducts: true,
+      });
+      const member = await members.save({ store: shop, role, user: staff });
+      const staffToken = signFixtureSession(app.get(JwtService), staff);
+      const patch = () =>
+        http
+          .patch(`/product/${product.id}`)
+          .query({ storeId: shop.id })
+          .auth(staffToken, { type: 'bearer' })
+          .send({ price: 1800 });
+      await http
+        .get(`/product/manage/store/${shop.id}/${product.id}`)
+        .auth(staffToken, { type: 'bearer' })
+        .expect(200);
+
+      let reached!: () => void;
+      const atPermission = new Promise<void>((resolve) => {
+        reached = resolve;
+      });
+      let resume!: () => void;
+      const resumePermission = new Promise<void>((resolve) => {
+        resume = resolve;
+      });
+      const access = app.get(StoreAccessService);
+      const checkAccess = access.validateStoreAccess.bind(access);
+      const permit = jest
+        .spyOn(access, 'validateStoreAccess')
+        .mockImplementation(async (...args) => {
+          if (
+            args[0] === shop.id &&
+            args[1]?.userId === staff.id &&
+            args[2] === 'canManageProducts'
+          ) {
+            reached();
+            await resumePermission;
+          }
+          return checkAccess(...args);
+        });
+      const service = jest.spyOn(app.get(ProductService), 'update');
+      const pending = patch().then((response) => response);
+      try {
+        await Promise.race([
+          atPermission,
+          pending.then(() => {
+            throw new Error('Pending write did not reach the permission gate');
+          }),
+        ]);
+        await http
+          .delete(`/store-team/store/${shop.id}/members/${member.id}`)
+          .auth(token, { type: 'bearer' })
+          .expect(200);
+        expect(await members.existsBy({ id: member.id })).toBe(false);
+        resume();
+        expect((await pending).status).toBe(403);
+        expect(service).not.toHaveBeenCalled();
+        const saved = await dataSource
+          .getRepository(Product)
+          .findOneByOrFail({ id: product.id });
+        expect(Number(saved.price)).toBe(1500);
+        expect(
+          await dataSource.getRepository(AuditLog).countBy({
+            entityId: product.id,
+            action: 'PRODUCT_UPDATED',
+          }),
+        ).toBe(0);
+      } finally {
+        resume();
+        await pending.catch(() => undefined);
+        permit.mockRestore();
+        service.mockRestore();
+        await members.delete(member.id);
+        await roles.delete(role.id);
+        await users.delete(staff.id);
+      }
+    });
+  }, 15_000);
 
   it('recovers independent audit events while a competing worker holds a claimed row', async () => {
     const ids = [randomUUID(), randomUUID()];

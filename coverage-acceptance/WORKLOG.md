@@ -18,3 +18,9 @@ Következő egységek: frontend mérés, párhuzamos üzleti műveletek, tovább
 - Új lefedett esetek a lejárt Redis-flow, a két e-mail-igazolási változat, valamint a szolgáltatói timeout és hibás JSON utáni állapot.
 - A célzott OAuth HTTP-csomag 14/14 esetben sikerült. Az első futás fixture-hibáit a Redis kliens számos lejárati visszatérési értéke és a tesztben használt nagybetűs e-mail-cím okozta. A termelési kód változatlan.
 - Következő egység a jogosultsági és termékmódosítási versenyhelyzet, valamint az új teljes HTTP-lefedettségi mérés.
+
+## Zárolással vezérelt HTTP-regresszió
+
+- Öt célzott eset sikerült a párhuzamos termékár, kategória, készlet, checkout, törlés és tagságvisszavonás körében.
+- A törlési próba megőrzött történeti neve és ára mellett a termékazonosító a séma szerint `NULL`. Az első tesztelvárás a megmaradó idegen kulcsról hibás volt, a production séma változatlan.
+- Következő egység az új teljes PostgreSQL HTTP-mérés és a külön kliens- és szerveroldali frontend mérés.
