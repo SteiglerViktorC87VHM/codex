@@ -42,3 +42,9 @@ Következő egységek: frontend mérés, párhuzamos üzleti műveletek, tovább
 - Új HTTP-ellenőrzés igazolja a nyilvános OAuth-szolgáltatólista adatminimalizálását és a két szintetikus tenant értékelési termékválasztóját. OAuth tárolási és visszaolvasási próba hiba esetén 503-at igazol egy dedikált, kapcsolatot záró TCP-fixture-rel.
 - A Notification és Review célzott csomagja 12/12, a System Settings célzott csomagja 15/15 teszttel sikerült. A beállítási mutáció első utómérése két elfogadási határt és két érthető hibaüzenetet hagyott túlélni. A négy szemantikai hiányra célzott állítás került be.
 - Következő egység a végleges nyers backendmérés, összesítés, auditjelentés, a GitHub Actions pontos SHA-ja és az integritás-ellenőrzött csomag.
+
+## Záró helyi mérések és reprodukció
+
+- Instrumentált teljes egységregresszió 1870/1870, PostgreSQL HTTP 82/82. A kétpéldányos cache-próba sikerült, 12 hideg olvasásnál 1 feltöltéssel.
+- A Builder teljes 108-as utómérése 90 tesztállítással felismert esetet, 16 időtúllépést és 2 túlélőt adott. A beállítási utómérés egy üzletileg releváns túlélője az 1 perces pontos alsó határhoz vezetett.
+- Ellenőriztük a forrástérképes kimenet hordozhatóságát és az eredeti számlálókból készített modulmátrixot. Következő lépés a mutációs határpróba ellenőrzése, a záró CI és az átadási csomag.

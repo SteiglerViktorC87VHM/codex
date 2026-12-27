@@ -15,9 +15,11 @@ function scriptReports(build, directory, scope) {
   for (const filename of files(directory, '.json')) {
     const report = JSON.parse(readFileSync(filename, 'utf8'));
     for (const entry of scope === 'static' ? report : report.result) {
-      const match = scope === 'static' && /\/_next\/(static\/[^?#]+)$/.exec(entry.url);
-      const path = match ? resolve(build, match[1]) :
-        scope === 'server' && entry.url.startsWith('file:') ? fileURLToPath(entry.url) : null;
+      const browserPath = scope === 'static' && /\/_next\/(static\/[^?#]+)$/.exec(entry.url);
+      const serverPath = scope === 'server' && entry.url.startsWith('file:') &&
+        /\/\.next\/(server\/.+)$/.exec(fileURLToPath(entry.url).split(sep).join('/'));
+      const match = browserPath || serverPath;
+      const path = match ? resolve(build, match[1]) : null;
       if (!path?.startsWith(join(build, scope) + sep) || !path.endsWith('.js')) continue;
       const script = reports.get(path) ?? [];
       script.push(entry);

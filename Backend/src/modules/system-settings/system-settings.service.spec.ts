@@ -120,14 +120,22 @@ describe('Settings updates and cache invalidation', () => {
     );
   });
 
-  it('accepts both inclusive maximums used by the settings form', async () => {
+  it('accepts the exact inclusive minimum and maximum of both time limits', async () => {
     const { service, repository } = fixture();
+    const minimums = {
+      cart_reservation_minutes: 1,
+      marketing_cooldown_days: 0,
+    };
     const maximums = {
       cart_reservation_minutes: 1440,
       marketing_cooldown_days: 365,
     };
+    await service.updateSettings(minimums);
     await service.updateSettings(maximums);
-    expect(repository.update).toHaveBeenCalledWith({ id: 1 }, maximums);
+    expect(repository.update.mock.calls).toEqual([
+      [{ id: 1 }, minimums],
+      [{ id: 1 }, maximums],
+    ]);
   });
 
   it('provides an actionable, field-specific message for rejected values', async () => {
