@@ -1,0 +1,6 @@
+# Ellenpéldák és futtatási megbízhatóság
+
+- A fejlesztés közben a PostgreSQL checkout modell első futása a `350617` seedhez az `0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0` zsugorítási útvonalat adta. Az ellenpélda öt egységnyi, új kulcsú vásárlásból állt. A próba már az első művelet után hibázott. A készletfoglalás ellenőrzésében a fixture olyan tulajdonságot keresett, amely a foglalás entitásán nem létezik. A javított feltétel a foglalt termék kapcsolatán szűr. A célzott megismétlés mind a nyolc sorozattal sikerült.
+- A helyi PostgreSQL először még indult, amikor a tesztadatbázis létrehozását kértem. Az adatbázist a szerver készenléte után hoztam létre. A migráció és a sémaellenőrzés sikerült.
+- A mutációs első próbában a Next.js `[storeId]` mappanevét a Stryker globként értelmezte a sorszámtartomány mellett. A futtató csak az elkülönített másolatban nevezi át a mappát. A backend parancsfuttató a repositoryból származó Jest futtatható fájl abszolút útvonalát kapja.
+- Egy nagy párhuzamosságú helyi E2E-próbában az alkalmazás felállítása meghaladta a Jest alapértelmezett öt másodperces határát. A célzott helyi mérésekben 30 másodperces Jest-határt adtam. Az üzleti állítások és a PostgreSQL-zárolás külön négy másodperces ellenőrzése változatlan. A CI megőrzi a meglévő összeállítást.

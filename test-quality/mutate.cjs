@@ -25,6 +25,12 @@ const settings = {
     before: 'node --disable-warning=ExperimentalWarning --test test/builder-history.test.mjs',
     after: '',
   },
+  'frontend-count': {
+    project: 'Frontend/modular-ecommerce',
+    mutate: ['src/lib/builder-history.ts:96-97'],
+    before: 'node --disable-warning=ExperimentalWarning --test test/builder-history.test.mjs',
+    after: '',
+  },
   'backend-coupon': {
     project: 'Backend',
     mutate: ['src/modules/coupon/coupon.service.ts:713-743'],

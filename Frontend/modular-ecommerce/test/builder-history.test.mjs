@@ -115,3 +115,14 @@ test('budget eviction can remove the oldest redo snapshot even when no past entr
   assert.equal(history.canRedo('two'), false);
   assert.deepEqual(history.redo('one', blocks('one')), secondRedo);
 });
+
+test('the entry limit counts redo entries as well as undo entries across pages', () => {
+  const history = new BuilderHistory();
+  history.record('redo-page', blocks('previous'));
+  assert.deepEqual(history.undo('redo-page', blocks('redo')), blocks('previous'));
+  for (let index = 0; index < 19; index++) history.record('page-' + index, blocks(String(index)));
+  assert.equal(history.canRedo('redo-page'), true);
+  history.record('page-19', blocks('last'));
+  assert.equal(history.canRedo('redo-page'), false);
+  for (let index = 0; index < 20; index++) assert.equal(history.canUndo('page-' + index), true);
+});

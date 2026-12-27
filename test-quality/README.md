@@ -44,3 +44,12 @@ A Stryker parancsfuttatója az egész kiválasztott tesztcsoportot futtatja mind
 ```
 
 A PostgreSQL HTTP-próbákhoz a [helyi beállítási útmutató](../LOCAL_SETUP.md) szerinti külön PostgreSQL és Redis szükséges. A seed alapértéke `350614`. A fast-check jelentésében szereplő seed és zsugorítási útvonal használható visszajátszásra. Az adatbázisos tesztek szintetikus fiók- és rendelésazonosítókat kapnak, hogy párhuzamos futások között is elkülönüljenek.
+
+Az egykapcsolatos helyi próba a checkout és a Stripe-események modelljét futtatja a `pool.cjs` tesztfixture segítségével. A fixture a `codex_test_quality_*_test` mintájú helyi, migrált adatbázison engedi a futást.
+
+```bash
+cd Backend
+TEST_QUALITY_POOL=one npm run test:e2e -- --runInBand --testTimeout=30000 \
+  --setupFilesAfterEnv=../test-quality/pool.cjs --runTestsByPath test/app.e2e-spec.ts \
+  -t 'generated checkout|settles signed Stripe success'
+```
