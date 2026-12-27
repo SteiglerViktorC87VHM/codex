@@ -89,3 +89,29 @@ test('the byte budget evicts the globally oldest snapshot across undo and redo',
   assert.equal(history.canUndo('three'), true);
   assert.deepEqual(history.redo('two', large('b')), large('c'));
 });
+
+test('snapshots exactly at the text and image budgets can still be undone', () => {
+  const emptyBytes = new Blob([JSON.stringify(blocks(''))]).size;
+  const prefix = 'data:image/png;base64,';
+  const atLimit = [
+    blocks('a'.repeat(2 * 1024 * 1024 - emptyBytes)),
+    blocks(prefix + 'A'.repeat(16 * 1024 * 1024 - prefix.length)),
+  ];
+  for (const snapshot of atLimit) {
+    const history = new BuilderHistory();
+    history.record('one', snapshot);
+    assert.deepEqual(history.undo('one', blocks('current')), snapshot);
+  }
+});
+
+test('budget eviction can remove the oldest redo snapshot even when no past entry remains', () => {
+  const history = new BuilderHistory();
+  history.record('one', blocks('one'));
+  history.record('two', blocks('two'));
+  const firstRedo = blocks('a'.repeat(1_100_000));
+  const secondRedo = blocks('b'.repeat(1_100_000));
+  assert.deepEqual(history.undo('two', firstRedo), blocks('two'));
+  assert.deepEqual(history.undo('one', secondRedo), blocks('one'));
+  assert.equal(history.canRedo('two'), false);
+  assert.deepEqual(history.redo('one', blocks('one')), secondRedo);
+});

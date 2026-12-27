@@ -19,6 +19,12 @@ const settings = {
     before: 'node --disable-warning=ExperimentalWarning --test test/builder-history.test.mjs',
     after: ' test/business-invariants.test.mjs',
   },
+  'frontend-budget': {
+    project: 'Frontend/modular-ecommerce',
+    mutate: ['src/lib/builder-history.ts:95-103'],
+    before: 'node --disable-warning=ExperimentalWarning --test test/builder-history.test.mjs',
+    after: '',
+  },
   'backend-coupon': {
     project: 'Backend',
     mutate: ['src/modules/coupon/coupon.service.ts:713-743'],
@@ -51,7 +57,7 @@ async function run() {
   if (frontend) renameSync(join(dir, 'src/app/shop/[storeId]'), join(dir, 'src/app/shop/fixture-shop'));
   const extraTest = selection.after.trim();
   const testPath = join(dir, extraTest);
-  const include = existsSync(testPath);
+  const include = Boolean(extraTest) && existsSync(testPath);
   if (frontend && include) {
     writeFileSync(testPath, readFileSync(testPath, 'utf8').replace('[storeId]', 'fixture-shop'));
   }
