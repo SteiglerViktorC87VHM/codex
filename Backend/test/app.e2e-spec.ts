@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { JwtService } from '@nestjs/jwt';
 import { AuditLog } from '../src/modules/audit-log/entities/audit-log.entity';
+import { deliverPending } from '../src/modules/audit-log/audited-transaction';
 import { readPluginConfig } from '../src/modules/installed-plugin/plugin-config-encryption';
 import { InstalledPluginService } from '../src/modules/installed-plugin/installed-plugin.service';
 import { InstalledPlugin } from '../src/modules/installed-plugin/entities/installed-plugin.entity';
@@ -10,10 +11,11 @@ import { StoreMember } from '../src/modules/store-team/entities/store-member.ent
 import { StoreRole } from '../src/modules/store-team/entities/store-role.entity';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import request from 'supertest';
+import request, { type Test as HttpTest } from 'supertest';
 import { DataSource, In, Repository } from 'typeorm';
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import * as bcrypt from 'bcrypt';
+import fc from 'fast-check';
 import Stripe from 'stripe';
 import { ProductReservation } from '../src/modules/product/entities/product-reservation.entity';
 import { OrderItem } from '../src/modules/order/entities/order-item.entity';
@@ -1279,6 +1281,316 @@ describe('Store and authentication HTTP contracts', () => {
     expect(
       await dataSource.getRepository(Order).countBy({ store_id: store.id }),
     ).toBe(1);
+  });
+
+  async function withCheckoutModel<T>(
+    run: (fixture: {
+      shop: Store;
+      product: Product;
+      coupon: Coupon;
+      checkout: (
+        key: string,
+        quantity: number,
+      ) => HttpTest;
+    }) => Promise<T>,
+  ) {
+    const marker = `order-model-${randomUUID()}`;
+    const shops = dataSource.getRepository(Store);
+    const orders = dataSource.getRepository(Order);
+    const shop = await shops.save({ name: marker, slug: marker, owner });
+    try {
+      const category = await dataSource
+        .getRepository(Category)
+        .save({ store: shop, name: marker, slug: marker });
+      const product = await dataSource.getRepository(Product).save({
+        storeId: shop.id,
+        categoryId: category.id,
+        name: marker,
+        price: 1500,
+        stock: 5,
+      });
+      const coupon = await dataSource.getRepository(Coupon).save({
+        storeId: shop.id,
+        code: 'MODEL',
+        maxUses: 2,
+        discountType: 'FIXED',
+        discountValue: 200,
+        scope: 'ALL_PRODUCTS',
+        isActive: true,
+      });
+      const checkout = (key: string, quantity: number) =>
+        request(app.getHttpServer())
+          .post('/order')
+          .set('Idempotency-Key', key)
+          .send({
+            store_id: shop.id,
+            customerName: 'Model Buyer',
+            customerEmail: 'fixture@example.test',
+            city: 'Budapest',
+            address: 'Fixture 1',
+            phone: '01000000',
+            total: 1,
+            paymentMethod: 'cash',
+            couponCode: coupon.code,
+            items: [
+              {
+                product_id: product.id,
+                product_name: marker,
+                quantity,
+                unit_price: 1,
+              },
+            ],
+          });
+      return await run({ shop, product, coupon, checkout });
+    } finally {
+      const ids = await orders.find({
+        where: { store_id: shop.id },
+        select: { id: true },
+      });
+      if (ids.length) {
+        await dataSource
+          .getRepository(CheckoutAttempt)
+          .delete({ orderId: In(ids.map(({ id }) => id)) });
+        await orders.delete({ store_id: shop.id });
+      }
+      await dataSource.getRepository(Product).delete({ storeId: shop.id });
+      await shops.delete(shop.id);
+      await dataSource.getRepository(AuditLog).delete({ storeId: shop.id });
+    }
+  }
+
+  it('matches a generated checkout, stock, price snapshot and coupon lifecycle against PostgreSQL state', async () => {
+    const seed = Number(process.env.BUSINESS_TEST_SEED ?? 350614) + 3;
+    const commands = fc.array(
+      fc.record({
+        action: fc.constantFrom('buy', 'replay', 'cancel', 'price', 'oversell'),
+        quantity: fc.integer({ min: 1, max: 3 }),
+        index: fc.nat(10),
+      }),
+      { minLength: 5, maxLength: 10 },
+    );
+    await fc.assert(
+      fc.asyncProperty(commands, async (steps) =>
+        withCheckoutModel(async ({ shop, product, coupon, checkout }) => {
+          const accepted: {
+            id: string;
+            key: string;
+            quantity: number;
+            price: number;
+            cancelled: boolean;
+          }[] = [];
+          let price = 1500;
+          const orders = dataSource.getRepository(Order);
+          const products = dataSource.getRepository(Product);
+          const coupons = dataSource.getRepository(Coupon);
+          for (const step of [
+            { action: 'buy', quantity: 1, index: 0 },
+            ...steps,
+          ]) {
+            const chosen = accepted[step.index % accepted.length];
+            const used = accepted.filter((order) => !order.cancelled).length;
+            const remaining =
+              5 - accepted.reduce((sum, order) => sum + order.quantity, 0);
+            if (step.action === 'buy' || step.action === 'oversell') {
+              const key = randomUUID();
+              const quantity = step.action === 'oversell' ? 6 : step.quantity;
+              const possible = remaining >= quantity && used < 2;
+              const response = await checkout(key, quantity).expect(
+                possible ? 201 : 400,
+              );
+              if (possible)
+                accepted.push({
+                  id: response.body.id as string,
+                  key,
+                  quantity,
+                  price,
+                  cancelled: false,
+                });
+            } else if (step.action === 'replay') {
+              const replay = await checkout(chosen.key, chosen.quantity).expect(
+                201,
+              );
+              expect(replay.body.id).toBe(chosen.id);
+            } else if (step.action === 'cancel') {
+              await request(app.getHttpServer())
+                .patch(`/order/${chosen.id}`)
+                .query({ storeId: shop.id })
+                .auth(token, { type: 'bearer' })
+                .send({ status: 'CANCELLED' })
+                .expect(chosen.cancelled ? 400 : 200);
+              chosen.cancelled = true;
+            } else {
+              price += 25;
+              await products.update(product.id, { price });
+            }
+            expect(
+              (await products.findOneByOrFail({ id: product.id })).stock,
+            ).toBe(
+              5 - accepted.reduce((sum, order) => sum + order.quantity, 0),
+            );
+            expect(
+              (await coupons.findOneByOrFail({ id: coupon.id })).usedCount,
+            ).toBe(accepted.filter((order) => !order.cancelled).length);
+            const persisted = await orders.find({
+              where: { store_id: shop.id },
+              relations: ['items'],
+            });
+            expect(persisted).toHaveLength(accepted.length);
+            for (const model of accepted) {
+              const actual = persisted.find((order) => order.id === model.id);
+              expect(actual).toMatchObject({
+                status: model.cancelled ? 'CANCELLED' : 'PROCESSING',
+                paymentMethod: 'cash',
+                stripePaymentIntentId: null,
+                invoiceNumber: null,
+                invoiceAttemptState: null,
+              });
+              expect(Number(actual?.total)).toBe(
+                model.price * model.quantity - 200,
+              );
+              expect(actual?.items).toHaveLength(1);
+              expect(actual?.items[0]).toMatchObject({
+                product_id: product.id,
+                quantity: model.quantity,
+              });
+              expect(Number(actual?.items[0].unit_price)).toBe(model.price);
+            }
+            expect(
+              await dataSource
+                .getRepository(ProductReservation)
+                .countBy({ product: { id: product.id } }),
+            ).toBe(0);
+            expect(
+              await dataSource.getRepository(CheckoutAttempt).countBy({
+                orderId: In(accepted.map((order) => order.id)),
+              }),
+            ).toBe(accepted.length);
+          }
+        }),
+      ),
+      { seed, numRuns: 8 },
+    );
+  }, 45_000);
+
+  it('holds parallel same-key checkouts at database locks and persists one order, stock decrement and redemption', async () => {
+    await withCheckoutModel(async ({ shop, product, coupon, checkout }) => {
+      const blocker = dataSource.createQueryRunner();
+      try {
+        await blocker.connect();
+        await blocker.startTransaction();
+        await blocker.manager.findOneOrFail(Product, {
+          where: { id: product.id },
+          lock: { mode: 'pessimistic_write' },
+        });
+        const [{ pid }] = await blocker.query('SELECT pg_backend_pid() AS pid');
+        const key = randomUUID();
+        const completed: { status: number; body: { id: string } }[] = [];
+        const attempt = () =>
+          checkout(key, 1).then((response) => {
+            completed.push(response);
+            return response;
+          });
+        const both = Promise.all([attempt(), attempt()]);
+        void both.catch(() => undefined);
+        try {
+          let waiting = 0;
+          const deadline = Date.now() + 4000;
+          while (waiting < 2 && !completed.length && Date.now() < deadline) {
+            const [{ count }] = await dataSource.query(
+              `WITH RECURSIVE blocked(pid) AS (
+                 SELECT $1::int
+                 UNION
+                 SELECT a.pid FROM pg_stat_activity a JOIN blocked ON blocked.pid = ANY(pg_blocking_pids(a.pid))
+                 WHERE a.datname = current_database() AND a.wait_event_type = 'Lock'
+               ) SELECT COUNT(*)::int - 1 AS count FROM blocked`,
+              [pid],
+            );
+            waiting = count;
+            if (waiting < 2)
+              await new Promise((resolve) => setTimeout(resolve, 25));
+          }
+          expect({ waiting, completed }).toEqual({ waiting: 2, completed: [] });
+        } finally {
+          await blocker.rollbackTransaction();
+          await both;
+        }
+        const responses = await both;
+        expect(responses.map((response) => response.status)).toEqual([
+          201, 201,
+        ]);
+        expect(responses[0].body.id).toBe(responses[1].body.id);
+        const persisted = await dataSource
+          .getRepository(Order)
+          .findBy({ store_id: shop.id });
+        expect(persisted).toHaveLength(1);
+        expect(
+          await dataSource
+            .getRepository(CheckoutAttempt)
+            .countBy({ orderId: persisted[0].id }),
+        ).toBe(1);
+        expect(
+          (
+            await dataSource
+              .getRepository(Product)
+              .findOneByOrFail({ id: product.id })
+          ).stock,
+        ).toBe(4);
+        expect(
+          (
+            await dataSource
+              .getRepository(Coupon)
+              .findOneByOrFail({ id: coupon.id })
+          ).usedCount,
+        ).toBe(1);
+      } finally {
+        if (blocker.isTransactionActive) await blocker.rollbackTransaction();
+        await blocker.release();
+      }
+    });
+  }, 20_000);
+
+  it('recovers independent audit events while a competing worker holds a claimed row', async () => {
+    const ids = [randomUUID(), randomUUID()];
+    const insert = `
+      INSERT INTO audit_pending (id, action, "entityType", metadata)
+      VALUES ($1, 'TEST_RECOVERY', 'order', '{}'::jsonb)
+    `;
+    const runner = dataSource.createQueryRunner();
+    try {
+      for (const id of ids) await dataSource.query(insert, [id]);
+      await runner.connect();
+      await runner.startTransaction();
+      await runner.query(deliverPending, [ids[0]]);
+      // The first worker still owns the transaction. A second worker may
+      // process another event, while a repeated claim of this row skips it.
+      await dataSource.query(deliverPending, [ids[0]]);
+      await dataSource.query(deliverPending, [ids[1]]);
+      expect(
+        await dataSource.getRepository(AuditLog).countBy({ id: In(ids) }),
+      ).toBe(1);
+      await runner.rollbackTransaction();
+      // A rollback leaves the claimed event recoverable and a re-run is idempotent.
+      await dataSource.query(deliverPending, [ids[0]]);
+      await dataSource.query(deliverPending, [ids[0]]);
+      await dataSource.query(deliverPending, [ids[1]]);
+      const saved = await dataSource
+        .getRepository(AuditLog)
+        .findBy({ id: In(ids) });
+      expect(saved.map((event) => event.id).sort()).toEqual([...ids].sort());
+      const pending: unknown = await dataSource.query(
+        'SELECT id FROM audit_pending WHERE id = ANY($1::uuid[])',
+        [ids],
+      );
+      expect(pending).toEqual([]);
+    } finally {
+      if (runner.isTransactionActive) await runner.rollbackTransaction();
+      await runner.release();
+      await dataSource.query(
+        'DELETE FROM audit_pending WHERE id = ANY($1::uuid[])',
+        [ids],
+      );
+      await dataSource.getRepository(AuditLog).delete({ id: In(ids) });
+    }
   });
 
   it('allows only one concurrent redemption of a one-use coupon', async () => {

@@ -1,0 +1,9 @@
+# Rövid kiegészítés a tesztelési módszertanhoz
+
+Az egységteszt a választott bemenet és az ellenőrzött következmény helyességét mutatja meg. A lefedettség azt jelzi, a program mely részei futottak le. A hibafelismeréshez olyan állítás szükséges, amely hibás viselkedés esetén is megváltozik. Az empirikus kutatás a tesztcsomag méretének figyelembevétele mellett gyenge vagy közepes kapcsolatot talált a lefedettség és a hibafelismerés között. [Inozemtseva és Holmes, ICSE 2014](https://doi.org/10.1145/2568225.2568271)
+
+A mutációs tesztelés apró, mesterséges változatokat futtat a tesztekkel, majd méri, hány változatot észlel a tesztcsomag. Ekvivalens mutáció esetén a megfigyelhető viselkedés megmarad. A kuponválasz-feldolgozás azonos 68 mutációján az észlelés 55-ről 67-re nőtt. A megmaradt változat ekvivalens. A pontszám erre a kijelölt kódrészre érvényes. [Jia és Harman, IEEE TSE 2011](https://doi.org/10.1109/TSE.2010.62)
+
+A tulajdonságalapú tesztelés reprodukálható bemeneteket generál, és sikertelenség esetén kisebb ellenpéldát keres. A modellalapú ellenőrzés a műveletsorok során összeveti a rendszer állapotát egy egyszerű referenciával. A projekt az egységenként bővített kuponkosarat, a centben ellenőrzött számlatételeket, az oldalankénti Builder-idővonalat és a PostgreSQL-ben megfigyelt checkout-állapotot használta referenciaként. A generált tartományok, a futtatási parancsok és az ellenpéldák kezelése a mellékletbe kerültek. [Claessen és Hughes, ICFP 2000](https://doi.org/10.1145/351240.351266) · [Utting, Pretschner és Legeard, STVR 2012](https://doi.org/10.1002/stvr.456)
+
+A mérés izolált tesztkörnyezetre és szintetikus szolgáltatói válaszokra vonatkozik. Az FK-02 és NFK-12 külön, valódi szolgáltatói elfogadást igényel. [Mérési jelentés](../CODEX_FINAL_TEST_QUALITY_AUDIT.md)

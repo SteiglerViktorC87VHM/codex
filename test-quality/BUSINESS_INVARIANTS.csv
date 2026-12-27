@@ -1,0 +1,16 @@
+id,terulet,invarians,ellenorzes,forras
+BQ-01,Checkout és készlet,Azonos kulcsú párhuzamos kérésekhez egyetlen rendelés és egységnyi készletmozgás tartozik,PostgreSQL sor- és advisory lock valamint végállapot,Backend/test/app.e2e-spec.ts
+BQ-02,Checkout és készlet,A sikeres rendelések fogynak a készletből és az elutasított műveletek változatlanul hagyják azt,Nyolc seedelt PostgreSQL folyamat az adatbázis állapotával minden lépés után,Backend/test/app.e2e-spec.ts
+BQ-03,Kupon,Egy aktív rendelés egy kuponbeváltást foglal és a lemondás egyszer engedi el,Seedelt állapotmodell és PostgreSQL számláló,Backend/test/app.e2e-spec.ts
+BQ-04,Árképzés,A rendeléskori ár megmarad későbbi árváltozás és ismétlés után,PostgreSQL rendeléssorok történeti darabára és végösszege,Backend/test/app.e2e-spec.ts
+BQ-05,Árképzés,A célzott kedvezmény és a fizetendő összeg megfelel a darabsorrendnek és kerekítésnek,Független darabonkénti és egész filléres referencia 480 bemenet,Backend/src/modules/coupon/coupon-invariants.spec.ts
+BQ-06,Checkout,A teljes kedvezmény elfogadott és a túlzott kedvezmény elutasított,400 generált kosár és megfigyelhető szélsőértékek,Frontend/modular-ecommerce/test/business-invariants.test.mjs
+BQ-07,Számlázás,A számlatételek összege és darabszáma megmarad a sorok átrendezésekor,200 generált rendelés egész fillérben és független arányossági korláttal,Backend/src/modules/billing/invoice-invariants.spec.ts
+BQ-08,Számlázás,A fizetési és kézbesítési állapot meghatározza a kiállíthatóságot,400 generált kombináció független döntési táblával,Backend/src/modules/billing/invoice-invariants.spec.ts
+BQ-09,Fizetés,A kereskedői és szolgáltatói tulajdonú állapotátmenetek elkülönülnek,300 generált műveletsor rangalapú referenciával,Backend/src/modules/order/order-flow-model.spec.ts
+BQ-10,Fizetés és készlet,A bizonytalan kártyás fizetés készletfoglalása megmarad és az ismételt esemény egyszer települ,Meglévő HTTP webhook- és egyeztetési próba adatbázis végállapottal,Backend/test/app.e2e-spec.ts
+BQ-11,Jogosultság,Eltérő bolti és visszavont jogosultság nem módosít üzleti állapotot,Meglévő PostgreSQL jogosultsági és OAuth-mátrix,Backend/test/app.e2e-spec.ts és Backend/test/oauth.e2e-spec.ts
+BQ-12,Builder,A beágyazás és oldalankénti undo redo állapot megmarad,300 generált szerkesztési sorozat külön dokumentum-idővonalakkal,Frontend/modular-ecommerce/test/business-invariants.test.mjs
+BQ-13,Builder,Elavult írás nem írhatja felül a frissebb mentést,Meglévő revíziós HTTP-próba és böngészős vázlat helyreállítás,Backend/test/app.e2e-spec.ts és Frontend/modular-ecommerce/test/builder-drafts.cjs
+BQ-14,Audit,A párhuzamos audit-helyreállítás megőrzi az eseményt és nem duplikál,PostgreSQL független munkások és vezetett rollback,Backend/test/app.e2e-spec.ts
+BQ-15,Cache,Többpéldányos feltöltés és érvénytelenítés konzisztenciája,Korábbi izolált többpéldányos terhelési bizonyíték,Backend/test/performance/evidence/final/scale.sha256

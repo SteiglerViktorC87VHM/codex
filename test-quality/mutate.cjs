@@ -22,7 +22,7 @@ const settings = {
   'backend-coupon': {
     project: 'Backend',
     mutate: ['src/modules/coupon/coupon.service.ts:713-743'],
-    before: 'node node_modules/jest/bin/jest.js --runInBand src/modules/coupon/coupon-validation.spec.ts src/modules/coupon/coupon-lifecycle.spec.ts',
+    before: `node ${JSON.stringify(join(root, 'Backend/node_modules/jest/bin/jest.js'))} --runInBand src/modules/coupon/coupon-validation.spec.ts src/modules/coupon/coupon-lifecycle.spec.ts`,
     after: ' src/modules/coupon/coupon-invariants.spec.ts',
   },
 };

@@ -170,7 +170,7 @@ jobs:
           npm ci
           npm run build
           npx --no-install tsc --noEmit
-          node --test test/*.test.mjs
+          node --test test/*.test.mjs src/app/shop/'[storeId]'/checkout/*.test.mjs
       - name: Chromium regression
         if: inputs.compatibility_browser == ''
         shell: bash

@@ -48,3 +48,44 @@ test('distinct images evict the oldest snapshot and oversized redo stays safe', 
   history.reset();
   assert.equal(history.canUndo('B'),false);
 });
+
+test('typing keeps the same undo entry at the exact coalescing deadline and extends it', () => {
+  const history = new BuilderHistory();
+  history.record('one', blocks('initial'), 'text', 1_000);
+  history.record('one', blocks('first'), 'text', 1_650);
+  history.record('one', blocks('second'), 'text', 2_300);
+  history.record('one', blocks('third'), 'text', 2_951);
+  assert.deepEqual(history.undo('one', blocks('fourth')), blocks('third'));
+  assert.deepEqual(history.undo('one', blocks('third')), blocks('initial'));
+  assert.equal(history.canUndo('one'), false);
+});
+
+test('an oversized edit invalidates only its page, and reset clears undo and redo', () => {
+  const history = new BuilderHistory();
+  history.record('one', blocks('one'));
+  history.record('two', blocks('two'));
+  history.record('three', blocks('three'));
+  assert.deepEqual(history.undo('three', blocks('changed')), blocks('three'));
+  history.record('one', blocks('X'.repeat(2 * 1024 * 1024)));
+  assert.equal(history.canUndo('one'), false);
+  assert.equal(history.canUndo('two'), true);
+  assert.equal(history.canRedo('three'), true);
+  assert.equal(history.undo('missing', blocks('untouched')), undefined);
+  history.reset();
+  for (const page of ['one', 'two', 'three', undefined]) {
+    assert.equal(history.canUndo(page), false);
+    assert.equal(history.canRedo(page), false);
+  }
+});
+
+test('the byte budget evicts the globally oldest snapshot across undo and redo', () => {
+  const history = new BuilderHistory();
+  const large = value => blocks(value.repeat(700_000));
+  history.record('one', large('a'));
+  history.record('two', large('b'));
+  assert.deepEqual(history.undo('two', large('c')), large('b'));
+  history.record('three', large('d'));
+  assert.equal(history.canUndo('one'), false);
+  assert.equal(history.canUndo('three'), true);
+  assert.deepEqual(history.redo('two', large('b')), large('c'));
+});

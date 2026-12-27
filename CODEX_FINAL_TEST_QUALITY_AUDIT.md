@@ -9,3 +9,9 @@ A StrykerJS 10.2.0 kontrollja a checkout kuponválasz-feldolgozására 68 mutác
 A fast-check 4.8.0 kuponpróbái 480 szintetikus bemenetet, a checkout és a Builder próbái további 700 bemenetet futtatnak. A kupon referencia a kosár darabonkénti sorrendjét értelmezi. A Builder modell oldalanként külön dokumentumverziót és pozíciót követ. Az alap seed `350614`, a két következő próba `350615` és `350616` seedet is használ. Hibakor a fast-check megadja a zsugorított ellenpéldát, a seedet és az útvonalat.
 
 Az alap backend egységcsomagban 1841, a frontend egységcsomagban 46 teszt sikerült. A bővített mutációs és adatbázisos mérés eredményei a következő ellenőrzési pontban kerülnek a jelentésbe.
+
+## Második ellenőrzési pont
+
+A checkout kuponválasz-feldolgozásának változatlan mutációs körében a felismert esetek száma 55-ről 67-re nőtt, a pontszám 80,88%-ról 98,53%-ra. A fennmaradó mutáció ekvivalens. A típusvizsgálat nélkül is kizárja a nem szám típusokat a `Number.isFinite`.
+
+Az adatbázisos modell a checkout ismétlését, készletet, kuponkeretet, rendelési állapotot és az eredeti darabárat ellenőrzi. Az azonos kulcsú párhuzamos próba a két várakozó tranzakciót a PostgreSQL zárolási gráfjában figyeli meg a blokkoló tranzakció feloldása előtt. A számlázási és rendelési állapotmodellek további 900 paraméterezett esetet futtatnak. A beállítási és mérési eltérések a részletes jelentésekben szerepelnek.
