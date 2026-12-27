@@ -641,3 +641,7 @@ A d3ee7e0 CI a tesztben névtérként importált Stripe típusánál megállt. A
 ## AUD-232 · FK-02 / TR2
 
 Az adminisztrátori katalógus és a kezelőfelület a logistics értéket használja. Az EasyPost kizárólag shipping értéket fogadott el. Az adminisztrátori létrehozást és a tulajdonosi telepítést végigjáró tesztben a hitelesítőadat-ellenőrzés javítás előtt 400-at, utána 201-et adott. Az előző, közvetlenül felvett shipping rekord tesztje megmaradt. Más kategóriával még egyező azonosító esetén sem indulhat hívás. A szolgáltatói válasz helyettesített, a külső elfogadás nyitott. Az eredmény 195 célzott egységteszt és három célzott HTTP-próba, majd 1841 egységteszt, 67 adatbázisos teszt és 46 kliensoldali teszt. Mindkét build, típuselemzés, a séma és a lintküszöb ellenőrzése sikerült. A változás nem érinti a P1–P6 mérési útvonalakat.
+
+## AUD-233 · Integrált lefedettség és kritikus modulok
+
+A backend együttes áglefedettsége 78,86%-ról 79,38%-ra nőtt, 1870 egységteszt és 82 HTTP-teszt mellett. A frontend Chromium és Next.js futásidejű forrássor-lefedettsége külön mérésben szerepel. A záró jelentés tartalmazza a szerepmátrix további hiányait és a szintetikus OAuth/Redis elfogadás határait. [Záró lefedettségi és elfogadási audit](CODEX_FINAL_COVERAGE_ACCEPTANCE_AUDIT.md)

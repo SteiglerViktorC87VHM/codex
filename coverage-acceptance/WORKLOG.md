@@ -48,3 +48,9 @@ Következő egységek: frontend mérés, párhuzamos üzleti műveletek, tovább
 - Instrumentált teljes egységregresszió 1870/1870, PostgreSQL HTTP 82/82. A kétpéldányos cache-próba sikerült, 12 hideg olvasásnál 1 feltöltéssel.
 - A Builder teljes 108-as utómérése 90 tesztállítással felismert esetet, 16 időtúllépést és 2 túlélőt adott. A beállítási utómérés egy üzletileg releváns túlélője az 1 perces pontos alsó határhoz vezetett.
 - Ellenőriztük a forrástérképes kimenet hordozhatóságát és az eredeti számlálókból készített modulmátrixot. Következő lépés a mutációs határpróba ellenőrzése, a záró CI és az átadási csomag.
+
+## Záró dokumentáció
+
+- A pontos, inkluzív beállítási határokkal a 37 célzott mutációból 37 tesztállítással bukott. A teljes korábbi Builder-tartomány utómérésének időtúllépései és túlélői külön szerepelnek a jelentésben.
+- A végpontleltár 156/156 elért útvonalát az alkalmazás HTTP-naplója és az elkülönített OAuth-próbák igazolják. Összehasonlítható korábbi szerepbizonyíték 17 útvonalhoz van.
+- Elkészült a szakdolgozat beilleszthető kiegészítése. A forrásfájl hiánya miatt a dolgozat kézirata változatlan.
