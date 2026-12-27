@@ -120,6 +120,26 @@ describe('Settings updates and cache invalidation', () => {
     );
   });
 
+  it('accepts both inclusive maximums used by the settings form', async () => {
+    const { service, repository } = fixture();
+    const maximums = {
+      cart_reservation_minutes: 1440,
+      marketing_cooldown_days: 365,
+    };
+    await service.updateSettings(maximums);
+    expect(repository.update).toHaveBeenCalledWith({ id: 1 }, maximums);
+  });
+
+  it('provides an actionable, field-specific message for rejected values', async () => {
+    const { service } = fixture();
+    await expect(
+      service.updateSettings({ cart_reservation_minutes: 0 }),
+    ).rejects.toThrow('A kosárfoglalási idő 1 és 1440 perc között lehet!');
+    await expect(
+      service.updateSettings({ marketing_cooldown_days: -1 }),
+    ).rejects.toThrow('A marketing cooldown 0 és 365 nap között lehet!');
+  });
+
   it('leaves stored settings intact when there is no update', async () => {
     const { service, settings, repository } = fixture();
     await expect(service.updateSettings({})).resolves.toBe(settings);

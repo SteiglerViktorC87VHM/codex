@@ -35,3 +35,10 @@ Következő egységek: frontend mérés, párhuzamos üzleti műveletek, tovább
 
 - Négy célzott egységtesztcsomag 21/21 ellenőrzéssel sikerült. Új állítások a piactér hiányzó csatornájára és boltjára, a tenant termék- és kategóriahatárára, a beállítások tartományára és az összes cache érvénytelenítésére, valamint a levelezés címzettjére és hibaterjedésére.
 - Az izolált mutációs futtató külön célt kapott a kosárfoglalási és marketing időértékek validálására. Következő egység a beállítások előtte–utána mutációs párja és a teljes Builder utómérés.
+
+## Modulpróbák, jogosultsági leltár és utolsó regressziós bemenetek
+
+- Az alkalmazás 156 regisztrált HTTP-végpontját az Express futásidejű útválasztójából olvastuk ki. A mátrix elkülöníti az egyszer már meghívott útvonalakat a szerep- és mellékhatás-bizonyítéktól.
+- Új HTTP-ellenőrzés igazolja a nyilvános OAuth-szolgáltatólista adatminimalizálását és a két szintetikus tenant értékelési termékválasztóját. OAuth tárolási és visszaolvasási próba hiba esetén 503-at igazol egy dedikált, kapcsolatot záró TCP-fixture-rel.
+- A Notification és Review célzott csomagja 12/12, a System Settings célzott csomagja 15/15 teszttel sikerült. A beállítási mutáció első utómérése két elfogadási határt és két érthető hibaüzenetet hagyott túlélni. A négy szemantikai hiányra célzott állítás került be.
+- Következő egység a végleges nyers backendmérés, összesítés, auditjelentés, a GitHub Actions pontos SHA-ja és az integritás-ellenőrzött csomag.

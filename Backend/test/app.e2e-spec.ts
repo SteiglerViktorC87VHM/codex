@@ -5256,6 +5256,14 @@ describe('Store and authentication HTTP contracts', () => {
 
     try {
       await http
+        .get(`/reviews/public/store/${store.id}/products`)
+        .query({ search: `  ${key.toUpperCase()}  ` })
+        .expect(200, [{ id: product.id, name: key }]);
+      await http
+        .get(`/reviews/public/store/${foreignStore.id}/products`)
+        .query({ search: key })
+        .expect(200, [{ id: otherProduct.id, name: key }]);
+      await http
         .post(reviewPath)
         .auth(buyerToken, bearer)
         .send({ rating: 0 })

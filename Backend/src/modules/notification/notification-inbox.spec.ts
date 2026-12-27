@@ -5,6 +5,7 @@ import { AuditLogService } from '../audit-log/audit-log.service';
 import { Store } from '../store/entities/store.entity';
 import { SystemSettingsService } from '../system-settings/system-settings.service';
 import { User } from '../user/entities/user.entity';
+import { Role } from '../user/enum/role.enum';
 import { Notification } from './notification.entity';
 import { NotificationService } from './notification.service';
 
@@ -17,6 +18,7 @@ describe('Notification inbox isolation', () => {
     delete: jest.fn(),
     create: jest.fn(),
     save: jest.fn(),
+    query: jest.fn(),
   };
   const recipients = { findAndCount: jest.fn(), findOne: jest.fn() };
   let inbox: NotificationService;
@@ -155,5 +157,36 @@ describe('Notification inbox isolation', () => {
       inbox.sendToUser(user, notice.message, store, 'ORDER_STATUS'),
     ).rejects.toThrow('Fixture database unavailable');
     expect(repo.save).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['OWNERS', Role.STORE_OWNER],
+    ['CUSTOMERS', Role.USER],
+    ['ALL', null],
+  ] as const)(
+    'reports the persisted recipient count for %s',
+    async (audience, role) => {
+      repo.query.mockResolvedValue([{ count: 2 }]);
+      await expect(
+        inbox.sendBroadcast(audience, 'Fixture offer'),
+      ).resolves.toEqual({
+        count: 2,
+        success: true,
+      });
+      expect(repo.query).toHaveBeenCalledWith(
+        expect.stringContaining('WHERE $1::text IS NULL OR role::text = $1'),
+        [role, 'Fixture offer'],
+      );
+    },
+  );
+
+  it('rejects invalid bulk recipients before attempting a write', async () => {
+    await expect(
+      inbox.sendToStores(['not-a-store-id'], 'Fixture offer'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      inbox.sendToUsers([''], 'Fixture offer'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(repo.query).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { randomBytes, randomUUID } from 'node:crypto';
+import { createServer } from 'node:net';
 import type { NextFunction, Request, Response } from 'express';
 import * as bcrypt from 'bcrypt';
 import request from 'supertest';
@@ -10,6 +11,7 @@ import { redisConnection } from '../src/config/runtime-config';
 import { AppModule } from '../src/app.module';
 import { ExternalIdentity } from '../src/modules/auth/entities/external-identity.entity';
 import { digest } from '../src/modules/auth/external/oauth.service';
+import { OAuthFlowStore } from '../src/modules/auth/external/oauth-flow.store';
 import { User } from '../src/modules/user/entities/user.entity';
 import { MailService } from '../src/modules/mail/mail.service';
 import { Role } from '../src/modules/user/enum/role.enum';
@@ -138,6 +140,50 @@ describe('External OAuth HTTP and local account persistence', () => {
       input,
     );
   };
+
+  it('lists only public provider names and keeps the response out of caches', async () => {
+    const { headers, body } = await request(server())
+      .get(`${base}/providers`)
+      .expect(200);
+    expect(body).toEqual({ providers: ['google', 'microsoft', 'facebook'] });
+    expect(headers['cache-control']).toBe('no-store');
+  });
+
+  it('reports Redis unavailability without issuing or accepting a local OAuth flow', async () => {
+    const offline = createServer((socket) => socket.destroy());
+    await new Promise<void>((resolve, reject) => {
+      offline.once('error', reject);
+      offline.listen(0, '127.0.0.1', resolve);
+    });
+    try {
+      const endpoint = offline.address();
+      if (!endpoint || typeof endpoint === 'string')
+        throw new Error('Expected socket address');
+      const redisUrl = process.env.REDIS_URL;
+      let flows: OAuthFlowStore;
+      try {
+        process.env.REDIS_URL = `redis://127.0.0.1:${endpoint.port}`;
+        flows = new OAuthFlowStore();
+      } finally {
+        if (redisUrl === undefined) delete process.env.REDIS_URL;
+        else process.env.REDIS_URL = redisUrl;
+      }
+      try {
+        await expect(
+          flows.put('fixture', { binding: 'local-only' }),
+        ).rejects.toMatchObject({ status: 503 });
+        await expect(flows.take('fixture', 'local-only')).rejects.toMatchObject(
+          { status: 503 },
+        );
+      } finally {
+        flows.onModuleDestroy();
+      }
+    } finally {
+      await new Promise<void>((resolve, reject) => {
+        offline.close((error) => (error ? reject(error) : resolve()));
+      });
+    }
+  });
 
   it('creates one buyer under concurrent callbacks and preserves its local role when signing in again', async () => {
     const subject = `${prefix}-concurrent`;

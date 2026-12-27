@@ -1,0 +1,157 @@
+runtime_route,http_exercised,actor_assertions_source,owner,platform_admin,single_relevant_grant,combined_relevant_grant,unassigned,revoked,removed,foreign_owner,guest_actor_status,buyer_actor_status,remaining_scope
+DELETE /auth/external/connections/:provider,igen,OAUTH.md külön forgatókönyvek,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+DELETE /categories/:id,igen,AUD-153,200,200,403,403,403,403,403,403,,,vendég és vásárló szerep tételes összevetése nyitott
+DELETE /component/:id,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+DELETE /coupon/:couponId,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+DELETE /installed-plugins/:id,igen,AUD-153,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,403,403,NOT TESTED,,,vendég és vásárló szerep tételes összevetése nyitott
+DELETE /notifications/:id,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+DELETE /notifications/delete-all,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+DELETE /notifications/store/:storeId/delete-all,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+DELETE /order/:id,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+DELETE /page/:id,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+DELETE /plugins/:id,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+DELETE /product/:id,igen,AUD-153,200,200,200,200,403,403,403,403,,,vendég és vásárló szerep tételes összevetése nyitott
+DELETE /reviews/:reviewId,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+DELETE /store-team/store/:storeId/members/:memberId,igen,AUD-153,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,403,403,NOT TESTED,,,vendég és vásárló szerep tételes összevetése nyitott
+DELETE /store-team/store/:storeId/roles/:roleId,igen,AUD-153,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,403,403,NOT TESTED,,,vendég és vásárló szerep tételes összevetése nyitott
+DELETE /store/:id,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+DELETE /user/:id,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+DELETE /user/:id/admin-delete,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /analytics/platform,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /analytics/store/:storeId,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /audit-logs/admin,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /audit-logs/store/:storeId,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /auth/external/connections,igen,OAUTH.md külön forgatókönyvek,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /auth/external/providers,igen,OAuth HTTP nyilvános szolgáltatólista és no-store,,,,,,,,,200,,többi szerep külön nem vizsgált
+GET /auth/login-logs,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /categories,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /categories/:id,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /categories/store/:storeId,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /component,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /component/:id,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /component/page/:pageId,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /component/store/:storeId/builder-revision,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /coupon/admin/all,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /coupon/store/:storeId,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /health/live,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /health/ready,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /installed-plugins,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /installed-plugins/:id,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /installed-plugins/store/:storeId,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /marketplace/channels,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /marketplace/feeds/:storeIdentifier/:channelKey,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /notifications/my-notifications,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /notifications/my-notifications/page,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /notifications/recipient-options,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /notifications/store/:storeId,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /notifications/store/:storeId/marketing-status,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /notifications/store/:storeId/page,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /order,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /order/:id,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /order/:id/invoice-billing-details,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /order/:id/invoice-status,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /order/my-orders,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /order/store/:storeId,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /page,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /page/:id,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /page/store/:storeId,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /plugins,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /plugins/:id,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /plugins/all,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /product,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /product/:id,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /product/manage/store/:storeId,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /product/manage/store/:storeId/:id,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /product/store/:storeId,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /product/store/:storeId/builder-options,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /product/store/:storeId/options,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /reviews/admin/all,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /reviews/product/:productId,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /reviews/public/store/:storeId,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /reviews/public/store/:storeId/products,igen,HTTP tenantazonos termékválasztás két bolt azonos nevű termékével,,,,,,,,,200,,többi szerep külön nem vizsgált
+GET /reviews/public/store/:storeId/summary,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /reviews/store/:storeId,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /reviews/store/:storeId/eligible-products,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /store,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /store-team/store/:storeId/access/:section,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /store-team/store/:storeId/members,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /store-team/store/:storeId/roles,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /store/:id,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /store/:storeId/category/:categoryId/products,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /store/by-slug/:slug,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /store/my-stores,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /stripe/callback,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /stripe/connect,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /system-settings,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /user,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /user/:id,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /user/purchased-stores,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /webhook-events,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+GET /webhook-events/:id,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+PATCH /categories/:id,igen,AUD-153,200,200,403,403,403,403,403,403,,,vendég és vásárló szerep tételes összevetése nyitott
+PATCH /component/:id,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+PATCH /coupon/:couponId,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+PATCH /installed-plugins/:id,igen,AUD-153,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,403,403,NOT TESTED,,,vendég és vásárló szerep tételes összevetése nyitott
+PATCH /notifications/read-all,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+PATCH /notifications/store/:storeId/read-all,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+PATCH /order/:id,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+PATCH /order/:id/invoice-billing-details,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+PATCH /page/:id,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+PATCH /plugins/:id,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+PATCH /plugins/:id/toggle-active,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+PATCH /plugins/:id/toggle-archive,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+PATCH /product/:id,igen,AUD-153 · szabály előtti visszavonás 403 és változatlan termék,200,200,200,200,403,403,403,403,,,vendég és vásárló szerep tételes összevetése nyitott
+PATCH /reviews/:reviewId,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+PATCH /store/:storeId,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+PATCH /system-settings,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+PATCH /user/:id,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+PATCH /user/:id/admin-update,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+PATCH /user/change-password,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+PATCH /user/preferences,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /auth/external/:provider/complete,igen,OAUTH.md külön forgatókönyvek,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /auth/external/:provider/email,igen,OAUTH.md külön forgatókönyvek,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /auth/external/:provider/email/verify,igen,OAUTH.md külön forgatókönyvek,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /auth/external/:provider/link,igen,OAUTH.md külön forgatókönyvek,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /auth/external/:provider/link/complete,igen,OAUTH.md külön forgatókönyvek,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /auth/external/:provider/start,igen,OAUTH.md külön forgatókönyvek,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /auth/login,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /auth/logout,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /auth/password-reset/confirm,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /auth/password-reset/request,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /categories,igen,AUD-153,201,201,403,403,403,403,403,403,,,vendég és vásárló szerep tételes összevetése nyitott
+POST /component,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /coupon/store/:storeId,igen,AUD-153,201,201,201,201,403,403,403,403,,,vendég és vásárló szerep tételes összevetése nyitott
+POST /coupon/validate,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /installed-plugins,igen,AUD-153,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,403,403,NOT TESTED,,,vendég és vásárló szerep tételes összevetése nyitott
+POST /installed-plugins/:id/check-shipping,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /installed-plugins/:id/orders/:orderId/tracking,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /notifications/broadcast,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /notifications/send,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /notifications/send-user,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /notifications/send-users,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /notifications/store/:storeId/marketing,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /order,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /order/:id/confirm-delivery,igen,AUD-153,200,NOT TESTED,200,NOT TESTED,NOT TESTED,403,403,NOT TESTED,,,vendég és vásárló szerep tételes összevetése nyitott
+POST /order/:id/reconcile-invoice,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /order/:id/reconcile-payment,igen,AUD-153,201,NOT TESTED,201,NOT TESTED,NOT TESTED,403,403,403,,,vendég és vásárló szerep tételes összevetése nyitott
+POST /order/:id/retry-invoice,igen,AUD-153,200,NOT TESTED,200,NOT TESTED,NOT TESTED,403,403,NOT TESTED,,,vendég és vásárló szerep tételes összevetése nyitott
+POST /order/create-payment-intent,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /page,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /plugins,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /product/store/:storeId,igen,AUD-153,201,201,201,201,403,403,403,403,,,vendég és vásárló szerep tételes összevetése nyitott
+POST /reviews/:reviewId/flag,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /reviews/:reviewId/reply,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /reviews/:reviewId/resolve-flag,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /reviews/product/:productId,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /reviews/store/:storeId/product/:productId,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /store,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /store-team/store/:storeId/members,igen,AUD-153,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,403,403,NOT TESTED,,,vendég és vásárló szerep tételes összevetése nyitott
+POST /store-team/store/:storeId/roles,igen,AUD-153,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED,403,403,NOT TESTED,,,vendég és vásárló szerep tételes összevetése nyitott
+POST /store/:id/catalog-cards,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /store/:storeId/contact,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /system-settings/cache/clear,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /user,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /webhook-events/logistics,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+POST /webhook-events/payment/:provider,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+PUT /component/page/:pageId/sync,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
+PUT /component/store/:storeId/builder,igen,nincs hozzárendelt szerepmátrix,,,,,,,,,,,szerepenkénti és mellékhatás-ellenőrzés nincs teljesen hozzárendelve
