@@ -24,3 +24,9 @@ Következő egységek: frontend mérés, párhuzamos üzleti műveletek, tovább
 - Öt célzott eset sikerült a párhuzamos termékár, kategória, készlet, checkout, törlés és tagságvisszavonás körében.
 - A törlési próba megőrzött történeti neve és ára mellett a termékazonosító a séma szerint `NULL`. Az első tesztelvárás a megmaradó idegen kulcsról hibás volt, a production séma változatlan.
 - Következő egység az új teljes PostgreSQL HTTP-mérés és a külön kliens- és szerveroldali frontend mérés.
+
+## Frontend-hitelesítési viselkedés
+
+- A külön production tesztbuilden Chromiumban sikerült a hibás űrlap, a folyamatjelzés, a megismételt művelet megakadályozása, a hálózati hiba után megmaradó adat és a szolgáltatói hiba után újra elérhető belépés ellenőrzése.
+- A próba beépült a normál Chromium és a Firefox/WebKit workflow-ba. A célzott OAuth HTTP- és versenyhelyzet-próbák után az instrumentált backend HTTP-csomag 80/80 teszttel sikerült.
+- Nyers Playwright V8-adat gyűlik a loopback című Next.js tesztbuildről. Következő egység a source map ellenőrzése, a backend és frontend táblák elkészítése.
