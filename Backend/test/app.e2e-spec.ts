@@ -1288,10 +1288,7 @@ describe('Store and authentication HTTP contracts', () => {
       shop: Store;
       product: Product;
       coupon: Coupon;
-      checkout: (
-        key: string,
-        quantity: number,
-      ) => HttpTest;
+      checkout: (key: string, quantity: number) => HttpTest;
     }) => Promise<T>,
   ) {
     const marker = `order-model-${randomUUID()}`;
@@ -1725,6 +1722,13 @@ describe('Store and authentication HTTP contracts', () => {
       );
       await failed();
       expect(await reservations.countBy({ session_id: order.id })).toBe(1);
+      expect((await orders.findOneByOrFail({ id: order.id })).status).toBe(
+        'PENDING',
+      );
+      expect((await products.findOneByOrFail({ id: product.id })).stock).toBe(
+        2,
+      );
+      expect(invoice).not.toHaveBeenCalled();
       const success = event('payment_intent.succeeded', 'succeeded', 150000);
       await Promise.all([success(), success()]);
       await failed();
@@ -1737,6 +1741,42 @@ describe('Store and authentication HTTP contracts', () => {
       );
       expect(await reservations.countBy({ session_id: order.id })).toBe(0);
       expect(invoice).toHaveBeenCalledTimes(1);
+      const lateEvents = fc.array(
+        fc.constantFrom('failed', 'canceled', 'succeeded'),
+        { minLength: 1, maxLength: 4 },
+      );
+      await fc.assert(
+        fc.asyncProperty(lateEvents, async (events) => {
+          for (const status of events) {
+            if (status === 'failed') {
+              await event(
+                'payment_intent.payment_failed',
+                'requires_payment_method',
+                0,
+              )();
+            } else {
+              await event(
+                `payment_intent.${status}`,
+                status,
+                status === 'succeeded' ? 150000 : 0,
+              )();
+            }
+          }
+          // Completion is absorbing even when the provider uses new event IDs.
+          expect((await orders.findOneByOrFail({ id: order.id })).status).toBe(
+            'PROCESSING',
+          );
+          expect(
+            (await products.findOneByOrFail({ id: product.id })).stock,
+          ).toBe(1);
+          expect(await reservations.countBy({ session_id: order.id })).toBe(0);
+          expect(invoice).toHaveBeenCalledTimes(1);
+        }),
+        {
+          seed: Number(process.env.BUSINESS_TEST_SEED ?? 350614) + 7,
+          numRuns: 12,
+        },
+      );
       await request(app.getHttpServer())
         .get(`/order/${order.id}/invoice-status`)
         .auth(token, { type: 'bearer' })

@@ -8,7 +8,7 @@ BQ-06,Checkout,A teljes kedvezmény elfogadott és a túlzott kedvezmény elutas
 BQ-07,Számlázás,A számlatételek összege és darabszáma megmarad a sorok átrendezésekor,200 generált rendelés egész fillérben és független arányossági korláttal,Backend/src/modules/billing/invoice-invariants.spec.ts
 BQ-08,Számlázás,A fizetési és kézbesítési állapot meghatározza a kiállíthatóságot,400 generált kombináció független döntési táblával,Backend/src/modules/billing/invoice-invariants.spec.ts
 BQ-09,Fizetés,A kereskedői és szolgáltatói tulajdonú állapotátmenetek elkülönülnek,300 generált műveletsor rangalapú referenciával,Backend/src/modules/order/order-flow-model.spec.ts
-BQ-10,Fizetés és készlet,A bizonytalan kártyás fizetés készletfoglalása megmarad és az ismételt esemény egyszer települ,Meglévő HTTP webhook- és egyeztetési próba adatbázis végállapottal,Backend/test/app.e2e-spec.ts
+BQ-10,Fizetés és készlet,A bizonytalan kártyás fizetés készletfoglalása megmarad és az ismételt esemény egyszer települ,12 generált késői eseménysor friss szolgáltatói eseményazonosítókkal és PostgreSQL végállapottal,Backend/test/app.e2e-spec.ts
 BQ-11,Jogosultság,Eltérő bolti és visszavont jogosultság nem módosít üzleti állapotot,Meglévő PostgreSQL jogosultsági és OAuth-mátrix,Backend/test/app.e2e-spec.ts és Backend/test/oauth.e2e-spec.ts
 BQ-12,Builder,A beágyazás és oldalankénti undo redo állapot megmarad,300 generált szerkesztési sorozat külön dokumentum-idővonalakkal,Frontend/modular-ecommerce/test/business-invariants.test.mjs
 BQ-13,Builder,Elavult írás nem írhatja felül a frissebb mentést,Meglévő revíziós HTTP-próba és böngészős vázlat helyreállítás,Backend/test/app.e2e-spec.ts és Frontend/modular-ecommerce/test/builder-drafts.cjs
