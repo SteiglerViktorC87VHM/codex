@@ -53,3 +53,7 @@ TEST_QUALITY_POOL=one npm run test:e2e -- --runInBand --testTimeout=30000 \
   --setupFilesAfterEnv=../test-quality/pool.cjs --runTestsByPath test/app.e2e-spec.ts \
   -t 'generated checkout|settles signed Stripe success'
 ```
+
+## Megőrzött mérési pontok
+
+A teljes Builder-tartomány mérési párja `ad6abe9` és `c8d24e0`. A `frontend-budget` szűkített pár `c8d24e0` és `90e9bd7`. A `frontend-count` célzott záró mérés `7fc7de4` kódján futott. A szűkített próbák átfednek a teljes tartománnyal. A checkout eredeti mérési adatainak megőrzött példányai és SHA-256 összegei az auditbizonyíték-csomagban vannak. [Mutációs jelentés](MUTATION_REPORT.md)

@@ -1,0 +1,55 @@
+scope,id,line,column,operator,before,after,follow_up,assessment
+checkout,1,21,16,ConditionalExpression,Survived,Killed,,Hiányzó vagy hibás alakú válasz és a felhasználói hibaüzenet
+checkout,4,21,16,ConditionalExpression,Survived,Killed,,Hiányzó vagy hibás alakú válasz és a felhasználói hibaüzenet
+checkout,3,21,16,LogicalOperator,Survived,Killed,,Hiányzó vagy hibás alakú válasz és a felhasználói hibaüzenet
+checkout,7,21,45,ConditionalExpression,Survived,Killed,,Hiányzó vagy hibás alakú válasz és a felhasználói hibaüzenet
+checkout,15,22,46,ConditionalExpression,Survived,Survived,,"Ekvivalens a szabványos Number.isFinite mellett, amely eleve elutasítja a nem szám típusokat"
+checkout,14,22,46,LogicalOperator,Survived,Killed,,Numerikus és opcionális mezők alakja és nulla határértéke
+checkout,18,22,93,ConditionalExpression,Survived,Killed,,Numerikus és opcionális mezők alakja és nulla határértéke
+checkout,19,22,93,EqualityOperator,Survived,Killed,,Numerikus és opcionális mezők alakja és nulla határértéke
+checkout,47,23,53,ConditionalExpression,Survived,Killed,,Mindkét támogatott kedvezménytípus
+checkout,49,23,75,StringLiteral,Survived,Killed,,Mindkét támogatott kedvezménytípus
+checkout,57,25,7,ConditionalExpression,Survived,Killed,,Teljes és túlzott kedvezmény azonos nulla végösszeggel
+checkout,58,25,7,EqualityOperator,Survived,Killed,,Teljes és túlzott kedvezmény azonos nulla végösszeggel
+checkout,67,27,21,StringLiteral,Survived,Killed,,A kuponhiba érthető szövege
+backend-coupon,0,714,9,ConditionalExpression,Survived,Killed,,A fix és százalékos számítás külön ága
+backend-coupon,10,718,9,ConditionalExpression,Survived,Killed,,Opcionális százalékos felső korlát
+backend-coupon,17,724,21,MethodExpression,Survived,Killed,,A fix kedvezmény plafonja a jogosult összeg
+builder-history,1,38,17,ArrayDeclaration,Survived,Killed,,Reset üríti az előzményeket és a lap nélküli állapotot
+builder-history,2,39,19,ArrayDeclaration,Survived,Killed,,Reset üríti az előzményeket és a lap nélküli állapotot
+builder-history,33,56,75,ConditionalExpression,Survived,Killed,,Gépelési csoport megújítása a határidőn
+builder-history,34,56,75,EqualityOperator,Survived,Killed,,Gépelési csoport megújítása a határidőn
+builder-history,37,57,26,ArithmeticOperator,Survived,Killed,,Gépelési csoport megújítása a határidőn
+builder-history,38,60,19,MethodExpression,Survived,Killed,,Új írás csak az érintett lap redo ágát vágja le
+builder-history,39,60,38,ArrowFunction,Survived,Killed,,Új írás csak az érintett lap redo ágát vágja le
+builder-history,40,60,47,ConditionalExpression,Survived,Killed,,Új írás csak az érintett lap redo ágát vágja le
+builder-history,41,60,47,ConditionalExpression,Survived,Killed,,Új írás csak az érintett lap redo ágát vágja le
+builder-history,42,60,47,EqualityOperator,Survived,Killed,,Új írás csak az érintett lap redo ágát vágja le
+builder-history,48,62,48,BlockStatement,Survived,Killed,,A túlméretes változtatás csak a saját lap előzményeit törli
+builder-history,49,64,19,MethodExpression,Survived,Killed,,A túlméretes változtatás csak a saját lap előzményeit törli
+builder-history,50,64,36,ArrowFunction,Survived,Killed,,A túlméretes változtatás csak a saját lap előzményeit törli
+builder-history,51,64,45,ConditionalExpression,Survived,Killed,,A túlméretes változtatás csak a saját lap előzményeit törli
+builder-history,52,64,45,ConditionalExpression,Survived,Killed,,A túlméretes változtatás csak a saját lap előzményeit törli
+builder-history,53,64,45,EqualityOperator,Survived,Killed,,A túlméretes változtatás csak a saját lap előzményeit törli
+builder-history,62,79,9,ConditionalExpression,Survived,Killed,,Üres vagy más oldalhoz tartozó előzmény kezelése
+builder-history,70,93,36,ArrayDeclaration,Survived,Survived,,A primitív képsztringek értéke és a tartalmi költségvetés azonos. A belső megosztás teljesítményhatása külön nem mért.
+builder-history,78,96,17,ArithmeticOperator,Survived,Survived,Killed,"Közös előzményszám-korlát, a célzott utómérésben felismert"
+builder-history,77,95,46,UpdateOperator,Survived,Killed,Killed,Globális sorrend monotóniája
+builder-history,80,97,55,ArrowFunction,Survived,Killed,Killed,Összesített bájtkeret a két veremben
+builder-history,79,97,17,ArrayDeclaration,Survived,Killed,Killed,Összesített bájtkeret a két veremben
+builder-history,81,97,71,ArithmeticOperator,Survived,Killed,Killed,Összesített bájtkeret a két veremben
+builder-history,90,98,34,EqualityOperator,Survived,Survived,Killed,"Szöveges előzményméret határa, a célzott utómérésben felismert"
+builder-history,89,98,34,ConditionalExpression,Survived,Killed,Killed,Szöveges előzményméret határa
+builder-history,93,99,12,EqualityOperator,Survived,Survived,Killed,"Referencia-képméret határa, a célzott utómérésben felismert"
+builder-history,98,100,22,ConditionalExpression,Survived,Survived,Killed,"A globálisan legrégebbi állapot választása és az üres verem, a célzott utómérésben felismert"
+builder-history,102,100,45,ConditionalExpression,Survived,Killed,Killed,A globálisan legrégebbi állapot választása és az üres verem
+builder-history,103,100,45,EqualityOperator,Survived,Survived,Survived,"Ekvivalens érvényes előzményben, mert a két verem pillanatképeinek sorszáma egyedi"
+builder-history,104,100,45,EqualityOperator,Survived,Killed,Killed,A globálisan legrégebbi állapot választása és az üres verem
+builder-history,105,100,45,OptionalChaining,Survived,Survived,Killed,"A globálisan legrégebbi állapot választása és az üres verem, a célzott utómérésben felismert"
+builder-history,106,102,7,AssignmentOperator,Survived,Killed,Timeout,A visszanyert bájtok elszámolása
+builder-budget,3,96,17,ArithmeticOperator,Survived,Survived,Killed,"Közös előzményszám-korlát, a célzott utómérésben felismert"
+builder-budget,15,98,34,EqualityOperator,Survived,Killed,,Szöveges előzményméret határa
+builder-budget,18,99,12,EqualityOperator,Survived,Killed,,Referencia-képméret határa
+builder-budget,22,100,22,ConditionalExpression,Survived,Killed,,A globálisan legrégebbi állapot választása és az üres verem
+builder-budget,27,100,45,EqualityOperator,Survived,Survived,,"Ekvivalens érvényes előzményben, mert a két verem pillanatképeinek sorszáma egyedi"
+builder-budget,29,100,45,OptionalChaining,Survived,Killed,,A globálisan legrégebbi állapot választása és az üres verem
