@@ -12,3 +12,9 @@ Következő egységek: frontend mérés, párhuzamos üzleti műveletek, tovább
 - A meglévő egységteszt-mérés és az új HTTP-mérés forrásfájl-készlete és kódpozíciói egyeztek. A nyers HTTP JSON, a napló és az összesítés a `/workspace/shared/final-coverage-acceptance` könyvtárban található.
 - A kombinálás próbái igazolják az eltérő számlálóazonosítók összerendelését, a változatlan nevezőt, valamint a hiányzó fájlok és eltérő kódpozíciók visszautasítását.
 - Következő egység az OAuth szolgáltatói hiba, lejárt munkamenet és e-mail-igazolás célzott HTTP-próbája.
+
+## OAuth HTTP-elfogadás
+
+- Új lefedett esetek a lejárt Redis-flow, a két e-mail-igazolási változat, valamint a szolgáltatói timeout és hibás JSON utáni állapot.
+- A célzott OAuth HTTP-csomag 14/14 esetben sikerült. Az első futás fixture-hibáit a Redis kliens számos lejárati visszatérési értéke és a tesztben használt nagybetűs e-mail-cím okozta. A termelési kód változatlan.
+- Következő egység a jogosultsági és termékmódosítási versenyhelyzet, valamint az új teljes HTTP-lefedettségi mérés.

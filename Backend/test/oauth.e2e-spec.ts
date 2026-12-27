@@ -5,6 +5,8 @@ import type { NextFunction, Request, Response } from 'express';
 import * as bcrypt from 'bcrypt';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
+import { createClient } from '@keyv/redis';
+import { redisConnection } from '../src/config/runtime-config';
 import { AppModule } from '../src/app.module';
 import { ExternalIdentity } from '../src/modules/auth/entities/external-identity.entity';
 import { digest } from '../src/modules/auth/external/oauth.service';
@@ -280,6 +282,89 @@ describe('External OAuth HTTP and local account persistence', () => {
         .getRepository(User)
         .findBy({ email: address });
       expect(users.map((user) => user.role)).toEqual([Role.USER]);
+    },
+  );
+
+  it('rejects a flow expired by Redis without contacting the provider or creating an account', async () => {
+    const address = email('expired-flow');
+    const flow = await begin(`${prefix}-expired-flow`, address);
+    const redis = createClient(redisConnection());
+    await redis.connect();
+    const exchange = jest.spyOn(globalThis, 'fetch');
+    try {
+      const key = `auth:oauth:flow:${flow.provider}:${flow.state}`;
+      const ttl = await redis.pTTL(key);
+      expect(ttl).toBeGreaterThan(0);
+      expect(ttl).toBeLessThanOrEqual(600_000);
+      await redis.pExpireAt(key, 1);
+      expect(await redis.pTTL(key)).toBe(-2);
+      await complete(flow).expect(401);
+      expect(exchange).not.toHaveBeenCalled();
+      expect(
+        await database.getRepository(User).existsBy({ email: address }),
+      ).toBe(false);
+    } finally {
+      exchange.mockRestore();
+      await redis.quit();
+    }
+  });
+
+  it.each([
+    ['missing provider email', { email: null }],
+    ['unverified provider email', { email_verified: false }],
+  ])('requires separate mailbox verification for %s', async (label, claims) => {
+    const slug = label.replaceAll(' ', '-');
+    const address = email(slug);
+    const subject = `${prefix}-${slug}`;
+    const flow = await begin(subject, address, { claims });
+    const registration = await complete(flow).expect(201);
+    expect(registration.body.access_token).toBeUndefined();
+    expect(registration.body.verification.ticket).toEqual(expect.any(String));
+    expect(
+      await database.getRepository(User).existsBy({ email: address }),
+    ).toBe(false);
+    expect(
+      await database.getRepository(ExternalIdentity).existsBy({
+        provider: 'google',
+        subject,
+      }),
+    ).toBe(false);
+  });
+
+  it.each([
+    [
+      'timeout',
+      () =>
+        Promise.reject(new DOMException('Synthetic timeout', 'TimeoutError')),
+    ],
+    ['non-JSON response', () => Promise.resolve(new Response('invalid JSON'))],
+  ])(
+    'rejects a provider %s and permits a fresh sign-in',
+    async (label, respond) => {
+      const suffix = label.toLowerCase().replaceAll(' ', '-');
+      const address = email(suffix);
+      const subject = `${prefix}-${suffix}`;
+      const flow = await begin(subject, address);
+      const exchange = jest
+        .spyOn(globalThis, 'fetch')
+        .mockImplementationOnce(respond);
+      try {
+        const failure = await complete(flow).expect(401);
+        expect(failure.body.access_token).toBeUndefined();
+        expect(exchange).toHaveBeenCalledTimes(1);
+        expect(exchange.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
+        expect(
+          await database.getRepository(User).existsBy({ email: address }),
+        ).toBe(false);
+        await complete(flow).expect(401);
+        expect(exchange).toHaveBeenCalledTimes(1);
+      } finally {
+        exchange.mockRestore();
+      }
+      await complete(await begin(subject, address)).expect(201);
+      expect(
+        await database.getRepository(User).existsBy({ email: address }),
+      ).toBe(true);
     },
   );
 
