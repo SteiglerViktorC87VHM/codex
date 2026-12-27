@@ -31,6 +31,12 @@ const settings = {
     before: 'node --disable-warning=ExperimentalWarning --test test/builder-history.test.mjs',
     after: '',
   },
+  'backend-settings': {
+    project: 'Backend',
+    mutate: ['src/modules/system-settings/system-settings.service.ts:66-90'],
+    before: `node ${JSON.stringify(join(root, 'Backend/node_modules/jest/bin/jest.js'))} --runInBand src/modules/system-settings/system-settings.service.spec.ts`,
+    after: '',
+  },
   'backend-coupon': {
     project: 'Backend',
     mutate: ['src/modules/coupon/coupon.service.ts:713-743'],

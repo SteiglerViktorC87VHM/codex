@@ -30,3 +30,8 @@ Következő egységek: frontend mérés, párhuzamos üzleti műveletek, tovább
 - A külön production tesztbuilden Chromiumban sikerült a hibás űrlap, a folyamatjelzés, a megismételt művelet megakadályozása, a hálózati hiba után megmaradó adat és a szolgáltatói hiba után újra elérhető belépés ellenőrzése.
 - A próba beépült a normál Chromium és a Firefox/WebKit workflow-ba. A célzott OAuth HTTP- és versenyhelyzet-próbák után az instrumentált backend HTTP-csomag 80/80 teszttel sikerült.
 - Nyers Playwright V8-adat gyűlik a loopback című Next.js tesztbuildről. Következő egység a source map ellenőrzése, a backend és frontend táblák elkészítése.
+
+## Marketplace, rendszerbeállítások és levelezés
+
+- Négy célzott egységtesztcsomag 21/21 ellenőrzéssel sikerült. Új állítások a piactér hiányzó csatornájára és boltjára, a tenant termék- és kategóriahatárára, a beállítások tartományára és az összes cache érvénytelenítésére, valamint a levelezés címzettjére és hibaterjedésére.
+- Az izolált mutációs futtató külön célt kapott a kosárfoglalási és marketing időértékek validálására. Következő egység a beállítások előtte–utána mutációs párja és a teljes Builder utómérés.
