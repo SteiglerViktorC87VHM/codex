@@ -1,0 +1,14 @@
+# Munkanapló
+
+A helyi és távoli `codex/audit-phase-3` kiindulása `0546d66f6bc0838066e979e55e39d0f2972688bc`, tiszta munkafával. A távoli main `17448fed178cc643058b9709cd25116f9a380369`.
+
+Az AUTH-01 az Express által ténylegesen regisztrált végpontokat párosítja a Nest deklaratív szabályaival. A szerep- és erőforrásvizsgálatok futási bizonyítéka külön mezőben szerepel. A korábbi 156 végpontos és 17 több szerepkörös eredmény megmarad.
+
+Sorrend: AUTH-01, AUTH-02, frontend, Builder, biztonsági regresszió, mutáció és lefedettség, stabilitás, lezárás. Tesztkörnyezetként új szintetikus PostgreSQL-adatbázist és külön Redis-adatbázist használunk.
+
+## AUTH-01. Végpontleltár és kötelező hitelesítés
+
+- 156/156 futásidejű útvonal párosítva a Nest szabályaival. A 121 kötelező JWT útvonalon 363 elutasítás, további 45 útvonalon vásárlói 403, összesen 408 ellenőrzött HTTP-válasz.
+- Az izolált PostgreSQL–Redis próba és a backend TypeScript-ellenőrzés sikerült. Nyers adatok a `/workspace/shared/final-authorization/admission.json` és `admission.log` fájlokban.
+- A 17 útvonal korábbi több szerepkörös bizonyítéka átkerült az új mátrixba. Az új futás a teljes útvonal × szerep × erőforrás állapotvizsgálatot még nem igazolja.
+- Következő: a delegált termékírás jogosultsági döntésének tranzakcióhoz kötése és determinisztikus regressziója.
