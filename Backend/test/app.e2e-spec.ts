@@ -6363,17 +6363,79 @@ describe('Store and authentication HTTP contracts', () => {
     const url = new URL(sendPasswordReset.mock.calls[0][1]);
     const resetToken = new URLSearchParams(url.hash.slice(1)).get('token');
     expect(resetToken).toMatch(/^[a-f0-9]{64}$/);
-    const input = { token: resetToken, password: 'Local-replacement-password' };
-    const results = await Promise.all(
-      [1, 2].map(() =>
-        request(app.getHttpServer())
-          .post('/auth/password-reset/confirm')
-          .send(input),
-      ),
+    const inputs = ['Local-replacement-one', 'Local-replacement-two'].map(
+      (replacement) => ({ token: resetToken, password: replacement }),
     );
-    expect(results.map((response) => response.status).sort()).toEqual([
-      200, 400,
-    ]);
+    const users = dataSource.getRepository(User);
+    const before = await users.findOneOrFail({
+      where: { id: owner.id },
+      select: { id: true, passwordVersion: true },
+    });
+    const blocker = dataSource.createQueryRunner();
+    await blocker.connect();
+    let pending: Promise<{ status: number }[]> | undefined;
+    let winner: number;
+    try {
+      await blocker.startTransaction();
+      await blocker.manager.findOneOrFail(User, {
+        where: { id: owner.id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      const [{ pid }] = await blocker.query('SELECT pg_backend_pid() AS pid');
+      pending = Promise.all(
+        inputs.map((input) =>
+          request(app.getHttpServer())
+            .post('/auth/password-reset/confirm')
+            .send(input),
+        ),
+      );
+      void pending.catch(() => undefined);
+      const deadline = Date.now() + 4000;
+      let waiting = 0;
+      while (waiting < 2 && Date.now() < deadline) {
+        const [state] = await dataSource.query(
+          `WITH RECURSIVE blocked(pid) AS (
+             SELECT $1::int
+             UNION
+             SELECT activity.pid FROM pg_stat_activity AS activity
+               JOIN blocked ON blocked.pid = ANY(pg_blocking_pids(activity.pid))
+             WHERE activity.datname = current_database() AND activity.wait_event_type = 'Lock'
+           ) SELECT COUNT(*)::int - 1 AS count FROM blocked`,
+          [pid],
+        );
+        waiting = state.count;
+        if (waiting < 2)
+          await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      expect(waiting).toBe(2);
+      await blocker.rollbackTransaction();
+      const results = await pending;
+      expect(results.map((response) => response.status).sort()).toEqual([
+        200, 400,
+      ]);
+      winner = results.findIndex((response) => response.status === 200);
+    } finally {
+      if (blocker.isTransactionActive) await blocker.rollbackTransaction();
+      await pending?.catch(() => undefined);
+      await blocker.release();
+    }
+    const saved = await users.findOneOrFail({
+      where: { id: owner.id },
+      select: {
+        id: true,
+        passwordVersion: true,
+        password: true,
+        passwordResetHash: true,
+        passwordResetExpiresAt: true,
+      },
+    });
+    expect(saved.passwordVersion).toBe(before.passwordVersion + 1);
+    expect(saved.passwordResetHash).toBeNull();
+    expect(saved.passwordResetExpiresAt).toBeNull();
+    if (!saved.password) throw new Error('Missing replacement password hash');
+    expect(
+      await bcrypt.compare(inputs[1 - winner].password, saved.password),
+    ).toBe(false);
     await request(app.getHttpServer())
       .get('/store/my-stores')
       .auth(token, { type: 'bearer' })
@@ -6384,7 +6446,7 @@ describe('Store and authentication HTTP contracts', () => {
       .expect(401);
     await request(app.getHttpServer())
       .post('/auth/login')
-      .send({ email: owner.email, password: input.password })
+      .send({ email: owner.email, password: inputs[winner].password })
       .expect(201);
   });
 });

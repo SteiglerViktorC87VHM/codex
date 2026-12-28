@@ -414,6 +414,26 @@ describe('External OAuth HTTP and local account persistence', () => {
     },
   );
 
+  it('keeps independent provider sessions separate when completing sign-in', async () => {
+    const address = email('provider-scope');
+    const flow = await begin(`${prefix}-provider-scope`, address);
+    const exchange = jest.spyOn(globalThis, 'fetch');
+    try {
+      await complete({ ...flow, provider: 'microsoft' }).expect(401);
+      expect(exchange).not.toHaveBeenCalled();
+      expect(
+        await database.getRepository(User).existsBy({ email: address }),
+      ).toBe(false);
+      const { body } = await complete(flow).expect(201);
+      expect(body.access_token).toEqual(expect.any(String));
+      expect(
+        await database.getRepository(User).countBy({ email: address }),
+      ).toBe(1);
+    } finally {
+      exchange.mockRestore();
+    }
+  });
+
   it('pins the Microsoft directory and checks Facebook app, user and expiry', async () => {
     const identity = `${prefix}-invalid-provider`;
     await complete(

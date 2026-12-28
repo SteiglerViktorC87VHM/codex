@@ -30,3 +30,9 @@ Sorrend: AUTH-01, AUTH-02, frontend, Builder, biztonsági regresszió, mutáció
 - Az üres, feltöltött és beágyazott termékrács 320 px-en azonos geometriájú, az akcentusszín pixelei egyeztek és vízszintes túlcsordulás nem volt. A mérésben mindkét nézet elrendezéseltolódása nulla.
 - A 360–1920 px történeti geometriai eredmény változatlan. Az új Builder-mátrix mind a 20 komponenshez külön jelöli a 320 px-es bizonyíték hatókörét.
 - Nyers napló: `/workspace/shared/final-authorization/builder-320.log`. A teljes művelet × komponens × viewport mátrix még nyitott.
+
+## SEC-01. Párhuzamos jelszó-visszaállítás és OAuth-szolgáltató
+
+- Két célzott HTTP-próba sikerült. A jelszó-visszaállítás 200/400 eredménye előtt mindkét kérés adatbáziszárra várt, a végállapotban egyszeri verziónövelés és tokenfogyás látszik.
+- Az első futás elvárásai a rejtett tesztmezők betöltésén buktak. A fixture explicit kiválasztása után sikerült a próba. Az első és a javított futás naplója megmaradt.
+- A helyes OAuth-szolgáltatóval megmarad a belépés akkor is, ha a másik szolgáltatói munkamenet előzőleg elutasította ugyanazt a próbát.
