@@ -649,3 +649,7 @@ A backend együttes áglefedettsége 78,86%-ról 79,38%-ra nőtt, 1870 egységte
 ## AUD-234 · Tranzakciós termékdelegáció
 
 A termékmódosítás és törlés az érintett terméksor zárolása után, a tranzakción belül újra ellenőrzi az aktív delegációt. A PostgreSQL-alapú regresszió a szerep és a tagság visszavonását, valamint az ár, készlet és auditesemény végállapotát követi. [Tenantizolációs jelentés](TENANT_ISOLATION_REPORT.md)
+
+## AUD-235 · Elavult jelszó-visszaállítási válasz
+
+A Chromium reprodukálta, hogy egy korábbi kérés sikeres válasza eltávolította az időközben megnyitott új visszaállítási hivatkozás URL-fragmentumát és lezárta az új űrlapot. Az űrlap most megszakítja az előző kérést hivatkozásváltáskor, és csak az aktuális kérésre alkalmazza az aszinkron választ. A böngészőpróba ellenőrzi a billentyűzetet, a megismételt küldést, a 429-es válasz utáni adatmegőrzést és a sikeres művelet eredményét.

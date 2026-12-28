@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { API_URL } from '../../lib/api-base';
 
@@ -10,28 +10,44 @@ export default function ForgotPasswordPage() {
   const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const inFlight = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const readFragment = () => {
+      inFlight.current?.abort();
+      inFlight.current = null;
+      setLoading(false);
+      setPassword('');
       setToken(new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '');
       setSent(false);
       setError('');
     };
     readFragment();
     window.addEventListener('hashchange', readFragment);
-    return () => window.removeEventListener('hashchange', readFragment);
+    return () => {
+      window.removeEventListener('hashchange', readFragment);
+      inFlight.current?.abort();
+      inFlight.current = null;
+    };
   }, []);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (inFlight.current) return;
+    const controller = new AbortController();
+    const fragment = window.location.hash;
+    inFlight.current = controller;
+    const isCurrent = () => inFlight.current === controller && window.location.hash === fragment;
     setLoading(true);
     setError('');
     try {
       const response = await fetch(`${API_URL}/auth/password-reset/${token ? 'confirm' : 'request'}`, {
         method: 'POST',
+        signal: controller.signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(token ? { token, password } : { email }),
       });
+      if (!isCurrent()) return;
       if (response.status === 429) {
         throw new Error('Túl sok próbálkozás. Próbáld újra később.');
       }
@@ -44,10 +60,14 @@ export default function ForgotPasswordPage() {
       setPassword('');
       setSent(true);
     } catch (failure) {
+      if (!isCurrent()) return;
       setError(failure instanceof Error && failure.name !== 'TypeError'
         ? failure.message : 'A szerver nem érhető el. Próbáld újra később.');
     } finally {
-      setLoading(false);
+      if (inFlight.current === controller) {
+        inFlight.current = null;
+        setLoading(false);
+      }
     }
   };
 

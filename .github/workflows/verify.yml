@@ -202,6 +202,7 @@ jobs:
           }
           run_browser_suite browser-functional
           run_browser_suite browser-auth-resilience
+          run_browser_suite browser-password-reset-state
           run_browser_suite browser-ui
           run_browser_suite builder-drafts
           run_browser_suite browser-accessibility
@@ -285,7 +286,7 @@ jobs:
               status=1
             fi
           }
-          for suite in browser-functional browser-auth-resilience builder-drafts browser-builder-acceptance; do
+          for suite in browser-functional browser-auth-resilience browser-password-reset-state builder-drafts browser-builder-acceptance; do
             run_compatibility_suite "$suite"
           done
 
