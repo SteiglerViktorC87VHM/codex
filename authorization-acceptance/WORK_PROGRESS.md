@@ -12,3 +12,9 @@ Sorrend: AUTH-01, AUTH-02, frontend, Builder, biztonsági regresszió, mutáció
 - Az izolált PostgreSQL–Redis próba és a backend TypeScript-ellenőrzés sikerült. Nyers adatok a `/workspace/shared/final-authorization/admission.json` és `admission.log` fájlokban.
 - A 17 útvonal korábbi több szerepkörös bizonyítéka átkerült az új mátrixba. Az új futás a teljes útvonal × szerep × erőforrás állapotvizsgálatot még nem igazolja.
 - Következő: a delegált termékírás jogosultsági döntésének tranzakcióhoz kötése és determinisztikus regressziója.
+
+## AUTH-02. Delegált termékmódosítás és törlés
+
+- A termékírási tranzakcióban a terméksor után az aktív szerep és a hozzá tartozó tagság újra ellenőrzött, osztott zárral védett. A szerep és tagság feloldása commitkor történik.
+- A 13 termék-tenant próba és mind az 5 célzott PostgreSQL-próba sikerült. A két új eset a tagság vagy a szerep megszűnését termékzárra váró írás mellett ellenőrzi.
+- Nyers napló: `/workspace/shared/final-authorization/product-authorization.log`. Következő: a jelszó-visszaállítási felület elavult válaszainak és a vezérelt hibáknak a böngészős próbája.

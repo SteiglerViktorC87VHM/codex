@@ -189,11 +189,24 @@ describe('Product tenant isolation over HTTP (mock persistence)', () => {
     txManager.findOne.mockImplementation((_entity, options) =>
       products.findOne(options),
     );
-    txManager.query.mockImplementation(async (sql) =>
-      sql.includes('SUM(')
-        ? [{ reserved: '0', holds: '0', min_quantity: '1' }]
-        : [],
-    );
+    txManager.query.mockImplementation(async (sql, params) => {
+      if (sql.includes('SUM('))
+        return [{ reserved: '0', holds: '0', min_quantity: '1' }];
+      if (
+        sql.includes('FROM store_role') &&
+        params[0] === storeA &&
+        params[1] === member
+      )
+        return [{ id: 'editor-role' }];
+      if (
+        sql.includes('FROM store_member') &&
+        params[0] === 'editor-role' &&
+        params[1] === storeA &&
+        params[2] === member
+      )
+        return [{ id: 'editor-membership' }];
+      return [];
+    });
     products.save.mockImplementation(async (p) => p);
     products.remove.mockImplementation(async (p) => {
       rows.delete(p.id);

@@ -1842,6 +1842,98 @@ describe('Store and authentication HTTP contracts', () => {
     });
   }, 15_000);
 
+  it.each(['role', 'member'] as const)(
+    'checks the current product-write grant after acquiring the product lock (%s removed)',
+    async (revocation) => {
+      await withCheckoutModel(async ({ shop, product }) => {
+        const http = request(app.getHttpServer());
+        const users = dataSource.getRepository(User);
+        const roles = dataSource.getRepository(StoreRole);
+        const members = dataSource.getRepository(StoreMember);
+        const audit = dataSource.getRepository(AuditLog);
+        const editor = await users.save({
+          email: `product-editor-${randomUUID()}@example.test`,
+          role: Role.USER,
+          password: 'synthetic-only',
+        });
+        const role = await roles.save({
+          store: shop,
+          name: 'Editor',
+          canManageProducts: true,
+        });
+        const member = await members.save({ store: shop, role, user: editor });
+        const edit = (price: number) =>
+          http
+            .patch(`/product/${product.id}`)
+            .query({ storeId: shop.id })
+            .auth(signFixtureSession(app.get(JwtService), editor), {
+              type: 'bearer',
+            })
+            .send({ price });
+        const blocker = dataSource.createQueryRunner();
+        let pending: Promise<{ status: number }> | undefined;
+        try {
+          await edit(1550).expect(200);
+          await blocker.connect();
+          await blocker.startTransaction();
+          await blocker.manager.findOneOrFail(Product, {
+            where: { id: product.id },
+            lock: { mode: 'pessimistic_write' },
+          });
+          const [{ pid }] = await blocker.query(
+            'SELECT pg_backend_pid() AS pid',
+          );
+          pending = edit(1800).then((response) => response);
+          void pending.catch(() => undefined);
+          const deadline = Date.now() + 4000;
+          let waiting = false;
+          while (!waiting && Date.now() < deadline) {
+            const [state] = await dataSource.query(
+              `SELECT EXISTS (
+                 SELECT 1 FROM pg_stat_activity AS activity
+                 WHERE activity.datname = current_database()
+                   AND $1 = ANY(pg_blocking_pids(activity.pid))
+               ) AS waiting`,
+              [pid],
+            );
+            waiting = state.waiting;
+            if (!waiting)
+              await new Promise((resolve) => setTimeout(resolve, 25));
+          }
+          expect(waiting).toBe(true);
+          const removed =
+            revocation === 'role' ? `roles/${role.id}` : `members/${member.id}`;
+          await http
+            .delete(`/store-team/store/${shop.id}/${removed}`)
+            .auth(token, { type: 'bearer' })
+            .expect(200);
+          await blocker.rollbackTransaction();
+          expect((await pending).status).toBe(403);
+          const saved = await dataSource
+            .getRepository(Product)
+            .findOneByOrFail({ id: product.id });
+          expect(Number(saved.price)).toBe(1550);
+          expect(saved.stock).toBe(5);
+          expect(
+            await audit.countBy({
+              storeId: shop.id,
+              entityId: product.id,
+              action: 'PRODUCT_UPDATED',
+            }),
+          ).toBe(1);
+        } finally {
+          if (blocker.isTransactionActive) await blocker.rollbackTransaction();
+          await pending?.catch(() => undefined);
+          await blocker.release();
+          await members.delete(member.id);
+          await roles.delete(role.id);
+          await users.delete(editor.id);
+        }
+      });
+    },
+    15_000,
+  );
+
   it('recovers independent audit events while a competing worker holds a claimed row', async () => {
     const ids = [randomUUID(), randomUUID()];
     const insert = `

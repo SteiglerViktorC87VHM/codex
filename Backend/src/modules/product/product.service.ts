@@ -440,6 +440,40 @@ export class ProductService {
     }
   }
 
+  private async lockProductWriteGrant(
+    manager: EntityManager,
+    product: Product,
+    actor?: ProductActor,
+  ): Promise<void> {
+    if (isProductAdmin(actor)) return;
+    if (!actor?.userId)
+      throw new ForbiddenException('Nincs jogosultságod ehhez a termékhez!');
+    if (actor.userId === product.store?.owner?.id) return;
+
+    const storeId = product.storeId ?? product.store.id;
+    // Lock in the same order as role removal: role first, membership second.
+    const [role] = await manager.query<{ id: string }[]>(
+      `SELECT role.id FROM store_role AS role
+       WHERE role."storeId" = $1 AND role."canManageProducts" = true
+         AND EXISTS (SELECT 1 FROM store_member AS membership
+           WHERE membership."roleId" = role.id
+             AND membership."storeId" = $1 AND membership."userId" = $2)
+       FOR SHARE OF role`,
+      [storeId, actor.userId],
+    );
+    if (!role)
+      throw new ForbiddenException('Nincs jogosultságod ehhez a termékhez!');
+
+    const [membership] = await manager.query<{ id: string }[]>(
+      `SELECT id FROM store_member
+       WHERE "roleId" = $1 AND "storeId" = $2 AND "userId" = $3
+       FOR SHARE`,
+      [role.id, storeId, actor.userId],
+    );
+    if (!membership)
+      throw new ForbiddenException('Nincs jogosultságod ehhez a termékhez!');
+  }
+
   private async lockProduct(
     manager: EntityManager,
     id: string,
@@ -459,6 +493,7 @@ export class ProductService {
     });
     if (!product) throw new NotFoundException('A termék nem található!');
     this.assertProductStoreAccess(product, user, authorizedStoreId);
+    await this.lockProductWriteGrant(manager, product, user);
     return product;
   }
 

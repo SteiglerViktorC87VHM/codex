@@ -645,3 +645,7 @@ Az adminisztrátori katalógus és a kezelőfelület a logistics értéket haszn
 ## AUD-233 · Integrált lefedettség és kritikus modulok
 
 A backend együttes áglefedettsége 78,86%-ról 79,38%-ra nőtt, 1870 egységteszt és 82 HTTP-teszt mellett. A frontend Chromium és Next.js futásidejű forrássor-lefedettsége külön mérésben szerepel. A záró jelentés tartalmazza a szerepmátrix további hiányait és a szintetikus OAuth/Redis elfogadás határait. [Záró lefedettségi és elfogadási audit](CODEX_FINAL_COVERAGE_ACCEPTANCE_AUDIT.md)
+
+## AUD-234 · Tranzakciós termékdelegáció
+
+A termékmódosítás és törlés az érintett terméksor zárolása után, a tranzakción belül újra ellenőrzi az aktív delegációt. A PostgreSQL-alapú regresszió a szerep és a tagság visszavonását, valamint az ár, készlet és auditesemény végállapotát követi. [Tenantizolációs jelentés](TENANT_ISOLATION_REPORT.md)
