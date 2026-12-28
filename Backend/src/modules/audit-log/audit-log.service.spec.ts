@@ -90,6 +90,57 @@ describe('AuditLogService', () => {
     service = module.get<AuditLogService>(AuditLogService);
   });
 
+  it('preserves useful audit labels when earlier actors or stores no longer exist', async () => {
+    const knownUser = {
+      id: 'existing-member',
+      username: null,
+      email: 'fixture@example.test',
+    };
+    const formerId = '8740fcab-1182-49e3-ac77-87248e629be0';
+    userRepo.find.mockResolvedValue([knownUser]);
+    storeRepo.find.mockResolvedValue([]);
+    qb.getMany.mockResolvedValue([
+      {
+        storeId: 'old-store',
+        actorUserId: knownUser.id,
+        entityType: 'order',
+        metadata: { storeName: 'Archived shop' },
+      },
+      {
+        storeId: 'old-store',
+        actorUserId: formerId,
+        entityType: 'order',
+        metadata: {},
+      },
+    ]);
+
+    const result = await service.findAll({ includeStores: false });
+    expect(result.stores).toEqual([]);
+    expect(result.actors).toEqual([
+      expect.objectContaining({
+        id: knownUser.id,
+        username: knownUser.email,
+        email: knownUser.email,
+      }),
+      expect.objectContaining({
+        id: formerId,
+        username: '8740fcab',
+        email: null,
+      }),
+    ]);
+    expect(result.logs).toEqual([
+      expect.objectContaining({
+        storeName: 'Archived shop',
+        actorName: knownUser.email,
+      }),
+      expect.objectContaining({
+        storeName: null,
+        actorName: 'User (8740fcab)',
+        actorEmail: null,
+      }),
+    ]);
+  });
+
   it('recovers all pending audit events at startup without a second write path', async () => {
     await expect(service.onApplicationBootstrap()).resolves.toBeUndefined();
     expect(logRepo.query).toHaveBeenCalledTimes(1);

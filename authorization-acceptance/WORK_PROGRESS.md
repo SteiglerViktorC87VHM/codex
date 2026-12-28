@@ -47,3 +47,9 @@ Sorrend: AUTH-01, AUTH-02, frontend, Builder, biztonsági regresszió, mutáció
 - A jelszó-visszaállítás azonos 429 majd 200 ingerrel forrástérképes Chromiumban előtte 64/67, utána 79/86 leképezhető sort ért el. A kompatibilitási mérés ugyanazt a próbát futtatta a két production builden. A késői válasz regresszió külön futás.
 - A két termékjogosultsági versenyhelyzet és a jelszó-visszaállítás összesen 9/9 végrehajtása sikerült három friss PostgreSQL-adatbázison, külön Redis-névterekkel és három időzónával.
 - A cache-mutáció második köréhez explicit timer-felszabadítási, lezárt kliens- és diagnosztikai állítás készült. A célzott cache-egységteszt 11/11.
+
+## Záró mérés
+
+- Helyi teljes egységcsomag 1874/1874 és kiegészítő audit-fixture 18/18. A HTTP-csomag 86/86, a frontend-egységcsomag 54/54.
+- A hiányzó történeti szereplők és boltok megjelenítését önálló audit-fixture rögzíti. A teljes egységmérés és a kiegészítő fixturereport azonos kódpozíciókra vetül rá.
+- A kiadási CSV és a nyers mutációs eredmények elkészültek. Következő: a záró SHA GitHub Actions ellenőrzése és az átadási csomag integritáspróbája.
