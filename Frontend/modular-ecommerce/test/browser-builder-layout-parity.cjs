@@ -96,7 +96,11 @@ async function run() {
       else return route.fulfill({ status: 404, headers, json: {} });
       return route.fulfill({ status: 200, headers, json });
     });
-    for (const width of [360, 390, 768, 1024, 1440, 1920]) {
+    const widths = process.env.SMOKE_PARITY_WIDTHS
+      ? process.env.SMOKE_PARITY_WIDTHS.split(',').map(Number)
+      : [320, 360, 390, 768, 1024, 1440, 1920];
+    assert.ok(widths.length && widths.every(width => Number.isSafeInteger(width) && width >= 320 && width <= 1920));
+    for (const width of widths) {
       await page.setViewportSize({ width, height: 900 });
       const measurements = {};
       const markerColors = {};

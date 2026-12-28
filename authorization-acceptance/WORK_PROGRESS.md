@@ -24,3 +24,9 @@ Sorrend: AUTH-01, AUTH-02, frontend, Builder, biztonsági regresszió, mutáció
 - Az eredeti production builden a vezérelt böngészős próba elbukott, mert az első válasz törölte a második visszaállítási hivatkozást. A javított production builden sikerült a késő válasz, a dupla beküldés, a 429-es állapot és az újrapróbálás ellenőrzése.
 - Nyers naplók: `password-reset-before.log`, `password-reset-after.log`, `frontend-build.log`. A próba bekerült a Chromium, Firefox és WebKit összeállításába.
 - Következő: a még hiányzó 320 px Builder–Storefront egyezés.
+
+## FE-02. Builder és Storefront 320 px-en
+
+- Az üres, feltöltött és beágyazott termékrács 320 px-en azonos geometriájú, az akcentusszín pixelei egyeztek és vízszintes túlcsordulás nem volt. A mérésben mindkét nézet elrendezéseltolódása nulla.
+- A 360–1920 px történeti geometriai eredmény változatlan. Az új Builder-mátrix mind a 20 komponenshez külön jelöli a 320 px-es bizonyíték hatókörét.
+- Nyers napló: `/workspace/shared/final-authorization/builder-320.log`. A teljes művelet × komponens × viewport mátrix még nyitott.
