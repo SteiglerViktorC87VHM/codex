@@ -7,6 +7,7 @@ const mockRedis = {
   set: jest.fn(),
   isReady: true,
   isOpen: false,
+  destroy: jest.fn(),
   on: jest.fn().mockReturnThis(),
 };
 
@@ -99,6 +100,20 @@ describe('optional local catalog cache', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it('discards an open Redis connection after a failed read and serves the authoritative value', async () => {
+    jest.replaceProperty(mockRedis, 'isOpen', true);
+    mockRedis.destroy.mockImplementationOnce(() => {
+      mockRedis.isOpen = false;
+    });
+    mockRedis.get.mockRejectedValueOnce(
+      new Error('synthetic Redis disconnect'),
+    );
+
+    expect(await cache.read(scope, load, markHit)).toEqual(['database']);
+    expect(mockRedis.destroy).toHaveBeenCalledTimes(1);
+    expect(markHit).not.toHaveBeenCalled();
   });
 
   it('expires entries without renewing them on hits', async () => {

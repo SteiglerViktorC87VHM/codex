@@ -90,6 +90,31 @@ describe('AuditLogService', () => {
     service = module.get<AuditLogService>(AuditLogService);
   });
 
+  it('recovers all pending audit events at startup without a second write path', async () => {
+    await expect(service.onApplicationBootstrap()).resolves.toBeUndefined();
+    expect(logRepo.query).toHaveBeenCalledTimes(1);
+    expect(logRepo.query).toHaveBeenCalledWith(
+      expect.stringContaining('FOR UPDATE SKIP LOCKED'),
+      [null],
+    );
+    expect(logRepo.save).not.toHaveBeenCalled();
+  });
+
+  it('keeps startup available when delayed audit delivery cannot be attempted', async () => {
+    logRepo.query.mockRejectedValueOnce(new Error('synthetic delivery error'));
+    const warning = jest
+      .spyOn(console, 'warn')
+      .mockImplementation(() => undefined);
+    try {
+      await expect(service.onApplicationBootstrap()).resolves.toBeUndefined();
+      expect(warning).toHaveBeenCalledWith(
+        'Az auditnapló helyreállításra vár.',
+      );
+    } finally {
+      warning.mockRestore();
+    }
+  });
+
   it('UT-AUD-01: should persist the actor, store, action and metadata', async () => {
     const metadata = { previousStatus: 'PENDING', newStatus: 'PROCESSING' };
     await service.record({

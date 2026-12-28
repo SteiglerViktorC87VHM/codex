@@ -31,6 +31,18 @@ const settings = {
     before: 'node --disable-warning=ExperimentalWarning --test test/builder-history.test.mjs',
     after: '',
   },
+  'backend-audit-bootstrap': {
+    project: 'Backend',
+    mutate: ['src/modules/audit-log/audit-log.service.ts:125-130'],
+    before: `node ${JSON.stringify(join(root, 'Backend/node_modules/jest/bin/jest.js'))} --runInBand src/modules/audit-log/audit-log.service.spec.ts`,
+    after: '',
+  },
+  'backend-catalog-recovery': {
+    project: 'Backend',
+    mutate: ['src/modules/catalog-cache.ts:278-285'],
+    before: `node ${JSON.stringify(join(root, 'Backend/node_modules/jest/bin/jest.js'))} --runInBand src/modules/catalog-cache.spec.ts`,
+    after: '',
+  },
   'backend-settings': {
     project: 'Backend',
     mutate: ['src/modules/system-settings/system-settings.service.ts:66-90'],

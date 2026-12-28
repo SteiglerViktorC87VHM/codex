@@ -36,3 +36,8 @@ Sorrend: AUTH-01, AUTH-02, frontend, Builder, biztonsági regresszió, mutáció
 - Két célzott HTTP-próba sikerült. A jelszó-visszaállítás 200/400 eredménye előtt mindkét kérés adatbáziszárra várt, a végállapotban egyszeri verziónövelés és tokenfogyás látszik.
 - Az első futás elvárásai a rejtett tesztmezők betöltésén buktak. A fixture explicit kiválasztása után sikerült a próba. Az első és a javított futás naplója megmaradt.
 - A helyes OAuth-szolgáltatóval megmarad a belépés akkor is, ha a másik szolgáltatói munkamenet előzőleg elutasította ugyanazt a próbát.
+
+## MUT-01. Napló-helyreállítási és cache-fallback minta
+
+- Két célzott egységtesztcsomag 27/27 ellenőrzéssel sikerült. Az új állítások a függő auditbejegyzések indításkori feldolgozását, a sikertelen induláskori feldolgozás figyelmeztetését és a hibás Redis-kapcsolat lezárását ellenőrzik.
+- A Stryker külön ideiglenes Git-másolatban, azonos kódtartományokon és tesztparancsokon fut. Következő: a nyers mutációs pár összehasonlítása, a lefedettség és a teljes regresszió.
