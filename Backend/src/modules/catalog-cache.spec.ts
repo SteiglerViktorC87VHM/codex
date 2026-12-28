@@ -116,6 +116,18 @@ describe('optional local catalog cache', () => {
     expect(markHit).not.toHaveBeenCalled();
   });
 
+  it('leaves a closed Redis client alone and cancels the completed command deadline', async () => {
+    jest.useFakeTimers();
+    try {
+      mockRedis.get.mockRejectedValueOnce(new Error('synthetic Redis failure'));
+      expect(await cache.read(scope, load, markHit)).toEqual(['database']);
+      expect(mockRedis.destroy).not.toHaveBeenCalled();
+      expect(jest.getTimerCount()).toBe(0);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('expires entries without renewing them on hits', async () => {
     const now = jest.spyOn(Date, 'now').mockReturnValue(10_000);
     await cache.read(scope, load, markHit);
@@ -151,11 +163,14 @@ describe('optional local catalog cache', () => {
     try {
       await monitored.read(scope, load, markHit);
       await monitored.read(scope, load, markHit);
+      mockRedis.get.mockRejectedValueOnce(new Error('synthetic metric probe'));
+      await monitored.read(scope + '-uncached', load, markHit);
       jest.advanceTimersByTime(60_000);
       expect(log).toHaveBeenCalledTimes(1);
       const output = log.mock.calls[0][0];
       expect(JSON.parse(output)).toMatchObject({
-        component: { localHits: 1, redisHits: 1, misses: 0 },
+        component: { localHits: 1, redisHits: 1, misses: 0, fallbacks: 1 },
+        redisErrors: 1,
         localEntries: 1,
       });
       expect(output).not.toContain(scope);

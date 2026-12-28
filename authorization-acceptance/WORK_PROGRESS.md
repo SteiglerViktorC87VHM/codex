@@ -41,3 +41,9 @@ Sorrend: AUTH-01, AUTH-02, frontend, Builder, biztonsági regresszió, mutáció
 
 - Két célzott egységtesztcsomag 27/27 ellenőrzéssel sikerült. Az új állítások a függő auditbejegyzések indításkori feldolgozását, a sikertelen induláskori feldolgozás figyelmeztetését és a hibás Redis-kapcsolat lezárását ellenőrzik.
 - A Stryker külön ideiglenes Git-másolatban, azonos kódtartományokon és tesztparancsokon fut. Következő: a nyers mutációs pár összehasonlítása, a lefedettség és a teljes regresszió.
+
+## COV és QA. Mért, megismételt próbák
+
+- A jelszó-visszaállítás azonos 429 majd 200 ingerrel forrástérképes Chromiumban előtte 64/67, utána 79/86 leképezhető sort ért el. A kompatibilitási mérés ugyanazt a próbát futtatta a két production builden. A késői válasz regresszió külön futás.
+- A két termékjogosultsági versenyhelyzet és a jelszó-visszaállítás összesen 9/9 végrehajtása sikerült három friss PostgreSQL-adatbázison, külön Redis-névterekkel és három időzónával.
+- A cache-mutáció második köréhez explicit timer-felszabadítási, lezárt kliens- és diagnosztikai állítás készült. A célzott cache-egységteszt 11/11.

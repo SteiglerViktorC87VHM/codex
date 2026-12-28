@@ -1,0 +1,21 @@
+surface,current_phase,verified_behavior,evidence,remaining
+Bejelentkezés és regisztráció,HISTORICAL,Érvénytelen űrlap és hálózati hiba,browser-auth-resilience.cjs,Valódi komponensszintű lefedettség minden állapotra
+OAuth-belépés,HISTORICAL,Szolgáltatói hiba után használható helyi bejelentkezés,browser-auth-resilience.cjs,Fiókváltás és többszolgáltatós felületi állapot
+Jelszó-visszaállítás,VERIFIED,Késő válasz elkülönítése és 429 utáni adatmegőrzés és billentyűzet,browser-password-reset-state.cjs,Teljes komponensintegrációs mátrix
+Felhasználói profil,HISTORICAL,Mentés és munkamenet lezárása,browser-account-acceptance.cjs,Fiókváltás közben beérkező mentés
+Bolt-választás,HISTORICAL,Előző bolt megőrzése és visszatöltés,browser-final-acceptance.cjs,Késő választóválasz
+Terméklista és részletező,HISTORICAL,Nyilvános tartalom és termékállapot,browser-ui.cjs,Hálózati hiba és üres keresés teljes mátrixa
+Keresés és lapozás,HISTORICAL,Szerverlapozás és szűrés,browser-ui.cjs,Elavult találat külön komponenspróbája
+Kosár,HISTORICAL,Tenantonként külön kosár és billentyűzetes kezelés,browser-ui.cjs,Párhuzamos frissítések minden állapota
+Kuponok,HISTORICAL,Szintetikus pénztár kuponhibája,browser-catalog-acceptance.cjs,Termékválasztás fiókváltás és elavult válasz mellett
+Checkout,HISTORICAL,Szintetikus vásárlás és sikertelen fizetés,browser-payment-acceptance.cjs,Önálló űrlap- és hálózati állapotmátrix
+Fizetési állapotok,HISTORICAL,Szintetikus visszatérés és elveszett válasz,browser-payment-acceptance.cjs,Külső szolgáltatói elfogadás
+Rendelési előzmények,HISTORICAL,Rendelés megnyitása,browser-ui.cjs,Üres és elavult fióknézet
+Értékelések,HISTORICAL,Vásárlói és moderátori folyamat,browser-final-acceptance.cjs,Hiba és adatmegőrzés együttes próbája
+Hírlevél,HISTORICAL,Szintetikus kampány küldése,browser-ui.cjs,Üres és késő válasz külön próbája
+Admin dashboard,HISTORICAL,Admin felület és analitika,browser-final-acceptance.cjs,Fiókcsere és hálózati állapotok
+Termék- és kategóriakezelés,HISTORICAL,Létrehozás és szerkesztés és törlés,browser-ui.cjs,Párhuzamos felületi módosítás
+Rendeléskezelés,HISTORICAL,Műveleti állapotok és rendelési részletezés,browser-ui.cjs,Jogvesztés folyamatban lévő mentés alatt
+Jogosultságkezelő felület,HISTORICAL,Meghívás és eltávolítás és hozzáférés elvesztése,browser-ui.cjs,Teljes fiókváltási állapotmátrix
+Pénzügy és analitika,HISTORICAL,Szintetikus számlázás és analitikai megjelenítés,browser-payment-acceptance.cjs,Valódi szolgáltatói elfogadás és izolált komponensállapotok
+Builder szerkesztés,PARTIAL,320 px termékrács geometria; korábbi vázlat és szerkesztői próbák,browser-builder-layout-parity.cjs,Minden komponens minden műveleti kombinációja
